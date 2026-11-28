@@ -56,7 +56,8 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
     { key: 'poolLen', label: 'Beckenlänge', kind: 'select', more: true, options: [['', '–'], ['25', '25 m'], ['50', '50 m']] },
     { key: 'aids', label: 'benutzte Hilfsmittel', kind: 'text', more: true, ph: 'z. B. Pull Buoy, Kickbrett' },
     { key: 'crawl25', label: 'Test: Ø Zeit pro 25 m Kraul', kind: 'pace', ph: '0:35', test: true }, { key: 'breast200', label: 'Test: 200 m Brust', unit: 'min', kind: 'pace', ph: '4:10', test: true },
-    { key: 'css400', label: 'Test: 400 m Kraul', unit: 'min', kind: 'pace', ph: '8:30', test: true }, { key: 'css200', label: 'Test: 200 m Kraul', unit: 'min', kind: 'pace', ph: '4:05', test: true }
+    { key: 'css400', label: 'Test: 400 m Kraul', unit: 'min', kind: 'pace', ph: '8:30', test: true }, { key: 'css200', label: 'Test: 200 m Kraul', unit: 'min', kind: 'pace', ph: '4:05', test: true },
+    { key: 't30m', label: 'Test T30: Meter in 30 min', unit: 'm', kind: 'num', ph: '1500', test: true }
   ],
   strength: [
     { key: 'area', label: 'Bereich', kind: 'select', options: [['', '–'], ['upper', 'Oberkörper'], ['lower', 'Unterkörper'], ['core', 'Rumpf'], ['full', 'Ganzkörper']] },
@@ -266,12 +267,16 @@ export function runTestUpdate(state: any, weeks: any[], profile: any, today: str
       const m = st.metrics || {};
       const act = st.activityId ? (state.activities || {})[st.activityId] : null;
       const laps = ((act && act.laps) || []).filter((l: any) => l.kind !== 'rest');
+      // Auftrag 43: Test-Art (5 km, 2 × 8 min, Rampe, T30); ohne Angabe der Standardtest
+      const tk = (s.spec && s.spec.testKind) || '';
       if (s.sport === 'run') {
         let hr: number | null = null, pace: number | null = null;
-        const lap = laps.filter((l: any) => l.sec >= 1200 && l.sec <= 2100 && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
+        const lap = laps.filter((l: any) => (tk === '5k' ? l.sec >= 900 && l.sec <= 2700 : l.sec >= 1200 && l.sec <= 2100) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
         if (lap) { hr = Math.round(lap.avgHr * 1.01); pace = lap.m ? Math.round(lap.sec * 1000 / lap.m) : null; }
         else if (num(m.testHr)) { hr = num(m.testHr); pace = secOf(m.testPace); }
         else { const f = fieldsOf(st, 'run'); hr = f.hr; pace = f.paceSec; }
+        // 5 km sind schneller als die Schwelle: Pace wie bei einem 5-km-Wettkampf umrechnen, Puls liegt etwa 3 % über dem Schwellenpuls
+        if (tk === '5k') { if (pace) pace = thresholdPaceFromRace(5, pace * 5); if (hr) hr = Math.round((lap ? lap.avgHr : hr) / RACE_HR.run_5k); }
         if (!hr) continue;
         const okHr = !th.lthrRun || (hr >= th.lthrRun * 0.85 && hr <= th.lthrRun * 1.1);
         const okPace = pace == null || !th.thresholdPaceRunSec || (pace >= th.thresholdPaceRunSec * 0.75 && pace <= th.thresholdPaceRunSec * 1.25);
@@ -285,28 +290,40 @@ export function runTestUpdate(state: any, weeks: any[], profile: any, today: str
       }
       if (s.sport === 'bike') {
         let hr: number | null = null, watt: number | null = null, kmh: number | null = null;
-        const lap = laps.filter((l: any) => l.sec >= 1080 && l.sec <= 1380 && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
+        const lap = tk === 'ramp' ? null : laps.filter((l: any) => (tk === '2x8' ? l.sec >= 420 && l.sec <= 560 : l.sec >= 1080 && l.sec <= 1380) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
         if (lap) { hr = Math.round(lap.avgHr); watt = lap.power || null; kmh = lap.speed ? lap.speed * 3.6 : null; }
         if (num(m.testHr)) hr = num(m.testHr);
         if (num(m.testPower)) watt = num(m.testPower);
         if (num(m.testSpeed)) kmh = num(m.testSpeed);
-        if (!hr) continue;
-        if (th.lthrBike && (hr < th.lthrBike * 0.85 || hr > th.lthrBike * 1.1)) continue;
+        // 2 × 8 min: Puls des zweiten Stücks liegt etwa 4 % über dem Schwellenpuls; Rampe: Puls am Ende ist kein Schwellenpuls (nur FTP)
+        if (tk === '2x8' && hr) hr = Math.round(hr * 0.96);
+        if (tk === 'ramp') { hr = null; kmh = null; }
+        if (!hr && tk !== 'ramp') continue;
+        if (hr && th.lthrBike && (hr < th.lthrBike * 0.85 || hr > th.lthrBike * 1.1)) continue;
         // Auftrag 20: Watt nur von Wattmesser (draußen) oder Smart-Trainer (drinnen); die einfache Rolle schätzt sie nur
         const indoorT = !!((act && act.indoor) || m.indoor === 'in' || /rolle|trainer|indoor|zwift/i.test(`${(act && act.name) || ''} ${s.title || ''}`));
         const trusted = indoorT ? (profile.trainerType === 'smart' || (profile.trainerType == null && !!profile.powerMeter)) : !!profile.powerMeter;
-        const ftp = trusted && watt && watt > 50 && watt < 600 ? Math.round(watt * 0.95) : null;
+        const ftpF = tk === '2x8' ? 0.9 : tk === 'ramp' ? 0.75 : 0.95;
+        const ftp = trusted && watt && watt > 50 && watt < (tk === 'ramp' ? 900 : 600) ? Math.round(watt * ftpF) : null;
+        if (tk === 'ramp' && !ftp) continue;
         // Auftrag 12: Schwellen-Geschwindigkeit des benutzten Rads (20 min → 1 Stunde etwa 3 % langsamer); nur flach (unter 8 Höhenmeter pro km)
         const hilly = act && act.km && act.ascentM && act.ascentM / act.km > 8;
         const kind = kindOf({ indoor: (act && act.indoor) || m.indoor === 'in', bikeType: m.bikeType || (act && act.bikeType), name: act && act.name, title: s.title }, profile);
         const speed = kmh && kmh >= 15 && kmh <= 60 && !hilly ? Math.round(kmh * 0.97 * 10) / 10 : null;
         const speeds = speed ? { ...(th.bikeSpeeds || {}), [kind]: speed } : null;
-        const parts = [`Schwellenpuls Rad ${th.lthrBike || '–'} → ${hr}`, ftp ? `FTP ${th.ftp || '–'} → ${ftp} W` : 'ohne Wattmessung: Rad-Zonen über den Puls', speed ? `Schwellen-Tempo ${BIKE_KIND_LABEL[kind]} ${String(speed).replace('.', ',')} km/h (flach)` : ''].filter(Boolean);
-        return { sport: 'bike', sessionId: s.id, date: d.date, title: 'Rad-Zonen aktualisiert', thresholds: { lthrBike: hr, ...(ftp ? { ftp } : {}), ...(speeds ? { bikeSpeeds: speeds } : {}), ...(speed && kind === mainKind(profile) ? { thresholdSpeedBikeKmh: speed } : {}) }, settings: { lthrBike: hr },
+        const parts = [hr ? `Schwellenpuls Rad ${th.lthrBike || '–'} → ${hr}` : '', ftp ? `FTP ${th.ftp || '–'} → ${ftp} W` : 'ohne Wattmessung: Rad-Zonen über den Puls', speed ? `Schwellen-Tempo ${BIKE_KIND_LABEL[kind]} ${String(speed).replace('.', ',')} km/h (flach)` : ''].filter(Boolean);
+        return { sport: 'bike', sessionId: s.id, date: d.date, title: 'Rad-Zonen aktualisiert', thresholds: { ...(hr ? { lthrBike: hr } : {}), ...(ftp ? { ftp } : {}), ...(speeds ? { bikeSpeeds: speeds } : {}), ...(speed && kind === mainKind(profile) ? { thresholdSpeedBikeKmh: speed } : {}) }, settings: { lthrBike: hr },
           text: `Aus deinem ${s.title} (${when(d.date)}): ${parts.join(', ')}. Die Rad-Einheiten rechnen ab jetzt damit${ftp ? ', die Sweet-Spot-Intervalle auch mit Watt' : ''}.` };
       }
       // Schwimmen
       const longest = (act && act.swim && act.swim.longestContinuousM) || num(m.longestCrawl);
+      // Auftrag 43: T30 – Meter in 30 min, Tempo pro 100 m ≈ Schwimm-Schwelle
+      const t30 = num(m.t30m);
+      if (tk === 't30' && t30 && t30 >= 500 && t30 <= 3500) {
+        const css = Math.round(1800 / (t30 / 100));
+        if (css >= 60 && css <= 240) return { sport: 'swim', sessionId: s.id, date: d.date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(t30, profile.skills && profile.skills.swimCrawlM || 0) },
+          text: `Aus deinem ${s.title} (${when(d.date)}): ${t30} m in 30 min, Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
+      }
       const t400 = secOf(m.css400), t200 = secOf(m.css200);
       if (t400 && t200 && t400 > t200) {
         const css = Math.round((t400 - t200) / 2);

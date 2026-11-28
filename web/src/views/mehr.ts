@@ -48,8 +48,10 @@ export function mehrGroups(): Group[] {
       { sub: 'mitteilungen', icon: 'bell', color: 'var(--bad)', title: t('sub.mitteilungen'), sub2: notifySummary(), keys: 'mitteilungen push benachrichtigung erinnerung ruhezeit' },
       { sub: 'darstellung', icon: 'palette', color: 'var(--info)', title: t('sub.darstellung'), value: esc(themeLabel()), keys: 'hell dunkel farbschema design heute ansicht' },
       { sub: 'coachset', icon: 'chat', color: 'var(--accent)', title: t('sub.coachset'), sub2: t('mehr.coachset'), keys: 'ki coach chat nachrichten tagesrückblick einwilligung' },
-      { sub: 'einheiten', icon: 'ruler', color: 'var(--good)', title: t('sub.einheiten'), value: esc(units), keys: 'km meilen kg pfund metrisch imperial' },
-      { sub: 'sprache', icon: 'globe', color: 'var(--swim)', title: t('sub.sprache'), value: esc(p.lang === 'en' ? 'English' : 'Deutsch'), keys: 'sprache deutsch englisch english' }
+      // Auftrag 43 (Vorschläge A, B): „English (beta)“ und metrisch/imperial ausgeblendet, bis die Übersetzung fertig ist (später zusammen).
+      // Wer schon umgestellt hatte, sieht den Eintrag weiter und kann zurückstellen.
+      ...(p.units === 'imperial' ? [{ sub: 'einheiten', icon: 'ruler', color: 'var(--good)', title: t('sub.einheiten'), value: esc(units), keys: 'km meilen kg pfund metrisch imperial' }] : []),
+      ...(p.lang === 'en' ? [{ sub: 'sprache', icon: 'globe', color: 'var(--swim)', title: t('sub.sprache'), value: esc('English'), keys: 'sprache deutsch englisch english' }] : [])
     ] },
     { title: t('mehr.g.data'), rows: [{ sub: 'daten', icon: 'shield', color: 'var(--swim)', title: t('sub.daten'), sub2: t('mehr.daten'), badge: backupDue() ? pill(t('mehr.backupDue'), 'warn') : '', keys: 'backup sicherung export datei wiederherstellen löschen konto löschen datenschutz' }] },
     { title: t('mehr.g.help'), rows: [

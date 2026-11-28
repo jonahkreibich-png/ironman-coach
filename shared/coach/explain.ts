@@ -10,6 +10,7 @@ import * as W from '../workouts';
 import type { EngineCtx } from './engine';
 import { readinessFacts, readinessOf } from './engine';
 import { paceCtx } from '../plangen';
+import { chainLine } from '../workoutbuild';
 import { sleepNeed, type Profile } from '../profile';
 import type { Op } from './ops';
 import { joinDe } from './texts';
@@ -93,7 +94,7 @@ export function structureOf(s: any, prof: Profile, today: string): Structure | n
   }
   const t = W.totals(spec);
   const zmax = Math.max(...spec.steps.filter(x => x.part === 'main').map(x => x.zone || 2), 1);
-  return { title: s.title || W.title(spec), minutes: t.min || s.plannedMinutes || null, km: t.km, parts, how: spec.sport === 'strength' || spec.sport === 'football' ? null : W.FEEL[zmax], why: spec.why || null, tip: [spec.tip, spec.sport === 'bike' && spec.ctx.bikeKmh && !spec.ctx.indoor && spec.kind !== 'race' ? SPEED_HINT : ''].filter(Boolean).join(' ') || null, derived: !(s.spec && s.spec.steps),
+  return { title: s.title || W.title(spec), minutes: t.min || s.plannedMinutes || null, km: t.km, parts, how: spec.sport === 'strength' || spec.sport === 'football' ? null : W.FEEL[zmax], why: [spec.why, s.spec && s.spec.lib ? chainLine(s) : null].filter(Boolean).join(' ') || null, tip: [spec.tip, spec.sport === 'bike' && spec.ctx.bikeKmh && !spec.ctx.indoor && spec.kind !== 'race' ? SPEED_HINT : ''].filter(Boolean).join(' ') || null, derived: !(s.spec && s.spec.steps),
     ...(spec.sport === 'swim' ? { drills: W.swimDrillNotes(spec), sum: W.swimSumLine(spec) } : {}) };
 }
 export function structureText(x: Structure): string {

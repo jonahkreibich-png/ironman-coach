@@ -1,6 +1,6 @@
 import {renderPlanDashboard} from './plan-dashboard27';
 /* Plan: Woche wählen, Tage mit Einheiten, Anpassungen mit Rückgängig. Hauptaktion: Einheit antippen. */
-import { STATE, PLAN, UI, saveState, rebuildPlanIndex, currentWeekIdx, findDay, saveUi, effectiveCustomWorkouts } from '../store';
+import { STATE, PLAN, UI, saveState, rebuildPlanIndex, currentWeekIdx, findDay, saveUi, effectiveCustomWorkouts, SESS_BY_ID } from '../store';
 import { esc, fmtDate, dowShort, dowLong, addDays, todayStr } from '../util';
 import { t, num, hours } from '../../../shared/i18n';
 import { on, sec, ic, pill, empty, more } from '../kit';
@@ -61,7 +61,9 @@ function planRow(s: any): string {
   const check = status === 'done' || status === 'open' || status === 'missed' || status === 'unknown'
     ? `<button class="check sm ${st.completed ? 'on' : ''}" data-act="sess-toggle" data-sid="${esc(s.id)}" aria-pressed="${!!st.completed}" aria-label="${esc(st.completed ? t('sess.undone') : t('sess.done'))}">${ic('check')}</button>` : statusIcon(status);
   const test = marks.includes('test') && !st.completed && status !== 'cancelled';
-  return `<div class="pr wo ${status === 'cancelled' ? 'cancelled' : ''} ${band ? 'int-' + band : ''} ${test ? 'pr-test' : ''}" style="--c:${SPORT_COLOR[actualSport(s, st)] || 'var(--rest)'}" data-band="${band || ''}"><button class="pr-b" data-act="sess-open" data-sid="${esc(s.id)}">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<span class="pr-t"><span class="t">${esc(sessionTitle(s, st))}</span>${plannedHtml(s, st)}${gearChips(s)}${marks.length ? ` <span class="pr-marks">${marksHtml(marks, s)}</span>` : ''}</span>${dur ? `<span class="pr-m">${esc(dur)}</span>` : ''}</button><span class="wo-status">${check}</span></div>`;
+  // Auftrag 43 (Vorschlag H): ohne Eintrag (nach 3 Wochen unbekannt) grau mit „?“ statt ohne Zeichen
+  const unknown = status === 'unknown';
+  return `<div class="pr wo ${unknown ? 'pr-unknown' : ''} ${status === 'cancelled' ? 'cancelled' : ''} ${band ? 'int-' + band : ''} ${test ? 'pr-test' : ''}" style="--c:${SPORT_COLOR[actualSport(s, st)] || 'var(--rest)'}" data-band="${band || ''}"><button class="pr-b" data-act="sess-open" data-sid="${esc(s.id)}">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<span class="pr-t"><span class="t">${esc(sessionTitle(s, st))}</span>${plannedHtml(s, st)}${gearChips(s)}${marks.length ? ` <span class="pr-marks">${marksHtml(marks, s)}</span>` : ''}</span>${unknown ? `<span class="pr-q" role="img" aria-label="${esc(t('st.unknown'))}" title="${esc(t('st.unknown'))}" data-unknown>?</span>` : ''}${dur ? `<span class="pr-m">${esc(dur)}</span>` : ''}</button><span class="wo-status">${check}</span></div>`;
 }
 /* Auftrag 30: Tests deutlich hervorgehoben – eigene Karte mit Ablauf und „frisch sein“ */
 function testCard(s: any): string {
@@ -184,19 +186,45 @@ export function centerWeekBar(): void {
 function editRow(s: any): string {
   return `<button class="li ${s.locked ? 'locked' : ''}" data-act="sess-edit" data-sid="${esc(s.id)}">${sportIc(s.sport)}<span class="grow"><span class="t">${esc(s.title)}</span><br><span class="s">${esc(metaLine(s))}</span></span><span class="pill">${esc(t('edit.short'))}</span></button>`;
 }
+/* Auftrag 43 (Vorschlag D): Plan-Änderungen je Einheit statt je Anlass, mit dem Netto-Unterschied wie in der Einheit („80 → 50 min“
+   statt „80 → 60“ und „60 → 50“ einzeln). Wochen-Nachrichten ohne Einheit (z. B. „Woche leichter“) bleiben eigene Zeilen. */
+export function netDiffText(s: any): string {
+  const o = s && s._orig; if (!o) return '';
+  const out: string[] = [];
+  if (s.cancelled) out.push(t('plan.netCancelled'));
+  if (o.date && s.date && o.date !== s.date) out.push(`${dowShort(o.date)} ${fmtDate(o.date)} → ${dowShort(s.date)} ${fmtDate(s.date)}`);
+  if ((o.title || '') !== (s.title || '') && !s.cancelled) out.push(`${o.title} → ${s.title}`);
+  else if (o.plannedMinutes && s.plannedMinutes && o.plannedMinutes !== s.plannedMinutes && !s.cancelled) out.push(`${o.plannedMinutes} → ${s.plannedMinutes} min`);
+  if (o.zone && s.zone && o.zone !== s.zone && !s.cancelled) out.push(`${o.zone} → ${s.zone}`);
+  return out.join('; ');
+}
 function adjustmentsList(): string {
   const from = addDays(todayStr(), -30);
   const groups = adjustmentGroups().filter((g: any) => !g.date || g.date >= from);
   if (!groups.length) return `<div class="card">${empty(t('plan.noAdj'))}</div>`;
-  return `<div class="list">${groups.slice(0, 15).map((g: any) => {
-    const undone = g.items.every((a: any) => a.undone);
-    const note = g.items.find((a: any) => a.type === 'note');
-    const changes = g.items.filter((a: any) => a.type !== 'note');
-    const reason = (note && note.reason) || (changes[0] && changes[0].reason) || '';
-    return `<div class="li" data-group="${esc(g.id)}" style="align-items:flex-start"><span class="grow"><span class="lbl">${g.date ? dowShort(g.date) + ' ' + fmtDate(g.date) : ''} ${changes.some((a: any) => a.from_ai) ? '· KI' : ''}</span><br>
-      ${note ? `<span class="t">${esc(note.what)}</span><br>` : ''}${changes.slice(0, 4).map((a: any) => `<span class="${undone ? 'muted' : ''}" style="${undone ? 'text-decoration:line-through' : ''}">${esc(String(a.what || '').replace(/Trainingsangabe \(Begründung nicht für die KI freigegeben\)/g, 'Einheit'))}</span>`).join('<br>')}${changes.length > 4 ? `<br><span class="s">+${changes.length - 4}</span>` : ''}
-      <br><span class="s">${esc(t('adj.why'))}: ${esc(reason)}</span></span>${changes.length ? `<button class="btn ghost sm" data-act="adj-undo">${esc(undone ? t('plan.redo') : t('plan.undo'))}</button>` : ''}</div>`;
-  }).join('')}</div>`;
+  // je Einheit sammeln (Netto aus dem wirksamen Plan), Notizen ohne Einheit je Anlass
+  const bySess = new Map<string, { sid: string; adj: any[]; groups: Set<string>; at: number; date: string }>();
+  const notes: any[] = [];
+  for (const g of groups) for (const x of g.items) {
+    if (x.type === 'note' || !x.sessionId) { if (x.type === 'note' && !g.items.some((y: any) => y.type !== 'note')) notes.push({ g, x }); continue; }
+    const e = bySess.get(x.sessionId) || { sid: x.sessionId, adj: [], groups: new Set<string>(), at: 0, date: g.date || '' };
+    e.adj.push(x); e.groups.add(g.id); e.at = Math.max(e.at, x.createdAt || g.createdAt || 0); if (g.date && g.date > e.date) e.date = g.date;
+    bySess.set(x.sessionId, e);
+  }
+  const rows: { at: number; html: string }[] = [];
+  for (const e of bySess.values()) {
+    const s = SESS_BY_ID[e.sid];
+    const undone = e.adj.every((a: any) => a.undone);
+    const net = s ? netDiffText(s) : '';
+    const title = s ? ((s._orig && s._orig.title) || s.title) : t('plan.netGone');
+    const reasons = [...new Set(e.adj.filter((a: any) => !a.undone).map((a: any) => String(a.reason || '').replace(/Trainingsangabe \(Begründung nicht für die KI freigegeben\)/g, 'Einheit')).filter(Boolean))];
+    const what = undone ? t('plan.netUndone') : net || t('plan.netNone');
+    rows.push({ at: e.at, html: `<div class="li" data-group="${esc([...e.groups].join(' '))}" data-adj-sess="${esc(e.sid)}" style="align-items:flex-start"><span class="grow"><span class="lbl">${e.date ? dowShort(e.date) + ' ' + fmtDate(e.date) : ''}${e.adj.some((a: any) => a.from_ai) ? ' · KI' : ''}</span><br>
+      <span class="t">${esc(title)}</span><br><span class="${undone ? 'muted' : ''}" data-adj-net>${esc(what)}</span>${e.adj.length > 1 ? ` <span class="xs muted">(${esc(t('plan.netSteps', { n: e.adj.length }))})</span>` : ''}
+      ${reasons.length && !undone ? `<br><span class="s">${esc(t('adj.why'))}: ${esc(reasons.slice(0, 2).join('; '))}</span>` : ''}</span><button class="btn ghost sm" data-act="adj-undo">${esc(undone ? t('plan.redo') : t('plan.undo'))}</button></div>` });
+  }
+  for (const { g, x } of notes) rows.push({ at: g.createdAt, html: `<div class="li" data-group="${esc(g.id)}" style="align-items:flex-start"><span class="grow"><span class="lbl">${g.date ? dowShort(g.date) + ' ' + fmtDate(g.date) : ''}</span><br><span class="t">${esc(x.what)}</span>${x.reason ? `<br><span class="s">${esc(t('adj.why'))}: ${esc(x.reason)}</span>` : ''}</span></div>` });
+  return `<div class="list">${rows.sort((p, q) => q.at - p.at).slice(0, 15).map(r => r.html).join('')}</div>`;
 }
 
 // Tag antippen klappt ihn auf, nochmal antippen klappt zu
@@ -227,11 +255,13 @@ on('plan-adjustments', el => {
 on('plan-week', el => { UI.planWeek = +el.dataset.i!; UI.planDate = null; saveUi(); nav.rerender(); });
 on('plan-today', () => { UI.planWeek = currentWeekIdx(); UI.planDate = todayStr(); saveUi(); nav.rerender(); scrollToPlanDay(); });
 on('adj-undo', el => {
-  const id = (el.closest('[data-group]') as HTMLElement).dataset.group;
-  const g: any = adjustmentGroups().find((x: any) => x.id === id); if (!g) return;
-  const undo = !g.items.every((a: any) => a.undone);
-  if (!canUndoGroups([g.id])) return;
-  g.items.forEach((a: any) => { STATE.adjustments[a.id] = { ...a, undone: undo }; });
+  // Auftrag 43: eine Zeile je Einheit kann mehrere Anlässe umfassen (data-group mit Leerzeichen getrennt)
+  const row = el.closest('[data-group]') as HTMLElement; const ids = String(row.dataset.group || '').split(' ').filter(Boolean); const sid = row.dataset.adjSess;
+  const gs: any[] = adjustmentGroups().filter((x: any) => ids.includes(x.id)); if (!gs.length) return;
+  const items = gs.flatMap((g: any) => g.items).filter((a: any) => !sid || a.sessionId === sid);
+  const undo = !items.every((a: any) => a.undone);
+  if (!canUndoGroups(gs.map((g: any) => g.id))) return;
+  items.forEach((a: any) => { STATE.adjustments[a.id] = { ...a, undone: undo }; });
   rebuildPlanIndex(); saveState(); nav.rerender(); toast(undo ? t('plan.undone') : t('plan.redone'));
 });
 export function scrollToPlanDay() {

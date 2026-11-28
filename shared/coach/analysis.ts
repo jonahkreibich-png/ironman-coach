@@ -9,7 +9,7 @@ import { mainPart, type MainPart } from '../sections';
 import * as W from '../workouts';
 import type { EngineCtx, CoachMsg } from './engine';
 import { fieldsOf, hrZone, plannedZone } from '../fields';
-import { sleepNeed } from '../profile';
+import { sleepNeed, isMinor } from '../profile';
 import { rulesOf } from '../constraints';
 import { parseFor } from '../ruleparse';
 import { doneItems } from './review';
@@ -120,6 +120,14 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
     else if (acwr < 0.8) add({ id: 'acwr-low', kind: 'load', tone: 'info', score: 35, title: 'Weniger Belastung als deine Fitness', why: `ACWR ${de(acwr, 2)}: in den letzten Tagen weniger trainiert als in den Wochen davor.`, tip: 'Ist das gewollt (Erholungswoche), passt es. Sonst die geplanten Einheiten wieder regelmäßig machen.' });
     if (tsb != null && tsb < -25) add({ id: 'tsb-low', kind: 'load', tone: 'warn', score: 65, title: 'Kurzfristige Modellbelastung ist hoch', why: `Form (TSB) ${Math.round(tsb)}: die Belastung der letzten Tage ist deutlich höher als deine Fitness.`, tip: 'Morgen locker oder frei, gut essen und schlafen.' });
   }
+  // Auftrag 43: Monotonie und Strain (Foster) neben ACWR: jeden Tag ähnlich viel ohne ruhige Tage erhöht das Risiko für Infekte und
+  // Überlastung, auch wenn die Wochensumme normal steigt. Monotonie = Ø Tagesbelastung / Streuung (7 Tage, Ruhetage zählen mit 0),
+  // Strain = Wochenbelastung × Monotonie. Hinweis ab Monotonie 2 und Strain deutlich (+30 %) über dem Schnitt der 4 Wochen davor.
+  if (!ill) {
+    const ms = monotonyStrain(C.dailyLoads(st, weeks), today);
+    if (ms && ms.monotony >= 2 && ms.prevStrain > 0 && ms.strain >= ms.prevStrain * 1.3 && ms.week >= 150)
+      add({ id: 'monotony', kind: 'load', tone: 'warn', score: 58, title: 'Training sehr gleichförmig', why: `Monotonie ${de(ms.monotony, 1)} (Foster): an fast allen Tagen ähnlich viel Belastung, kaum ruhige Tage. Belastung mal Monotonie (Strain) liegt ${Math.round((ms.strain / ms.prevStrain - 1) * 100)} % über deinem Schnitt der 4 Wochen davor.`, tip: 'Einen echten Ruhetag einplanen und harte und lockere Tage deutlicher trennen: locker wirklich locker.' });
+  }
   if (ctl != null && ctl28 != null && !recentIll && !ill && Math.abs(ctl - ctl28) >= 3) add({ id: ctl > ctl28 ? 'ctl-up' : 'ctl-down', kind: 'trend', tone: ctl > ctl28 ? 'good' : 'info', score: ctl > ctl28 ? 40 : 45, title: ctl > ctl28 ? 'Deine Fitness steigt' : 'Deine Fitness sinkt', why: `CTL in 4 Wochen von ${Math.round(ctl28)} auf ${Math.round(ctl)} (${src}).`, tip: ctl > ctl28 ? 'Weiter so: regelmäßig und überwiegend locker.' : 'Mehr Regelmäßigkeit bringt die Fitness zurück, nicht einzelne harte Einheiten.', sig: ctl > ctl28 ? 'up|' + Math.floor(ctl / 5) : 'down|' + Math.floor((ctl28 - ctl) / 5) });
 
   /* ---------- Morgenwerte ---------- */
@@ -211,7 +219,12 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   }
 
   /* ---------- Größere Änderungen: als Vorschlag ---------- */
-  const fatigueSignals = ins.filter(i => ['acwr-high', 'fatigue', 'feel', 'tsb-low', 'eff-down'].includes(i.id)).length;
+  // Auftrag 43: anhaltende Müdigkeit (mindestens 10 von 14 Tagen gelb oder rot) → Hinweis auf Eisen und Vitamin D (ärztlich prüfen lassen)
+  if (!ill) {
+    const hist = C.readinessHistory(st.trend, st.illnessPeriods, today, 14, (st.settings || {}).readiness).filter((h: any) => h.level != null && h.level !== 3);
+    if (hist.length >= 10 && hist.filter((h: any) => h.level >= 1).length >= 10) add({ id: 'fatigue-long', kind: 'recovery', tone: 'warn', score: 62, title: 'Seit zwei Wochen oft müde', why: `An ${hist.filter((h: any) => h.level >= 1).length} von ${hist.length} Tagen war deine Ampel gelb oder rot.`, tip: (isMinor(prof, today) ? 'Sprich mit deinen Eltern und lass beim Arzt' : 'Hält das trotz Erholung an, lass beim Arzt') + ' Eisen (Ferritin) und Vitamin D prüfen – häufig bei Ausdauersport, Frauen, vegetarischer Ernährung und im Winter. Nichts auf eigene Faust einnehmen.' });
+  }
+  const fatigueSignals = ins.filter(i => ['acwr-high', 'fatigue', 'feel', 'tsb-low', 'eff-down', 'monotony'].includes(i.id)).length;
   if (fatigueSignals >= 2 && !ill && (trigger === 'weekly' || trigger === 'morning' || trigger === 'view')) {
     const w0 = C.weekRange(today)[1];
     const nextW = weeks.find((w: any) => w.startDate === C.addDays(w0, 1));
@@ -277,7 +290,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
         .sort((a: any, b: any) => (C.isHard(b.s) ? 1 : 0) - (C.isHard(a.s) ? 1 : 0) || a.d.date.localeCompare(b.d.date))[0];
       if (!cand) continue;
       const pctx = { ...((cand.s.spec && cand.s.spec.ctx) || {}), lthrRun: prof.thresholds.lthrRun || null, lthrBike: prof.thresholds.lthrBike || null, ftp: prof.thresholds.ftp || null, runThrSec: prof.thresholds.thresholdPaceRunSec || null, cssSec: prof.thresholds.cssSec || null };
-      const b = W.build(x.sp === 'run' ? W.runTest(pctx as any) : x.sp === 'bike' ? W.bikeTest(pctx as any) : W.swimTest(pctx as any));
+      const b = W.build(W.testFor(x.sp as any, pctx as any, prof.testVariants, { watts: !!prof.powerMeter || prof.trainerType === 'smart' }));
       const a = { id: `test-due-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} → ${b.title}`, reason: x.last ? 'Letzter Test vor über 8 Wochen' : 'Zonen noch geschätzt' };
       const SPN: Record<string, string> = { run: 'Lauf', bike: 'Rad', swim: 'Schwimm' };
       const why = x.last ? `Dein letzter ${SPN[x.sp]}test war am ${+x.last.slice(8, 10)}.${+x.last.slice(5, 7)}. – seitdem hat sich deine Form verändert.` : `Deine ${SPN[x.sp]}-Zonen sind noch geschätzt.`;
@@ -320,7 +333,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
       const key = race || x.d.date;
       if (cand) {
         const pctx = { ...((cand.s.spec && cand.s.spec.ctx) || {}), lthrRun: prof.thresholds.lthrRun || null, lthrBike: prof.thresholds.lthrBike || null, ftp: prof.thresholds.ftp || null, runThrSec: prof.thresholds.thresholdPaceRunSec || null, cssSec: prof.thresholds.cssSec || null };
-        const b = W.build(sp === 'run' ? W.runTest(pctx as any) : sp === 'bike' ? W.bikeTest(pctx as any) : W.swimTest(pctx as any));
+        const b = W.build(W.testFor(sp as any, pctx as any, prof.testVariants, { watts: !!prof.powerMeter || prof.trainerType === 'smart' }));
         const a = { id: `test-moved-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, group: `test-moved-${sp}-${key}`, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} (${fmtDm(cand.d.date)}) → ${b.title}`, reason: race ? 'Neuer Termin für den Test nach dem Wettkampf' : `Neuer Termin für den ${SPN[sp]}test vom ${fmtDm(x.d.date)}` };
         if (x.user) proposals.push({ id: `test-moved-${sp}-${key}`, title: `Vorschlag: ${b.title} am ${fmtDm(cand.d.date)}`, text: `${was} Soll ich ihn neu einplanen? „${cand.s.title}“ am ${fmtDm(cand.d.date)} würde zum ${b.title}.`, changes: [{ kind: 'adjust', key: a.id, data: a }] });
         // Tests verschwinden nicht still – neuer Termin gleich eingeplant (rückgängig machbar), deutliche Nachricht
@@ -384,4 +397,14 @@ export function swimReviewMessages(ctx: EngineCtx, update: any | null): CoachMsg
   proposal:{status:'open',skillsOnly:true,evidenceKey:key,evidenceSignature:evidenceSignature(ctx.state,ctx.baseWeeks),changes}};
  if(JSON.stringify(m)!==JSON.stringify(old))messages.push(m);
  return messages;
+}
+
+/* Auftrag 43: Monotonie und Strain nach Foster aus den Tagesbelastungen (letzte 7 Tage, Ruhetage mit 0) und der Strain-Schnitt der 4 Wochen davor */
+export function monotonyStrain(daily: Record<string, number>, today: string): { monotony: number; strain: number; week: number; prevStrain: number } | null {
+  const win = (end: string) => { const v = [0, 1, 2, 3, 4, 5, 6].map(i => daily[C.addDays(end, -i)] || 0); const sum = v.reduce((a, b) => a + b, 0); const mean = sum / 7; const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / 7); return { sum, mono: sd > 0 ? mean / sd : (sum > 0 ? 9 : 0) }; };
+  const now = win(today); if (now.sum <= 0) return null;
+  const prev = [7, 14, 21, 28].map(k => win(C.addDays(today, -k))).filter(x => x.sum > 0);
+  const prevStrain = prev.length ? prev.reduce((a, x) => a + x.sum * Math.min(x.mono, 9), 0) / prev.length : 0;
+  const mono = Math.min(now.mono, 9);
+  return { monotony: Math.round(mono * 10) / 10, strain: Math.round(now.sum * mono), week: Math.round(now.sum), prevStrain: Math.round(prevStrain) };
 }

@@ -20,6 +20,7 @@ import { toast } from '../toast';
 import { keepDays } from './coach';
 import { reviewMode } from '../review';
 import { DAYS } from '../store';
+import { TEST_VARIANT_LABEL, TEST_SAME } from '../../../shared/workouts';
 import { effStatus } from '../domain';
 import { isTestS } from '../../../shared/trainingrules';
 import { hrZoneSuggest, applyHrSuggestion, dismissHrSuggestion, originText, HR_LABEL } from '../../../shared/hrzones';
@@ -93,8 +94,17 @@ function testsCard(): string {
   const done = all.filter((s: any) => effStatus(s) === 'done').slice(-3).reverse();
   const row = (s: any, label: string) => `<button class="li" data-act="sess-open" data-sid="${esc(s.id)}"><span class="ic" style="--c:var(--${esc(s.sport)})">${ic(s.sport)}</span><span class="grow"><span class="t">${esc(s.title)}</span><br><span class="s">${esc(label)} · ${esc(fmtDate(s.date))}</span></span><span class="chev">${ic('right')}</span></button>`;
   const rows = [...next.map((s: any) => row(s, t('set.testNext'))), ...done.map((s: any) => row(s, t('set.testDone')))].join('');
-  return `<div class="stack" data-tests>${rows ? `<div class="list">${rows}</div>` : `<div class="card"><div class="hint">${esc(t('set.testsNone'))}</div></div>`}<div class="hint">${esc(t('set.testsHint'))}</div></div>`;
+  return `<div class="stack" data-tests>${rows ? `<div class="list">${rows}</div>` : `<div class="card"><div class="hint">${esc(t('set.testsNone'))}</div></div>`}<div class="hint">${esc(t('set.testsHint'))}</div>${testKindCard()}</div>`;
 }
+/* Auftrag 43: Test-Art je Sportart wählen; dieselbe Art kommt jedes Mal wieder (gleiche Bedingungen, vergleichbare Werte) */
+function testKindCard(): string {
+  const p: any = profile(); const v = p.testVariants || {}; const sp: string[] = p.sports || [];
+  const watts = !!p.powerMeter || p.trainerType === 'smart';
+  const opt: [string, string, string[]][] = [['run', t('set.testKindRun'), ['30min', '5k']], ['bike', t('set.testKindBike'), watts ? ['20min', '2x8', 'ramp'] : ['20min', '2x8']], ['swim', t('set.testKindSwim'), ['400-200', 't30']]];
+  const rows = opt.filter(([k]) => sp.includes(k)).map(([k, label, list]) => select('tk-' + k, label, v[k] || list[0], list.map(x => [x, TEST_VARIANT_LABEL[x]]), `data-ch="test-kind" data-k="${k}"`)).join('');
+  return rows ? `<div class="card stack" data-test-kind><div class="lbl">${esc(t('set.testKind'))}</div><div class="fgrid">${rows}</div><div class="xs muted">${esc(TEST_SAME)} ${esc(t('set.testKindHint'))}</div></div>` : '';
+}
+onChange('test-kind', el => { const k = el.dataset.k!; const v = (el as HTMLSelectElement).value; const p: any = profile(); saveProfile({ ...p, testVariants: { ...(p.testVariants || {}), [k]: v } }); invalidate(); toast(t('common.saved')); });
 
 /* ---------- Zonen ---------- */
 function zonesCard(): string {

@@ -319,7 +319,7 @@ function generatePlanIn(inp: GenInput): GenResult {
   const rules: Rule[] = inp.rules || rulesOf(profile, parseFor(today));
   const eff = effectsOf(rules);
   const conflicts: Conflict[] = [];
-  const cautious = profile.medicalCaution || eff.caution || (age != null && age >= 50);
+  const cautious = profile.medicalCaution || eff.caution || (age != null && age >= 50) || !!profile.menopause;
   // Auftrag 30: Rhythmus nach Person – 2+1 für Jugendliche, ab 50, Einsteiger, viel Stress (Prüfungs-/Stresszeit in den nächsten 6 Wochen)
   // und wer sich laut eigenen Daten langsam erholt; sonst 3+1. Eigene Einstellung im Profil hat Vorrang (progressionOf).
   const stressNow = rules.some((r: any) => r && r.kind === 'period' && r.from && r.to && r.to >= today && r.from <= addDays(today, 42));
@@ -773,10 +773,10 @@ function generatePlanIn(inp: GenInput): GenResult {
       const ctx = pc(false, null);
       const swap = (sport: string, spec: W.Spec) => { const i = cands.findIndex(c => c.s.sport === sport && c.hard) ; const j = i >= 0 ? i : cands.findIndex(c => c.s.sport === sport && !c.long); const soft = /Kraul-Check/.test(spec.title || ''); const b = W.build(spec); if (soft) delete b.hard; const c: Cand = { s: b, hard: !soft, prio: 0.8, test: true }; if (j >= 0) cands[j] = c; else cands.push(c); };
       // Lauftest (30 min hart + Ein-/Auslaufen) erst, wer mindestens 45 min am Stück läuft (Auftrag 15)
-      if (wi === tw && inp.needTests.run && runStage == null && sports.includes('run') && !(skS.runContinuousMin != null && skS.runContinuousMin < 45)) swap('run', W.runTest(ctx));
-      if (wi === tw + 1 && inp.needTests.bike && sports.includes('bike') && !(skS.bikeLongestMin != null && skS.bikeLongestMin < 75)) { const c = bikeChoice(profile, true, month, eff); swap('bike', W.bikeTest(pc(c.indoor, c.name))); }
+      if (wi === tw && inp.needTests.run && runStage == null && sports.includes('run') && !(skS.runContinuousMin != null && skS.runContinuousMin < 45)) swap('run', W.testFor('run', ctx, profile.testVariants));
+      if (wi === tw + 1 && inp.needTests.bike && sports.includes('bike') && !(skS.bikeLongestMin != null && skS.bikeLongestMin < 75)) { const c = bikeChoice(profile, true, month, eff); swap('bike', W.testFor('bike', pc(c.indoor, c.name), profile.testVariants, { watts: !!profile.powerMeter || profile.trainerType === 'smart' })); }
       // Schwimmtest 400/200 m nur, wer 400 m am Stück krault; sonst der Kraul-Check (Auftrag 11: vorher auch für Anfänger)
-      if (wi === tw && inp.needTests.swim && sports.includes('swim') && !swimBlocked && !(swimStage && (swimStage.ladder === 'swimBreast' || swimStage.n < 2))) swap('swim', crawl400 ? W.swimTest(ctx) : W.swimCheck(ctx, swimStage as any, 40, swimStage ? 25 : repMax));
+      if (wi === tw && inp.needTests.swim && sports.includes('swim') && !swimBlocked && !(swimStage && (swimStage.ladder === 'swimBreast' || swimStage.n < 2))) swap('swim', crawl400 ? W.testFor('swim', ctx, profile.testVariants) : W.swimCheck(ctx, swimStage as any, 40, swimStage ? 25 : repMax));
     }
     // Kraft nach Körperbereich an festen Tagen (z. B. Unterkörper Di, Oberkörper Fr), nie Beine am Spieltag oder am Tag davor
     const sp = profile.strengthPlan;
@@ -792,7 +792,8 @@ function generatePlanIn(inp: GenInput): GenResult {
       const [smin, smax] = freqOf(profile, 'strength');
       // Auftrag 30: Kraft je Phase und Alter (Grundlage 2×, Aufbau 1–2×, spezifisch/Tapering 1× kurz, Rennwoche über die Regel keine; ab 50 mehr),
       // innerhalb der eigenen Häufigkeit (vorher fast immer 1×, weil der Mindestwert genommen wurde)
-      const a50 = (ageOf(profile, mon) || 0) >= 50;
+      // Auftrag 43: Wechseljahre (freiwillige Angabe) wie ab 50: mehr Kraft (Knochen, Muskeln)
+      const a50 = (ageOf(profile, mon) || 0) >= 50 || !!profile.menopause;
       // unter 3 h pro Woche bleibt es bei 1× (sonst nimmt die Kraft der Ausdauer die Zeit bzw. die Woche wächst zu schnell)
       const wantS0 = ph.phase === 'race' ? 1 : ph.phase === 'base' ? (a50 ? 3 : 2) : ph.phase === 'build' ? (a50 ? 2 : (ph.recovery ? 1 : 2)) : ph.phase === 'specific' ? (a50 ? 2 : 1) : 1;
       const wantS = (profile.weeklyHours || 5) < 3 || (ownVols[wi] || 0) < 150 ? Math.min(wantS0, 1) : wantS0;

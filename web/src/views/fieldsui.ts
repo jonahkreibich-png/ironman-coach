@@ -2,7 +2,7 @@ import {customDraft} from './custom-draft27';
 /* Felder statt Notizfeld (Auftrag 7, Punkt 3): gemeinsamer Baustein für geplante Einheiten und Extra-Einheiten.
    Je Sportart die Werte aus shared/fields.ts, jedes Feld mit Quelle (Uhr, intervals.icu, aus Notiz, von Hand), änderbar.
    Darunter für alle: RPE, Gefühl, „geplant vs. gemacht“ und eine optionale Notiz. Automatisch: Pulszone und CTL/ATL/TSB des Tages. */
-import { findCustomRecord, STATE, BASE_WEEKS, saveSoon, saveState, profile } from '../store';
+import { findCustomRecord, STATE, BASE_WEEKS, saveSoon, saveState, profile, effectiveCustomWorkouts } from '../store';
 import { esc } from '../util';
 import { t, duration } from '../../../shared/i18n';
 import { on, onChange, onInput, CHANGE, srcBadge, more, refreshSheet, timeField, readTime, tfRead, tfInvalid, tfAsking, tfData, tfHint, durHint, secToMmss, termLink, ic } from '../kit';
@@ -13,7 +13,7 @@ import { toast } from '../toast';
 import { checkTestResult, checkSwimSkill } from '../testupdate';
 import { reviewSoon } from '../review';
 import * as C from '../../../shared/core';
-import { strengthNumber, lastStrengthExercises } from '../../../shared/strength';
+import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../../shared/strength';
 import { editStrengthTemplate } from './strength';
 import './intervalsui';
 import './sectionsui';
@@ -69,15 +69,8 @@ function splitsHtml(tg: Target, list: any[]): string {
     <button class="btn ghost sm" data-act="fd-split-add" ${attrs(tg)}>+ ${esc(t('fd.splitAdd'))}</button></div>`;
 }
 /* Auftrag 36: frühere Krafteinheiten mit eingetragenen Übungen (geplante und Extra-Einheiten) für „Wie letztes Mal“ */
-function strengthHistory(): { date: string; id: string; exercises: any[] }[] {
-  const out: { date: string; id: string; exercises: any[] }[] = [];
-  for (const d of C.planDays(C.applyAdjustments(BASE_WEEKS, STATE.adjustments || {}))) for (const s of d.sessions || []) {
-    if (s.sport !== 'strength') continue; const st = STATE.sessions?.[s.id]; if (!st || !st.completed) continue;
-    out.push({ date: d.date, id: s.id, exercises: (st.metrics || {}).exercises });
-  }
-  for (const [d, list] of Object.entries(STATE.customWorkouts || {}) as [string, any[]][]) for (const w of list || []) if (w && w.sport === 'strength' && w.completed !== false) out.push({ date: d, id: w.id, exercises: (w.metrics || {}).exercises });
-  return out;
-}
+/* Auftrag 43: eine Quelle (shared/strength.ts) für „Wie letztes Mal“ und die Steigerung; eigene Einträge in der wirksamen Fassung */
+export function strengthHistory() { return strengthHistoryOf(STATE, C.applyAdjustments(BASE_WEEKS, STATE.adjustments || {}), effectiveCustomWorkouts()); }
 const dmy = (d: string) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.`;
 function strengthExtras(tg: Target, st: any): string {
   const list = (st.metrics || {}).exercises;

@@ -1,4 +1,4 @@
-import { cycleHint, shoeHint } from '../../../shared/care';
+import { cycleHint, shoeHint, menopauseHint } from '../../../shared/care';
 /* Heute: das Zentrum der App. Oben die Antwort des Tages (Ampel + Einheit + ein Satz vom Coach), darunter Morgen,
    Zuletzt, Woche. Details erst beim Antippen. Zwei Entwürfe: A „Antwort“ (Standard) und B „Feed“ (siehe DESIGN.md). */
 import * as C from '../../../shared/core';
@@ -187,7 +187,7 @@ function feedVariant(): string {
 function careHints(): string {
   const d = D(); const st = STATE.settings || {};
   // Auftrag 34: Zyklus nur, wenn das Profil nicht „männlich“ sagt (die Eingabe ist für Männer ohnehin ausgeblendet)
-  const l = [(d.profile as any).sex !== 'm' ? cycleHint(st.cycle, d.today) : null, shoeHint(STATE, BASE_WEEKS, st.shoe, d.today)].filter(Boolean) as string[];
+  const l = [(d.profile as any).sex !== 'm' ? cycleHint(st.cycle, d.today) : null, (d.profile as any).sex !== 'm' ? menopauseHint((d.profile as any).menopause, d.today) : null, shoeHint(STATE, PLAN.weeks || BASE_WEEKS, st.shoe, d.today)].filter(Boolean) as string[];
   return l.length ? `<div class="card stack" data-care-hints style="margin-top:var(--s3)">${l.map(x => `<div class="hint">${esc(x)}</div>`).join('')}</div>` : '';
 }
 /* Auftrag 41: abgelaufene bzw. fehlerhafte Verbindung deutlich im Heute-Tab (vorher nur unter Mehr bzw. im Fehlerprotokoll) */
@@ -240,7 +240,14 @@ export function renderHeute(): string {
   const b = (name: string, fn: () => string) => safeBlock('heute-' + name, fn);
   const week = () => sec(t('heute.week'), weekStrip());
   if (UI.heuteVariant === 'feed') return head + b('conn', connBanner) + b('feed', feedVariant) + b('illness', illnessBlock) + b('race', raceBanner) + b('week', week) + b('food', foodMini);
-  return head + b('conn', connBanner) + b('answer', answerCard) + b('illness', illnessBlock) + b('weekask', weekAskCard) + b('race', raceBanner) + b('care', careHints) + b('next', nextRows) + b('notify', notifyOffer) + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
+  // Auftrag 43 (Vorschlag C): höchstens 2 Hinweis-Karten gleichzeitig (Reihenfolge: Verbindung, offene Einheiten, Mitteilungen, Pflege-Hinweise),
+  // der Rest eingeklappt unter „Weitere Hinweise“ – die Einheit des Tages rutscht nicht nach unten
+  const hints: [string, () => string][] = [['conn', connBanner], ['weekask', weekAskCard], ['notify', notifyOffer], ['care', careHints]];
+  const shown = hints.map(([k, fn]) => [k, b(k, fn)] as [string, string]).filter(([, h]) => h && h.trim());
+  const top = new Map(shown.slice(0, 2)); const rest = shown.slice(2);
+  const hint = (k: string) => top.get(k) || '';
+  const more = () => rest.length ? `<details class="more" data-more-hints style="margin-top:var(--s3)"><summary>${esc(t('heute.moreHints', { n: rest.length }))}<span class="chev">${ic('down')}</span></summary><div class="body stack">${rest.map(([, h]) => h).join('')}</div></details>` : '';
+  return head + hint('conn') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
 }
 
 on('plan-day', el => { UI.planDate = el.dataset.date; nav.go('plan'); });

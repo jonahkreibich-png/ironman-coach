@@ -4,7 +4,7 @@ import { storage as localStorage } from "../persistence";
 import { STATE, PLAN, BASE_WEEKS } from '../store';
 import { esc, fmtDate } from '../util';
 import { D } from '../data';
-import { on, sparkline, openSheet, fold } from '../kit';
+import { on, sparkline, openSheet, fold, ic } from '../kit';
 import { lineChart } from '../charts';
 import { trendCards, GROUPS, type Period, type TrendCard, type TrendGroup } from '../../../shared/trends';
 import { t } from '../../../shared/i18n';
@@ -34,6 +34,10 @@ function card(c: TrendCard): string {
     <div class="tc-main"><div class="tc-t"><i class="tc-dot"></i>${esc(c.title)}</div><div class="tc-s">${esc(c.text)}</div></div>
     <div class="tc-val"><div class="tc-n num">${esc(c.value || '-')}${c.unit ? `<small> ${esc(c.unit)}</small>` : ''}</div>${c.delta ? `<div class="tc-d">${esc(c.delta)}</div>` : ''}</div></button>${preview}</div>`;
 }
+function lockedGroup(): string {
+  const locked = CARDS.filter(c => c.locked && (GROUP === 'all' || c.group === GROUP));
+  return locked.length ? `<details class="more tgroup" data-tgroup-locked><summary>${esc(t('trend.locked', { n: locked.length }))}<span class="chev">${ic('down')}</span></summary><div class="tlist">${locked.map(card).join('')}</div></details>` : '';
+}
 export function renderTrends(): string {
   CARDS = currentTrends();
   const seg = `<div class="seg" role="tablist" data-trend-period>${(['4w', '3m', '1y'] as Period[]).map(p => `<button role="tab" aria-selected="${p === PERIOD}" class="${p === PERIOD ? 'on' : ''}" data-act="trend-period" data-p="${p}">${esc(t('trend.p.' + p))}</button>`).join('')}</div>`;
@@ -41,9 +45,11 @@ export function renderTrends(): string {
     if (GROUP !== 'all' && GROUP !== g) return '';
     const list = CARDS.filter(c => c.group === g);
     if (!list.length) return '';
-    const open = list.filter(c => !c.locked), locked = list.filter(c => c.locked);
-    return `<div class="tgroup" data-tgroup="${g}"><div class="lbl">${esc(t('trend.g.' + g))}</div><div class="tlist">${[...open, ...locked].map(card).join('')}</div></div>`;
-  }).join('');
+    // Auftrag 43 (Vorschlag F): gesperrte Karten (noch zu wenig Messwerte) nicht zwischen den echten, sondern gesammelt unten
+    const open = list.filter(c => !c.locked);
+    if (!open.length) return '';
+    return `<div class="tgroup" data-tgroup="${g}"><div class="lbl">${esc(t('trend.g.' + g))}</div><div class="tlist">${open.map(card).join('')}</div></div>`;
+  }).join('') + lockedGroup();
   const filters = `<div class="chips trend-groups" role="group" aria-label="Trendgruppe">${(['all', ...GROUPS] as const).map(g => `<button class="chip ${GROUP === g ? 'on' : ''}" aria-pressed="${GROUP === g}" data-act="trend-group" data-group="${g}">${g === 'all' ? 'Alle' : esc(t('trend.g.' + g))}</button>`).join('')}</div>`;
   // Auftrag 23: einklappbar; eingeklappt: Anzahl und der erste Hinweis
   const open = CARDS.filter(c => !c.locked); const warn = open.find(c => c.tone === 'warn') || open[0];

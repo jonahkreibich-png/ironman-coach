@@ -70,6 +70,8 @@ export interface Spec {
   fillMin?: number;
   /** Variante der Woche (z. B. „hügelig“, „Kadenz“, „Pull Buoy“): steht im Titel, damit sich Wochen unterscheiden */
   variant?: string;
+  /** Auftrag 43: Test-Art (5k, 2x8, ramp, t30); ohne Angabe der Standardtest */
+  testKind?: string;
   /** Auftrag 18: kurze Hinweise (Verpflegung, Hitze, Technik …), je eine Zeile */
   notes?: string[];
   /** Auftrag 19: Form aus der Einheiten-Bibliothek (shared/workoutlib.ts) und Stufe der Leiter; label z. B. „Halbmarathon-Tempo“ */
@@ -864,3 +866,19 @@ export function bikeTest(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'te
   steps: [S('warm', { min: 20, zone: 1, note: 'einfahren mit 3×1 min zügig' }), S('warm', { min: 5, zone: 1, note: 'locker' }), S('warm', { min: 5, zone: 4, note: 'hart' }), S('warm', { min: 10, zone: 1, note: 'locker' }),
     S('main', { min: 20, zone: 4, note: 'maximal gleichmäßig, nicht zu schnell anfangen' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] }; }
 export function swimTest(ctx: PaceCtx): Spec { return { sport: 'swim', kind: 'test', title: 'Schwimmtest 400/200 m', ctx, why: 'Daraus berechnet die App deine Schwimm-Schwelle (CSS).', steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m: 400, zone: 4, mode: 'crawl', note: 'so schnell wie gleichmäßig möglich' }), S('main', { reps: 1, m: 200, zone: 4, mode: 'crawl', note: 'nach 5 min Pause, wieder voll' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] }; }
+/* Auftrag 43: weitere Test-Varianten je Sportart. Wer eine Variante gewählt hat, bekommt sie jedes Mal wieder (Vergleichbarkeit):
+   gleiche Strecke bzw. Rolle oder Becken, ähnliche Tageszeit, ausgeruht und dasselbe Aufwärmen. */
+export type TestVariants = { run?: '30min' | '5k'; bike?: '20min' | '2x8' | 'ramp'; swim?: '400-200' | 't30' };
+export const TEST_SAME = 'Für vergleichbare Werte jedes Mal gleich: gleiche Strecke (bzw. Rolle oder Becken), ähnliche Tageszeit, ausgeruht (Tag davor locker) und dasselbe Aufwärmen.';
+export const TEST_VARIANT_LABEL: Record<string, string> = { '30min': '30 min am Stück (Standard)', '5k': '5 km so schnell wie möglich', '20min': '20 min am Stück (Standard)', '2x8': '2 × 8 min', ramp: 'Rampentest (nur mit Watt)', '400-200': '400 m + 200 m (Standard)', t30: '30 min am Stück (T30)' };
+export function run5kTest(ctx: PaceCtx): Spec { const min = Math.max(15, Math.round(5 * runPace(ctx, 5) / 60)); return { sport: 'run', kind: 'test', testKind: '5k', title: 'Lauftest 5 km', ctx, why: 'Aus Zeit und Puls eines 5-km-Laufs berechnet die App Schwellen-Pace und Schwellenpuls.', tip: 'Flache Strecke oder Bahn, so schnell wie gleichmäßig möglich. Danach Ø-Pace und Ø-Puls der 5 km eintragen. ' + TEST_SAME, steps: [S('warm', { min: 15, zone: 1, note: 'einlaufen, mit 3 Steigerungen' }), S('main', { min, zone: 5, note: '5 km so schnell wie gleichmäßig möglich' }), S('cool', { min: 10, zone: 1, note: 'auslaufen' })] } as Spec; }
+export function bike2x8Test(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: '2x8', title: 'Radtest 2 × 8 min', ctx, noDistance: true, why: 'Zwei harte 8-min-Stücke: kürzer als 20 min, gut auf der Rolle. FTP etwa 90 % der Ø-Watt beider Stücke, Schwellenpuls aus dem Puls.', tip: 'Bei „Ø Watt“ den Schnitt beider 8-min-Stücke eintragen, bei „Ø Puls“ den des zweiten Stücks. ' + TEST_SAME, steps: [S('warm', { min: 20, zone: 1, note: 'einfahren mit 3×1 min zügig' }), S('main', { reps: 2, min: 8, zone: 5, restMin: 10, note: 'so hart wie gleichmäßig möglich' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] } as Spec; }
+export function bikeRampTest(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: 'ramp', title: 'Rampentest Rad', ctx, noDistance: true, why: 'Jede Minute etwas mehr Watt bis zum Ende: FTP etwa 75 % der besten Minute. Kurz, aber nur mit Wattmessung sinnvoll.', tip: 'Bei „Ø Watt“ die Watt der letzten vollen Minute eintragen. ' + TEST_SAME, steps: [S('warm', { min: 10, zone: 1, note: 'locker einfahren' }), S('main', { min: 20, zone: 5, note: 'jede Minute etwa 20 W mehr, bis die Trittfrequenz nicht mehr zu halten ist' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] } as Spec; }
+export function swimT30Test(ctx: PaceCtx): Spec { const m = Math.max(600, Math.round(1800 / ((ctx.css || 130) / 100) / 50) * 50); return { sport: 'swim', kind: 'test', testKind: 't30', title: 'Schwimmtest T30', ctx, why: '30 min am Stück so weit wie möglich: das Tempo pro 100 m ist etwa deine Schwimm-Schwelle (CSS).', tip: 'Meter in 30 min eintragen. ' + TEST_SAME, steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m, zone: 4, mode: 'crawl', note: '30 min am Stück so weit wie möglich, gleichmäßig; Meter zählen' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] } as Spec; }
+/* Test der gewählten Variante (ohne Wahl der Standard); Rampentest nur mit vertrauenswürdiger Wattmessung */
+export function testFor(sport: 'run' | 'bike' | 'swim', ctx: PaceCtx, v: TestVariants | null | undefined, o: { watts?: boolean } = {}): Spec {
+  const x = v || {};
+  if (sport === 'run') return x.run === '5k' ? run5kTest(ctx) : runTest(ctx);
+  if (sport === 'bike') return x.bike === '2x8' ? bike2x8Test(ctx) : x.bike === 'ramp' && o.watts !== false ? bikeRampTest(ctx) : bikeTest(ctx);
+  return x.swim === 't30' ? swimT30Test(ctx) : swimTest(ctx);
+}

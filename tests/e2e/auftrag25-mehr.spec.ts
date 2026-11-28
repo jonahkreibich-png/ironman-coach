@@ -13,7 +13,9 @@ test('Gruppen in der richtigen Reihenfolge, jede Zeile öffnet eine Seite mit In
   expect(heads).toEqual(['Training', 'Werte und Essen', 'Einstellungen', 'Hilfe']);
   const subs = await page.locator('.mrow').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.sub));
   expect(subs.slice(0, 2)).toEqual(['konto', 'profil']);
-  for (const want of ['zonen', 'ausruestung', 'verbindungen', 'mitteilungen', 'darstellung', 'coachset', 'einheiten', 'sprache', 'daten', 'lexikon', 'feedback', 'ueber']) expect(subs).toContain(want);
+  for (const want of ['zonen', 'ausruestung', 'verbindungen', 'mitteilungen', 'darstellung', 'coachset', 'daten', 'lexikon', 'feedback', 'ueber']) expect(subs).toContain(want);
+  // Auftrag 43 (Vorschläge A, B): Sprache und Einheiten ausgeblendet, bis die Übersetzung fertig ist (direkte Links gehen weiter)
+  expect(subs).not.toContain('sprache'); expect(subs).not.toContain('einheiten');
   expect(subs.indexOf('verbindungen')).toBeLessThan(subs.indexOf('mitteilungen'));
   expect(subs.indexOf('daten')).toBeLessThan(subs.indexOf('lexikon'));
   expect(subs.indexOf('feedback')).toBeLessThan(subs.indexOf('ueber'));
@@ -47,7 +49,7 @@ test('Suche filtert Zeilen, ohne Treffer kommt ein Hinweis', async ({ page }) =>
   await open(page, '/?go=mehr');
   await page.locator('#mehr-q').fill('puls');
   await expect(page.locator('.mrow[data-sub="zonen"]')).toBeVisible();
-  await expect(page.locator('.mrow[data-sub="sprache"]')).toBeHidden();
+  await expect(page.locator('.mrow[data-sub="darstellung"]')).toBeHidden();
   await expect(page.locator('#mehr-q')).toBeFocused();
   await page.locator('#mehr-q').fill('Schuhe');
   await expect(page.locator('.mrow:visible')).toHaveCount(1);
@@ -56,7 +58,7 @@ test('Suche filtert Zeilen, ohne Treffer kommt ein Hinweis', async ({ page }) =>
   await expect(page.locator('[data-mehr-empty]')).toBeVisible();
   await page.locator('#mehr-q').fill('');
   await expect(page.locator('[data-mehr-empty]')).toBeHidden();
-  await expect(page.locator('.mrow[data-sub="sprache"]')).toBeVisible();
+  await expect(page.locator('.mrow[data-sub="darstellung"]')).toBeVisible();
 });
 
 test('Profilbild wählen und entfernen, E-Mail freiwillig mit Prüfung', async ({ page }) => {

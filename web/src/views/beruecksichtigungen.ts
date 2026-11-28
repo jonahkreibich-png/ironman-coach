@@ -60,7 +60,7 @@ export function renderBeruecksichtigungen(): string {
     ${p.sports.includes('run') || p.sports.includes('bike') ? `<div class="lbl">${esc(t('cons.terrain'))}</div><div class="chips" style="flex-wrap:wrap" data-terrain>${[['hills', t('cons.terrainHills')], ['track', t('cons.terrainTrack')]].map(([k, l]) => { const on0 = !!(p.terrain && (p.terrain as any)[k]); return `<button class="chip ${on0 ? 'on' : ''}" aria-pressed="${on0}" data-act="cs-terrain" data-v="${k}">${esc(l)}</button>`; }).join('')}</div><div class="hint">${esc(t('cons.terrainHint'))}</div>` : ''}</div>`);
   if (!LAST && HAS_PLAN) h += `<div class="hint">${esc(t('cons.replanHint'))}</div>`;
   h += sec(t('set.illness'), illnessCard());
-  if (p.sex !== 'm') h += sec(t('set.cycle'), cycleCard());
+  if (p.sex !== 'm') h += sec(t('set.cycle'), cycleCard() + `<div class="card stack" data-menopause>${toggle('cs-meno', t('cons.menopause'), !!(p as any).menopause, 'data-ch="cs-meno" data-bool="1"')}<div class="xs muted">${esc(t('cons.menopauseHint'))}</div></div>`);
   return h + stageBarHtml(SCREEN);
 }
 
@@ -88,6 +88,8 @@ onChange('cs', el => {
   if (k === 'openWater' && v) { stage(SCREEN, (p: any) => { p.skills = { ...(p.skills || {}), openWater: true, openWaterFrom: (p.skills || {}).openWaterFrom || 6, openWaterTo: (p.skills || {}).openWaterTo || 9 }; }); return; }
   stage(SCREEN, (p: any) => { p.skills = { ...(p.skills || {}), [k]: v || (v === 0 ? 0 : null) }; });
 });
+// Auftrag 43: Wechseljahre (freiwillig) – Plan wie ab 50 (mehr Kraft, mehr Erholung), wird wie andere Berücksichtigungen vorgemerkt
+onChange('cs-meno', el => { const v = (el as HTMLInputElement).checked; stage(SCREEN, (p: any) => { p.menopause = v; }); });
 on('cs-gear', el => { const v = el.dataset.v!; stage(GEAR, (p: any) => { const cur: string[] = (p.skills || {}).swimGear || []; p.skills = { ...(p.skills || {}), swimGear: cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v] }; }); });
 on('cs-terrain', el => { const v = el.dataset.v as 'hills' | 'track'; stage(SCREEN, (p: any) => { const cur = { ...(p.terrain || {}) }; cur[v] = !cur[v]; p.terrain = cur; }); });
 onChange('cs-pm', el => { const v = (el as HTMLInputElement).checked; stage(GEAR, p => { p.powerMeter = v; }); });

@@ -35,7 +35,28 @@ export function shoeKm(state: any, weeks: any[], s: ShoeSetting | null | undefin
   return Math.round(km);
 }
 export function shoeHint(state: any, weeks: any[], s: ShoeSetting | null | undefined, today: string): string | null {
-  const km = shoeKm(state, weeks, s, today); if (km == null || km < 600) return null;
+  const km = shoeKm(state, weeks, s, today);
+  // Auftrag 43: ohne eingerichteten Schuh (oder unter 600 km) zählen die Einträge im Feld „Schuh“; nur Schuhe, die in den letzten 60 Tagen benutzt wurden
+  if (km == null || km < 600) { const old = shoeTotals(state, weeks, today).find(x => x.km >= 600 && x.last >= C.addDays(today, -60) && (!s || !s.name || x.name.toLowerCase() !== String(s.name).toLowerCase())); return old ? `Dein Schuh „${old.name}“ hat laut deinen Einträgen etwa ${old.km} km. Ab 600-800 km dämpfen Laufschuhe spürbar weniger: Zeit, neue zu prüfen.` : null; }
   return `Deine Laufschuhe${s && s.name ? ` (${s.name})` : ''} haben etwa ${km} km. Ab 600-800 km dämpfen sie spürbar weniger: Zeit, neue zu prüfen.`;
+}
+/* Auftrag 43: Wechseljahre (freiwillig, wie Zyklus): einmal pro Woche (montags) ein Hinweis statt starrer Regeln; der Plan rechnet wie ab 50 */
+export function menopauseHint(on: boolean | null | undefined, today: string): string | null {
+  if (!on || new Date(today + 'T12:00:00Z').getUTCDay() !== 1) return null;
+  return 'Wechseljahre: Krafttraining 2× pro Woche schützt Knochen und Muskeln, eiweißreich essen (etwa 1,6 g pro kg Körpergewicht), bei Hitzewallungen oder schlechtem Schlaf lieber locker. Die Erholung kann länger dauern – der Plan berücksichtigt das.';
+}
+/* Auftrag 43: Laufkilometer je Schuh aus dem Feld „Schuh“ der Einheiten (Plan und Extra); Name ohne Groß/Klein und Leerzeichen-Unterschiede */
+export function shoeTotals(state: any, weeks: any[], today: string): { name: string; km: number; last: string }[] {
+  const by = new Map<string, { name: string; km: number; last: string }>();
+  const add = (date: string, st: any, act: any) => {
+    const raw = String(((st && st.metrics) || {}).shoe || '').trim(); if (!raw || date > today) return;
+    const key = raw.toLowerCase().replace(/\s+/g, ' ');
+    const v = parseFloat(String(((st.metrics || {}).km) ?? (act && act.km) ?? '').replace(',', '.'));
+    const cur = by.get(key) || { name: raw, km: 0, last: date };
+    if (v > 0) cur.km += v; if (date > cur.last) cur.last = date; by.set(key, cur);
+  };
+  C.planDays(weeks || []).forEach((d: any) => (d.sessions || []).forEach((x: any) => { const st = (state.sessions || {})[x.id]; if (st && st.completed && x.sport === 'run') add(d.date, st, st.activityId ? (state.activities || {})[st.activityId] : null); }));
+  Object.entries(effectiveCustomBuckets(state) || {}).forEach(([d, l]: any) => (l || []).forEach((w: any) => { if (w && w.sport === 'run' && w.completed !== false) add(d, w, w.activityId ? (state.activities || {})[w.activityId] : null); }));
+  return [...by.values()].map(x => ({ ...x, km: Math.round(x.km) })).sort((a, b) => b.km - a.km);
 }
 void dayDiff;

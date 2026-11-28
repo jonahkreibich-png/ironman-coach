@@ -88,3 +88,60 @@ export function lastStrengthExercises(entries: { date: string; id: string; exerc
   if (!list.length) return null;
   return { date: list[0].date, exercises: list[0].exercises!.filter(e => e && String(e.name || '').trim()).map(e => ({ name: e.name, sets: e.sets ?? null, reps: e.reps ?? '', kg: e.kg ?? null, restSec: e.restSec ?? null })) };
 }
+
+/** Auftrag 43: erledigte Krafteinheiten (Plan und Extra) mit Übungen und Anstrengung – eine Quelle für „Wie letztes Mal“ und die Steigerung.
+    weeks = Plan mit Anpassungen, customs = eigene Einträge je Tag (wirksame Fassung). */
+export function strengthHistoryOf(state: any, weeks: any[], customs: Record<string, any[]>): { date: string; id: string; exercises: any[]; rpe: number | null }[] {
+  const out: { date: string; id: string; exercises: any[]; rpe: number | null }[] = [];
+  const rpeOf = (x: any) => { const v = Number(String(x ?? '').replace(',', '.')); return x != null && x !== '' && Number.isFinite(v) ? v : null; };
+  for (const w of weeks || []) for (const d of w.days || []) for (const s of d.sessions || []) {
+    if (s.sport !== 'strength') continue; const st = state.sessions?.[s.id]; if (!st || !st.completed) continue;
+    out.push({ date: d.date, id: s.id, exercises: (st.metrics || {}).exercises, rpe: rpeOf(st.rpe ?? (st.metrics || {}).rpe) });
+  }
+  for (const [d, list] of Object.entries(customs || {})) for (const w of list || []) if (w && w.sport === 'strength' && w.completed !== false && !w.removed) out.push({ date: d, id: w.id, exercises: (w.metrics || {}).exercises, rpe: rpeOf(w.rpe ?? (w.metrics || {}).rpe) });
+  return out;
+}
+export interface StrengthStep { name: string; now: string; next: string; why: string; dir: 'up' | 'stay' | 'down' }
+const kgTxt = (k: number) => String(Math.round(k * 10) / 10).replace('.', ',') + ' kg';
+const r25 = (k: number) => Math.max(0, Math.round(k / 2.5) * 2.5);
+/** Auftrag 43: Steigerung je Übung aus den eingetragenen Ergebnissen (letztes und vorletztes Mal):
+    alle Sätze mit allen Wiederholungen geschafft und Anstrengung höchstens 8 → steigern; nicht geschafft oder sehr hart → gleich lassen;
+    zweimal hintereinander nicht geschafft → etwa 10 % leichter. Einsteiger und unter 18: erst Wiederholungen (bis 12), dann Gewicht;
+    sonst +2,5 kg (Beine/Hüfte ab 40 kg +5 kg). Ohne Zusatzgewicht: Wiederholungen bis 15, dann schwerere Ausführung. Halten: +5 s bis 90 s.
+    planned: Übungen der Einheit (Ziel-Wiederholungen); ohne Plan zählt das letzte Mal als Ziel. */
+export function strengthProgress(history: { date: string; id: string; exercises: any[] | null | undefined; rpe?: number | null }[], date: string, exceptId: string, planned: any[] | null, o: { minor?: boolean; beginner?: boolean } = {}): StrengthStep[] {
+  const hist = history.filter(x => x && x.id !== exceptId && x.date < date && Array.isArray(x.exercises)).sort((a, b) => b.date.localeCompare(a.date));
+  const names = (planned && planned.length ? planned : (hist[0] && hist[0].exercises) || []).map((e: any) => e && String(e.name || '').trim()).filter(Boolean);
+  const out: StrengthStep[] = [];
+  for (const name of [...new Set(names)]) {
+    const key = exerciseKey(name);
+    const found = hist.map(h => ({ h, e: (h.exercises || []).find((e: any) => e && exerciseKey(e.name || '') === key) })).filter(x => x.e).slice(0, 2);
+    if (!found.length) continue;
+    const plan = (planned || []).find((e: any) => e && exerciseKey(e.name || '') === key);
+    const target = plan ? repsOf(plan.reps) : null; const tSets = plan && Number(plan.sets) > 0 ? Number(plan.sets) : null;
+    const res = found.map(({ h, e }) => {
+      const r = repsOf(e.reps); const sets = Number(e.sets) > 0 ? Number(e.sets) : 1;
+      const kg = e.kg != null && e.kg !== '' && Number.isFinite(Number(String(e.kg).replace(',', '.'))) ? Number(String(e.kg).replace(',', '.')) : null;
+      const goal = target && (target.reps || target.holdSec) ? target : r;
+      const ok = (goal.holdSec ? (r.holdSec || 0) >= goal.holdSec : (r.reps || 0) >= (goal.reps || 0)) && (!tSets || sets >= tSets);
+      const hard = h.rpe != null && h.rpe >= 9;
+      return { r, sets, kg, ok, hard, rpe: h.rpe ?? null };
+    });
+    const L = res[0], P = res[1];
+    const setsTxt = `${L.sets} × `;
+    const now = L.r.holdSec ? `${setsTxt}${L.r.holdSec} s` : `${setsTxt}${L.r.reps ?? '?'}${L.kg ? ' mit ' + kgTxt(L.kg) : ''}`;
+    if (!L.ok && P && !P.ok) {
+      const next = L.r.holdSec ? `${setsTxt}${Math.max(10, L.r.holdSec - 10)} s` : L.kg ? `${setsTxt}${L.r.reps ?? ''} mit ${kgTxt(r25(L.kg * 0.9))}` : `${setsTxt}${Math.max(3, (L.r.reps || 6) - 2)}`;
+      out.push({ name, now, next, why: 'zweimal nicht alle Wiederholungen geschafft: etwas leichter, sauber ausführen', dir: 'down' }); continue;
+    }
+    if (!L.ok || L.hard) { out.push({ name, now, next: now, why: !L.ok ? 'letztes Mal nicht alle Wiederholungen geschafft: gleich lassen' : `letztes Mal sehr hart (Anstrengung ${L.rpe}): gleich lassen`, dir: 'stay' }); continue; }
+    let next: string; let why = 'letztes Mal alles geschafft';
+    if (L.r.holdSec) next = `${setsTxt}${Math.min(90, L.r.holdSec + 5)} s`;
+    else if (!L.kg) next = (L.r.reps || 0) < 15 ? `${setsTxt}${(L.r.reps || 0) + 1}` : `${setsTxt}${L.r.reps} in schwererer Ausführung (langsamer, einbeinig oder mit Gewicht)`;
+    else if ((o.beginner || o.minor) && (L.r.reps || 0) < 12) { next = `${setsTxt}${(L.r.reps || 0) + 1} mit ${kgTxt(L.kg)}`; why += ': erst eine Wiederholung mehr, dann Gewicht'; }
+    else { const legs = exerciseCats(name).includes('legs'); const step = legs && L.kg >= 40 && !o.minor ? 5 : 2.5; const reps = target && target.reps ? target.reps : L.r.reps; next = `${setsTxt}${reps} mit ${kgTxt(L.kg + step)}`; }
+    if (L.r.holdSec && L.r.holdSec >= 90) { out.push({ name, now, next: now, why: 'Haltezeit 90 s erreicht: schwerere Variante wählen statt länger halten', dir: 'stay' }); continue; }
+    out.push({ name, now, next, why, dir: 'up' });
+  }
+  return out;
+}

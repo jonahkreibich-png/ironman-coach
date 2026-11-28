@@ -9,7 +9,7 @@ import { answerQuick } from './quick';
 import { checkMessage } from './safety';
 import { joinDe, de, dowName } from './texts';
 import { sleepNeed, isMinor } from '../profile';
-import { mainGoal, nextGoal, GOALS } from '../goals';
+import { mainGoal, nextGoal, GOALS, goalPath, pathHint } from '../goals';
 import { parseConsiderations } from '../considerations';
 import { hrZonesFor, powerZonesFor, swimZonesFor } from '../sports';
 import { restDayReason } from '../trainingrules';
@@ -163,6 +163,35 @@ function overtrainedAnswer(ctx: EngineCtx): string {
   return `Keine Zeichen von Übertraining: ${joinDe(ok)}.${tail}`;
 }
 
+/* Auftrag 43: „Warum bin ich unfitter geworden?“ – mit den vorhandenen Daten: Fitness (CTL) jetzt und vor 4 bzw. 8 Wochen, echtes Training
+   der letzten 4 Wochen, Krankheit, Prognose; dazu, wie der Wiederaufbau läuft (Plan steigert höchstens 10 % pro Woche, Stufen nach Pause zurück). */
+function formLossAnswer(ctx: EngineCtx, x: Extra): string {
+  const weeks = weeksOf(ctx);
+  const loads: Record<string, number> = {};
+  try { C.dailyLoadEntries({ ...ctx.state, profile: ctx.profile }, weeks).forEach((e: any) => { loads[e.date] = (loads[e.date] || 0) + e.load; }); } catch (e) { /* ohne Daten */ }
+  const series: any[] = (() => { try { return loadSeriesFromDaily(loads, ctx.state.trend || [], ctx.today, ctx.state.settings); } catch (e) { return []; } })();
+  const at = (d: string) => { const p = series.filter((s: any) => s.date <= d).at(-1); return p && p.ctl > 0 ? p.ctl : null; };
+  const now = at(ctx.today), w4 = at(C.addDays(ctx.today, -28)), w8 = at(C.addDays(ctx.today, -56));
+  const out: string[] = [];
+  if (now != null && w4 != null) out.push(now < w4 - 1 ? `Deine Fitness (CTL) ist in 4 Wochen von ${Math.round(w4)} auf ${Math.round(now)} gesunken${w8 != null ? ` (vor 8 Wochen ${Math.round(w8)})` : ''}.` : `Deine Fitness (CTL) liegt bei ${Math.round(now)}, vor 4 Wochen bei ${Math.round(w4)} – also kaum gesunken.`);
+  const real = C.actualTraining(ctx.state, ctx.baseWeeks, ctx.today);
+  const h = (m: number) => de(Math.round(m / 6) / 10);
+  if (real && real.weeksMin) out.push(`Trainiert hast du zuletzt ${real.weeksMin.slice().reverse().map((m: number) => h(m) + ' h').join(', ')} pro Woche (die letzte Zahl ist diese Woche).`);
+  const ill = (ctx.state.illnessPeriods || []).filter((p: any) => p && p.start >= C.addDays(ctx.today, -56));
+  if (ill.length) out.push(`Dazu warst du ${ill.length === 1 ? 'einmal' : ill.length + '-mal'} krank – in der Zeit sinkt die Fitness, das ist normal.`);
+  const p = x && x.prognosis; const r = p && p.ok && (p.race ? p.race.total : p.total);
+  if (r) { const f = (s: number) => { s = Math.round(s); const hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60); return hh ? `${hh}:${String(mm).padStart(2, '0')} h` : `${mm} min`; }; out.push(`Die Prognose für dein Ziel liegt gerade bei ${f(r.low)} bis ${f(r.high)}.`); }
+  if (!out.length) return 'Dafür habe ich noch zu wenig Daten (Einheiten mit Dauer oder Puls). Grundsätzlich: Nach 1-2 Wochen Pause ist kaum etwas verloren, nach 4 Wochen sinkt die Ausdauer spürbar und kommt in etwa derselben Zeit wieder.';
+  out.push('Wiederaufbau: Die Grundlage kommt schneller zurück als die Tempohärte. Der Plan steigert wieder höchstens etwa 10 % pro Woche, nach einer Pause beginnen Intervalle eine Stufe tiefer, und nach etwa so vielen Wochen, wie die Pause gedauert hat, bist du meist wieder auf dem alten Stand.');
+  return out.join(' ');
+}
+const CAFFEINE = (ctx: EngineCtx) => isMinor(ctx.profile, ctx.today)
+  ? 'Koffein empfehle ich unter 18 nicht (Schlaf, Herz, Wachstum). Gut essen, trinken und genug schlafen bringt mehr.'
+  : 'Koffein kann Ausdauer und Konzentration etwas verbessern: etwa 3 mg pro kg Körpergewicht 45-60 min vor dem Wettkampf oder einer harten Einheit (z. B. 1-2 Tassen Kaffee). Nur ausprobieren, was du vom Training kennst, nicht am Nachmittag (Schlaf) und nicht mehr als üblich. Bei Herzproblemen oder Bluthochdruck vorher ärztlich klären.';
+const SWEAT = 'Schweißrate messen: vor und nach einer etwa einstündigen Einheit nackt wiegen, getrunkene Menge dazuzählen. Beispiel: 70,0 kg vorher, 69,2 kg nachher, 0,5 l getrunken → 1,3 l Schweiß pro Stunde. Im Wettkampf etwa 60-80 % davon ersetzen, bei Hitze mit Salz. Nicht mehr trinken, als du verlierst (Gewicht darf nicht steigen). Bei verschiedenen Temperaturen wiederholen.';
+const GUT = 'Magen-Training: Der Magen gewöhnt sich an Verpflegung wie ein Muskel. In langen Einheiten mit 30 g Kohlenhydraten pro Stunde beginnen und über einige Wochen bis zur geplanten Wettkampfmenge steigern (bei langen Rennen 60-90 g). Dieselben Gels, Riegel und Getränke wie im Rennen nehmen, auch im wettkampfnahen Tempo üben. Nichts Neues am Renntag.';
+const IRON = (ctx: EngineCtx) => `Anhaltende Müdigkeit trotz Erholung kann viele Gründe haben. ${isMinor(ctx.profile, ctx.today) ? 'Sprich mit deinen Eltern und lass beim Arzt' : 'Lass beim Arzt'} Blutwerte prüfen, vor allem Eisen (Ferritin) und Vitamin D – das kommt im Ausdauersport häufig vor, besonders bei Frauen, vegetarischer Ernährung und im Winter. Bitte nichts auf eigene Faust einnehmen, zu viel Eisen schadet. Bis dahin: mehr Schlaf, ein paar lockere Tage.`;
+
 /* ---------- Absichten ---------- */
 interface Intent { id: string; when: (toks: string[], raw: string) => boolean; answer: (ctx: EngineCtx, toks: string[], raw: string, x: Extra) => ChatReply | string }
 const A = (...g: string[][]) => (toks: string[]) => g.every(words => has(toks, words));
@@ -170,6 +199,13 @@ const A = (...g: string[][]) => (toks: string[]) => g.every(words => has(toks, w
 export const INTENTS: Intent[] = [
   // Auftrag 40 (Vorschlag 5): vorher „nicht verstanden“
   { id: 'overtrained', when: t => /\b(ue?bertrain\w*|overtrain\w*|zu viel trainiert)\b/.test(t.join(' ')), answer: ctx => overtrainedAnswer(ctx) },
+  // Auftrag 43: Formverlust, Koffein, Schweißrate, Magen-Training, Eisen/Vitamin D
+  { id: 'form-loss', when: t => has(t, ['unfitter', 'weniger fit', 'schlechter geworden', 'form verloren', 'fitness verloren', 'fitness gesunken', 'langsamer geworden', 'abgebaut', 'nicht mehr so fit']), answer: (ctx, _t, _r, x) => formLossAnswer(ctx, x) },
+  { id: 'goal-path', when: t => (has(t, ['weg zum', 'wann kann ich', 'bereit fuer', 'reihenfolge', 'naechste stufe', 'mehrere jahre', 'langfristig']) && has(t, ['ironman', 'langdistanz', 'mitteldistanz', '70.3', 'marathon', 'olympisch', 'halbmarathon', 'ziel', 'triathlon'])), answer: ctx => { const g = mainGoal(ctx.goals, ctx.today); const type: any = g ? g.type : 'tri_long'; const steps = goalPath(type); const hint = pathHint(type, ctx.profile.experienceYears); return steps.length >= 2 ? `${hint || `Dein Weg: ${steps.map(s => s.name).join(' → ')}. Mit deiner Erfahrung passt das Ziel.`} ${steps.map(s => `${s.name}: ${s.note}`).join('; ')}.` : 'Für dein Ziel gibt es keine feste Stufenfolge. Steigere die Distanz Schritt für Schritt, etwa eine Saison je Stufe.'; } },
+  { id: 'caffeine', when: t => has(t, ['koffein', 'kaffee', 'espresso', 'energydrink', 'cola']), answer: ctx => CAFFEINE(ctx) },
+  { id: 'sweat', when: t => has(t, ['schwitze', 'schweiss', 'schweissrate', 'wie viel trinken', 'wieviel trinken', 'fluessigkeitsverlust']), answer: () => SWEAT },
+  { id: 'gut', when: t => has(t, ['magen', 'uebelkeit', 'magenprobleme', 'magentraining', 'gels vertragen']), answer: () => GUT },
+  { id: 'iron', when: t => has(t, ['eisen', 'ferritin', 'vitamin d', 'immer muede', 'staendig muede', 'dauernd muede', 'seit wochen muede', 'blutwerte']), answer: ctx => IRON(ctx) },
   { id: 'fitness', when: t => { const j = t.join(' '); return /\bwie fit\b|\bwie gut in form\b|\b(meine|mein) (fitness|form|fitnessstand|fitnesslevel)\b|\bfitnessstand\b|\bfitnesslevel\b|\bin welcher form\b/.test(j) && !/\bheute\b|\bwieder fit\b/.test(j); }, answer: (ctx, _t, _r, x) => fitnessAnswer(ctx, x) },
   // Auftrag 39: „Wie viele Stunden trainiere ich diese Woche?“ – vorher antwortete der Coach mit dem heutigen Tag bzw. dem Ruhetag
   { id: 'week-hours', when: t => has(t, ['stunden', 'minuten', 'umfang', 'trainingszeit']) && has(t, ['woche', 'wochen']) && !has(t, ['letzte', 'letzten', 'vergangene', 'vergangenen', 'vorige']),

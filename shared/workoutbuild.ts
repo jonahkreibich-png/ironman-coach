@@ -243,3 +243,30 @@ export function swimQuality(key: string, stage: number, base: W.Spec, o: { repMa
   }
   return out;
 }
+
+/* Auftrag 43: Stand in der Kette einer Form und was als Nächstes kommt – für die „Warum“-Zeile der Einheit. Die nächste Stufe wird mit
+   denselben Bausteinen gebaut wie die Einheit selbst (nicht aus einer zweiten Liste), damit Anzeige und Plan nie auseinanderlaufen.
+   Die Stufe steigt nur, wenn die Einheit laut eingetragenen bzw. gemessenen Werten geklappt hat (core.weeklyAdjustments, ladderVerdict). */
+const fmtMinX = (m: number) => m < 1 ? Math.round(m * 60) + ' s' : (Math.round(m * 10) / 10).toString().replace('.', ',') + ' min';
+export function mainText(spec: W.Spec | null | undefined): string {
+  if (!spec || !Array.isArray(spec.steps)) return '';
+  const hard = spec.steps.filter(x => x.part === 'main' && ((x.zone || 2) >= 3 || spec.sport !== 'swim'));
+  const list = (hard.length ? hard : spec.steps.filter(x => x.part === 'main')).filter(x => x.min || x.m);
+  return list.slice(0, 3).map(x => `${(x.reps || 1) > 1 ? x.reps + ' × ' : ''}${x.m ? x.m + ' m' : fmtMinX(x.min || 0)}`).join(' + ');
+}
+function specAt(s: any, stage: number): W.Spec | null {
+  const sp = s && s.spec; const key = sp && sp.lib && sp.lib.key; if (!key) return null;
+  if (s.sport === 'run') { const goal = ({ 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' } as Record<string, string>)[sp.lib.label || ''] || null; return runQualitySpec(key, stage, sp.ctx || {}, goal, {}); }
+  if (s.sport === 'bike') return bikeQualitySpec(key, stage, sp.ctx || {}, null, { total: s.plannedMinutes });
+  if (s.sport === 'swim') { const rep = Math.max(25, ...sp.steps.filter((x: W.Step) => x.mode === 'crawl').map((x: W.Step) => x.m || 0)); return swimQuality(key, stage, sp, { repMax: rep, learner: !!s.stage, minutes: s.plannedMinutes }); }
+  return null;
+}
+export function chainLine(s: any): string | null {
+  const lib = s && s.spec && s.spec.lib; const d = lib && LIB[lib.key];
+  if (!d || !d.quality || !Array.isArray(d.stages) || d.stages.length < 2) return null;
+  const n = d.stages.length, i = Math.max(0, Math.min(n - 1, lib.stage || 0));
+  const now = mainText(s.spec); const next = i < n - 1 ? mainText(specAt(s, i + 1)) : '';
+  const head = `${d.name}: Stufe ${i + 1} von ${n}${now ? ` (${now})` : ''}.`;
+  if (!next || next === now) return `${head} Oberste Stufe erreicht – ab jetzt wechseln sich die obersten Stufen ab.`;
+  return `${head} Als Nächstes ${next}, wenn diese Einheit laut deinen Werten klappt (alle Wiederholungen im Ziel); sonst bleibt die Stufe.`;
+}

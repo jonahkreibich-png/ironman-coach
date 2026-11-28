@@ -4,7 +4,7 @@
    Auftrag 4: Zeit pro Tag statt Uhrzeiten (B1), Häufigkeit je Sportart (B2), Teamsport (B3), Wunschzeit je Ziel (B4),
    Können und Berücksichtigungen (B5), Fahrrad-Typen (B6), Zusammenfassung „Das habe ich verstanden“ (F2). */
 import { defaultProfile, withEstimates, type Profile, type SportKey, type DayWindow, type DayLoad } from './profile';
-import { GOALS, type Goal, type GoalType } from './goals';
+import { GOALS, type Goal, type GoalType, pathHint } from './goals';
 import { generatePlan, type GenResult } from './plangen';
 import { replanPlan } from './replan';
 import { addDays } from './core';
@@ -184,6 +184,8 @@ export function profileFromAnswers(a: Answers, today: string, base?: Profile): {
   p.injuries = [a.injuries, a.pastInjuries ? 'früher: ' + a.pastInjuries : ''].filter(x => x && !/^keine?\.?$/i.test(String(x).trim())).join('; ');
   p.medicalCaution = !!a.medical;
   if (a.medical) warnings.push('Bitte lass vor dem Start ärztlich abklären, ob du trainieren darfst. Der Plan startet besonders vorsichtig.');
+  // Auftrag 43: Mehrjahres-Weg (Hinweis, kein Verbot), wenn die Erfahrung unter der Empfehlung für das Hauptziel liegt
+  { const g0 = (Array.isArray(a.goals) ? a.goals : []).find((x: any) => x && GOALS[x.type as GoalType] && x.priority !== 'C'); const ph = g0 ? pathHint(g0.type, a.experienceYears != null && a.experienceYears !== '' ? +a.experienceYears : null) : null; if (ph) warnings.push(ph); }
   if (a.experienceYears != null && a.experienceYears !== '') p.experienceYears = +a.experienceYears;
   if (Array.isArray(a.sports) && a.sports.length) p.sports = a.sports.filter((s: string) => s !== 'football') as SportKey[];
   // alte Frage „Krafttraining?“

@@ -176,6 +176,10 @@ export interface Profile {
   terrain?: { hills?: boolean | null; track?: boolean | null } | null;
   /** Auftrag 19: lockeres Rad am Spieltag morgens (30-40 min, Zone 1-2) erlaubt; zählt nicht als hart */
   gameDayBike?: boolean;
+  /** Auftrag 43: Wechseljahre (freiwillig, wie Zyklus): Plan wie ab 50 (mehr Kraft, mehr Erholung), Hinweise */
+  menopause?: boolean;
+  /** Auftrag 43: gewählte Test-Art je Sportart (dieselbe jedes Mal, damit die Werte vergleichbar sind) */
+  testVariants?: { run?: '30min' | '5k'; bike?: '20min' | '2x8' | 'ramp'; swim?: '400-200' | 't30' } | null;
   updatedAt?: number;
 }
 

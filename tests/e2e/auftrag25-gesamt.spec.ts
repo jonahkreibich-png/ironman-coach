@@ -239,7 +239,7 @@ test('iPhone: Zurück-Wischen (Verlauf) führt von der Unterseite zur Liste, off
   await page.goBack();
   await expect(page.locator('#mehr-q')).toBeVisible();
   // „Zurück“-Knopf und danach Wischen: keine doppelte Navigation
-  await page.locator('.mrow[data-sub="sprache"]').click();
+  await page.locator('.mrow[data-sub="darstellung"]').click();
   await page.locator('[data-act="back"]').click();
   await expect(page.locator('#mehr-q')).toBeVisible();
 });

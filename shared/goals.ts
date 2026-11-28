@@ -113,3 +113,32 @@ export function goalsChangePlan(before: Record<string, Goal> | Goal[], after: Re
   for (const id of ids) if (JSON.stringify(a[id] ?? null) !== JSON.stringify(b[id] ?? null)) return true;
   return false;
 }
+
+/* Auftrag 43: Mehrjahres-Weg zum Hauptziel mit empfohlener Erfahrung je Stufe (Triathlon: Sprint → Olympisch → 70.3 → Langdistanz;
+   Laufen: 5 km → 10 km → Halbmarathon → Marathon). Quelle: Trainingspraxis (Friel, Triathlon-Bibel; Verbände: mindestens eine Saison je Stufe).
+   Liefert die Stufen bis zum Ziel und einen Hinweis, wenn die eigene Erfahrung unter der Empfehlung liegt (kein Verbot, der Plan bleibt). */
+export interface PathStep { type: GoalType; name: string; years: number; note: string }
+const TRI_PATH: PathStep[] = [
+  { type: 'tri_sprint', name: 'Sprint', years: 0, note: 'Einstieg: Schwimmen sicher können, Wechsel üben' },
+  { type: 'tri_olympic', name: 'Olympisch', years: 1, note: 'nach etwa einer Saison mit Sprint' },
+  { type: 'tri_middle', name: '70.3 (Mitteldistanz)', years: 2, note: 'nach 1-2 Jahren Triathlon, Olympisch gefinisht' },
+  { type: 'tri_long', name: 'Ironman (Langdistanz)', years: 3, note: 'nach mindestens 2-3 Jahren Ausdauersport, 70.3 gefinisht' }
+];
+const RUN_PATH: PathStep[] = [
+  { type: 'run_5k', name: '5 km', years: 0, note: 'Einstieg' },
+  { type: 'run_10k', name: '10 km', years: 0.5, note: 'nach einigen Monaten regelmäßigem Laufen' },
+  { type: 'run_half', name: 'Halbmarathon', years: 1, note: 'nach etwa einem Jahr Laufen' },
+  { type: 'run_marathon', name: 'Marathon', years: 2, note: 'nach 1-2 Jahren Laufen, Halbmarathon gefinisht' }
+];
+export function goalPath(type: GoalType): PathStep[] {
+  const list = GOALS[type] && GOALS[type].group === 'tri' ? TRI_PATH : GOALS[type] && GOALS[type].group === 'run' ? RUN_PATH : [];
+  const i = list.findIndex(x => x.type === type || (type === 'tri_supersprint' && x.type === 'tri_sprint'));
+  return i >= 0 ? list.slice(0, i + 1) : [];
+}
+export function pathHint(type: GoalType, experienceYears: number | null | undefined): string | null {
+  const steps = goalPath(type); if (steps.length < 2) return null;
+  const need = steps[steps.length - 1].years; const have = experienceYears ?? 0;
+  if (have >= need) return null;
+  const now = [...steps].reverse().find(x => x.years <= have) || steps[0];
+  return `Empfohlener Weg zu ${steps[steps.length - 1].name}: ${steps.map(x => `${x.name}${x.years ? ` (ab ${String(x.years).replace('.', ',')} J.)` : ''}`).join(' → ')}. Mit ${String(have).replace('.', ',')} J. Erfahrung passt jetzt am besten ${now.name}. Das Ziel bleibt – der Plan startet vorsichtig, plane genug Zeit ein.`;
+}

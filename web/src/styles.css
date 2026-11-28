@@ -590,6 +590,10 @@ div.ab-set-h { cursor: default; }
 .pr-t { flex: 1 1 auto; min-width: 0; font-size: var(--t-sm); line-height: 1.25; overflow-wrap: anywhere; }
 .pr-t .t { font-weight: 500; }
 .pr-m { flex: 0 0 auto; font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Auftrag 43 (Vorschlag H): ohne Eintrag grau mit „?“ */
+.pr.pr-unknown .pr-t .t, .pr.pr-unknown .pr-m { color: var(--ink-2); font-weight: 400; }
+.pr-q { flex: 0 0 auto; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line, rgba(127,127,127,.25)); color: var(--ink-2); font-size: var(--t-xs); font-weight: 700; }
+.plan-week > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .pr-hard { display: inline-flex; vertical-align: -2px; color: var(--warn); }
 .pr-hard svg { width: 14px; height: 14px; }
 /* Auftrag 30: Symbole (einheitliche Icons) und Farbstreifen je Intensität (locker / mittel / hart) */

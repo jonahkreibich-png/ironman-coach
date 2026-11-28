@@ -53,3 +53,182 @@ describe('Extra-Einheiten zählen überall', () => {
     expect(e.some((x: any) => x.id === 'a9' && x.eff > 0)).toBe(true);
   });
 });
+
+/* ---------- Punkt 3: Steigerung nach echten Ergebnissen ---------- */
+import { runQualitySpec, swimQuality, chainLine } from '../../shared/workoutbuild';
+import * as W from '../../shared/workouts';
+import { pickQuality } from '../../shared/workoutlib';
+import { strengthProgress } from '../../shared/strength';
+import { structureOf } from '../../shared/coach/explain';
+
+const runSess = (id: string, stage: number) => { const b = W.build(runQualitySpec('run.threshold', stage, {} as any, 'run_half', {})!); return { id, sport: 'run', ...b }; };
+const swimSess = (id: string, stage: number) => { const base = W.swimNormal({} as any, 'endurance', 50, 'build', 400, 0); const b = W.build(swimQuality('swim.css', stage, base, { repMax: 400, learner: false, minutes: 50 })); return { id, sport: 'swim', ...b }; };
+
+describe('Kette: Stand und nächste Stufe in der Warum-Zeile', () => {
+  test('Schwelle Stufe 2: „Stufe 2 von 5 (3 × 10 min)“, als Nächstes 2 × 15 min', () => {
+    const s = runSess('r', 1);
+    const line = chainLine(s)!;
+    expect(line).toMatch(/^Schwellen-Intervalle: Stufe 2 von 5 \(3 × 10 min\)\. Als Nächstes 2 × 15 min, wenn diese Einheit laut deinen Werten klappt/);
+    const x = structureOf({ ...s, date: MON }, { thresholds: {}, sports: ['run'], skills: {} } as any, MON)!;
+    expect(x.why).toContain('Stufe 2 von 5');
+    expect(textRepeats(x.why || '')).toEqual([]);
+  });
+  test('oberste Stufe: kein „Als Nächstes“', () => { expect(chainLine(runSess('r', 4))).toMatch(/Oberste Stufe erreicht/); });
+  test('Schwimmen (CSS): nächste Stufe aus denselben Bausteinen', () => { expect(chainLine(swimSess('w', 0))).toMatch(/CSS-Intervalle: Stufe 1 von 4 \(8 × 100 m\)\. Als Nächstes 10 × 100 m/); });
+});
+
+describe('Steigerung nach Ergebnis (eine Regel für Plan-Anpassung und Daten-Check)', () => {
+  const T = add(MON, 20);
+  const wk = (sessions: [string, any][]) => [{ weekNumber: 1, startDate: MON, days: sessions.map(([d, s]) => ({ date: d, sessions: [s] })) }];
+  test('Schwimmen: zweimal nicht geschafft → eine Stufe leichter (vorher nur Laufen und Rad)', () => {
+    const w = wk([[add(MON, 5), swimSess('a', 2)], [add(MON, 12), swimSess('b', 2)]]);
+    const st = { sessions: { a: { completed: true, rpe: 9.5 }, b: { completed: true, rpe: 9.5 } }, activities: {}, customWorkouts: {}, trend: [], illnessPeriods: [], adjustments: {}, settings: {} };
+    expect(C.libStatus(st, w, T)['swim.css']).toMatchObject({ stage: 2, target: 1 });
+  });
+  test('geschafft → nächste Stufe erlaubt; später ausgelassene höhere Stufe zählt nicht als Nachweis', () => {
+    const w = wk([[add(MON, 5), runSess('a', 1)], [add(MON, 12), runSess('b', 2)]]);
+    const st = { sessions: { a: { completed: true, rpe: 6 }, b: { skipped: true } }, activities: {}, customWorkouts: {}, trend: [], illnessPeriods: [], adjustments: {}, settings: {} };
+    expect(C.libStatus(st, w, T)['run.threshold']).toMatchObject({ stage: 1, target: 2 });
+  });
+  test('Pause: 4 Wochen in der Sportart nichts → eine Stufe zurück; 6 Wochen → zwei; seltene Form bei normalem Training → keine Pause', () => {
+    const w = wk([[MON, runSess('a', 3)]]);
+    const base = { sessions: { a: { completed: true, rpe: 6 } }, activities: {}, customWorkouts: {}, trend: [], illnessPeriods: [], adjustments: {}, settings: {} };
+    expect(C.libStatus(base, w, add(MON, 28))['run.threshold']).toMatchObject({ result: 'pause', target: 2 });
+    expect(C.libStatus(base, w, add(MON, 43))['run.threshold']).toMatchObject({ result: 'pause', target: 1 });
+    const trained = { ...base, customWorkouts: { [add(MON, 20)]: [{ id: 'c', sport: 'run', title: 'Lauf', completed: true, metrics: { min: 40 } }] } };
+    expect(C.libStatus(trained, w, add(MON, 28))['run.threshold']).toMatchObject({ result: 'up', target: 4 });
+  });
+});
+
+describe('Niveau: Startstufe und Steigerungstempo', () => {
+  const o = (level: any) => ({ phase: 'build' as const, goal: 'run_half', level, terrain: null, gear: [] });
+  test('Erfahrene beginnen eine Stufe höher, Einsteiger steigen halb so schnell (höchstens Stufe 3)', () => {
+    const first = (lv: any) => pickQuality('run', 0, o(lv))!;
+    expect(first('advanced').stage).toBe(0);
+    expect(first('experienced').stage).toBe(1);
+    const beg = Array.from({ length: 12 }, (_, n) => pickQuality('run', n, o('beginner'))!).filter(p => p.key === 'run.threshold').map(p => p.stage);
+    expect(Math.max(...beg)).toBeLessThanOrEqual(2);
+    for (let i = 1; i < beg.length; i++) expect(beg[i] - beg[i - 1]).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('Kraft: Steigerung aus den eingetragenen Sätzen', () => {
+  const h = (date: string, ex: any[], rpe: number | null = 7) => ({ date, id: 'k' + date, exercises: ex, rpe });
+  const plan = [{ name: 'Kniebeuge', sets: 3, reps: '8' }, { name: 'Liegestütz', sets: 3, reps: '10' }, { name: 'Unterarmstütz', sets: 3, reps: '45 s' }];
+  test('alles geschafft: Gewicht +5 kg (Beine ab 40 kg), Körpergewicht +1 Wiederholung, Halten +5 s', () => {
+    const r = strengthProgress([h(add(MON, -3), [{ name: 'Kniebeuge', sets: 3, reps: '8', kg: 60 }, { name: 'Liegestütz', sets: 3, reps: '10' }, { name: 'Unterarmstütz', sets: 3, reps: '45 s' }])], MON, 'x', plan);
+    expect(r.map(x => x.next)).toEqual(['3 × 8 mit 65 kg', '3 × 11', '3 × 50 s']);
+    expect(r.every(x => x.dir === 'up')).toBe(true);
+  });
+  test('nicht geschafft: gleich; zweimal nicht geschafft: 10 % leichter; sehr hart: gleich', () => {
+    const miss = (d: string) => h(d, [{ name: 'Kniebeuge', sets: 3, reps: '6', kg: 60 }]);
+    expect(strengthProgress([miss(add(MON, -3))], MON, 'x', plan.slice(0, 1))[0]).toMatchObject({ dir: 'stay', next: '3 × 6 mit 60 kg' });
+    expect(strengthProgress([miss(add(MON, -3)), miss(add(MON, -7))], MON, 'x', plan.slice(0, 1))[0]).toMatchObject({ dir: 'down', next: '3 × 6 mit 55 kg' });
+    expect(strengthProgress([h(add(MON, -3), [{ name: 'Kniebeuge', sets: 3, reps: '8', kg: 60 }], 9.5)], MON, 'x', plan.slice(0, 1))[0].dir).toBe('stay');
+  });
+  test('Jugendliche und Einsteiger: erst Wiederholungen, dann Gewicht', () => {
+    const r = strengthProgress([h(add(MON, -3), [{ name: 'Kniebeuge', sets: 3, reps: '8', kg: 30 }])], MON, 'x', plan.slice(0, 1), { minor: true })[0];
+    expect(r.next).toBe('3 × 9 mit 30 kg'); expect(r.why).toMatch(/erst eine Wiederholung mehr/);
+  });
+});
+
+/* ---------- Punkt 4: fehlendes Trainingswissen ---------- */
+import { monotonyStrain } from '../../shared/coach/analysis';
+import { converse } from '../../shared/coach/dialog';
+import { runTestUpdate } from '../../shared/fields';
+import { shoeTotals, shoeHint, menopauseHint } from '../../shared/care';
+import { pathHint, goalPath } from '../../shared/goals';
+import { generatePlan } from '../../shared/plangen';
+import { applyOnboarding } from '../../shared/onboarding';
+import { manyUsers } from '../../fixtures/manyusers';
+import { KNOWLEDGE, rulesForAi } from '../../shared/trainingknowledge';
+
+describe('Monotonie und Strain (Foster)', () => {
+  const day = (i: number) => add(MON, i);
+  test('jeden Tag gleich viel nach Wochen mit Ruhetagen → Monotonie hoch, Strain deutlich über dem Schnitt', () => {
+    const d: Record<string, number> = {};
+    for (let i = 0; i < 28; i++) d[day(i)] = [1, 3, 5].includes(i % 7) ? 80 : 0;
+    for (let i = 28; i < 35; i++) d[day(i)] = 60 + (i % 2) * 5;
+    const r = monotonyStrain(d, day(34))!;
+    expect(r.monotony).toBeGreaterThanOrEqual(2); expect(r.strain).toBeGreaterThan(r.prevStrain * 1.3);
+  });
+  test('mit Ruhetagen bleibt die Monotonie niedrig', () => {
+    const d: Record<string, number> = {}; for (let i = 0; i < 35; i++) d[day(i)] = [1, 3, 5].includes(i % 7) ? 80 : 0;
+    expect(monotonyStrain(d, day(34))!.monotony).toBeLessThan(2);
+  });
+});
+
+describe('Coach: Formverlust, Koffein, Schweißrate, Magen, Eisen, Weg zum Ziel', () => {
+  const days = [{ date: MON, sessions: [{ id: 's1', sport: 'run', title: 'Lauf', plannedMinutes: 40 }] }];
+  const ask = (q: string, profile: any = {}) => { const c = ctx({}, days, add(MON, 2)); c.profile = { ...c.profile, birthYear: 1990, ...profile }; return converse(c, {}, q).reply; };
+  test('„Warum bin ich unfitter geworden?“ erklärt mit Daten und Wiederaufbau', () => {
+    const r = ask('Warum bin ich unfitter geworden?');
+    expect(r.text).toMatch(/Wiederaufbau|zu wenig Daten/); expect(textRepeats(r.text)).toEqual([]);
+  });
+  test('Koffein: Erwachsene mit Menge, unter 18 keine Empfehlung', () => {
+    expect(ask('Soll ich vor dem Rennen Koffein nehmen?').text).toMatch(/3 mg pro kg/);
+    expect(ask('Soll ich vor dem Rennen Koffein nehmen?', { birthYear: 2011 }).text).toMatch(/unter 18 nicht/);
+  });
+  test('Schweißrate, Magen-Training, Eisen/Vitamin D', () => {
+    expect(ask('Wie messe ich meine Schweißrate?').text).toMatch(/nackt wiegen/);
+    expect(ask('Mein Magen verträgt keine Gels, was tun?').text).toMatch(/Magen-Training/);
+    expect(ask('Ich bin seit Wochen müde, Eisen?').text).toMatch(/Ferritin/);
+  });
+  test('Weg zum Ironman', () => {
+    expect(goalPath('tri_long').map(s => s.type)).toEqual(['tri_sprint', 'tri_olympic', 'tri_middle', 'tri_long']);
+    expect(pathHint('tri_long', 0.5)).toMatch(/Sprint .* Olympisch .* 70\.3 .* Ironman/);
+    expect(pathHint('tri_long', 5)).toBeNull();
+    expect(ask('Wie ist der Weg zum Ironman langfristig?', { experienceYears: 1 }).text).toMatch(/Olympisch/);
+  });
+});
+
+describe('Test-Varianten mit gleichen Bedingungen', () => {
+  const mk = (sport: string, title: string, testKind: string, metrics: any) => ({ weeks: [{ weekNumber: 1, startDate: MON, days: [{ date: MON, sessions: [{ id: 't', sport, title, spec: { kind: 'test', testKind, steps: [] } }] }] }], state: { sessions: { t: { completed: true, metrics } }, activities: {} } });
+  const prof = { thresholds: { lthrRun: 170, thresholdPaceRunSec: 300, lthrBike: 160, ftp: 220, cssSec: 110 }, powerMeter: true, skills: {}, appliedTests: [] };
+  test('5 km: Pace wie im 5-km-Wettkampf umgerechnet, Puls / 1,03', () => {
+    const x = mk('run', 'Lauftest 5 km', '5k', { testHr: 175, testPace: '4:40' });
+    const u = runTestUpdate(x.state, x.weeks, prof, MON)!;
+    expect(u.thresholds.lthrRun).toBe(170); expect(u.thresholds.thresholdPaceRunSec).toBeGreaterThan(280);
+  });
+  test('Rad 2 × 8: FTP 90 %, Rampe: FTP 75 % der besten Minute ohne Schwellenpuls', () => {
+    const a = mk('bike', 'Radtest 2 × 8 min', '2x8', { testHr: 166, testPower: 250 });
+    expect(runTestUpdate(a.state, a.weeks, prof, MON)!.thresholds).toMatchObject({ ftp: 225, lthrBike: 159 });
+    const r = mk('bike', 'Rampentest Rad', 'ramp', { testPower: 300 });
+    const ur = runTestUpdate(r.state, r.weeks, prof, MON)!;
+    expect(ur.thresholds.ftp).toBe(225); expect(ur.thresholds.lthrBike).toBeUndefined();
+  });
+  test('Schwimmen T30: 1500 m in 30 min → CSS 2:00/100 m', () => {
+    const s = mk('swim', 'Schwimmtest T30', 't30', { t30m: 1500 });
+    expect(runTestUpdate(s.state, s.weeks, { ...prof, thresholds: { cssSec: 115 } }, MON)!.thresholds.cssSec).toBe(120);
+  });
+  test('gewählte Art kommt im Plan wieder', () => {
+    expect(W.testFor('run', {} as any, { run: '5k' }).title).toBe('Lauftest 5 km');
+    expect(W.testFor('bike', {} as any, { bike: 'ramp' }, { watts: false }).title).toBe('Radtest 20 min');
+    expect(W.testFor('swim', {} as any, { swim: 't30' }).tip).toMatch(/gleiche Strecke/);
+  });
+});
+
+describe('Schuh-Kilometer aus dem Feld „Schuh“, Wechseljahre', () => {
+  test('km je Schuh, Hinweis ab 600 km bei kürzlich benutztem Schuh', () => {
+    const days: any[] = []; const sessions: any = {};
+    for (let i = 0; i < 70; i++) { const d = add(MON, -i * 2); days.push({ date: d, sessions: [{ id: 'r' + i, sport: 'run', title: 'Lauf' }] }); sessions['r' + i] = { completed: true, metrics: { km: 10, shoe: i % 2 ? 'Pegasus 40' : 'pegasus  40' } }; }
+    const st = { sessions, activities: {}, customWorkouts: {} };
+    const wk = [{ weekNumber: 1, startDate: days[days.length - 1].date, days: days.reverse() }];
+    expect(shoeTotals(st, wk, MON)[0]).toMatchObject({ km: 700 });
+    expect(shoeHint(st, wk, null, MON)).toMatch(/etwa 700 km/);
+  });
+  test('Wechseljahre: Hinweis nur montags und nur, wenn eingetragen; Plan mit mindestens so viel Kraft wie ohne', () => {
+    expect(menopauseHint(true, MON)).toMatch(/Krafttraining 2×/); expect(menopauseHint(true, add(MON, 1))).toBeNull(); expect(menopauseHint(false, MON)).toBeNull();
+    const u = manyUsers().find(x => x.id === 'n57-mama')!; const r = applyOnboarding(JSON.parse(JSON.stringify(u.answers)), '2026-10-19');
+    const p0 = { ...r.profile, birthYear: 1980 };
+    const count = (prof: any) => generatePlan({ profile: prof, goals: r.goals, today: '2026-10-19' } as any).plan.weeks.slice(0, 6).flatMap((w: any) => w.days.flatMap((d: any) => d.sessions)).filter((s: any) => s.sport === 'strength').length;
+    expect(count({ ...p0, menopause: true })).toBeGreaterThanOrEqual(count(p0));
+  });
+});
+
+describe('Trainingswissen: neue Regeln mit Quelle, Status und Nutzung', () => {
+  const NEW = ['progress-results', 'monotony', 'form-loss', 'gut-training', 'sweat-rate', 'caffeine', 'iron-vitd', 'menopause', 'test-variants', 'shoe-km', 'goal-path'];
+  test('jede neue Regel hat Quelle, Status, Ort und steht im Coach-Kontext', () => {
+    for (const id of NEW) { const k = KNOWLEDGE.find(x => x.id === id)!; expect(k, id).toBeTruthy(); expect(k.source.length).toBeGreaterThan(5); expect(['neu', 'verbessert']).toContain(k.status); expect(k.where.length).toBeGreaterThan(5); expect(rulesForAi()).toContain(k.title); }
+  });
+});

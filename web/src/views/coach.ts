@@ -157,6 +157,26 @@ function nowCard(open: any[]): string {
 /* Auftrag 31: Gezeichnet werden nur die letzten 30 Einträge; ältere kommen beim Hochscrollen (oder Antippen) dazu, je 30. */
 export const FEED_PAGE = 30;
 let SHOW = FEED_PAGE;
+/* Auftrag 43 (Vorschlag E): Plan-Nachrichten (Anpassungen) einer Woche zusammengefasst – „3 Plan-Anpassungen diese Woche“ zum Aufklappen.
+   Die Gruppe steht an der Stelle der neuesten; enthält sie die letzte Nachricht oder eine ungelesene, ist sie offen. */
+const weekOf = (at: number) => { const d = new Date(at); const day = (d.getDay() + 6) % 7; d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - day); return d.getTime(); };
+function feedHtml(feed: any[], last: string | null): string {
+  const isPlan = (f: any) => f.type !== 'line' && f.msg && f.msg.kind === 'adjust' && f.msg.from !== 'user';
+  const byWeek = new Map<number, any[]>();
+  feed.forEach(f => { if (isPlan(f)) { const k = weekOf(f.msg.at || 0); byWeek.set(k, [...(byWeek.get(k) || []), f]); } });
+  const thisWeek = weekOf(Date.now());
+  const out: string[] = [];
+  feed.forEach(f => {
+    if (!isPlan(f)) { out.push(f.type === 'line' ? `<div class="msg-line" data-line>${esc(f.line!)}</div>` : msgHtml(f.msg, f.msg.id === last)); return; }
+    const k = weekOf(f.msg.at || 0); const list = byWeek.get(k)!;
+    if (list.length < 2) { out.push(msgHtml(f.msg, f.msg.id === last)); return; }
+    if (list[list.length - 1] !== f) return;   // Gruppe an der Stelle der neuesten
+    const open = list.some((x: any) => x.msg.id === last || x.msg.unread);
+    const label = k === thisWeek ? t('coach.planWeekNow', { n: list.length }) : t('coach.planWeek', { n: list.length, d: fmtDate(ymd(new Date(k))) });
+    out.push(`<details class="msg coach adjust plan-week" data-plan-week ${open ? 'open' : ''}><summary class="h">${ic('calendar')}${esc(label)}<span class="chev">${ic('down')}</span></summary><div class="stack">${list.map((x: any) => msgHtml(x.msg, x.msg.id === last)).join('')}</div></details>`);
+  });
+  return out.join('');
+}
 export function renderCoach(): string {
   if (!UI.coachVisit) SHOW = FEED_PAGE;   // neu im Coach: wieder nur die letzten 30
   const all = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted) as any[];
@@ -171,7 +191,7 @@ export function renderCoach(): string {
   if (!isSyncOn() && !freePublicKnown()) loadFreePublic().then(v => { if (v && freeOffer()) nav.rerender(); });
   let h = nowCard(open) + (freeOffer() ? freeConsentHtml('card') : '') + seesCard();
   h += `<div class="spread" style="margin:var(--s3) 0;flex-wrap:wrap;gap:6px"><span class="xs muted" style="flex:1 1 160px">${esc(ai.tier === 'claude' ? t('coach.aiMode') : ai.tier === 'free' ? t('coach.freeAiMode') : t('coach.freeMode2'))}</span><span class="row nowrap" style="gap:4px"><button class="btn ghost sm" data-act="chat-history" aria-label="${esc(t('chat.history'))}">${ic('doc')} ${esc(t('chat.history'))}${archived.length ? ` (${archived.length})` : ''}</button><button class="btn ghost sm" data-act="notes-open" aria-label="${esc(t('coach.notes'))}">${ic('user')} ${esc(t('coach.notesShort'))}</button></span></div>`;
-  h += `<div class="feed">${hidden ? `<button class="btn ghost sm feed-more" data-act="feed-more" data-feed-more>${esc(t('chat.older', { n: hidden }))}</button>` : ''}${feed.length ? feed.map(f => f.type === 'line' ? `<div class="msg-line" data-line>${esc(f.line!)}</div>` : msgHtml(f.msg, f.msg.id === last)).join('') : STREAM ? '' : empty(t('coach.empty'))}${streamHtml()}</div>`;
+  h += `<div class="feed">${hidden ? `<button class="btn ghost sm feed-more" data-act="feed-more" data-feed-more>${esc(t('chat.older', { n: hidden }))}</button>` : ''}${feed.length ? feedHtml(feed, last) : STREAM ? '' : empty(t('coach.empty'))}${streamHtml()}</div>`;
   const dlg = STATE.chatDialog || {};
   const quick = quickOptions(D().engine, dlg).slice(0, 5);
   h += `<div class="chips quick" style="margin:var(--s3) 0 var(--s2)" data-quick>${quick.map(q => `<button class="chip" data-act="chat-say" data-text="${esc(q.say)}">${esc(q.label)}</button>`).join('')}</div>`;

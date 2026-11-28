@@ -12,7 +12,7 @@ const LIMITS: Record<string, Record<string, [number, number]>> = {
   '*': { min: [1, 1440], hr: [30, 230], maxHr: [30, 240], rpe: [1, 10], temp: [-30, 50], ascent: [0, 10000], decoupling: [-50, 50], efficiency: [0, 10], vo2max: [10, 95], cardioRecovery: [0, 120], carbs: [0, 1000], fluid: [0, 10000], sprints: [0, 300], testHr: [30, 230], testPower: [20, 2000], testSpeed: [3, 80] },
   run: { km: [0.1, 300], cadence: [60, 240], maxCadence: [60, 260], power: [20, 800], strideLen: [30, 300], gct: [100, 500], vertRatio: [2, 20] },
   bike: { km: [0.1, 1000], power: [20, 2000], maxPower: [20, 2500], np: [20, 2000], cadence: [20, 200], maxCadence: [20, 250], speed: [3, 80] },
-  swim: { meters: [10, 20000], spl: [3, 80], rate: [5, 120], dps: [0.3, 5], longestCrawl: [5, 20000], longestPull: [5, 20000], crawlShare: [0, 100], swolf: [10, 200] },
+  swim: { meters: [10, 20000], spl: [3, 80], rate: [5, 120], dps: [0.3, 5], longestCrawl: [5, 20000], longestPull: [5, 20000], crawlShare: [0, 100], swolf: [10, 200], t30m: [100, 5000] },
   football: { km: [0.1, 25] }
 };
 /** Pace-Grenzen in Sekunden: Laufen je km, Schwimmen je 100 m */
@@ -271,11 +271,11 @@ const SESSION_UNITS: Record<string, Partial<InputSpec>> = {
   cadence: { unit: 'spm', units: { rpm: 1, '/min': 1, 'schritte/min': 1 } }, maxCadence: { unit: 'rpm', units: { spm: 1, '/min': 1 } },
   power: { unit: 'W' }, maxPower: { unit: 'W' }, np: { unit: 'W' }, testPower: { unit: 'W' }, speed: { unit: 'km/h' }, testSpeed: { unit: 'km/h' },
   ascent: { unit: 'm' }, gct: { unit: 'ms' }, temp: { unit: '°C' }, carbs: { unit: 'g' }, fluid: { unit: 'ml', units: { l: 1000 } },
-  dps: { unit: 'm' }, longestCrawl: { unit: 'm' }, longestPull: { unit: 'm' }, rpe: { int: true },
+  dps: { unit: 'm' }, t30m: { unit: 'm', units: { km: 1000 } }, longestCrawl: { unit: 'm' }, longestPull: { unit: 'm' }, rpe: { int: true },
   // Schrittlänge: Eingabe und Anzeige in cm (102 cm), gespeichert wie von der Uhr in m (1.02); „1,02“ und „1,02 m“ werden erkannt
   strideLen: { unit: 'cm', units: { m: 100 }, bare: { below: 3.01, factor: 100, unit: 'm' }, store: 0.01 }
 };
-const FIELD_LABEL: Record<string, string> = { testHr: 'Test-Puls', testPower: 'Test-Watt', testSpeed: 'Test-Tempo', decoupling: 'Aerobe Entkopplung', efficiency: 'Aerobe Effizienz', vo2max: 'VO2max', cardioRecovery: 'Cardio-Erholung', vertRatio: 'Vertikales Verhältnis', strideLen: 'Schrittlänge', gct: 'Bodenkontaktzeit', carbs: 'Kohlenhydrate', fluid: 'Trinken', sprints: 'Sprints', rpe: 'RPE', hr: 'Ø Puls', maxHr: 'max. Puls' };
+const FIELD_LABEL: Record<string, string> = { t30m: 'T30-Meter', testHr: 'Test-Puls', testPower: 'Test-Watt', testSpeed: 'Test-Tempo', decoupling: 'Aerobe Entkopplung', efficiency: 'Aerobe Effizienz', vo2max: 'VO2max', cardioRecovery: 'Cardio-Erholung', vertRatio: 'Vertikales Verhältnis', strideLen: 'Schrittlänge', gct: 'Bodenkontaktzeit', carbs: 'Kohlenhydrate', fluid: 'Trinken', sprints: 'Sprints', rpe: 'RPE', hr: 'Ø Puls', maxHr: 'max. Puls' };
 /** Prüf-Regeln eines Felds einer Einheit (null = Feld ohne Zahlenprüfung) */
 export function sessionInputSpec(sport: VSport, key: string): InputSpec | null {
   const lim = (LIMITS[sport] || {})[key] || LIMITS['*'][key];

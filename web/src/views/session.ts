@@ -15,7 +15,9 @@ import { sessState, ensureSess, effStatus } from '../domain';
 import { setSessionMetricManual, resetSessionMetrics } from '../../../shared/activity/merge';
 import { diagramSvg } from '../../../shared/workoutdiagram';
 import { nav } from '../nav';
-import { changeBlock, ablaufPart, totalsBlock, feelBlock, zonePill } from './fieldsui';
+import { changeBlock, ablaufPart, totalsBlock, feelBlock, zonePill, strengthHistory } from './fieldsui';
+import { strengthProgress } from '../../../shared/strength';
+import { isMinor } from '../../../shared/profile';
 import { attrsOf } from './ablaufstate';
 import { undoButton } from '../undo';
 import { checkTestResult, checkSwimSkill } from '../testupdate';
@@ -195,7 +197,7 @@ function sessionSheet(id: string): string {
   h += '</div>';
   // Auftrag 41: Anleitung (Schritte, Übungen, Wie hart, Achte auf, Warum) vor dem Training direkt unter dem Kopf, danach eingeklappt über dem Ablauf
   const guide = !Array.isArray(s.trainingBlocks) ? structureHtml(s, { noDiagram: true, noToggle: true }) : '';
-  if (guide && !st.completed) h += `<div data-guide data-guide-top>${guide}</div>`;
+  if (guide && !st.completed) h += `<div data-guide data-guide-top>${guide}${s.sport === 'strength' ? strengthStepsHtml(s) : ''}</div>`;
   // vor dem Training: „Lieber kürzer / Lieber Intervalle …“ sichtbar (nach dem Abhaken leer)
   h += convertBlock(s, !!st.completed);
   // Ablauf (geplante Trainingsvorlage: Inhalt als Text, darunter die eingetragenen Teile)
@@ -217,6 +219,12 @@ function sessionSheet(id: string): string {
   const extra = [tpl, real ? `<div class="fgrid">${field('f-time', t('sess.time'), st.time || '', { type: 'time', data: `data-sf="time" data-sid="${esc(id)}"` })}</div>` : ''].filter(Boolean).join('');
   if (extra) h += `<details class="more sess-more" data-key="sess-more"><summary>${esc(tpl ? 'Mehr: Uhrzeit, Vorlage' : 'Mehr: Uhrzeit')}<span class="chev">${ic('down')}</span></summary><div class="body stack">${extra}</div></details>`;
   return h + '</div>';
+}
+/** Auftrag 43: Steigerung je Übung nach den eingetragenen Ergebnissen (shared/strength.ts strengthProgress) */
+function strengthStepsHtml(s: any): string {
+  const p = profile(); const steps = strengthProgress(strengthHistory(), s.date || todayStr(), s.id, (s.spec && s.spec.exercises) || null, { minor: isMinor(p, todayStr()), beginner: (p.experienceYears ?? 0) < 1 });
+  if (!steps.length) return '';
+  return `<div class="card flat tight" data-strength-steps><div class="lbl">Steigerung nach dem letzten Mal</div><ul class="small" style="margin:4px 0 0 18px">${steps.map(x => `<li data-dir="${x.dir}"><b>${esc(x.name)}:</b> ${esc(x.next === x.now ? x.now : `${x.next} (zuletzt ${x.now})`)} – ${esc(x.why)}</li>`).join('')}</ul></div>`;
 }
 /** Auftrag 37: die Bewertung des Coachs zu dieser Einheit (dieselbe Nachricht wie im Coach-Tab) */
 function coachReview(id: string): string {

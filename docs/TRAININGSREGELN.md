@@ -62,13 +62,29 @@ Tempo-Teil im langen Lauf nur in den letzten 6-8 Wochen vor einem Laufziel, höc
 - Quelle: Pfitzinger/Douglas (Advanced Marathoning); Auftrag 19
 - Umgesetzt: Generator und Plan-Check (Prüfung „longRunTempo“)
 
-### Schwelle regelmäßig anheben (neu)
+### Schwelle regelmäßig anheben (verbessert)
 
 Jede Sportart bekommt ihre Qualität aus der Einheiten-Bibliothek: Laufen Grundlage Steigerungen/Hügelsprints/Tempowechsel, Aufbau Schwelle (3×8 → 3×10 → 2×15 → 20-25 min am Stück) mit kurzen Intervallen alle 2-3 Wochen, spezifisch Wettkampftempo; Rad im Wechsel Sweet Spot, Schwelle, Over-Unders, VO2max, niedrige Kadenz; Schwimmen in einer von zwei Einheiten ein kurzer harter Teil (Lernende kurze schnelle 25er). Höchstens 2 harte Einheiten plus Spiel pro Woche; die Sportart mit dem größten Rückstand bekommt öfter Qualität. Eine Stufe höher nur, wenn die letzte laut Messdaten geklappt hat; zweimal nicht geschafft: eine Stufe zurück. Geplante Intervall-Werte zählen nie als geschafft: die nächste Stufe nur, wenn die eingetragenen oder gemessenen Intervalle passen (alle gemacht, keines abgebrochen, mehrheitlich im Zielbereich, Abfall unter 5 %, Erholung in den Pausen mindestens 12 Schläge), und auch dann höchstens eine Stufe weiter.
 
 - Warum: Ohne steigende Reize bleibt die Schwelle stehen; Abwechslung und Steigerung nach Nachweis verhindern Überforderung.
-- Quelle: Seiler, Coggan/Allen (Training and Racing with a Power Meter), Swim Smooth (CSS); Auftrag 19
-- Umgesetzt: shared/workoutlib.ts, Generator, Wochenanpassung
+- Quelle: Seiler, Coggan/Allen (Training and Racing with a Power Meter), Swim Smooth (CSS); Auftrag 19, 43
+- Umgesetzt: shared/workoutlib.ts, Generator, Wochenanpassung und Daten-Check (core.libStatus, eine Regel), Warum-Zeile (workoutbuild.chainLine)
+
+### Steigerung nach echten Ergebnissen (neu)
+
+Auftrag 43: Die Stufe einer Form steigt nur nach Nachweis (eingetragene oder gemessene Intervalle im Ziel, keine abgebrochen, Anstrengung passend) – jetzt auch beim Schwimmen (CSS, Schwelle, schnelle Stücke). Grundlage ist die letzte erledigte Einheit der Form, eine später ausgelassene höhere Stufe zählt nicht. Pause von 3 Wochen in der Sportart: eine Stufe zurück, ab 6 Wochen zwei. Niveau: Einsteiger beginnen unten und steigen halb so schnell (höchstens Stufe 3), Erfahrene beginnen eine Stufe höher; harte Einheiten pro Woche wie unter „Harte Einheiten“. Kraft: je Übung aus den eingetragenen Sätzen – alles geschafft und Anstrengung bis 8: mehr Gewicht (Beine ab 40 kg +5 kg, sonst +2,5 kg), Einsteiger und Jugendliche erst eine Wiederholung mehr; nicht geschafft: gleich; zweimal nicht geschafft: etwa 10 % leichter. Die Warum-Zeile der Einheit nennt Stufe und nächste Stufe.
+
+- Warum: Steigern nach Nachweis statt nach Kalender verhindert Überforderung und Stillstand; nach Pausen sinkt die Leistung, ein Wiedereinstieg eine Stufe tiefer schützt vor Verletzungen.
+- Quelle: Progressive Überlastung (ACSM), Mujika/Padilla (Detraining), Coggan/Allen
+- Umgesetzt: core.libStatus und weeklyAdjustments (Plan, Daten-Check), strength.strengthProgress (Krafteinheit vor dem Training), workoutbuild.chainLine (Warum-Zeile)
+
+### Monotonie und Strain (neu)
+
+Neben dem Verhältnis akut zu chronisch (ACWR) prüft die App die Gleichförmigkeit: Monotonie = Ø Tagesbelastung / Streuung der letzten 7 Tage (Ruhetage zählen mit 0), Strain = Wochenbelastung × Monotonie. Ab Monotonie 2 und Strain mindestens 30 % über dem Schnitt der 4 Wochen davor: Hinweis „Training sehr gleichförmig“, Ruhetag einplanen und harte und lockere Tage deutlicher trennen; zählt als Müdigkeitszeichen für den Vorschlag „Woche leichter“.
+
+- Warum: Hohe Monotonie bei hoher Belastung ging in Studien Infekten und Übertraining voraus, auch wenn die Wochensumme normal stieg.
+- Quelle: Foster (1998, Monitoring training in athletes with reference to overtraining syndrome)
+- Umgesetzt: shared/coach/analysis.ts (monotonyStrain), Coach
 
 ### Qualität passend zum Ziel (verbessert)
 
@@ -192,6 +208,14 @@ Vor jedem Wettkampf ein Rennplan: Tempo je Disziplin (Puls, Watt, Pace), Verpfle
 - Quelle: Trainingspraxis
 - Umgesetzt: Mehr → Wettkampf, Coach nach dem Wettkampf
 
+### Mehrjahres-Weg zum Hauptziel (neu)
+
+Triathlon: Sprint → Olympisch (ab etwa 1 Jahr) → 70.3 (ab etwa 2 Jahren) → Ironman (ab etwa 3 Jahren Ausdauersport, 70.3 gefinisht). Laufen: 5 km → 10 km → Halbmarathon (ab 1 Jahr) → Marathon (ab 2 Jahren). Liegt die Erfahrung darunter, zeigt die App den Weg als Hinweis; das Ziel bleibt, der Plan startet vorsichtig.
+
+- Warum: Sehnen, Knochen und Erfahrung brauchen Jahre; Stufen dazwischen senken das Verletzungsrisiko und machen das große Ziel realistischer.
+- Quelle: Friel (Triathlon-Bibel), Trainingspraxis der Verbände
+- Umgesetzt: goals.goalPath/pathHint, Fragebogen (Hinweis), Coach (intents goal-path)
+
 ### Wettkampf-Bedingungen (neu)
 
 Hitze, Freiwasser, Höhenmeter und Startzeit fließen ein. Warmes Rennen → in den letzten gut 2 Wochen Hitze-Gewöhnung bei lockeren Einheiten; Freiwasser-Triathlon → in den 6 Wochen davor (Mai–September) eine Schwimmeinheit pro Woche im Freiwasser, mit Neopren wenn erlaubt, nie allein; hügelige Strecke → lange Ausfahrten bzw. ein Lauf pro Woche hügelig; Startzeit → Generalprobe und lange Einheiten am Wochenende zur Wettkampf-Uhrzeit.
@@ -201,6 +225,14 @@ Hitze, Freiwasser, Höhenmeter und Startzeit fließen ein. Warmes Rennen → in 
 - Umgesetzt: Generator (addRaceConditions)
 
 ## Pausen, Krankheit, verpasste Einheiten
+
+### Formverlust und Wiederaufbau erklären (neu)
+
+Fragt jemand „Warum bin ich unfitter geworden?“, erklärt der Coach mit den eigenen Daten: Fitness (CTL) jetzt und vor 4 bzw. 8 Wochen, echtes Training pro Woche, Krankheit und die aktuelle Prognose. Dazu der Wiederaufbau: Grundlage kommt schneller zurück als Tempohärte, der Plan steigert höchstens etwa 10 % pro Woche, nach einer Pause beginnen Intervalle eine Stufe tiefer.
+
+- Warum: Wer versteht, warum die Form sinkt und wie sie zurückkommt, steigt geduldiger wieder ein und überlastet sich seltener.
+- Quelle: Mujika/Padilla (Detraining), Banister (Fitness-Ermüdungs-Modell)
+- Umgesetzt: Coach (intents form-loss)
 
 ### Wiedereinstieg nach Pausen (neu)
 
@@ -268,6 +300,14 @@ Sind lockere Einheiten regelmäßig zu hart (Puls über Zone 2), sagt der Coach 
 - Quelle: Seiler (polarisiertes Training)
 - Umgesetzt: Analyse, Bewertung nach der Einheit
 
+### Laufschuh-Kilometer (verbessert)
+
+Die App zählt die Laufkilometer je Schuh aus dem Feld „Schuh“ der Einheiten (zusätzlich zum eingerichteten Schuh) und gibt ab etwa 600-800 km einen Hinweis, wenn der Schuh in den letzten 60 Tagen benutzt wurde.
+
+- Warum: Die Dämpfung lässt mit der Laufleistung nach; ein Wechsel rechtzeitig kann Beschwerden vorbeugen (Richtwert, kein Grenzwert).
+- Quelle: Laufpraxis, Herstellerangaben
+- Umgesetzt: shared/care.ts (shoeTotals, shoeHint), Heute
+
 ## Essen und Trinken
 
 ### Verpflegung beim Training (verbessert)
@@ -277,6 +317,38 @@ Ab etwa 75-90 min unterwegs Kohlenhydrate (30-60 g pro Stunde), trinken nach Dur
 - Warum: Volle Speicher halten Tempo und Konzentration; der Magen muss Wettkampf-Verpflegung lernen.
 - Quelle: ACSM/IOC-Ernährungsempfehlungen, Jeukendrup
 - Umgesetzt: Text der langen Einheiten
+
+### Magen-Training (neu)
+
+In langen Einheiten mit etwa 30 g Kohlenhydraten pro Stunde beginnen und über einige Wochen bis zur geplanten Wettkampfmenge steigern (lange Rennen 60-90 g), mit denselben Produkten wie im Rennen, auch im Renntempo. Nichts Neues am Renntag.
+
+- Warum: Der Magen-Darm-Trakt passt sich an: trainierte Athleten vertragen mehr Kohlenhydrate mit weniger Beschwerden.
+- Quelle: Jeukendrup (Training the gut for athletes, 2017)
+- Umgesetzt: Coach (intents gut), Text der langen Einheiten (Verpflegung)
+
+### Schweißrate messen (neu)
+
+Vor und nach einer etwa einstündigen Einheit nackt wiegen, getrunkene Menge dazuzählen = Schweiß pro Stunde. Im Wettkampf etwa 60-80 % ersetzen, bei Hitze mit Salz; nie mehr trinken, als man verliert.
+
+- Warum: Der Bedarf schwankt zwischen Menschen um das Mehrfache; zu wenig kostet Leistung, zu viel ist gefährlich (Hyponatriämie).
+- Quelle: ACSM (Exercise and Fluid Replacement), Sawka u. a.
+- Umgesetzt: Coach (intents sweat)
+
+### Koffein (neu)
+
+Erwachsene: etwa 3 mg pro kg Körpergewicht 45-60 min vor Wettkampf oder harter Einheit kann helfen, nur Bekanntes, nicht am späten Nachmittag. Unter 18: keine Empfehlung.
+
+- Warum: Koffein verbessert Ausdauerleistung leicht; bei Jugendlichen überwiegen Nachteile (Schlaf, Herz).
+- Quelle: IOC-Konsens Nahrungsergänzung (Maughan u. a. 2018), ISSN-Positionspapier Koffein (2021)
+- Umgesetzt: Coach (intents caffeine, unter 18 ohne Empfehlung)
+
+### Eisen und Vitamin D bei anhaltender Müdigkeit (neu)
+
+Ist die Ampel an mindestens 10 von 14 Tagen gelb oder rot, rät die App, beim Arzt Eisen (Ferritin) und Vitamin D prüfen zu lassen (Jugendliche mit den Eltern) – nichts auf eigene Faust einnehmen.
+
+- Warum: Eisenmangel und Vitamin-D-Mangel sind im Ausdauersport häufig (Frauen, vegetarisch, Winter) und machen müde.
+- Quelle: IOC-Konsens (Maughan u. a. 2018), Sim u. a. (Eisen im Ausdauersport, 2019)
+- Umgesetzt: shared/coach/analysis.ts (fatigue-long), Coach (intents iron)
 
 ### Essen nach dem Training (verbessert)
 
@@ -366,6 +438,14 @@ Wer möchte, trägt den Zyklus ein; die App gibt Hinweise statt starrer Regeln (
 - Quelle: McNulty u. a. (Zyklus und Leistung, Meta-Analyse)
 - Umgesetzt: Einstellungen, Heute
 
+### Wechseljahre (freiwillig) (neu)
+
+Wer möchte, trägt unter Berücksichtigungen „Wechseljahre“ ein. Der Plan rechnet dann wie ab 50 (Kraft öfter, vorsichtigerer Rhythmus), montags kommt ein Hinweis (Kraft 2× pro Woche, eiweißreich, bei Hitzewallungen oder schlechtem Schlaf lieber locker).
+
+- Warum: Mit sinkendem Östrogen nehmen Muskel- und Knochenmasse schneller ab, Erholung und Schlaf werden oft schlechter; Krafttraining wirkt dagegen.
+- Quelle: ACSM, Sims (ROAR/Next Level), IOC-Konsens
+- Umgesetzt: Profil (menopause), Generator (wie ab 50), Heute (Hinweis)
+
 ## Technik
 
 ### Lauftechnik (verbessert)
@@ -392,6 +472,22 @@ Technik vor Umfang. Übungen mit kurzer Erklärung (Abschlag, Catch-up, Seitlage
 - Quelle: Schwimm-Trainingslehre
 - Umgesetzt: Schwimmeinheiten, Lexikon
 
+### Test-Varianten mit gleichen Bedingungen (neu)
+
+Je Sportart mehrere Tests: Laufen 30 min am Stück oder 5 km, Rad 20 min, 2 × 8 min oder Rampentest (nur mit Watt), Schwimmen 400/200 m oder T30. Die gewählte Art kommt jedes Mal wieder; gleiche Strecke bzw. Rolle oder Becken, ähnliche Tageszeit, ausgeruht und gleiches Aufwärmen, damit die Werte vergleichbar sind. Auswertung: 5 km wie ein 5-km-Wettkampf, 2 × 8 min FTP 90 %, Rampe FTP 75 % der besten Minute, T30 Tempo pro 100 m = CSS.
+
+- Warum: Verschiedene Tests passen zu verschiedenen Menschen und Geräten; vergleichbar sind sie nur unter gleichen Bedingungen.
+- Quelle: Coggan/Allen (FTP-Tests), Daniels (Lauftests), Swim Smooth (CSS/T30)
+- Umgesetzt: workouts.testFor, fields.runTestUpdate, Mehr → Zonen und Tests
+
+### Scores als laufende Schätzung (neu)
+
+Der Score je Sportart ist eine laufende Schätzung mit Bereich (±). Tests und Wettkämpfe zählen am meisten, dann harte Einheiten mit Puls oder Watt, dann lockere Einheiten mit Puls (Hitze und Höhenmeter herausgerechnet), dann Tempo nach Gefühl. Fehlende Werte sind unbekannt, nicht schlecht. Ohne Training sinkt der Wert langsam (ab 10 Tagen etwa 1 % pro Woche, mit anderem Ausdauertraining halb so viel), Krankheit macht Messungen unsicherer. „Warum?“ zeigt die letzten Einheiten mit +/− und Grund.
+
+- Warum: Ein einzelner Lauf sagt wenig; viele Messungen mit ihrer Genauigkeit gewichtet ergeben ein ehrliches Bild (Prinzip des Kalman-Filters).
+- Quelle: Kalman-Filter (Schätzung mit Unsicherheit); Mujika/Padilla (Formverlust bei Pausen); Auftrag 19
+- Umgesetzt: shared/scorefilter.ts, shared/scores.ts
+
 ### Schwimm-Intensität sichtbar (verbessert)
 
 1× pro Woche schnelle Stücke (⚡). Passend zur Stufe: Lernende 25-m-Stücke zügig, ab 200 m Schwellen-Sets, ab 400 m CSS-Intervalle.
@@ -401,14 +497,6 @@ Technik vor Umfang. Übungen mit kurzer Erklärung (Abschlag, Catch-up, Seitlage
 - Umgesetzt: Generator (Schwimm-Qualität), Übersicht (Symbole)
 
 ## Coach
-
-### Scores als laufende Schätzung (neu)
-
-Der Score je Sportart ist eine laufende Schätzung mit Bereich (±). Tests und Wettkämpfe zählen am meisten, dann harte Einheiten mit Puls oder Watt, dann lockere Einheiten mit Puls (Hitze und Höhenmeter herausgerechnet), dann Tempo nach Gefühl. Fehlende Werte sind unbekannt, nicht schlecht. Ohne Training sinkt der Wert langsam (ab 10 Tagen etwa 1 % pro Woche, mit anderem Ausdauertraining halb so viel), Krankheit macht Messungen unsicherer. „Warum?“ zeigt die letzten Einheiten mit +/− und Grund.
-
-- Warum: Ein einzelner Lauf sagt wenig; viele Messungen mit ihrer Genauigkeit gewichtet ergeben ein ehrliches Bild (Prinzip des Kalman-Filters).
-- Quelle: Kalman-Filter (Schätzung mit Unsicherheit); Mujika/Padilla (Formverlust bei Pausen); Auftrag 19
-- Umgesetzt: shared/scorefilter.ts, shared/scores.ts
 
 ### Keine Ursache ohne Daten (neu)
 

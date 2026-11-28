@@ -12,7 +12,7 @@ import { evaluateIntervals } from './intervals';
 import { hardBlocked } from './trainingrules';
 import { zoneSeconds } from './activity/analyze';
 import { LIB } from './workoutlib';
-import { runQualitySpec, bikeQualitySpec, runEasyForm, bikeEasyForm } from './workoutbuild';
+import { runQualitySpec, bikeQualitySpec, runEasyForm, bikeEasyForm, swimQuality } from './workoutbuild';
 /* ---------- Datum ---------- */
 /* Auftrag 30: gemerkt (reine Funktion, wird beim Neuzeichnen tausendfach mit denselben Werten gerufen – Ampel-Verlauf, Belastung) */
 const ADD_DAYS = new Map<string, string>();
@@ -735,11 +735,50 @@ function ladderVerdict(s, st, act, thrIn): { result: 'up' | 'stay' | 'fail'; why
 function libTarget(stage, result, prevResult) { return result === 'up' ? stage + 1 : result === 'fail' && prevResult === 'fail' ? Math.max(0, stage - 1) : stage; }
 /* Letzte Einheiten einer Form (28 Tage) und ihre Bewertung wie in der Wochenanpassung */
 function libStatus(state, weeks, date) {
+  // Auftrag 43: eine Regel für Wochenanpassung und Daten-Check (vorher zwei Kopien, die Wochenanpassung ohne „anders trainiert“).
+  // Grundlage ist die letzte ERLEDIGTE Einheit einer Form (eine später ausgelassene mit höherer Stufe zählt nicht als Nachweis).
+  // Pause: mindestens 3 Wochen in dieser Sportart gar nichts trainiert (Plan, Extra oder Aufzeichnung) → eine Stufe zurück, ab 6 Wochen zwei.
+  // Eine Form, die nur alle paar Wochen dran ist, zählt dabei nicht als Pause, solange die Sportart trainiert wird.
   const thr = { ...thrOf(state), lthrBike: (thrOf(state).lthrBike) || LTHR_DEFAULT.bike };
-  const libDone = planDays(weeks).filter(d => d.date <= date && d.date > addDays(date, -28)).flatMap(d => d.sessions.filter(x => x && x.spec && x.spec.lib && LIB[x.spec.lib.key] && LIB[x.spec.lib.key].quality && ['run', 'bike'].includes(x.sport) && !x.cancelled).map(x => ({ s: x, st: (state.sessions || {})[x.id] || {}, date: d.date }))).sort((a, b) => a.date.localeCompare(b.date));
+  const all = planDays(weeks).filter(d => d.date <= date && d.date > addDays(date, -180)).flatMap(d => d.sessions.filter(x => x && x.spec && x.spec.lib && LIB[x.spec.lib.key] && LIB[x.spec.lib.key].quality && ['run', 'bike', 'swim'].includes(x.sport) && !x.cancelled).map(x => ({ s: x, st: (state.sessions || {})[x.id] || {}, date: d.date }))).sort((a, b) => a.date.localeCompare(b.date));
   const verdictOf = (x) => x.st.completed && !changeKeepsStage(x.st) ? { result: 'stay', why: 'anders trainiert als geplant' } : x.st.completed ? ladderVerdict(x.s, x.st, (state.activities || {})[x.st.activityId], thr) : x.st.skipped || x.date < date ? { result: 'stay', why: 'nicht erledigt' } : null;
+  const from28 = addDays(date, -28);
+  const daysTo = (d) => Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(d + 'T12:00:00Z')) / 86400000);
+  // letzte Trainingstage je Sportart – nur berechnet, wenn eine Form länger als 3 Wochen nicht erledigt wurde (spart Zeit bei langen Daten)
+  let lastSport = null;
+  const sportLast = (sp) => {
+    if (!lastSport) {
+      lastSport = {};
+      for (const e of dailyLoadEntries(state, weeks.filter(w => (w.endDate || addDays(w.startDate, 6)) > addDays(date, -60) && w.startDate <= date))) if (e.date <= date && (!lastSport[e.sport] || e.date > lastSport[e.sport])) lastSport[e.sport] = e.date;
+      for (const x of all) if (x.st.completed && (!lastSport[x.s.sport] || x.date > lastSport[x.s.sport])) lastSport[x.s.sport] = x.date;
+    }
+    return lastSport[sp] || null;
+  };
   const out = {};
-  for (const key of [...new Set(libDone.map(x => x.s.spec.lib.key))]) { const list = libDone.filter(x => x.s.spec.lib.key === key); const last = list[list.length - 1], prev = list[list.length - 2]; const v = verdictOf(last); if (!v) continue; const pv = prev ? verdictOf(prev) : null; out[key] = { stage: last.s.spec.lib.stage, target: libTarget(last.s.spec.lib.stage, v.result, pv && pv.result), why: v.why, date: last.date }; }
+  for (const key of [...new Set(all.map(x => x.s.spec.lib.key))]) {
+    const list = all.filter(x => x.s.spec.lib.key === key);
+    const done = list.filter(x => x.st.completed);
+    const lastDone = done[done.length - 1];
+    const sp = list[0].s.sport; const sportGap = lastDone && daysTo(lastDone.date) >= 21 && sportLast(sp) ? daysTo(sportLast(sp)) : null;
+    if (lastDone && sportGap != null && sportGap >= 21) {
+      const down = sportGap >= 42 ? 2 : 1, st0 = lastDone.s.spec.lib.stage, wk = Math.floor(sportGap / 7);
+      out[key] = { stage: st0, target: Math.max(0, st0 - down), result: 'pause', why: `${wk} Wochen Pause`, whyFull: `${wk} Wochen Pause in dieser Sportart: ${down === 2 ? 'zwei Stufen' : 'eine Stufe'} zurück`, date: lastDone.date };
+      continue;
+    }
+    // letzte erledigte Einheit der Form (auch älter als 4 Wochen, sonst stiege eine seltene Form ohne Nachweis); ohne erledigte die letzte geplante der letzten 4 Wochen
+    const recent = list.filter(x => x.date > from28);
+    const base = lastDone || recent[recent.length - 1];
+    if (!base) continue;
+    const v = verdictOf(base); if (!v) continue;
+    const before = done.length >= 2 ? done[done.length - 2] : null;
+    const prevDone = before && daysTo(before.date) - daysTo(base.date) <= 28 ? before : null;
+    const pv = prevDone ? verdictOf(prevDone) : null;
+    const st0 = base.s.spec.lib.stage;
+    // Auftrag 22: auch nach einer guten Einheit höchstens eine Stufe weiter
+    const target = libTarget(st0, v.result, pv && pv.result);
+    const whyFull = v.result === 'up' ? `${v.why}: eine Stufe weiter` : v.result === 'fail' && pv && pv.result === 'fail' ? `zweimal nicht geschafft (${v.why}): eine Stufe leichter` : `${v.why}: Stufe wiederholen`;
+    out[key] = { stage: st0, target, result: v.result, why: v.why, whyFull, date: base.date };
+  }
   return out;
 }
 function isSweetSpot(s) { return !!s && s.sport === 'bike' && !s.pattern && !(s.spec && s.spec.lib) && !/^(Zone 2|Locker) statt/.test(s.title || '') && /sweet/i.test((s.title || '') + ' ' + (s.zone || '')); }
@@ -1299,23 +1338,16 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
 
   // Auftrag 19: Leitern der Einheiten-Bibliothek: die nächste Stufe einer Form nur, wenn die letzte erledigt war und laut Messdaten bzw.
   // Anstrengung (RPE) passte. Nicht erledigt oder nicht ganz geschafft: Stufe wiederholen; zweimal nicht geschafft: eine Stufe leichter.
+  // Auftrag 43: dieselbe Bewertung wie der Daten-Check (libStatus), dazu Rückstufung nach Pausen; gilt auch für Schwimmen.
   {
-    const lthrBike = (thrOf(state).lthrBike) || LTHR_DEFAULT.bike;
-    const libDone = planDays(weeks).filter(d => d.date <= date && d.date > addDays(date, -28)).flatMap(d => d.sessions.filter(x => x && x.spec && x.spec.lib && LIB[x.spec.lib.key] && LIB[x.spec.lib.key].quality && ['run', 'bike'].includes(x.sport) && !x.cancelled).map(x => ({ s: x, st: (state.sessions || {})[x.id] || {}, date: d.date })))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    const keys = capOnly ? [] : [...new Set(libDone.map(x => x.s.spec.lib.key))];
-    for (const key of keys) {
-      const list = libDone.filter(x => x.s.spec.lib.key === key); const last = list[list.length - 1]; const prev = list[list.length - 2];
-      const verdictOf = (x) => x.st.completed ? ladderVerdict(x.s, x.st, (state.activities || {})[x.st.activityId], { ...thrOf(state), lthrBike }) : x.st.skipped || x.date < date ? { result: 'stay', why: 'nicht erledigt' } : null;
-      const v = verdictOf(last); if (!v) continue;
-      const pv = prev ? verdictOf(prev) : null;
-      // Auftrag 22: auch nach einer guten Einheit höchstens eine Stufe weiter (nach einer Neuplanung lag die nächste Einheit sonst zwei Stufen höher)
-      const target = libTarget(last.s.spec.lib.stage, v.result, pv && pv.result);
-      const why = v.result === 'up' ? `${v.why}: eine Stufe weiter` : v.result === 'fail' && pv && pv.result === 'fail' ? `zweimal nicht geschafft (${v.why}): eine Stufe leichter` : `${v.why}: Stufe wiederholen`;
+    const ls = capOnly ? {} : libStatus(state, weeks, date);
+    for (const [key, L] of Object.entries(ls) as [string, any][]) {
+      const target = L.target, why = L.whyFull;
       nextSessions.filter(x => x.spec && x.spec.lib && x.spec.lib.key === key && x.spec.lib.stage > target && !x.cancelled && !x.locked).forEach(x => {
         // Auftrag 22: auch lockere Formen (z. B. Steigerungen) zurücksetzen können
-        const sp0 = x.sport === 'run' ? runQualitySpec(key, target, x.spec.ctx, ({ 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' } as Record<string, string>)[x.spec.lib.label || ''] || null, {}) : bikeQualitySpec(key, target, x.spec.ctx, null, { total: x.plannedMinutes });
-        const sp = sp0 || (x.sport === 'run' ? runEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 40) : bikeEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 60));
+        // Auftrag 43: Schwimmen aus denselben Bausteinen (Technik-Teil bleibt, nur der harte Teil wechselt die Stufe)
+        const sp0 = x.sport === 'swim' ? swimQuality(key, target, x.spec, { repMax: Math.max(25, ...(x.spec.steps || []).filter(q => q.mode === 'crawl').map(q => q.m || 0)), learner: !!x.stage, minutes: x.plannedMinutes }) : x.sport === 'run' ? runQualitySpec(key, target, x.spec.ctx, ({ 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' } as Record<string, string>)[x.spec.lib.label || ''] || null, {}) : bikeQualitySpec(key, target, x.spec.ctx, null, { total: x.plannedMinutes });
+        const sp = sp0 || (x.sport === 'run' ? runEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 40) : x.sport === 'bike' ? bikeEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 60) : null);
         // Auftrag 22: gleicher Titel heißt nicht gleiche Stufe – entscheidend ist die Stufe im Bauplan
         if (!sp) return; sp.why = x.spec.why; const b = W.build(sp); if (b.title === x.title && b.spec && b.spec.lib && b.spec.lib.stage === x.spec.lib.stage) return;
         push({ id: `${group}-lib-${x.id}`, type: 'modify', sessionId: x.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec },
