@@ -149,6 +149,8 @@ async function route(req: Request, env: Env, url: URL, ctx: any): Promise<any> {
   // Ab hier nur mit Geräte-Schlüssel
   const a: Auth = await authDevice(req, env);
   const uid = a.uid;
+  // Auftrag 43: zu viele Anfragen eines Nutzers bremsen (je Server-Instanz, ohne Datenbank-Schreibzugriff)
+  if (!allowRequest(uid, Date.now(), +(env as any).USER_RATE_PER_MIN || USER_RATE_PER_MIN)) throw new HttpError(429, 'Zu viele Anfragen in kurzer Zeit. Bitte kurz warten.');
 
   if (p === '/api/me' && M === 'GET') {
     const u = await env.DB.prepare('SELECT name, role, features, test FROM users WHERE id = ?').bind(uid).first();
@@ -415,6 +417,15 @@ async function route(req: Request, env: Env, url: URL, ctx: any): Promise<any> {
 
 /* Alle 5 Minuten, für jeden Nutzer. Abruf und Anpassungen alle 30 Minuten zwischen 6 und 23 Uhr deutscher Zeit,
    Mitteilungen bei jedem Lauf. */
+/* Auftrag 43: einfache Anfrage-Grenze je Nutzer und Minute (gleitend je Minute). Die App selbst bleibt weit darunter. */
+export const USER_RATE_PER_MIN = 600;
+const RATE = new Map<number, { start: number; n: number }>();
+export function allowRequest(uid: number, now: number, max = USER_RATE_PER_MIN): boolean {
+  const r = RATE.get(uid);
+  if (!r || now - r.start >= 60000) { RATE.set(uid, { start: now, n: 1 }); if (RATE.size > 5000) RATE.clear(); return true; }
+  r.n++;
+  return r.n <= max;
+}
 export async function everyFive(env: Env, b0?: any, onlyUsers?: number[]) {
   const users = onlyUsers || await activeUsers(env);
   const out: any = {};

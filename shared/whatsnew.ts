@@ -1,5 +1,10 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.30.0', items: [
+    'Mitteilungen passen zu deinem Training: Erinnerungen nur, wenn die Uhrzeit bekannt ist (eingetragen oder aus deinen Aufzeichnungen gelernt), am Vorabend früher Einheiten mit Packliste und Bettzeit, höchstens 3 pro Tag, nie zweimal derselbe Text. Neu: Test-Vortag mit Ablauf, Wettkampfwoche, „Inhalte auf dem Sperrbildschirm ausblenden“.',
+    'Steigerung nach echten Ergebnissen jetzt auch beim Schwimmen und bei Kraft (mehr Gewicht nach geschafften Sätzen), nach Pausen eine Stufe zurück. Die Warum-Zeile nennt Stufe und nächste Stufe. Neue Test-Arten (5 km, 2 × 8 min, Rampe, T30) unter Zonen und Tests.',
+    'Übersichtlicher: Heute höchstens 2 Hinweise, „Zuletzt“ zeigt auch Extra-Einheiten, Plan-Änderungen je Einheit mit dem Unterschied unterm Strich, Plan-Nachrichten im Coach pro Woche zusammengefasst, Einheiten ohne Eintrag mit „?“.'
+  ] },
   { version: '3.29.0', items: [
     'Einheiten aufgeräumt: Die Anleitung steht vor dem Training wieder oben (nach dem Training eingeklappt über dem Ablauf, im Heute-Tab „Anleitung ›“). Kurzer Titel, ein Abzeichen („✓ erledigt · anders als geplant“), „Geplant“ nur einmal. Die Box „verschoben/angepasst“ zeigt nur noch, was sich wirklich geändert hat – ohne Wiederholungen.',
     'Der Plan richtet sich nach deinem echten Training der letzten 4 Wochen: weniger Stunden, lange Einheiten höchstens etwa 10 min über deiner längsten, mit Begründung – trainierst du mehr, steigt er wieder. Tests verschwinden nicht mehr still, sondern werden neu eingeplant.',

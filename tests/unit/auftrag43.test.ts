@@ -102,10 +102,10 @@ describe('Steigerung nach Ergebnis (eine Regel für Plan-Anpassung und Daten-Che
 
 describe('Niveau: Startstufe und Steigerungstempo', () => {
   const o = (level: any) => ({ phase: 'build' as const, goal: 'run_half', level, terrain: null, gear: [] });
-  test('Erfahrene beginnen eine Stufe höher, Einsteiger steigen halb so schnell (höchstens Stufe 3)', () => {
+  test('Einsteiger steigen halb so schnell (höchstens Stufe 3), alle beginnen auf der ersten Stufe', () => {
     const first = (lv: any) => pickQuality('run', 0, o(lv))!;
     expect(first('advanced').stage).toBe(0);
-    expect(first('experienced').stage).toBe(1);
+    expect(first('experienced').stage).toBe(0);
     const beg = Array.from({ length: 12 }, (_, n) => pickQuality('run', n, o('beginner'))!).filter(p => p.key === 'run.threshold').map(p => p.stage);
     expect(Math.max(...beg)).toBeLessThanOrEqual(2);
     for (let i = 1; i < beg.length; i++) expect(beg[i] - beg[i - 1]).toBeLessThanOrEqual(1);

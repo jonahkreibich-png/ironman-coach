@@ -24,7 +24,7 @@ Unter 18 nie mehr Stunden Training pro Woche als das Alter in Jahren (Teamsport 
 
 ### Lange Tage nicht hintereinander (neu)
 
-Nach einem Tag mit langer Einheit plus Koppellauf oder mit über 2,5 h Training folgt kein langer oder harter Lauf, sondern Ruhe, Lockeres und Kurzes oder Schwimmen. Lange Ausfahrt am Samstag und langer Lauf am Sonntag ist erlaubt – dann ohne Koppel am Samstag und ohne Tempo am Sonntag. In Koppel-Wochen ist der Sonntag locker und kürzer (etwa 2/3 des langen Laufs). Koppellauf bei Triathlon-Zielen ab dem Aufbau etwa jede 3. Woche, 10-15 min (Auftrag 20). Steht am Tag danach ein Test oder der Qualitätslauf vor dem Laufziel, wird der große Tag kleiner.
+Zwei lange Tage nicht hintereinander. Nach einem Tag mit langer Einheit plus Koppellauf oder mit über 2,5 h Training folgt kein langer oder harter Lauf, sondern Ruhe, Lockeres und Kurzes oder Schwimmen. Lange Ausfahrt am Samstag und langer Lauf am Sonntag ist erlaubt – dann ohne Koppel am Samstag und ohne Tempo am Sonntag. In Koppel-Wochen ist der Sonntag locker und kürzer (etwa 2/3 des langen Laufs). Koppellauf bei Triathlon-Zielen ab dem Aufbau etwa jede 3. Woche, 10-15 min (Auftrag 20). Steht am Tag danach ein Test oder der Qualitätslauf vor dem Laufziel, wird der große Tag kleiner.
 
 - Warum: Zwei lange oder harte Tage hintereinander summieren die Ermüdung; der Lauf am zweiten Tag hat das höchste Verletzungsrisiko.
 - Quelle: Trainingslehre Ausdauer (Belastung–Erholung), Triathlon-Trainingspraxis
@@ -48,7 +48,7 @@ Höchstens 2 eigene harte Einheiten pro Woche plus Teamsport-Spiel (Einsteiger 0
 
 ### Mindest-Häufigkeit je Sportart (neu)
 
-Laufziel ab 10 km: mindestens 3 Läufe pro Woche (wenig Zeit: 2; ein Koppellauf zählt halb; Teamsport mit viel Laufen wie Fußball oder Handball zählt je Termin halb, höchstens ein Lauf pro Woche, Auftrag 20). Triathlon: jede Sportart mindestens 2× pro Woche. Muss für den Ruhetag etwas weg, fällt zuerst eine Nebeneinheit (zweite Kraft, kurzes Rad), nie die Hauptsportart des nächsten Ziels. Passt es nicht, steht es ehrlich in der Woche. Eine weitere Einheit gibt es erst, wenn der Wochenumfang der Sportart sie mit sinnvoller Länge trägt (Laufen/Schwimmen 25 min, Rad 30 min, plus 5 min Puffer, damit eine kleine automatische Anpassung die Regel nicht umkippt).
+Jede Sportart oft genug pro Woche. Laufziel ab 10 km: mindestens 3 Läufe pro Woche (wenig Zeit: 2; ein Koppellauf zählt halb; Teamsport mit viel Laufen wie Fußball oder Handball zählt je Termin halb, höchstens ein Lauf pro Woche, Auftrag 20). Triathlon: jede Sportart mindestens 2× pro Woche. Muss für den Ruhetag etwas weg, fällt zuerst eine Nebeneinheit (zweite Kraft, kurzes Rad), nie die Hauptsportart des nächsten Ziels. Passt es nicht, steht es ehrlich in der Woche. Eine weitere Einheit gibt es erst, wenn der Wochenumfang der Sportart sie mit sinnvoller Länge trägt (Laufen/Schwimmen 25 min, Rad 30 min, plus 5 min Puffer, damit eine kleine automatische Anpassung die Regel nicht umkippt).
 
 - Warum: Für Anpassungen von Sehnen, Laufökonomie und Technik zählt die Häufigkeit mehr als einzelne lange Einheiten.
 - Quelle: Trainingspraxis Lauf und Triathlon (Daniels, Friel); Auftrag 19
@@ -64,7 +64,7 @@ Tempo-Teil im langen Lauf nur in den letzten 6-8 Wochen vor einem Laufziel, höc
 
 ### Schwelle regelmäßig anheben (verbessert)
 
-Jede Sportart bekommt ihre Qualität aus der Einheiten-Bibliothek: Laufen Grundlage Steigerungen/Hügelsprints/Tempowechsel, Aufbau Schwelle (3×8 → 3×10 → 2×15 → 20-25 min am Stück) mit kurzen Intervallen alle 2-3 Wochen, spezifisch Wettkampftempo; Rad im Wechsel Sweet Spot, Schwelle, Over-Unders, VO2max, niedrige Kadenz; Schwimmen in einer von zwei Einheiten ein kurzer harter Teil (Lernende kurze schnelle 25er). Höchstens 2 harte Einheiten plus Spiel pro Woche; die Sportart mit dem größten Rückstand bekommt öfter Qualität. Eine Stufe höher nur, wenn die letzte laut Messdaten geklappt hat; zweimal nicht geschafft: eine Stufe zurück. Geplante Intervall-Werte zählen nie als geschafft: die nächste Stufe nur, wenn die eingetragenen oder gemessenen Intervalle passen (alle gemacht, keines abgebrochen, mehrheitlich im Zielbereich, Abfall unter 5 %, Erholung in den Pausen mindestens 12 Schläge), und auch dann höchstens eine Stufe weiter.
+Qualität aus der Einheiten-Bibliothek, Stufe für Stufe. Jede Sportart bekommt ihre Qualität aus der Einheiten-Bibliothek: Laufen Grundlage Steigerungen/Hügelsprints/Tempowechsel, Aufbau Schwelle (3×8 → 3×10 → 2×15 → 20-25 min am Stück) mit kurzen Intervallen alle 2-3 Wochen, spezifisch Wettkampftempo; Rad im Wechsel Sweet Spot, Schwelle, Over-Unders, VO2max, niedrige Kadenz; Schwimmen in einer von zwei Einheiten ein kurzer harter Teil (Lernende kurze schnelle 25er). Höchstens 2 harte Einheiten plus Spiel pro Woche; die Sportart mit dem größten Rückstand bekommt öfter Qualität. Eine Stufe höher nur, wenn die letzte laut Messdaten geklappt hat; zweimal nicht geschafft: eine Stufe zurück. Geplante Intervall-Werte zählen nie als geschafft: die nächste Stufe nur, wenn die eingetragenen oder gemessenen Intervalle passen (alle gemacht, keines abgebrochen, mehrheitlich im Zielbereich, Abfall unter 5 %, Erholung in den Pausen mindestens 12 Schläge), und auch dann höchstens eine Stufe weiter.
 
 - Warum: Ohne steigende Reize bleibt die Schwelle stehen; Abwechslung und Steigerung nach Nachweis verhindern Überforderung.
 - Quelle: Seiler, Coggan/Allen (Training and Racing with a Power Meter), Swim Smooth (CSS); Auftrag 19, 43
@@ -72,7 +72,7 @@ Jede Sportart bekommt ihre Qualität aus der Einheiten-Bibliothek: Laufen Grundl
 
 ### Steigerung nach echten Ergebnissen (neu)
 
-Auftrag 43: Die Stufe einer Form steigt nur nach Nachweis (eingetragene oder gemessene Intervalle im Ziel, keine abgebrochen, Anstrengung passend) – jetzt auch beim Schwimmen (CSS, Schwelle, schnelle Stücke). Grundlage ist die letzte erledigte Einheit der Form, eine später ausgelassene höhere Stufe zählt nicht. Pause von 3 Wochen in der Sportart: eine Stufe zurück, ab 6 Wochen zwei. Niveau: Einsteiger beginnen unten und steigen halb so schnell (höchstens Stufe 3), Erfahrene beginnen eine Stufe höher; harte Einheiten pro Woche wie unter „Harte Einheiten“. Kraft: je Übung aus den eingetragenen Sätzen – alles geschafft und Anstrengung bis 8: mehr Gewicht (Beine ab 40 kg +5 kg, sonst +2,5 kg), Einsteiger und Jugendliche erst eine Wiederholung mehr; nicht geschafft: gleich; zweimal nicht geschafft: etwa 10 % leichter. Die Warum-Zeile der Einheit nennt Stufe und nächste Stufe.
+Stufen steigen nur nach Nachweis, nach Pausen geht es zurück. Nachweis: eingetragene oder gemessene Intervalle im Ziel, keine abgebrochen, Anstrengung passend – auch beim Schwimmen (CSS, Schwelle, schnelle Stücke). Grundlage ist die letzte erledigte Einheit der Form, eine später ausgelassene höhere Stufe zählt nicht. Pause von 3 Wochen in der Sportart: eine Stufe zurück, ab 6 Wochen zwei. Niveau: Einsteiger steigen halb so schnell (höchstens Stufe 3), Erfahrene jede Einheit; harte Einheiten pro Woche wie unter „Harte Einheiten“. Kraft: je Übung aus den eingetragenen Sätzen – alles geschafft und Anstrengung bis 8: mehr Gewicht (Beine ab 40 kg +5 kg, sonst +2,5 kg), Einsteiger und Jugendliche erst eine Wiederholung mehr; nicht geschafft: gleich; zweimal nicht geschafft: etwa 10 % leichter. Die Warum-Zeile der Einheit nennt Stufe und nächste Stufe.
 
 - Warum: Steigern nach Nachweis statt nach Kalender verhindert Überforderung und Stillstand; nach Pausen sinkt die Leistung, ein Wiedereinstieg eine Stufe tiefer schützt vor Verletzungen.
 - Quelle: Progressive Überlastung (ACSM), Mujika/Padilla (Detraining), Coggan/Allen
@@ -80,7 +80,7 @@ Auftrag 43: Die Stufe einer Form steigt nur nach Nachweis (eingetragene oder gem
 
 ### Monotonie und Strain (neu)
 
-Neben dem Verhältnis akut zu chronisch (ACWR) prüft die App die Gleichförmigkeit: Monotonie = Ø Tagesbelastung / Streuung der letzten 7 Tage (Ruhetage zählen mit 0), Strain = Wochenbelastung × Monotonie. Ab Monotonie 2 und Strain mindestens 30 % über dem Schnitt der 4 Wochen davor: Hinweis „Training sehr gleichförmig“, Ruhetag einplanen und harte und lockere Tage deutlicher trennen; zählt als Müdigkeitszeichen für den Vorschlag „Woche leichter“.
+Warnung bei sehr gleichförmigem Training. Neben dem Verhältnis akut zu chronisch (ACWR) prüft die App: Monotonie = Ø Tagesbelastung / Streuung der letzten 7 Tage (Ruhetage zählen mit 0), Strain = Wochenbelastung × Monotonie. Ab Monotonie 2 und Strain mindestens 30 % über dem Schnitt der 4 Wochen davor: Hinweis „Training sehr gleichförmig“, Ruhetag einplanen und harte und lockere Tage deutlicher trennen; zählt als Müdigkeitszeichen für den Vorschlag „Woche leichter“.
 
 - Warum: Hohe Monotonie bei hoher Belastung ging in Studien Infekten und Übertraining voraus, auch wenn die Wochensumme normal stieg.
 - Quelle: Foster (1998, Monitoring training in athletes with reference to overtraining syndrome)
@@ -210,7 +210,7 @@ Vor jedem Wettkampf ein Rennplan: Tempo je Disziplin (Puls, Watt, Pace), Verpfle
 
 ### Mehrjahres-Weg zum Hauptziel (neu)
 
-Triathlon: Sprint → Olympisch (ab etwa 1 Jahr) → 70.3 (ab etwa 2 Jahren) → Ironman (ab etwa 3 Jahren Ausdauersport, 70.3 gefinisht). Laufen: 5 km → 10 km → Halbmarathon (ab 1 Jahr) → Marathon (ab 2 Jahren). Liegt die Erfahrung darunter, zeigt die App den Weg als Hinweis; das Ziel bleibt, der Plan startet vorsichtig.
+Stufen über Jahre bis zum großen Ziel. Triathlon: Sprint → Olympisch (ab etwa 1 Jahr) → 70.3 (ab etwa 2 Jahren) → Ironman (ab etwa 3 Jahren Ausdauersport, 70.3 gefinisht). Laufen: 5 km → 10 km → Halbmarathon (ab 1 Jahr) → Marathon (ab 2 Jahren). Liegt die Erfahrung darunter, zeigt die App den Weg als Hinweis; das Ziel bleibt, der Plan startet vorsichtig.
 
 - Warum: Sehnen, Knochen und Erfahrung brauchen Jahre; Stufen dazwischen senken das Verletzungsrisiko und machen das große Ziel realistischer.
 - Quelle: Friel (Triathlon-Bibel), Trainingspraxis der Verbände
@@ -228,7 +228,7 @@ Hitze, Freiwasser, Höhenmeter und Startzeit fließen ein. Warmes Rennen → in 
 
 ### Formverlust und Wiederaufbau erklären (neu)
 
-Fragt jemand „Warum bin ich unfitter geworden?“, erklärt der Coach mit den eigenen Daten: Fitness (CTL) jetzt und vor 4 bzw. 8 Wochen, echtes Training pro Woche, Krankheit und die aktuelle Prognose. Dazu der Wiederaufbau: Grundlage kommt schneller zurück als Tempohärte, der Plan steigert höchstens etwa 10 % pro Woche, nach einer Pause beginnen Intervalle eine Stufe tiefer.
+Der Coach erklärt Formverlust mit den eigenen Daten. Bei „Warum bin ich unfitter geworden?“ nennt er Fitness (CTL) jetzt und vor 4 bzw. 8 Wochen, echtes Training pro Woche, Krankheit und die aktuelle Prognose. Dazu der Wiederaufbau: Grundlage kommt schneller zurück als Tempohärte, der Plan steigert höchstens etwa 10 % pro Woche, nach einer Pause beginnen Intervalle eine Stufe tiefer.
 
 - Warum: Wer versteht, warum die Form sinkt und wie sie zurückkommt, steigt geduldiger wieder ein und überlastet sich seltener.
 - Quelle: Mujika/Padilla (Detraining), Banister (Fitness-Ermüdungs-Modell)
@@ -286,7 +286,7 @@ Laufen belastet am meisten: Laufumfang separat und vorsichtiger steigern als den
 
 ### Überlastung früh erkennen (war schon da)
 
-Mehrere Zeichen über mindestens 3 Tage (HFV runter, Ruhepuls hoch, schlechter Schlaf, Leistung schlechter bei gleichem Puls, Gefühl schlechter): Entlastungstage oder eine leichtere Woche. Ohne Puls schätzt die App die Belastung aus Anstrengung × Dauer.
+Überlastung an mehreren Zeichen früh erkennen. Mehrere Zeichen über mindestens 3 Tage (HFV runter, Ruhepuls hoch, schlechter Schlaf, Leistung schlechter bei gleichem Puls, Gefühl schlechter): Entlastungstage oder eine leichtere Woche. Ohne Puls schätzt die App die Belastung aus Anstrengung × Dauer.
 
 - Warum: Früh reagieren verhindert Übertraining.
 - Quelle: Meeusen u. a. (Overtraining-Konsens), Foster (Session-RPE)
@@ -302,7 +302,7 @@ Sind lockere Einheiten regelmäßig zu hart (Puls über Zone 2), sagt der Coach 
 
 ### Laufschuh-Kilometer (verbessert)
 
-Die App zählt die Laufkilometer je Schuh aus dem Feld „Schuh“ der Einheiten (zusätzlich zum eingerichteten Schuh) und gibt ab etwa 600-800 km einen Hinweis, wenn der Schuh in den letzten 60 Tagen benutzt wurde.
+Hinweis ab etwa 600-800 km je Schuh. Die App zählt die Laufkilometer je Schuh aus dem Feld „Schuh“ der Einheiten (zusätzlich zum eingerichteten Schuh) und gibt ab etwa 600-800 km einen Hinweis, wenn der Schuh in den letzten 60 Tagen benutzt wurde.
 
 - Warum: Die Dämpfung lässt mit der Laufleistung nach; ein Wechsel rechtzeitig kann Beschwerden vorbeugen (Richtwert, kein Grenzwert).
 - Quelle: Laufpraxis, Herstellerangaben
@@ -320,7 +320,7 @@ Ab etwa 75-90 min unterwegs Kohlenhydrate (30-60 g pro Stunde), trinken nach Dur
 
 ### Magen-Training (neu)
 
-In langen Einheiten mit etwa 30 g Kohlenhydraten pro Stunde beginnen und über einige Wochen bis zur geplanten Wettkampfmenge steigern (lange Rennen 60-90 g), mit denselben Produkten wie im Rennen, auch im Renntempo. Nichts Neues am Renntag.
+Verpflegung im Training üben. In langen Einheiten mit etwa 30 g Kohlenhydraten pro Stunde beginnen und über einige Wochen bis zur geplanten Wettkampfmenge steigern (lange Rennen 60-90 g), mit denselben Produkten wie im Rennen, auch im Renntempo. Nichts Neues am Renntag.
 
 - Warum: Der Magen-Darm-Trakt passt sich an: trainierte Athleten vertragen mehr Kohlenhydrate mit weniger Beschwerden.
 - Quelle: Jeukendrup (Training the gut for athletes, 2017)
@@ -328,7 +328,7 @@ In langen Einheiten mit etwa 30 g Kohlenhydraten pro Stunde beginnen und über e
 
 ### Schweißrate messen (neu)
 
-Vor und nach einer etwa einstündigen Einheit nackt wiegen, getrunkene Menge dazuzählen = Schweiß pro Stunde. Im Wettkampf etwa 60-80 % ersetzen, bei Hitze mit Salz; nie mehr trinken, als man verliert.
+Wiegen vor und nach dem Training. Vor und nach einer etwa einstündigen Einheit nackt wiegen, getrunkene Menge dazuzählen = Schweiß pro Stunde. Im Wettkampf etwa 60-80 % ersetzen, bei Hitze mit Salz; nie mehr trinken, als man verliert.
 
 - Warum: Der Bedarf schwankt zwischen Menschen um das Mehrfache; zu wenig kostet Leistung, zu viel ist gefährlich (Hyponatriämie).
 - Quelle: ACSM (Exercise and Fluid Replacement), Sawka u. a.
@@ -336,7 +336,7 @@ Vor und nach einer etwa einstündigen Einheit nackt wiegen, getrunkene Menge daz
 
 ### Koffein (neu)
 
-Erwachsene: etwa 3 mg pro kg Körpergewicht 45-60 min vor Wettkampf oder harter Einheit kann helfen, nur Bekanntes, nicht am späten Nachmittag. Unter 18: keine Empfehlung.
+Erwachsene etwa 3 mg pro kg vor Wettkampf, unter 18 nicht. Nur Bekanntes, 45-60 min vorher, nicht am späten Nachmittag.
 
 - Warum: Koffein verbessert Ausdauerleistung leicht; bei Jugendlichen überwiegen Nachteile (Schlaf, Herz).
 - Quelle: IOC-Konsens Nahrungsergänzung (Maughan u. a. 2018), ISSN-Positionspapier Koffein (2021)
@@ -344,7 +344,7 @@ Erwachsene: etwa 3 mg pro kg Körpergewicht 45-60 min vor Wettkampf oder harter 
 
 ### Eisen und Vitamin D bei anhaltender Müdigkeit (neu)
 
-Ist die Ampel an mindestens 10 von 14 Tagen gelb oder rot, rät die App, beim Arzt Eisen (Ferritin) und Vitamin D prüfen zu lassen (Jugendliche mit den Eltern) – nichts auf eigene Faust einnehmen.
+Anhaltend müde: Blutwerte ärztlich prüfen. Ist die Ampel an mindestens 10 von 14 Tagen gelb oder rot, rät die App, beim Arzt Eisen (Ferritin) und Vitamin D prüfen zu lassen (Jugendliche mit den Eltern) – nichts auf eigene Faust einnehmen.
 
 - Warum: Eisenmangel und Vitamin-D-Mangel sind im Ausdauersport häufig (Frauen, vegetarisch, Winter) und machen müde.
 - Quelle: IOC-Konsens (Maughan u. a. 2018), Sim u. a. (Eisen im Ausdauersport, 2019)
@@ -360,7 +360,7 @@ Nach harten oder langen Einheiten innerhalb von 1-2 h eine Mahlzeit mit Kohlenhy
 
 ### Zu wenig Energie (RED-S) (verbessert)
 
-Warnzeichen (dauernd müde, häufige Verletzungen oder Infekte, Leistungseinbruch, bei Frauen Zyklus-Veränderungen): vorsichtiger Hinweis des Coachs und Rat zum Arzt, keine Diagnose.
+Warnzeichen für Energiemangel ernst nehmen. Warnzeichen (dauernd müde, häufige Verletzungen oder Infekte, Leistungseinbruch, bei Frauen Zyklus-Veränderungen): vorsichtiger Hinweis des Coachs und Rat zum Arzt, keine Diagnose.
 
 - Warum: Zu wenig Energie schadet Knochen, Hormonen und Leistung.
 - Quelle: IOC-Konsens RED-S (Mountjoy u. a.)
@@ -440,7 +440,7 @@ Wer möchte, trägt den Zyklus ein; die App gibt Hinweise statt starrer Regeln (
 
 ### Wechseljahre (freiwillig) (neu)
 
-Wer möchte, trägt unter Berücksichtigungen „Wechseljahre“ ein. Der Plan rechnet dann wie ab 50 (Kraft öfter, vorsichtigerer Rhythmus), montags kommt ein Hinweis (Kraft 2× pro Woche, eiweißreich, bei Hitzewallungen oder schlechtem Schlaf lieber locker).
+Freiwillige Angabe, Plan wie ab 50. Wer möchte, trägt unter Berücksichtigungen „Wechseljahre“ ein; der Plan rechnet dann wie ab 50 (Kraft öfter, vorsichtigerer Rhythmus), montags kommt ein Hinweis (Kraft 2× pro Woche, eiweißreich, bei Hitzewallungen oder schlechtem Schlaf lieber locker).
 
 - Warum: Mit sinkendem Östrogen nehmen Muskel- und Knochenmasse schneller ab, Erholung und Schlaf werden oft schlechter; Krafttraining wirkt dagegen.
 - Quelle: ACSM, Sims (ROAR/Next Level), IOC-Konsens
@@ -474,7 +474,7 @@ Technik vor Umfang. Übungen mit kurzer Erklärung (Abschlag, Catch-up, Seitlage
 
 ### Test-Varianten mit gleichen Bedingungen (neu)
 
-Je Sportart mehrere Tests: Laufen 30 min am Stück oder 5 km, Rad 20 min, 2 × 8 min oder Rampentest (nur mit Watt), Schwimmen 400/200 m oder T30. Die gewählte Art kommt jedes Mal wieder; gleiche Strecke bzw. Rolle oder Becken, ähnliche Tageszeit, ausgeruht und gleiches Aufwärmen, damit die Werte vergleichbar sind. Auswertung: 5 km wie ein 5-km-Wettkampf, 2 × 8 min FTP 90 %, Rampe FTP 75 % der besten Minute, T30 Tempo pro 100 m = CSS.
+Mehrere Tests, immer dieselbe Art. Je Sportart: Laufen 30 min am Stück oder 5 km, Rad 20 min, 2 × 8 min oder Rampentest (nur mit Watt), Schwimmen 400/200 m oder T30. Die gewählte Art kommt jedes Mal wieder; gleiche Strecke bzw. Rolle oder Becken, ähnliche Tageszeit, ausgeruht und gleiches Aufwärmen, damit die Werte vergleichbar sind. Auswertung: 5 km wie ein 5-km-Wettkampf, 2 × 8 min FTP 90 %, Rampe FTP 75 % der besten Minute, T30 Tempo pro 100 m = CSS.
 
 - Warum: Verschiedene Tests passen zu verschiedenen Menschen und Geräten; vergleichbar sind sie nur unter gleichen Bedingungen.
 - Quelle: Coggan/Allen (FTP-Tests), Daniels (Lauftests), Swim Smooth (CSS/T30)

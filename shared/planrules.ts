@@ -76,7 +76,10 @@ export interface RepairCtx {
   /** Auftrag 20: nur kürzen und begründen, nichts verschieben (Schluss-Durchgang nach den Trainingsregeln, Ruhetage bleiben) */ noMove?: boolean;
 }
 let KEEP: ((s: any) => boolean) | undefined;
-const isTest = (s: any) => !!s && (!!s.test || /test|Kraul-Check/i.test(s.title || ''));
+/* Auftrag 43: EINE Erkennung „ist ein Test“ für Plan-Check, Plan-Regeln, Plan-Anzeige und Mitteilungen (vorher drei leicht verschiedene:
+   hier ohne Bauplan-Art, in trainingrules ohne Rennen-Ausschluss hier, in intensity nur bestimmte Titel – „Rampentest Rad“ wäre dort kein Test). */
+export const isTestS = (s: any) => !!s && !s.race && (!!s.test || (!!s.spec && s.spec.kind === 'test') || /test|Kraul-Check/i.test(s.title || ''));
+const isTest = isTestS;
 const movable = (s: any, date: string, from?: string | null, tests = false) => !!s && !s.fixed && !s.race && !s.frozen && !s.locked && (tests || !isTest(s)) && s.sport !== 'football' && (!from || date >= from) && !brick(s) && !(KEEP && KEEP(s));
 
 /* Nicht gewählte Sportarten entfernen (bewegliche Einheiten); liefert, was geändert wurde */

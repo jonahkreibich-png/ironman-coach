@@ -53,7 +53,9 @@ const dowOf = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
 const fmt = (d: string) => `${DOW[dowOf(d)]} ${+d.slice(8)}.${+d.slice(5, 7)}.`;
 export const live = (d: any): any[] => ((d && d.sessions) || []).filter((s: any) => s && s.sport !== 'rest' && !s.cancelled && !s.removed);
 export const isBrick = (s: any) => !!s && /^(Koppellauf|Wechsel-Lauf)/.test(s.title || '');
-export const isTestS = (s: any) => !!s && !s.race && (!!s.test || (!!s.spec && s.spec.kind === 'test') || /test|Kraul-Check/i.test(s.title || ''));
+// Auftrag 43: eine Erkennung für alle (shared/planrules.ts)
+import { isTestS } from './planrules';
+export { isTestS };
 const isGame = (s: any) => !!s && isGameOrRace(s) && !s.race;
 export const isLongS = (s: any) => !!s && !isBrick(s) && !s.race && s.sport !== 'strength' && s.sport !== 'football' && (!!s.long || (s.spec ? s.spec.kind === 'long' || s.spec.kind === 'longq' : /^Lang/.test(s.title || '')));
 const fixedS = (s: any) => !!s && (!!s.fixed || !!s.race || !!s.frozen || s.sport === 'football' || !!s.locked);

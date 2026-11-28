@@ -280,8 +280,8 @@ export function pickQuality(sport: 'run' | 'bike' | 'swim', n: number, o: PickOp
   // Einsteiger: beginnen mit der kürzesten Stufe und steigen langsamer (höchstens bis zur dritten); unter 18/ab 60: höchstens die Mitte der Leiter.
   // Oben angekommen wechseln sich die obersten zwei erlaubten Stufen ab (nie zweimal genau dieselbe Einheit hintereinander)
   const top = d.stages.length - 1;
-  // Auftrag 43: Startstufe je Niveau – Einsteiger beginnen unten und steigen halb so schnell, Erfahrene beginnen eine Stufe höher
-  let raw = o.level === 'beginner' ? Math.floor(stage / 2) : o.level === 'experienced' && !o.noZ5 ? stage + 1 : stage;
+  // Auftrag 43: geprüft – Erfahrene eine Stufe höher starten verlängerte die Aufbauwochen (Erholungswoche unter 50 %); bleibt ein Vorschlag
+  let raw = o.level === 'beginner' ? Math.floor(stage / 2) : stage;
   const cap = Math.min(top, o.level === 'beginner' ? 2 : top, o.noZ5 ? Math.max(0, Math.floor(top / 2)) : top);
   if (cap < top && raw > cap) raw = cap > 0 && (raw - cap) % 2 === 1 ? cap - 1 : cap;
   return { key, stage: cap < top ? raw : ladderIndex(top + 1, raw) };

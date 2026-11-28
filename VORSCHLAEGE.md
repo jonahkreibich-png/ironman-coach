@@ -1,4 +1,19 @@
-# Neue Vorschläge (Auftrag 41, 22.11.) – nicht eingebaut, du entscheidest
+# Neue Vorschläge (Auftrag 43, 28.11.) – nicht eingebaut, du entscheidest
+
+Aufwand: klein (unter 1 Tag), mittel (1–3 Tage), groß (mehr).
+
+| Nr. | Was | Warum | Aufwand | Betrifft | Empfehlung |
+|---|---|---|---|---|---|
+| I | **Erfahrene eine Stufe höher starten**, dafür den Wochenumfang ausgleichen | Gebaut und getestet: längere Qualitätseinheiten drückten die Erholungswoche unter 50 %. Braucht einen Ausgleich (lockere Einheit kürzer) im Generator. | mittel | Erfahrene (ab 3 J.) | ja, mit Ausgleich |
+| J | **Harte Radeinheit bei wenig Zeit + Teamsport mit Spiel** einmal pro Monat statt nie (z. B. kurz 2 × 8 min am Montag) | Simulation: Radmarathon-Profil (66 J., Handball Di/Do, Spiel Sa) bekommt ein Jahr lang keine harte Radeinheit (kein Regelverstoß) | mittel | Teamsport mit wenig Zeit | prüfen |
+| K | **Wetter-Hinweise** (Hitze, Gewitter, Glätte am Tag einer Draußen-Einheit) über den kostenlosen Dienst Open-Meteo (ohne Schlüssel) | Hitze und Glätte ändern Tempo und Sicherheit; der Coach kennt es heute nur auf Nachfrage | mittel | alle mit Draußen-Training | ja, kostenlos |
+| L | **Test-Art auch für schon geplante Tests übernehmen** (mit Vorschau) | Heute gilt die Wahl ab dem nächsten neu geplanten Test | klein | wer die Test-Art wechselt | ja |
+| M | **Anfrage-Grenze dauerhaft** (Zähler in der Datenbank statt je Server-Instanz) | Die neue Grenze (600 pro Minute) wirkt je Instanz; gegen Missbrauch reicht das, für harte Grenzen nicht | klein | Sicherheit | später |
+| N | **„Wie war es?“-Mitteilung mit Knöpfen** (erledigt / ausgefallen direkt aus der Mitteilung) | spart das Öffnen der App; iOS-Web-Push kann Aktionen nur eingeschränkt | mittel | alle mit Mitteilungen | testen |
+
+**Vorschläge A–H (Auftrag 41) sind seit Auftrag 43 eingebaut** (Version 3.30.0, Entscheidungen 664–676); bei A und B nur das Ausblenden, die Übersetzung bleibt offen.
+
+# Vorschläge Auftrag 41 (22.11.) – eingebaut in Auftrag 43
 
 Aufwand: klein (unter 1 Tag), mittel (1–3 Tage), groß (mehr).
 

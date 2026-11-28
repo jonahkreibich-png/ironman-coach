@@ -365,9 +365,9 @@ export function illnessCard(): string {
   const list = [...(STATE.illnessPeriods || [])].sort((a: any, b: any) => String(b.start).localeCompare(String(a.start)));
   return `<div class="card stack"><div class="hint">${esc(t('set.illnessHint'))}</div>
     ${list.map((p: any) => `<div class="fgrid" data-ill="${esc(p.id)}" style="padding-top:10px;border-top:1px solid var(--line)">
-      <div class="fld"><label>${esc(t('common.from'))}</label><input class="inp" type="date" data-ch="ill-f" data-f="start" value="${p.start || ''}"></div>
-      <div class="fld"><label>${esc(t('common.to'))}</label><input class="inp" type="date" data-ch="ill-f" data-f="end" value="${p.end || ''}"></div>
-      <div class="fld wide"><label>${esc(t('common.note'))}</label><input class="inp" data-ch="ill-f" data-f="note" value="${esc(p.note || '')}"></div>
+      <div class="fld"><label>${esc(t('common.from'))}</label><input class="inp" type="date" aria-label="${esc(t('set.illness') + ': ' + t('common.from'))}" data-ch="ill-f" data-f="start" value="${p.start || ''}"></div>
+      <div class="fld"><label>${esc(t('common.to'))}</label><input class="inp" type="date" aria-label="${esc(t('set.illness') + ': ' + t('common.to'))}" data-ch="ill-f" data-f="end" value="${p.end || ''}"></div>
+      <div class="fld wide"><label>${esc(t('common.note'))}</label><input class="inp" aria-label="${esc(t('set.illness') + ': ' + t('common.note'))}" data-ch="ill-f" data-f="note" value="${esc(p.note || '')}"></div>
       <div class="fld"><button class="btn danger sm" data-act="ill-del">${esc(t('common.delete'))}</button></div></div>`).join('') || `<div class="empty">${esc(t('set.noIllness'))}</div>`}
     <button class="btn ghost sm" data-act="ill-add">${ic('plus')} ${esc(t('set.addIllness'))}</button></div>`;
 }

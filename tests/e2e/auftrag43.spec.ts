@@ -108,3 +108,22 @@ test('Krafteinheit: Steigerung nach dem letzten Mal (Demo-Nutzer: erst Wiederhol
   await expect(box).toContainText('Kniebeuge: 3 × 9 mit 60 kg (zuletzt 3 × 8 mit 60 kg)');
   await expect(box).toContainText('erst eine Wiederholung mehr');
 });
+
+test('VoiceOver: jeder Knopf und jedes Eingabefeld hat einen Namen (alle Haupt-Tabs)', async ({ page }) => {
+  await seed(page);
+  const bad: string[] = [];
+  for (const tab of ['heute', 'plan', 'coach', 'fortschritt', 'mehr', 'zonen', 'beruecksichtigungen', 'ausruestung']) {
+    await open(page, '/?go=' + tab);
+    await page.waitForTimeout(150);
+    bad.push(...await page.evaluate((tb) => {
+      const out: string[] = [];
+      const name = (el: Element) => (el.getAttribute('aria-label') || el.getAttribute('title') || (el as HTMLElement).innerText || '').trim() || (el.id && document.querySelector(`label[for="${el.id}"]`)?.textContent?.trim()) || (el.closest('label')?.textContent || '').trim() || el.getAttribute('placeholder') || '';
+      for (const el of Array.from(document.querySelectorAll('#app button, #app input:not([type=hidden]), #app select, #app textarea, #app [role=button]'))) {
+        const h = el as HTMLElement; if (!h.offsetParent) continue;
+        if (!name(el)) out.push(`${tb}: ${el.tagName.toLowerCase()}.${h.className} ${h.dataset.act || ''}`);
+      }
+      return out;
+    }, tab));
+  }
+  expect(bad).toEqual([]);
+});

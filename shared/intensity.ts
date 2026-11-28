@@ -11,7 +11,7 @@ import type { Profile } from './profile';
 import { ageOf } from './profile';
 import * as W from './workouts';
 import * as K from './keysessions';
-import { markExcuse } from './planrules';
+import { markExcuse, isTestS } from './planrules';
 import type { GoalType } from './goals';
 
 export type Level = 'beginner' | 'advanced' | 'experienced';
@@ -491,7 +491,8 @@ export const MARKS: { key: Mark; icon: string; label: string; text: string }[] =
   { key: 'long', icon: 'span', label: 'Lange Einheit', text: 'Lange, lockere Einheit für die Ausdauer (langer Lauf, lange Ausfahrt).' },
   { key: 'adjusted', icon: 'edit', label: 'Angepasst', text: 'Von der App oder von dir angepasst (antippen zeigt vorher → nachher).' }
 ];
-export function isTestSession(s: any): boolean { return !!s && ((s.spec && s.spec.kind === 'test') || /(^|\s)(Lauftest|Radtest|Schwimmtest|Test)\b|Kraul-Check/.test(s.title || '')); }
+// Auftrag 43: dieselbe Erkennung wie Plan-Check und Plan-Regeln (shared/planrules.ts isTestS)
+export function isTestSession(s: any): boolean { return isTestS(s); }
 const longOf = (s: any) => { const m = s.plannedMinutes || 0; return !!s.long || (s.sport === 'run' && (m >= 75 || /\blang/i.test(s.title || ''))) || (s.sport === 'bike' && (m >= 120 || /\blang/i.test(s.title || ''))); };
 /* schnelle Stücke beim Schwimmen (Zone 4-5 oder Sprints) zählen als hart und werden mit ⚡ markiert */
 const SWIM_Q = new Set(['swim.fast', 'swim.threshold', 'swim.css', 'swim.pyramid', 'swim.descend', 'swim.broken', 'swim.racestart']);
