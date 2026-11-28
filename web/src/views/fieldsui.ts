@@ -90,7 +90,7 @@ function strengthExtras(tg: Target, st: any): string {
 function defsOf(tg: Target, st: any): FieldDef[] {
   // Testfelder nur bei Tests (Lauftest, Radtest, Schwimmtest); Übungen stehen im Ablauf
   const isTest = /test/i.test(String((tg.planned && tg.planned.title) || ''));
-  return (SPORT_FIELDS[tg.sport] || [{ key: 'min', label: t('m.min'), unit: 'min', kind: 'num' as const }]).filter(f => (!f.test || isTest) && (f.key !== 'np' || realWatts(st)) && f.kind !== 'exercises');
+  return (SPORT_FIELDS[tg.sport] || [{ key: 'min', label: t('m.min'), unit: 'min', kind: 'num' as const }]).filter(f => (!f.test || isTest) && (f.key !== 't30m' || /T30/.test(String((tg.planned && tg.planned.title) || ''))) && (f.key !== 'np' || realWatts(st)) && f.kind !== 'exercises');
 }
 /** Urteil zur Pulszone der Einheit (für den Kopf) */
 export function zonePill(tg: Target): string {

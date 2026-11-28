@@ -232,3 +232,36 @@ describe('Trainingswissen: neue Regeln mit Quelle, Status und Nutzung', () => {
     for (const id of NEW) { const k = KNOWLEDGE.find(x => x.id === id)!; expect(k, id).toBeTruthy(); expect(k.source.length).toBeGreaterThan(5); expect(['neu', 'verbessert']).toContain(k.status); expect(k.where.length).toBeGreaterThan(5); expect(rulesForAi()).toContain(k.title); }
   });
 });
+
+/* Auftrag 43, große Prüfung (Simulation S36-v36-bike-event-test): nach dem Neu-Planen hatte die Erholungswoche nur 4 Einheiten; Verlängern
+   stieß an Tagesgrenzen und die Grenze der langen Ausfahrt → 49 % der Aufbauwoche (Regel: mindestens die Hälfte). Jetzt kommt nach allen
+   Kürzungen eine lockere Einheit an einem freien Tag dazu (nie neben derselben Sportart, 2 Ruhetage bleiben). */
+import { enforceRecovery } from '../../shared/plangen';
+describe('Erholungswoche nie unter der Hälfte (lockere Einheit an freiem Tag)', () => {
+  const ctxP: any = {};
+  const mk = (id: string, spec: any) => ({ ...W.build(spec), id });
+  const day = (i: number, sessions: any[]) => ({ date: add('2028-03-27', i), sessions });
+  const prev = { weekNumber: 72, startDate: '2028-03-27', phase: 'specific', days: [day(0, []), day(1, [mk('p1', W.bikeEasy(ctxP, 65))]), day(2, [mk('p2', W.runEasy(ctxP, 20))]), day(3, [mk('p3', W.bikeEasy(ctxP, 55))]), day(4, []), day(5, [mk('p4', W.bikeEasy(ctxP, 70))]), day(6, [mk('p5', W.runEasy(ctxP, 25)), mk('p6', W.runEasy(ctxP, 60))])] };
+  const rec = () => ({ weekNumber: 73, startDate: '2028-04-03', phase: 'build', isRecoveryWeek: true, days: [0, 1, 2, 3, 4, 5, 6].map(i => ({ date: add('2028-04-03', i), sessions: i === 1 ? [mk('r1', W.runEasy(ctxP, 25))] : i === 3 ? [mk('r2', W.runEasy(ctxP, 25))] : i === 5 ? [mk('r3', W.bikeEasy(ctxP, 70))] : i === 6 ? [mk('r4', W.runEasy(ctxP, 30))] : [] })) });
+  const own = (w: any) => w.days.flatMap((d: any) => d.sessions).filter((s: any) => s && s.sport !== 'rest').reduce((a: number, s: any) => a + s.plannedMinutes, 0);
+  const cap = (d: string) => [1, 5].includes(new Date(d + 'T12:00:00Z').getUTCDay()) ? 0 : 60;
+  test('unter der Hälfte → eine lockere Einheit an einem freien Tag, Woche danach mindestens 50 %', () => {
+    const w = rec(); const before = own(w); const ref = own(prev);
+    expect(before / ref).toBeLessThan(0.52);
+    enforceRecovery([w], prev, new Set(), cap, true);
+    const added = w.days.flatMap((d: any) => d.sessions).filter((s: any) => /-er$/.test(s.id));
+    expect(added.length).toBe(1);
+    expect(own(w) / ref).toBeGreaterThanOrEqual(0.5);
+    const at = w.days.findIndex((d: any) => d.sessions.includes(added[0]));
+    // nicht neben derselben Sportart, Tag erlaubt, mindestens 2 freie Tage übrig
+    expect([w.days[at - 1], w.days[at + 1]].filter(Boolean).some((d: any) => d.sessions.some((s: any) => s.sport === added[0].sport))).toBe(false);
+    expect(cap(w.days[at].date)).toBeGreaterThan(0);
+    expect(w.days.filter((d: any) => !d.sessions.some((s: any) => s.sport !== 'rest')).length).toBeGreaterThanOrEqual(2);
+  });
+  test('zweiter Durchgang fügt nichts mehr dazu', () => {
+    const w = rec(); enforceRecovery([w], prev, new Set(), cap, true);
+    const n = w.days.flatMap((d: any) => d.sessions).length;
+    enforceRecovery([w], prev, new Set(), cap, true);
+    expect(w.days.flatMap((d: any) => d.sessions).length).toBe(n);
+  });
+});

@@ -1,3 +1,77 @@
+# Auftrag 43: Große Prüfung, Mitteilungen, Steigerung nach echten Ergebnissen, Vorschläge A–H (28.11.)
+
+**Stand:** Version **3.30.0** – Veröffentlichung läuft (erst Test-App, dann echte App mit Sicherung).
+
+## 1. Mitteilungen
+| Was | Status |
+|---|---|
+| Vorabend nur vor bekannt früher Einheit (vor 9 Uhr), Packliste je Einheit, Bettzeit aus Aufstehzeit und Schlafbedarf nach Alter | erweitert |
+| Snack-Hinweis nach Art der Einheit (lang, hart, Schwimmen, Test) statt nach Datum | erweitert |
+| „Wie war's?“ 45 min nach dem Ende, nur wenn noch offen | erweitert |
+| „Genug gegessen?“ nur, wer an 5 von 14 Tagen Essen einträgt | erweitert |
+| Höchstens 3 pro Tag (Gesundheits-Warnungen zusätzlich), Tag wird nach Wichtigkeit geplant, kein gleicher Text an zwei Tagen | erweitert (vorher 4) |
+| Trainingszeit gelernt aus den Startzeiten je Wochentag (ab 3 Aufzeichnungen in 8 Wochen) | neu |
+| Test-Vortag mit Ablauf, Wettkampfwoche (6 Tage und 1 Tag vorher) | neu |
+| Inhalte auf dem Sperrbildschirm ausblenden (Werte weg, Plan bleibt) | neu |
+| Zeitumstellung und Reisen (verpasste, noch gültige Mitteilungen kommen nach, nichts doppelt) | neu, getestet |
+| Wiederholungs-Prüfer für Mitteilungen und Wochenrückblick (eine Stelle für alles) | erweitert |
+
+Simulation: 30 Nutzer × 8 Wochen (1.680 Tage, über die Zeitumstellung) mit dem echten Server-Ablauf: 3.022 Mitteilungen, 0 Fehler, nie mehr als 3 pro Tag.
+
+## 2. Heute: „Zuletzt“ und Extra-Einheiten
+- „Zuletzt“ zeigt die letzte Einheit jeder Art nach Datum und Uhrzeit, mit „+1“ bei mehreren – **erweitert** (vorhandene Liste des Coaches statt einer zweiten).
+- Extra-Einheiten zählen jetzt auch in der Wochenleiste (Punkt), im Wochenrückblick („dazu 2 extra“) und bei Bestwerten – **erweitert**. Scores, Coach und Plan zählten sie schon.
+
+## 3. Steigerung nach echten Ergebnissen
+| Was | Status |
+|---|---|
+| Laufen/Rad: nächste Stufe nur, wenn die Werte der letzten Einheit im Ziel lagen | war schon da, jetzt eine gemeinsame Bewertung |
+| Schwimmen nach Ergebnis | neu |
+| Kraft je Übung aus den eingetragenen Sätzen (+2,5 kg bzw. +1 Wiederholung, zweimal nicht geschafft → −10 %) | neu |
+| Pause: ab 3 Wochen ohne die Sportart eine Stufe zurück, ab 6 Wochen zwei | neu |
+| Einsteiger halb so schnell; VO2max-, CSS- und Sweet-Spot-Ketten | war schon da |
+| Erfahrene eine Stufe höher starten | gebaut und zurückgenommen (Erholungswoche wurde zu flach) → Vorschlag I |
+| „Warum“-Zeile: „Stufe 2 von 5 … Als Nächstes …, wenn …“ | neu |
+
+Simulation 7 Profile über 6–24 Monate (2.371 Tage): 0 Fehler.
+
+**Beispiel-Steigerung über 12 Wochen** (Qualitätseinheit je Woche, Ergebnis):
+- **Sprint-Triathlon, 36 J., Einsteiger (Schwimmen):** W2 Stufe 1 ausgelassen → W4 Stufe 1 geschafft → W5 Stufe 2 geschafft → W7/W8 Stufe 3 knapp → W10 zurück auf Stufe 2, nicht geschafft → W11 Stufe 2 geschafft.
+- **Halbmarathon, 22 J.:** Steigerungen Stufe 2 → Fahrtspiel Stufe 1 → Progressionslauf Stufe 1 → Steigerungen Stufe 3 → Lauf-ABC Stufe 2 → Progressionslauf Stufe 2 → W11 erste Schwellen-Intervalle; alles geschafft.
+- **Ironman, 38 J., 12 J. Erfahrung:** Schwimmen Stufe 1→2→3 (W1–W3), Stufe 3 erst knapp, dann geschafft; Rad Sweet Spot Stufe 2 → 3; Lauf Steigerungen → Progressionslauf Stufe 2 → Schwelle; jede 4. Woche Erholung ohne Qualität.
+
+## 4. Trainingswissen
+Neu bzw. verbessert, je mit Quelle, Status und Test, genutzt von Plan, Prüfer und Coach: Monotonie/Strain (Warnung), Formverlust erklärt, Magen-Training, Schweißrate, Koffein (nicht unter 18), Eisen/Vitamin D (bei langer Müdigkeit), Wechseljahre (wirken im Plan wie ab 50), Test-Varianten (Lauf 5 km, Rad 2 × 8 min oder Rampe, Schwimmen T30), Schuh-km je Schuh (erweitert), Weg über mehrere Jahre (neu).
+
+## 5. Vorschläge A–H
+Alle eingebaut: Englisch und imperial in „Mehr“ ausgeblendet (wer es nutzt, sieht es weiter), höchstens 2 Hinweis-Karten auf Heute, Plan-Änderungen je Einheit mit Netto-Unterschied und Rückgängig, Plan-Nachrichten einer Woche gruppiert, gesperrte Fortschritts-Karten unten, „?“ grau für ohne Eintrag.
+
+## 6. Große Prüfung
+- 22 neue, sehr unterschiedliche Nutzer (Alter 14–73, alle Ziele), Sportart- und Zielwechsel, leere Zustände.
+- 4 Jahre Daten: jeder geprüfte Schritt unter 0,1 s.
+- Zwei Geräte/offline: über die vorhandenen Abgleich-Tests.
+- VoiceOver: Beschriftungen auf allen Haupt-Tabs (dauerhafter Test).
+- Server: Zugriff nur auf eigene Daten (getestet); neu höchstens 600 Anfragen pro Minute je Nutzer.
+- Doppeltes zusammengeführt: Test-Erkennung (3 → 1), Stufen-Bewertung (2 → 1), Kraft-Verlauf (2 → 1), Wiederholungs-Prüfer (eine Stelle).
+- Neue Ideen: VORSCHLAEGE.md (I–N).
+
+## Gefundene Fehler
+| Fehler | Schwere | Ursache | Behoben |
+|---|---|---|---|
+| Stufe stieg nach 4 Wochen Pause weiter | mittel | ausgelassene höhere Stufe zählte als Nachweis | ja, Test |
+| Vorabend-Mitteilung trotz Test am frühen Morgen doppelt | klein | Reihenfolge der Zeitprüfung | ja, Test |
+| „Genug gegessen?“ kam nie | klein | hing an „Kalorien zählen“ (fast immer aus) | ja, Test |
+| 3 Felder (Krankheitsphase) ohne Beschriftung für VoiceOver | klein | fehlende Beschriftung | ja, Test |
+| „Rampentest Rad“ war in der Plan-Anzeige kein Test | klein | drei verschiedene Test-Erkennungen | ja, Test |
+| Erholungswoche nach dem Neu-Planen bei 49 % | klein | alte Grenze im Generator (wenige Einheiten, Tagesgrenzen) | ja, Test |
+| „Was soll ich essen“ → Antwort zu Eisen | klein | Tippfehler-Toleranz („essen“ ≈ „eisen“) | ja, Test |
+
+## Tests
+- Unit 3.478 grün, Typprüfung ok.
+- Simulation: 36 Nutzer über 12–24 Monate (19.292 Tage) 0 Fehler; dazu Mitteilungen 30 Nutzer × 8 Wochen (1.680 Tage) und Steigerung 7 Profile (2.371 Tage), 0 Fehler. Neu durchgerechnet in 20 min.
+- Großer Test 63 min (Rechner ausgelastet, sonst 34 min): Rot durch Zeitlimits einzeln wiederholt und grün; echte Funde oben behoben (Entscheidungen 680–682).
+- Entscheidungen 661–682.
+
 # Auftrag 41 (von dir „Auftrag 40“ genannt): keine Wiederholungen, Anleitung oben, Kopf aufgeräumt (23.11.)
 
 **Stand:** Version **3.29.0** – veröffentlicht am 23.11. (erst Test-App, dann echte App mit Sicherung; Kopie der echten Daten aller Nutzer geprüft, Start-Test aller Nutzer ok, 10 Minuten ohne Startfehler). Intern „Auftrag 41“, weil es Auftrag 40 (3.28.0) schon gab.

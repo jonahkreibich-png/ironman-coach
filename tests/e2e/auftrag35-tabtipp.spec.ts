@@ -4,7 +4,8 @@
 import { test, expect } from '@playwright/test';
 import { seed, open } from './helpers';
 
-const SUBS = ['werte', 'essen', 'profil', 'verbindungen', 'konto', 'zonen', 'ausruestung', 'mitteilungen', 'darstellung', 'coachset', 'einheiten', 'sprache', 'daten', 'ueber'];
+// Auftrag 43: Sprache und Einheiten sind in Mehr ausgeblendet (Vorschlag A/B)
+const SUBS = ['werte', 'essen', 'profil', 'verbindungen', 'konto', 'zonen', 'ausruestung', 'mitteilungen', 'darstellung', 'coachset', 'daten', 'ueber'];
 test('Schnell „Mehr“ und gleich eine Unterseite: die Unterseite bleibt, „Zurück“ bleibt greifbar (3 Durchgänge)', async ({ page }) => {
   test.setTimeout(120000);
   await seed(page); await open(page);

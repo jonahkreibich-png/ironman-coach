@@ -19,7 +19,7 @@ test.describe('Grundfunktionen', () => {
         await expect(tab(page, id)).toHaveAttribute('aria-current', 'page');
         await expect(page.locator(`.view[data-view="${id}"]`)).not.toBeEmpty();
       }
-      for (const sub of ['werte', 'essen', 'profil', 'verbindungen', 'konto', 'zonen', 'ausruestung', 'mitteilungen', 'darstellung', 'coachset', 'einheiten', 'sprache', 'daten', 'ueber', 'onboarding']) {
+      for (const sub of ['werte', 'essen', 'profil', 'verbindungen', 'konto', 'zonen', 'ausruestung', 'mitteilungen', 'darstellung', 'coachset', 'daten', 'ueber', 'onboarding']) { // Auftrag 43 (Vorschlag A/B): Sprache und Einheiten sind in Mehr ausgeblendet, geprüft über den direkten Link (auftrag25-mehr, auftrag33-tabbar)
         await tab(page, 'mehr').click();
         await page.locator(`[data-act="go-sub"][data-sub="${sub}"]`).first().click();
         await expect(page.locator(`.view[data-view="${sub}"]`)).not.toBeEmpty();

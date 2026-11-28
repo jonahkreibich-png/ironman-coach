@@ -54,7 +54,7 @@ describe('Schwimmtest', () => {
     expect(u.skills!.swimCrawlM).toBe(400);
   });
   test('Testfelder nur bei Tests, mit Zeiten im Format mm:ss', () => {
-    expect(SPORT_FIELDS.swim.filter(f => f.test).map(f => f.key)).toEqual(['crawl25', 'breast200', 'css400', 'css200']);
+    expect(SPORT_FIELDS.swim.filter(f => f.test).map(f => f.key)).toEqual(['crawl25', 'breast200', 'css400', 'css200', 't30m']); // Auftrag 43: T30 (Anzeige nur beim T30-Test)
     expect(SPORT_FIELDS.bike.filter(f => f.test).map(f => f.key)).toEqual(['testHr', 'testPower', 'testSpeed']);
     expect(SPORT_FIELDS.run.filter(f => f.test).map(f => f.key)).toEqual(['testHr', 'testPace']);
   });

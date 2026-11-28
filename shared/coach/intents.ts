@@ -205,7 +205,8 @@ export const INTENTS: Intent[] = [
   { id: 'caffeine', when: t => has(t, ['koffein', 'kaffee', 'espresso', 'energydrink', 'cola']), answer: ctx => CAFFEINE(ctx) },
   { id: 'sweat', when: t => has(t, ['schwitze', 'schweiss', 'schweissrate', 'wie viel trinken', 'wieviel trinken', 'fluessigkeitsverlust']), answer: () => SWEAT },
   { id: 'gut', when: t => has(t, ['magen', 'uebelkeit', 'magenprobleme', 'magentraining', 'gels vertragen']), answer: () => GUT },
-  { id: 'iron', when: t => has(t, ['eisen', 'ferritin', 'vitamin d', 'immer muede', 'staendig muede', 'dauernd muede', 'seit wochen muede', 'blutwerte']), answer: ctx => IRON(ctx) },
+  // „eisen“ nur genau (Tippfehler-Toleranz machte aus „essen“ sonst „eisen“)
+  { id: 'iron', when: t => t.includes('eisen') || t.some(x => x.startsWith('eisen')) || has(t, ['ferritin', 'vitamin d', 'immer muede', 'staendig muede', 'dauernd muede', 'seit wochen muede', 'blutwerte']), answer: ctx => IRON(ctx) },
   { id: 'fitness', when: t => { const j = t.join(' '); return /\bwie fit\b|\bwie gut in form\b|\b(meine|mein) (fitness|form|fitnessstand|fitnesslevel)\b|\bfitnessstand\b|\bfitnesslevel\b|\bin welcher form\b/.test(j) && !/\bheute\b|\bwieder fit\b/.test(j); }, answer: (ctx, _t, _r, x) => fitnessAnswer(ctx, x) },
   // Auftrag 39: „Wie viele Stunden trainiere ich diese Woche?“ – vorher antwortete der Coach mit dem heutigen Tag bzw. dem Ruhetag
   { id: 'week-hours', when: t => has(t, ['stunden', 'minuten', 'umfang', 'trainingszeit']) && has(t, ['woche', 'wochen']) && !has(t, ['letzte', 'letzten', 'vergangene', 'vergangenen', 'vorige']),

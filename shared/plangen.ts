@@ -1064,6 +1064,8 @@ function generatePlanIn(inp: GenInput): GenResult {
   trainingFixes.push(...repairTrainingRules(weeks, profile, trOpts));
   // Umfangsbremse und Grenzen der langen Einheiten abwechselnd, bis beides passt (beides kürzt nur)
   for (let k = 0; k < 6; k++) { enforceLongRun(weeks, lastLongRun0, keepIds); enforceVolume(weeks, 1 + prog.incPct / 100, ownBudget, prevRef[0] || null, keepN, keepIds); enforceRecovery(weeks, prevRef[0] || null, keepIds, recCap); if (!capLongSessions(weeks, profile, trOpts).length) break; }
+  // Auftrag 43: Erholungswoche nach allen Kürzungen nie unter der Hälfte (lockere Einheit an einem freien Tag, siehe enforceRecovery)
+  enforceRecovery(weeks, prevRef[0] || null, keepIds, recCap, true);
   // Auftrag 19: zum Schluss noch einmal Abwechslung (spätere Schritte können dieselbe Schlüsseleinheit zwei Wochen hintereinander erzeugt haben)
   intensityFixes.push(...varyRepeats(weeks, from || start));
   // Auftrag 20: Ruhetage und Kürzungen können neue Paare derselben Sportart an Folgetagen erzeugt haben (z. B. So/Mo): ohne Verschieben
@@ -1251,7 +1253,7 @@ function keepExcuse(old: any, next: any): any {
   const keep = String(old.description || '').split('\n').filter((l: string) => /^(Ausnahme:|Hitze-Gewöhnung|Wenn möglich im Freiwasser|Hügelig fahren|Mit Hügeln laufen|Zur Wettkampf-Uhrzeit)/.test(l) && !String(next.description || '').includes(l));
   return keep.length ? { ...next, description: [next.description, ...keep].filter(Boolean).join('\n') } : next;
 }
-export function enforceRecovery(weeks: any[], prev: any = null, keepIds = new Set<string>(), capOf: ((date: string) => number) | null = null) {
+export function enforceRecovery(weeks: any[], prev: any = null, keepIds = new Set<string>(), capOf: ((date: string) => number) | null = null, addEasy = false) {
   const all = prev ? [prev, ...weeks] : weeks;
   for (let i = prev ? 1 : 0; i < all.length; i++) {
     const w = all[i]; if (!w.isRecoveryWeek || w.partial || w.vorgabe) continue;
@@ -1273,7 +1275,7 @@ export function enforceRecovery(weeks: any[], prev: any = null, keepIds = new Se
     // Auftrag 34: höchstens +35 % je Einheit insgesamt (vorher je Durchgang, über 4 Durchgänge bis +80 %: lange Ausfahrt 85 → 130 min
     // in einer Erholungswoche)
     const orig0 = new Map<string, number>(); w.days.forEach((d: any) => d.sessions.forEach((s: any) => { if (s && s.id) orig0.set(s.id, s.plannedMinutes || 0); }));
-    for (let guard = 0; guard < 4 && !nearRace && ownWeekMinutes(w) < Math.min(lo, fillMax); guard++) {
+    for (let guard = 0; guard < 4 && !addEasy && !nearRace && ownWeekMinutes(w) < Math.min(lo, fillMax); guard++) {
       const cur = ownWeekMinutes(w);
       const flex = w.days.flatMap((d: any) => d.sessions).filter((s: any) => s.spec && !s.stage && !keepIds.has(s.id) && !s.fixed && !s.race && !s.cancelled && !s.hard && !(s.sport === 'run' && (s.long || /^Lang/.test(s.title || ''))) && !s.ruleNote && !s.pinned && (s.sport === 'run' || s.sport === 'bike' || s.sport === 'swim') && !/test|Kraul-Check/i.test(s.title || ''));
       const flexMin = flex.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0); if (!flexMin) break;
@@ -1282,7 +1284,24 @@ export function enforceRecovery(weeks: any[], prev: any = null, keepIds = new Se
       for (const s of flex) { const f1 = Math.min(f, 1.35 * (orig0.get(s.id) || s.plannedMinutes) / (s.plannedMinutes || 1)); if (f1 <= 1.01) continue; const rb = W.rebuildScaled(s, f1); if (!rb || rb.plannedMinutes <= s.plannedMinutes) continue; const day = w.days.find((d: any) => d.sessions.includes(s)); const dayMin = day ? day.sessions.filter((x: any) => x && !x.cancelled && x.sport !== 'rest' && !x.race).reduce((a: number, x: any) => a + (x.plannedMinutes || 0), 0) : 0; if (capOf && day && dayMin - (s.plannedMinutes || 0) + rb.plannedMinutes > capOf(day.date)) continue; Object.assign(s, rb, { plannedKm: rb.plannedKm ?? undefined }); changed = true; }
       if (!changed) break;
     }
-    for (let guard = 0; guard < 5 && ownWeekMinutes(w) > hi; guard++) {
+    // Auftrag 43: reicht Verlängern nicht (wenige Einheiten, Tagesgrenzen, lange Einheit an ihrer Grenze), kommt eine lockere Einheit an
+    // einem freien Tag dazu – sonst läge die Erholungswoche unter der Hälfte der Aufbauwoche (Simulation: nach dem Neu-Planen eine
+    // Erholungswoche mit 4 Einheiten = 49 %). Läuft einmal nach allen Kürzungen (addEasy). Nur mit mindestens 3 freien Tagen (2 Ruhetage bleiben), nie neben derselben Sportart.
+    const curR = ownWeekMinutes(w);
+    if (addEasy && !nearRace && capOf && curR < ref * 0.52 && curR >= ref * 0.3) {
+      const live = (d: any) => (d.sessions || []).filter((x: any) => x && x.sport !== 'rest' && !x.cancelled);
+      const free = w.days.filter((d: any) => !live(d).length && capOf(d.date) >= 30 && !keepIds.has(d.date));
+      const easy = w.days.flatMap((d: any) => d.sessions).filter((x: any) => x && x.spec && !x.hard && !x.long && !x.stage && !x.fixed && !x.race && !x.cancelled && !x.pinned && !x.ruleNote && (x.sport === 'bike' || x.sport === 'run') && !/test|Kraul-Check/i.test(x.title || '')).sort((x: any, y: any) => (y.plannedMinutes || 0) - (x.plannedMinutes || 0));
+      if (w.days.filter((d: any) => !live(d).length).length >= 3) for (const src of easy) {
+        const day = free.find((d: any) => { const i = w.days.indexOf(d); return ![w.days[i - 1], w.days[i + 1]].some((n: any) => n && live(n).some((x: any) => x.sport === src.sport)); });
+        if (!day) continue;
+        const want = Math.min(capOf(day.date), Math.max(20, ref * 0.6 - curR), src.plannedMinutes || 0);
+        const rb = W.rebuildScaled(src, want / (src.plannedMinutes || 1)) || src;
+        day.sessions = [{ ...src, ...rb, id: src.id + '-er', plannedKm: rb.plannedKm ?? undefined }];
+        break;
+      }
+    }
+    for (let guard = 0; guard < 5 && !addEasy && ownWeekMinutes(w) > hi; guard++) {
       const cur = ownWeekMinutes(w);
       const flex = w.days.flatMap((d: any) => d.sessions).filter((s: any) => s.spec && (!s.stage || s.sport === 'swim') && !s.fixed && !s.race && !s.cancelled && s.sport !== 'football' && !/test|Kraul-Check/i.test(s.title || ''));
       const flexMin = flex.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0); if (!flexMin) break;
@@ -1294,7 +1313,7 @@ export function enforceRecovery(weeks: any[], prev: any = null, keepIds = new Se
     }
     // reicht Kürzen nicht (kurze Einheiten, Lernstufen): eine Einheit einer Sportart weniger, die in der Woche mehrfach vorkommt –
     // nur, wenn die Woche danach nicht unter die untere Grenze fällt
-    if (ownWeekMinutes(w) > ref * 0.76) {
+    if (!addEasy && ownWeekMinutes(w) > ref * 0.76) {
       const own = w.days.flatMap((d: any) => d.sessions.map((s: any) => ({ d, s }))).filter(({ s }: any) => s && !keepIds.has(s.id) && !s.fixed && !s.race && !s.cancelled && s.sport !== 'rest' && s.sport !== 'football' && !/test|Kraul-Check/i.test(s.title || ''));
       const many = (sp: string) => own.filter(({ s }: any) => s.sport === sp).length >= 2;
       const curMin = ownWeekMinutes(w);
