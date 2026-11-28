@@ -63,8 +63,11 @@ test('Trends: Zeitraum umschalten, Karte antippen zeigt Verlauf, zu wenig Daten 
   await open(page, '/?go=fortschritt');
   const per = page.locator('[data-trend-period]');
   await expect(per.locator('button.on')).toHaveText('4 Wochen');
-  for (const g of ['recovery', 'fitness', 'efficiency', 'intensity', 'bests', 'long', 'relations']) await expect(page.locator(`[data-tgroup="${g}"]`)).toBeVisible();
-  await expect(page.locator('.tcard.locked').first()).toContainText(/ab \d+ .* verfügbar/);
+  for (const g of ['recovery', 'fitness', 'efficiency', 'intensity', 'bests', 'long']) await expect(page.locator(`[data-tgroup="${g}"]`)).toBeVisible();
+  // Auftrag 43 (Vorschlag F): gesperrte Karten gesammelt unten – eine Gruppe nur aus gesperrten Karten (hier „Zusammenhänge“) erscheint dort
+  await expect(page.locator('[data-tgroup="relations"]')).toHaveCount(0);
+  await expect(page.locator('[data-tgroup-locked]')).toBeVisible();
+  await expect(page.locator('[data-tgroup-locked] .tcard.locked').first()).toContainText(/ab \d+ .* verfügbar/);
   await per.locator('button', { hasText: '3 Monate' }).click();
   await expect(page.locator('[data-trend-period] button.on')).toHaveText('3 Monate');
   expect(await page.evaluate(() => localStorage.getItem('trendPeriod'))).toBe('3m');
