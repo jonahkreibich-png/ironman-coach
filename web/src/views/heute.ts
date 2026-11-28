@@ -2,8 +2,9 @@ import { cycleHint, shoeHint } from '../../../shared/care';
 /* Heute: das Zentrum der App. Oben die Antwort des Tages (Ampel + Einheit + ein Satz vom Coach), darunter Morgen,
    Zuletzt, Woche. Details erst beim Antippen. Zwei Entwürfe: A „Antwort“ (Standard) und B „Feed“ (siehe DESIGN.md). */
 import * as C from '../../../shared/core';
-import { STATE, UI, PLAN, findDay, BASE_WEEKS, profile, HAS_PLAN } from '../store';
+import { STATE, UI, PLAN, findDay, BASE_WEEKS, profile, HAS_PLAN, effectiveCustomWorkouts } from '../store';
 import { activeInjury } from '../../../shared/coach/ops';
+import { lastDoneItem } from '../../../shared/coach/review';
 import { esc, fmtDate, dowShort, dowLong, addDays, daysBetween, ymd } from '../util';
 import { t, tn, num, duration } from '../../../shared/i18n';
 import { D, RETURN_STAGES, coachText } from '../data';
@@ -119,8 +120,11 @@ function weekStrip(): string {
     const stt = dayStats({ ...x });
     const real = x.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled);
     const dots = real.map((s: any) => `<i class="${sessState(s.id).completed ? 'done' : ''}" style="--c:${SPORT_COLOR[s.sport]}"></i>`).join('');
+    // Auftrag 43: Extra-Einheiten zählen auch in der Wochenleiste (als erledigte Punkte)
+    const extras = ((effectiveCustomWorkouts() || {})[x.date] || []).filter((w: any) => w && w.completed !== false && !w.removed);
+    const xdots = extras.map((w: any) => `<i class="done" data-extra style="--c:${SPORT_COLOR[w.sport] || 'var(--ink-2)'}"></i>`).join('');
     const cls = [x.date === d.today ? 'today' : '', stt.sick ? 'sick' : '', stt.missed ? 'missed' : ''].join(' ');
-    return `<button class="wd ${cls}" data-act="plan-day" data-date="${x.date}" aria-label="${esc(dowLong(x.date))} ${fmtDate(x.date)}"><span class="d">${dowShort(x.date)}</span><span class="n">${x.date.slice(8)}</span><span class="dots">${dots}</span></button>`;
+    return `<button class="wd ${cls}" data-act="plan-day" data-date="${x.date}" aria-label="${esc(dowLong(x.date))} ${fmtDate(x.date)}"><span class="d">${dowShort(x.date)}</span><span class="n">${x.date.slice(8)}</span><span class="dots">${dots}${xdots}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -130,11 +134,20 @@ function nextRows(): string {
   const tday = findDay(tm);
   const tl = tday ? tday.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled) : [];
   rows.push(li({ act: 'plan-day', data: { date: tm }, icon: tl.length ? sportIcon(tl[0].sport) : ic('moon'), color: tl.length ? SPORT_COLOR[tl[0].sport] : 'var(--rest)', title: t('heute.tomorrow') + ': ' + (tl.length ? tl.map((s: any) => s.title).join(', ') : t('heute.restDay')), sub: tl.length ? tl.map((s: any) => metaLine({ ...s, date: tm })).join(' · ') : '' }));
-  // Zuletzt erledigt
-  const last = d.activities.filter(a => a.date <= d.today).sort((a, b) => b.startMs - a.startMs)[0];
-  const lastSess = [...(PLAN.weeks || [])].flatMap((w: any) => w.days.flatMap((x: any) => x.sessions.map((s: any) => ({ ...s, date: x.date })))).filter((s: any) => s.date <= d.today && sessState(s.id).completed).sort((a: any, b: any) => b.date.localeCompare(a.date))[0];
-  if (lastSess) rows.push(li({ act: 'sess-open', data: { sid: lastSess.id }, icon: sportIcon(lastSess.sport), color: SPORT_COLOR[lastSess.sport], title: `${t('heute.last')}: ${changedOf(sessState(lastSess.id)) || sessionTitle(lastSess) !== lastSess.title ? sessionTitle(lastSess) : doneLine(lastSess) ? lastSess.title.replace(/ \d+ min\b/, '') : lastSess.title}`, sub: `${dowShort(lastSess.date)} ${fmtDate(lastSess.date)} · ${doneLine(lastSess) || metaLine(lastSess)}`, value: srcBadge(sessState(lastSess.id).source) }));
-  void last;
+  // Auftrag 43: Zuletzt = zuletzt gemachte Einheit jeder Art (Plan, Extra, Aufzeichnung) nach Datum und Uhrzeit; mehrere am Tag: „+1“
+  const last: any = lastDoneItem(d.engine, d.today);
+  if (last) {
+    const more = last.more > 0 ? ` +${last.more}` : '';
+    const time = last.timeKnown ? ` · ${String(Math.floor(last.minute / 60)).padStart(2, '0')}:${String(last.minute % 60).padStart(2, '0')}` : '';
+    if (!last.custom && last.planned) {
+      const s0 = { ...last.planned, date: last.date };
+      rows.push(li({ act: 'sess-open', data: { sid: s0.id }, icon: sportIcon(s0.sport), color: SPORT_COLOR[s0.sport], title: `${t('heute.last')}: ${changedOf(sessState(s0.id)) || sessionTitle(s0) !== s0.title ? sessionTitle(s0) : doneLine(s0) ? s0.title.replace(/ \d+ min\b/, '') : s0.title}${more}`, sub: `${dowShort(s0.date)} ${fmtDate(s0.date)}${time} · ${doneLine(s0) || metaLine(s0)}`, value: srcBadge(sessState(s0.id).source) }));
+    } else {
+      const isCustom = !!(last.st && last.st.id === last.key); const w = isCustom ? last.st : (last.act || {}); const min = isCustom ? (w.metrics && w.metrics.min) || w.plannedMinutes : w.min;
+      const title = last.title || t('heute.extra');
+      rows.push(li({ act: isCustom ? 'custom-open' : 'plan-day', data: isCustom ? { cid: w.id, date: last.date } : { date: last.date }, icon: sportIcon(last.sport), color: SPORT_COLOR[last.sport] || 'var(--ink-2)', title: `${t('heute.last')}: ${title}${more}`, sub: `${dowShort(last.date)} ${fmtDate(last.date)}${time}${min ? ' · ' + Math.round(+min) + ' min' : ''} · ${t('heute.extraTag')}`, value: srcBadge(w.source) }));
+    }
+  }
   const forgot = forgottenSessions();
   if (forgot.length) rows.push(li({ act: 'missed-open', icon: ic('info'), color: 'var(--warn)', title: tn('heute.open', forgot.length), sub: t('heute.openSub') }));
   return `<div class="list" style="margin-top:var(--s3)">${rows.join('')}</div>`;

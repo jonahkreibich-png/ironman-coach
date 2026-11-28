@@ -27,15 +27,15 @@ import { refreshFuture } from '../../../shared/refresh';
 import { BASE_WEEKS, PLAN, replacePlanInPlace } from '../store';
 
 const NOTIFY_DEFAULTS = {
-  types: { morning: true, preSession: true, eveEarly: true, evening: true, warnings: true, adductors: true, food: true, weekly: true, achievements: true },
-  times: { morningSchool: '06:45', morningWeekend: '09:00', eveEarly: '21:00', evening: '20:30', adductors: '19:00', food: '18:00', weekly: '18:00' },
-  quietStart: '22:30', quietEnd: '06:00', holidays: false,
+  types: { morning: true, preSession: true, eveEarly: true, evening: true, warnings: true, adductors: true, food: true, weekly: true, achievements: true, testEve: true, race: true },
+  times: { morningSchool: '06:45', morningWeekend: '09:00', eveEarly: '21:00', evening: '20:30', adductors: '19:00', food: '18:00', weekly: '18:00', testEve: '19:00', race: '18:00' },
+  quietStart: '22:30', quietEnd: '06:00', holidays: false, hideContent: false,
   // Auftrag 31: Ruhezeit in der Schule (Mo–Fr, nicht in den Ferien) – gleiche Standardwerte wie server/src/notify.ts
   schoolQuiet: false, schoolStart: '07:45', schoolEnd: '13:15'
 };
 const NOTIFY_ROWS: [string, string[]][] = [
   ['morning', ['morningSchool', 'morningWeekend']], ['preSession', []], ['eveEarly', ['eveEarly']], ['evening', ['evening']],
-  ['warnings', []], ['adductors', ['adductors']], ['food', ['food']], ['weekly', ['weekly']], ['achievements', []]
+  ['warnings', []], ['adductors', ['adductors']], ['food', ['food']], ['weekly', ['weekly']], ['testEve', ['testEve']], ['race', ['race']], ['achievements', []]
 ];
 function notifyPrefs() {
   const p = (STATE.settings && STATE.settings.notify) || {};
@@ -245,6 +245,7 @@ function notifyCard(): string {
     ${toggle('np-school', t('set.schoolQuiet'), !!P.schoolQuiet, 'data-ch="np" data-p="schoolQuiet"')}
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-left:44px" data-school-times><label class="small muted">${esc(t('set.quietFrom'))} <input class="inp sm" type="time" data-ch="np" data-p="schoolStart" value="${esc(P.schoolStart)}"></label><label class="small muted">${esc(t('set.quietTo'))} <input class="inp sm" type="time" data-ch="np" data-p="schoolEnd" value="${esc(P.schoolEnd)}"></label></div>
     ${toggle('np-hol', t('set.holidays'), !!P.holidays, 'data-ch="np" data-p="holidays"')}
+    ${toggle('np-hide', t('set.hideContent'), !!P.hideContent, 'data-ch="np" data-p="hideContent"')}<div class="xs muted" style="margin-left:44px">${esc(t('set.hideContentHint'))}</div>
     ${more(t('set.notifyWhich'), `<div class="stack">${rows}<div class="hint">${esc(t('set.notifyHint'))}</div></div>`)}
     ${logCard()}
     ${PUSH && PUSH.thisDevice ? `<button class="link" data-act="push-off">${esc(t('set.notifyOff'))}</button>` : ''}</div>`;

@@ -174,7 +174,7 @@ export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], s
   const key = next.filter((s: any) => C.isKey(s)).map((s: any) => `${dowName(s.date).slice(0, 2)} ${s.title}`);
   const note = adjustments.find(a => a.type === 'note');
   const lines = [
-    `Deine Woche: ${S.nDone} von ${S.nPlanned} Einheiten${S.ratio != null ? `, ${Math.round(S.ratio * 100)} % der geplanten Belastung` : ''}.`,
+    `Deine Woche: ${S.nDone} von ${S.nPlanned} Einheiten${S.nExtra ? ` und ${S.nExtra} extra` : ''}${S.ratio != null ? `, ${Math.round(S.ratio * 100)} % der geplanten Belastung` : ''}.`,
     S.withValues ? `${S.green} grüne, ${S.yellow} gelbe und ${S.red} rote Tage.` : '',
     S.sleepAvg != null ? `Schlaf im Schnitt ${de(S.sleepAvg)} h${S.sleepAvg < sleepNeed(ctx.profile, ctx.today)[0] ? ', da geht noch was' : ''}.` : '',
     note ? [note.what, note.reason].filter(Boolean).map((t: string) => t.replace(/\.$/, '')).join('. ') + '.' : '',

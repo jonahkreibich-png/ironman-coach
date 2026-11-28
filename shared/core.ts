@@ -1168,6 +1168,8 @@ function weekSummary(state, baseWeeks, date) {
   const entries = dailyLoadEntries(state, weeks).filter(e => e.date >= mon && e.date <= sun);
   done = entries.filter(e => e.key.startsWith('session:')).reduce((sum, e) => sum + e.load, 0);
   extra = entries.filter(e => !e.key.startsWith('session:')).reduce((sum, e) => sum + e.load, 0);
+  // Auftrag 43: Zahl der Extra-Einheiten (eigene Einträge und Aufzeichnungen ohne Plan-Einheit) für Wochenrückblick und Mitteilung
+  const nExtra = entries.filter(e => !e.key.startsWith('session:')).length;
   const illness = state.illnessPeriods || [];
   const end = sun > date ? date : sun;
   const nDays = Math.round((+new Date(end + 'T12:00:00Z') - +new Date(mon + 'T12:00:00Z')) / 86400000) + 1;
@@ -1177,7 +1179,7 @@ function weekSummary(state, baseWeeks, date) {
   const lt = ownLoadSeries(state, weeks, date).at(-1);
   const sleeps = (state.trend || []).filter(p => p && p.date >= mon && p.date <= sun && num(p.sleepHours) != null).map(p => p.sleepHours);
   return {
-    mon, sun, planned, done: done + extra, doneInPlan: done, extra, nPlanned, nDone,
+    mon, sun, planned, done: done + extra, doneInPlan: done, extra, nPlanned, nDone, nExtra,
     ratio: planned ? (done + extra) / planned : null,
     green: lv.filter(h => h.level === 0).length, yellow: lv.filter(h => h.level === 1).length, red: lv.filter(h => h.level === 2).length, withValues: lv.length,
     history: hist, sick, missedKey, loadRatio: lt && lt.ctl > 0 ? lt.atl / lt.ctl : null,
@@ -1486,8 +1488,12 @@ function perfEntries(state, weeks) {
       out.push({ id, date, sport, eff: pace && hr ? (60000 / pace) / hr : null });
     }
   };
-  planDays(weeks).forEach(d => d.sessions.forEach(s => { const st = (state.sessions || {})[s.id]; if (st && st.completed) addE(d.date, s.sport, st.metrics, s.id); }));
-  Object.entries(effectiveCustomBuckets(state) || {}).forEach(([d, l]) => (l || []).forEach(w => addE(d, w.sport, w.metrics, w.id)));
+  // Auftrag 43: Werte auch aus der verknüpften Aufzeichnung (actualMetrics) und aus Aufzeichnungen ohne Eintrag (Extra-Einheiten zählen überall mit)
+  const used = new Set();
+  const actOf = st => { const aid = canonicalActivityId(state, st && st.activityId); if (aid) used.add(aid); return aid ? (state.activities || {})[aid] || null : null; };
+  planDays(weeks).forEach(d => d.sessions.forEach(s => { const st = (state.sessions || {})[s.id]; if (st && st.completed) addE(d.date, actualSport(s, st), actualMetrics(st, actOf(st)), s.id); }));
+  Object.entries(effectiveCustomBuckets(state) || {}).forEach(([d, l]) => (l || []).forEach(w => { if (w && w.completed !== false) addE(d, w.sport, actualMetrics(w, actOf(w)), w.id); }));
+  recordedActivities(state).forEach(a => { if (a && !used.has(a.id) && !(a.sessionId && (state.sessions || {})[a.sessionId] && state.sessions[a.sessionId].completed)) addE(a.date, a.sport, actualMetrics({}, a), a.id); });
   return out;
 }
 function bests(entries) {

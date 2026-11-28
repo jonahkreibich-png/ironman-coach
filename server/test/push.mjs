@@ -45,18 +45,20 @@ ok(m[0] && m[0].badge === 1, 'App-Icon-Badge: 1 offene Einheit');
 await tick(16, 25);
 r = await tick(16, 35);
 m = await msgs();
-ok(m.length === 2 && /^17:30 Sweet-Spot/.test(m[1].title) && /bpm/.test(m[1].body) && /jetzt noch/.test(m[1].body), '1 h vor 17:30: Einheit, Pulsbereich, Snack-Tipp');
+ok(m.length === 2 && /^17:30: Sweet-Spot/.test(m[1].title) && /bpm/.test(m[1].body) && /Harte Einheit/.test(m[1].body), '1 h vor 17:30: Einheit, Pulsbereich, Hinweis passend zur Einheit (Auftrag 43)');
 r = await tick(16, 40);
 ok((await msgs()).length === 2, 'Nicht doppelt');
 await tick(17, 55);
 r = await tick(18, 5);
 m = await msgs();
-ok(m.length === 3 && /Genug gegessen/.test(m[2].title), '18:00 Trainingstag, unter 50 % gegessen → Essens-Hinweis');
-await tick(20, 55);
-r = await tick(21, 5);
+ok(m.length === 2, '18:00: kein Essens-Hinweis, weil hier nie Essen eingetragen wird (Auftrag 43)');
+await tick(20, 40);
+r = await tick(20, 50);
 m = await msgs();
-// Tageslimit: 3 Routine-Mitteilungen + 1 Platz für Warnungen → 21:00 kommt nicht mehr
-ok(m.length === 3, 'Höchstens 4 pro Tag, ein Platz bleibt für Warnungen frei');
+// Auftrag 43: Vorabend vor dem frühen Lauf (6:15) ist die dritte; danach ist das Tageslimit (3) erreicht
+ok(m.length === 3 && /Morgen 06:15/.test(m[2].title) && /ins Bett/.test(m[2].body), 'Vorabend: frühe Einheit morgen mit Bettzeit (3. Mitteilung)');
+r = await tick(21, 10);
+ok((await msgs()).length === 3, 'Höchstens 3 pro Tag');
 await call('POST', '/api/sync', { since: 0, changes: [{ kind: 'trend', key: today, data: { date: today, hrv: 72, restingHR: 50, sleepHours: 8.8, bodyTemp: 0.6 }, updatedAt: Date.now() }] }, T);
 r = await tick(21, 30);
 m = await msgs();

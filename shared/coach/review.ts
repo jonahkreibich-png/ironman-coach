@@ -1,4 +1,5 @@
 import {effectiveCustomBuckets} from '../custom-state26';
+import { localParts } from '../tz';
 /* Trainings-Bewertung des kostenlosen Coachs (Auftrag 12): „Wie war mein Training heute?“, „Wie war mein Lauf?“, „Wie war meine Woche?“,
    „Wie war das Schwimmen gestern?“, „Vergleich mit letzter Woche“ – auch umgangssprachlich und mit Tippfehlern.
    Wertet erledigte Einheiten mit allen Feldern und Uhrdaten aus: Vorgabe (Dauer, Zone, Pace/Watt/km/h, Wiederholungen), ähnliche frühere
@@ -36,7 +37,8 @@ const num = (v: any): number | null => { if (v == null || v === '') return null;
 
 /* ---------- Erledigte Einheiten finden ---------- */
 export interface Done { key: string; date: string; sport: string; title: string; planned: any | null; st: any; act: any | null; custom: boolean; /** Auftrag 34: false = Watt ohne Messgerät (geschätzt) */ powerOk?: boolean; /** Auftrag 29: anders gemacht – die geplante Einheit und die Art der Änderung */ changedFrom?: any; change?: any;
-  /** Auftrag 38: was laut Ablauf wirklich gemacht wurde (Titel, Änderungen gegenüber dem Plan) */ done?: DoneSummary | null }
+  /** Auftrag 38: was laut Ablauf wirklich gemacht wurde (Titel, Änderungen gegenüber dem Plan) */ done?: DoneSummary | null;
+  /** Auftrag 43: Minute des Tages (Ortszeit) zum Sortieren */ minute?: number }
 export function doneItems(ctx: EngineCtx, from: string, to: string): Done[] {
   const out: Done[] = []; const usedActs = new Set<string>();
   const acts: Record<string, any> = ctx.state.activities || {};
@@ -64,7 +66,23 @@ export function doneItems(ctx: EngineCtx, from: string, to: string): Done[] {
     out.push({ key: a.id, date: a.date, sport: a.sport, title: a.sport === 'strength' ? actualStrength({}, a).title : a.name || SPORT[a.sport] || 'Einheit', planned: null, st: {}, act: a, custom: true });
   });
   out.forEach(d => { if (d.sport === 'bike') d.powerOk = powerOkOf(ctx.profile, d); });
-  return out.sort((a, b) => a.date.localeCompare(b.date) || (a.act && b.act ? a.act.startMs - b.act.startMs : 0));
+  // Auftrag 43: innerhalb eines Tages nach Uhrzeit (Start der Aufzeichnung, eingetragene Uhrzeit, sonst Zeitpunkt des Abhakens)
+  out.forEach(d => { d.minute = doneMinute(d); });
+  return out.sort((a, b) => a.date.localeCompare(b.date) || (a.minute! - b.minute!));
+}
+/* Minute des Tages (Ortszeit) einer erledigten Einheit; ohne Angabe Mittag */
+export function doneMinute(d: Pick<Done, 'date' | 'st' | 'act'>): number {
+  const at = (ms: number | null | undefined) => { if (!ms) return null; const p = localParts(ms); return p.date === d.date ? p.hour * 60 + p.minute : null; };
+  const a = at(d.act && d.act.startMs); if (a != null) return a;
+  const t = /^(\d{1,2}):(\d{2})$/.exec((d.st && d.st.time) || ''); if (t) return +t[1] * 60 + +t[2];
+  return at(d.st && d.st.completedAt) ?? 12 * 60;
+}
+/* Auftrag 43: „Zuletzt“ im Heute-Tab: zuletzt gemachte Einheit jeder Art (Plan, Extra, Aufzeichnung) und wie viele am selben Tag noch */
+export function lastDoneItem(ctx: EngineCtx, today: string, days = 60): (Done & { more: number; timeKnown: boolean }) | null {
+  const all = doneItems(withWeeks(ctx), C.addDays(today, -days), today);
+  const last = all[all.length - 1]; if (!last) return null;
+  const timeKnown = !!((last.act && last.act.startMs) || (last.st && last.st.time));
+  return { ...last, more: all.filter(x => x.date === last.date).length - 1, timeKnown };
 }
 /* Auftrag 34: Stammen die Watt von einem Messgerät? Einfache Rolle oder Rad ohne Wattmesser: geschätzt (z. B. 224 W auf einer Rolle ohne
    Wattmessung). Gleiche Regel wie die Scores (wattsTrusted). */

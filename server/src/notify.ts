@@ -1,15 +1,23 @@
-/* Phase 5: Push-Mitteilungen. Zeiten in Europe/Berlin, Ruhezeit 22:30-6:00, höchstens 4 pro Tag.
+/* Phase 5: Push-Mitteilungen. Zeiten in der Zeitzone des Nutzers, Ruhezeit 22:30-6:00.
+   Auftrag 43: höchstens 3 pro Tag (Warnungen zu Gesundheit ausgenommen), wichtigste zuerst; keine gleiche Botschaft an Folgetagen;
+   zeitgebundene Erinnerungen nur mit bekannter Trainingszeit (eingetragen, vor der Schule oder aus den Aufzeichnungen gelernt).
    Läuft alle 5 Minuten. Geplante Mitteilungen werden fällig, wenn ihre Uhrzeit seit dem letzten Lauf erreicht wurde. */
 import * as C from '../../shared/core';
+import { localParts } from '../../shared/tz';
+import { sleepNeed } from '../../shared/profile';
+import { isTestS } from '../../shared/trainingrules';
+import { raceModeGoal, daysUntil, briefing } from '../../shared/race';
+import { normText } from '../../shared/repeatcheck';
 import { type Env, berlinParts, addDaysStr, getMeta, setMeta } from './store';
 import { loadState } from './coach';
 import { sendPush } from './webpush';
 
 
 export const DEFAULT_PREFS = {
-  types: { morning: true, preSession: true, eveEarly: true, evening: true, warnings: true, adductors: true, food: true, weekly: true, achievements: true },
-  times: { morningSchool: '06:45', morningWeekend: '09:00', eveEarly: '21:00', evening: '20:30', adductors: '19:00', food: '18:00', weekly: '18:00' },
-  quietStart: '22:30', quietEnd: '06:00', preSessionMinutes: 60, holidays: false, maxPerDay: 4,
+  types: { morning: true, preSession: true, eveEarly: true, evening: true, warnings: true, adductors: true, food: true, weekly: true, achievements: true, testEve: true, race: true },
+  times: { morningSchool: '06:45', morningWeekend: '09:00', eveEarly: '21:00', evening: '20:30', adductors: '19:00', food: '18:00', weekly: '18:00', testEve: '19:00', race: '18:00' },
+  // Auftrag 43: höchstens 3 pro Tag (vorher 4); hideContent: Gesundheitswerte nicht auf dem Sperrbildschirm
+  quietStart: '22:30', quietEnd: '06:00', preSessionMinutes: 60, holidays: false, maxPerDay: 3, hideContent: false,
   // Auftrag 31: zweite Ruhezeit an Schultagen (Mo–Fr, nicht in den Ferien), wahlweise
   schoolQuiet: false, schoolStart: '07:45', schoolEnd: '13:15'
 };
@@ -29,10 +37,21 @@ export function inQuiet(prefs, min, dow?: number) {
   if (prefs.schoolQuiet && dow != null && dow >= 1 && dow <= 5 && !prefs.holidays && inWindow(prefs.schoolStart, prefs.schoolEnd, min)) return true;
   return false;
 }
-const WARNING_TYPES = new Set(['warnings']);
+/* Auftrag 43: Gesundheits-Warnungen (Temperatur, rote Ampel) zählen nicht zum Tageslimit; „Plan angepasst“ schon */
+export const isExemptKey = (key: string) => /^warn-(temp|red)-/.test(String(key || ''));
+/* Auftrag 43: Ab wann zurückschauen? Nach kurzer echter Zeit (≤ 40 min) zählt die Uhrzeit des letzten Laufs, auch wenn die Ortszeit
+   springt: Zeitumstellung im Frühjahr (2 → 3 Uhr) und Reisen nach Osten lassen dann nichts aus (übersprungene, noch gültige Mitteilungen
+   kommen nach), Herbst und Reisen nach Westen schicken nichts doppelt (das Protokoll kennt jede Mitteilung des Tages schon).
+   Nach längerer Pause nur 35 min zurück, damit keine alten Mitteilungen nachkommen. */
+export function prevMinFor(tick: any, b: any, nowMs: number): number {
+  const min = b.hour * 60 + b.minute;
+  const fresh = tick && tick.at && nowMs - tick.at >= 0 && nowMs - tick.at <= 40 * 60000;
+  if (tick && tick.date === b.date && fresh) return Math.min(tick.min, min);
+  if (tick && tick.date && tick.date < b.date && fresh) return -1;   // Mitternacht (oder Reise über Mitternacht nach Osten)
+  return Math.max(tick && tick.date === b.date ? tick.min : -1, min - 35);
+}
 const LEVEL = ['🟢', '🟡', '🔴'];
 const LEVEL_TXT = ['Intervalle möglich', 'heute nur locker', 'heute Ruhe'];
-const SNACKS = ['jetzt noch Toast mit Banane', 'jetzt noch 2 Reiswaffeln mit Marmelade', 'jetzt noch eine Banane und etwas Wasser', 'jetzt noch ein Brot mit Honig'];
 
 /* ---------- Datenbank ---------- */
 async function subscriptions(env: Env, uid: number) {
@@ -155,11 +174,118 @@ function sessLine(s, L) {
   const t = C.sessionTime(s, st);
   return `${t ? t + ' ' : ''}${s.title}${s.plannedMinutes ? ' (' + s.plannedMinutes + ' min)' : ''}`;
 }
+const hhmm = (m: number) => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
+const dowOf = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay();
 
-export function buildJobs(L, b, prefs, prevMin) {
+/* Auftrag 43: Trainingszeit aus den Startzeiten der Aufzeichnungen je Wochentag lernen (letzte 8 Wochen). Typisch heißt: an diesem
+   Wochentag mindestens 3 Aufzeichnungen, die mittlere Hälfte liegt in höchstens 2 h (sonst trainiert die Person mal so, mal so → unbekannt).
+   Je Sportart, wenn es dafür genug gibt, sonst über alle Sportarten. Liefert Minuten ab Mitternacht (Ortszeit). */
+export function learnedStarts(state: any, date: string): Record<string, number> {
+  const from = addDaysStr(date, -56);
+  const by: Record<string, number[]> = {};
+  for (const a of Object.values((state && state.activities) || {}) as any[]) {
+    if (!a || !a.startMs || !a.date || a.mergedInto || a.date < from || a.date >= date) continue;
+    const p = localParts(a.startMs); const m = p.hour * 60 + p.minute; const dw = dowOf(a.date);
+    (by[dw + ':*'] = by[dw + ':*'] || []).push(m);
+    if (a.sport) (by[dw + ':' + a.sport] = by[dw + ':' + a.sport] || []).push(m);
+  }
+  const out: Record<string, number> = {};
+  for (const [k, l] of Object.entries(by)) {
+    if (l.length < 3) continue;
+    const s = [...l].sort((x, y) => x - y); const q1 = s[Math.floor((s.length - 1) * 0.25)], q3 = s[Math.ceil((s.length - 1) * 0.75)];
+    if (q3 - q1 > 120) continue;
+    out[k] = Math.round(s[Math.floor(s.length / 2)] / 15) * 15;
+  }
+  return out;
+}
+/* Wann beginnt die Einheit? Eingetragen (Einheit, Plan, Text) > vor der Schule (Morgen-Zeitfenster aus dem Profil + Schulbeginn) >
+   gelernt aus den Aufzeichnungen dieses Wochentags. Ohne bekannte Zeit: null – dann keine zeitgebundene Erinnerung. */
+export function sessionStart(s: any, st: any, L: any, date: string, learned: Record<string, number>, prefs: any): { min: number; src: 'eingetragen' | 'schule' | 'gelernt' } | null {
+  const t = C.sessionTime(s, st); if (t) return { min: toMin(t)!, src: 'eingetragen' };
+  const txt = ((s && s.title) || '') + ' ' + ((s && s.description) || '');
+  const mo = L.profile && L.profile.morning;
+  if ((/vor der schule/i.test(txt) || (mo && (mo.days || []).includes(dowOf(date)) && /morgens|früh/i.test(txt))) && toMin(prefs.schoolStart) != null) {
+    return { min: Math.round((toMin(prefs.schoolStart)! - 20 - (s.plannedMinutes || 40)) / 5) * 5, src: 'schule' };
+  }
+  const dw = dowOf(date); const m = learned[dw + ':' + s.sport] ?? learned[dw + ':*'];
+  return m != null ? { min: m, src: 'gelernt' } : null;
+}
+
+/* Art der Einheit für passende Texte */
+type Kind = 'test' | 'race' | 'long' | 'hard' | 'swim' | 'easy' | 'strength' | 'team';
+export function kindOf(s: any): Kind {
+  if (s.race) return 'race';
+  if (isTestS(s)) return 'test';
+  if (s.sport === 'football' || s.fixed) return 'team';
+  if (s.sport === 'strength') return 'strength';
+  if (s.long || (s.spec && s.spec.kind === 'long') || (s.plannedMinutes || 0) >= 90) return 'long';
+  if (s.hard || C.isHard(s)) return 'hard';
+  if (s.sport === 'swim') return 'swim';
+  return 'easy';
+}
+const GEAR_NAME: Record<string, string> = { buoy: 'Pull Buoy', board: 'Kickbrett', fins: 'Flossen', paddles: 'Paddles', snorkel: 'Schnorchel' };
+/* Schwimm-Hilfsmittel, die diese Einheit braucht (laut Text bzw. Bausteinen), soweit die Person sie laut Profil hat */
+export function swimGearFor(s: any, profile: any): string[] {
+  const txt = JSON.stringify([s.title, s.description, s.spec && s.spec.steps]).toLowerCase();
+  const own: string[] = (profile && profile.skills && profile.skills.swimGear) || [];
+  const want: Record<string, RegExp> = { buoy: /pull ?buoy|pullbuoy/, board: /kickbrett|\bbrett\b/, fins: /flossen/, paddles: /paddles/, snorkel: /schnorchel/ };
+  return Object.keys(want).filter(k => want[k].test(txt) && own.includes(k)).map(k => GEAR_NAME[k]);
+}
+const isIndoorBike = (s: any) => s.sport === 'bike' && (/rolle|indoor|zwift|smart-trainer|spinning/i.test((s.title || '') + ' ' + (s.description || '')) || !!(s.spec && s.spec.ctx && s.spec.ctx.indoor));
+/* kurzer Ablauf eines Tests aus den Bausteinen (z. B. „15 min einlaufen · 30 min so schnell, wie du es gleichmäßig halten kannst · 10 min auslaufen“) */
+export function testSteps(s: any): string {
+  const steps = (s.spec && s.spec.steps) || [];
+  const part = (x: any) => {
+    const amt = x.min ? `${x.min} min` : x.m ? `${x.reps && x.reps > 1 ? x.reps + ' × ' : ''}${x.m} m` : x.sec ? `${x.sec} s` : '';
+    const what = x.kind === 'warm' ? 'aufwärmen' : x.kind === 'cool' ? 'locker ausklingen' : (String(x.note || '').split(/[.,]/)[0] || 'Testteil').trim();
+    return `${amt} ${what}`.trim();
+  };
+  const out = steps.slice(0, 4).map(part).filter(Boolean).join(' · ');
+  return out || String(s.description || s.title || '').split(/(?<=\.)\s/)[0].slice(0, 140).replace(/\.$/, '');
+}
+/* Vorabend: was bereitlegen (passend zur Einheit) */
+export function prepFor(s: any, profile: any): string {
+  const gear = swimGearFor(s, profile);
+  if (s.sport === 'swim') return `Schwimmtasche packen: Badesachen, Brille, Handtuch${gear.length ? ', ' + gear.join(', ') : ''}`;
+  if (s.sport === 'bike') return isIndoorBike(s) ? 'Rolle aufbauen, Flasche, Handtuch und Ventilator bereitstellen' : 'Rad checken (Reifen, Licht), Flasche füllen, Helm bereitlegen';
+  if (s.sport === 'run') return 'Laufsachen, Schuhe und Uhr bereitlegen (im Dunkeln mit Licht oder Reflektoren)';
+  if (s.sport === 'strength') return 'Sportsachen und Matte bereitlegen';
+  return 'Sportsachen bereitlegen';
+}
+/* Hinweis kurz vor der Einheit (statt zufälligem Snack nach Datum): passend zu Art und Länge */
+export function preHint(s: any, profile: any): string {
+  const k = kindOf(s);
+  if (k === 'test') return 'Test: ausgeruht starten und gleich aufwärmen wie beim letzten Mal, damit die Werte vergleichbar sind';
+  if (k === 'race') return 'Wettkampf: gewohntes Essen, nichts Neues ausprobieren';
+  if (k === 'long') return `Lange Einheit: jetzt noch Kohlenhydrate (z. B. Brot mit Honig oder Banane), ${(s.plannedMinutes || 0) >= 75 ? 'Trinkflasche und Verpflegung für unterwegs mitnehmen' : 'Trinkflasche mitnehmen'}`;
+  if (k === 'hard') return 'Harte Einheit: leicht verdaulicher Snack jetzt (Toast oder Banane), gut aufwärmen';
+  if (s.sport === 'swim') { const g = swimGearFor(s, profile); return `Schwimmsachen dabei? Brille, Handtuch${g.length ? ', ' + g.join(', ') : ''}`; }
+  if (s.sport === 'strength') return 'Kraft: Matte und Wasser bereitstellen';
+  return 'Locker: ein kleiner Snack reicht, falls du hungrig bist';
+}
+/* Bettzeit aus Aufstehzeit (Beginn minus Vorlauf, Schwimmen mit Weg 45 min) und Schlafbedarf nach Alter (Mitte der Empfehlung) */
+export function bedtimeFor(startMin: number, sport: string, profile: any, date: string): { wake: number; bed: number; need: number } {
+  const wake = startMin - (sport === 'swim' ? 45 : 30);
+  const [lo, hi] = sleepNeed(profile || { birthYear: null }, date);
+  const need = (lo + hi) / 2;
+  const bed = Math.floor((wake - need * 60) / 15) * 15;
+  return { wake, bed: (bed + 1440) % 1440, need };
+}
+/* Trägt die Person regelmäßig Essen ein? (an mindestens 5 der letzten 14 Tage) */
+export function logsFood(state: any, date: string): boolean {
+  const from = addDaysStr(date, -14); let n = 0;
+  for (const [d, v] of Object.entries((state && state.nutrition) || {}) as any[]) if (d >= from && d < date && v && ((v.kcal || 0) > 0 || (v.meals && v.meals.length))) n++;
+  return n >= 5;
+}
+const fmtH = (h: number) => String(h).replace('.', ',');
+
+/* Auftrag 43: Reihenfolge, wenn mehr als das Tageslimit ansteht (kleiner = wichtiger) */
+export const PRIORITY: Record<string, number> = { race: 1, testEve: 2, eveEarly: 3, preSession: 4, morning: 5, evening: 6, weekly: 6, adductors: 7, food: 8 };
+
+export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: string; body: string }>) {
   const jobs: any[] = [];
   const date = b.date, min = b.hour * 60 + b.minute;
-  const due = hhmm => { const t = toMin(hhmm); return t != null && t > prevMin && t <= min; };
+  const due = (t: number | string | null | undefined) => { const v = typeof t === 'string' ? toMin(t) : t; return v != null && v > prevMin && v <= min; };
   const T = prefs.types, X = prefs.times;
   // Auftrag 33: bis wann eine Mitteilung noch passt (Ortszeit in Minuten) – abends bis zur Ruhezeit, morgens bis 12 Uhr
   const qs = toMin(prefs.quietStart); const bed = qs != null && qs > min ? qs : min + 120;
@@ -167,72 +293,138 @@ export function buildJobs(L, b, prefs, prevMin) {
   const { weeks, list } = todaySessions(L, date);
   const R = C.readinessFor(L.state.trend, L.state.illnessPeriods, date, L.state.settings.readiness);
   const todayPoint = L.state.trend.find(p => p.date === date);
+  const tomorrow = addDaysStr(date, 1);
+  const learned = learnedStarts(L.state, date), learnedT = learnedStarts(L.state, tomorrow);
+  const tDay = C.planDays(weeks).find(d => d.date === tomorrow);
+  const tList = tDay ? tDay.sessions.filter(s => s.sport !== 'rest' && !s.cancelled) : [];
+  const illTomorrow = !!C.illnessAt(L.state.illnessPeriods, tomorrow);
+  const stOf = (s: any) => L.state.sessions[s.id] || {};
 
   // Morgens
   const weekend = b.dow === 0 || b.dow === 6 || prefs.holidays;
   if (T.morning && due(weekend ? X.morningWeekend : X.morningSchool)) {
     const sess = list.length ? list.map(s => sessLine(s, L)).join(', ') : 'Kein Training geplant.';
-    if (!C.hasRecovery(todayPoint)) jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', body: 'Noch keine Morgenwerte, kurz eintragen? Heute: ' + sess, url: './?go=heute&open=checkin', until: 12 * 60 });
-    else if (ill) jobs.push({ type: 'morning', key: 'morning', title: 'Gute Besserung', body: 'Heute kein Training. Schlafen, trinken, genug essen.', url: './?go=heute', until: 12 * 60 });
-    else jobs.push({ type: 'morning', key: 'morning', title: `Deine Ampel heute: ${LEVEL[R.level] || '⚪'} ${LEVEL_TXT[R.level] || ''}`, body: 'Heute: ' + sess, url: './?go=heute', until: 12 * 60 });
+    if (!C.hasRecovery(todayPoint)) jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', body: 'Noch keine Morgenwerte, kurz eintragen? Heute: ' + sess, alt: [list.length ? `Heute: ${sess}. Die Morgenwerte fehlen noch.` : 'Heute ist frei. Die Morgenwerte fehlen noch.'], url: './?go=heute&open=checkin', until: 12 * 60 });
+    else if (ill) jobs.push({ type: 'morning', key: 'morning', title: 'Gute Besserung', body: 'Heute kein Training. Schlafen, trinken, genug essen.', alt: ['Heute weiter Pause. Viel trinken und schlafen hilft am meisten.'], health: true, safe: { title: 'Guten Morgen', body: 'Heute kein Training geplant. Mehr in der App.', alt: ['Heute weiter ohne Training. Mehr in der App.'] }, url: './?go=heute', until: 12 * 60 });
+    else jobs.push({ type: 'morning', key: 'morning', title: `Deine Ampel heute: ${LEVEL[R.level] || '⚪'} ${LEVEL_TXT[R.level] || ''}`, body: 'Heute: ' + sess, alt: [list.length ? `Auf dem Plan: ${sess}` : 'Heute frei – gute Erholung.'], health: true,
+      safe: { title: 'Guten Morgen', body: list.length ? `Heute: ${sess}. Deine Ampel steht in der App.` : 'Heute frei. Deine Ampel steht in der App.', alt: [list.length ? `Auf dem Plan: ${sess}. Ampel und Werte in der App.` : 'Kein Training heute – Ampel und Werte in der App.'] }, url: './?go=heute', until: 12 * 60 });
   }
-  // 1 h vor Nachmittagseinheiten
+  // Vor der Einheit: nur mit bekannter Zeit und nicht für frühe Einheiten (die bekommen den Vorabend); Hinweis passend zur Einheit
   if (T.preSession && !ill) list.forEach(s => {
-    const st = L.state.sessions[s.id] || {};
-    const t = C.sessionTime(s, st);
-    if (!t || t < '12:00' || st.completed || st.skipped) return;
-    const at = toMin(t) - (prefs.preSessionMinutes || 60);
-    const hh = String(Math.floor(at / 60)).padStart(2, '0') + ':' + String(at % 60).padStart(2, '0');
-    if (!due(hh)) return;
+    const st = stOf(s);
+    if (st.completed || st.skipped || s.fixed || s.sport === 'football') return;
+    const start = sessionStart(s, st, L, date, learned, prefs); if (!start || start.min < 9 * 60) return;
+    const at = start.min - (prefs.preSessionMinutes || 60);
+    if (!due(at)) return;
     const bpm = C.zoneBpm(s, L.profile.thresholds, L.plan && L.plan.zonePercents);
-    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${t} ${s.title}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), SNACKS[new Date(date).getUTCDate() % SNACKS.length]].filter(Boolean).join(', '), url: './?go=heute', until: toMin(t) });
+    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${start.src === 'gelernt' ? 'Bald' : hhmm(start.min)}: ${s.title}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
   });
-  // Vorabend früher Einheiten
-  if (T.eveEarly && due(X.eveEarly)) {
-    const tomorrow = addDaysStr(date, 1);
-    const day = C.planDays(weeks).find(d => d.date === tomorrow);
-    // Wer morgens trainiert (Fragebogen), bekommt die Erinnerung am Vorabend für jede Einheit
-    const morningPerson = !!(L.profile && L.profile.timeOfDay === 'morning');
-    const early = day ? day.sessions.filter(s => s.sport !== 'rest' && !s.cancelled && !s.fixed && (morningPerson || C.isEarly(s, L.state.sessions[s.id]))) : [];
-    if (early.length && !C.illnessAt(L.state.illnessPeriods, tomorrow)) {
-      const s = early[0]; const t = C.sessionTime(s, L.state.sessions[s.id]);
-      jobs.push({ type: 'eveEarly', key: 'eve-' + s.id, title: `Morgen ${t ? t + ' ' : 'früh '}${s.title}`, body: 'Sachen bereitlegen, um 22:30 ins Bett.', url: './?go=plan', until: bed });
+  // Vorabend: nur, wenn eine Einheit morgen bekannt früh ist (vor 9 Uhr), mit Inhalt passend zur Einheit und Bettzeit nach Schlafbedarf
+  let eveSessId: string | null = null;
+  if (T.eveEarly && !illTomorrow) {
+    const early = tList.map(s => ({ s, start: sessionStart(s, stOf(s), L, tomorrow, learnedT, prefs) }))
+      .filter(x => x.start && x.start.min < 9 * 60 && !x.s.fixed && x.s.sport !== 'football' && !stOf(x.s).skipped)
+      .sort((a, c) => a.start!.min - c.start!.min);
+    if (early.length) eveSessId = early[0].s.id;   // auch vor der Uhrzeit bekannt: der Test-Vortag entfällt dann (Ablauf steht hier)
+    if (early.length) {
+      const { s, start } = early[0];
+      const bt = bedtimeFor(start!.min, s.sport, L.profile, tomorrow);
+      // zur eingestellten Zeit, spätestens 45 min vor der Bettzeit (nicht vor 18 Uhr)
+      const at = Math.max(18 * 60, Math.min(toMin(X.eveEarly) ?? 21 * 60, bt.bed - 45));
+      if (due(at)) {
+        const test = isTestS(s) ? ` Ablauf: ${testSteps(s)}.` : '';
+        const bedTxt = bt.bed >= at ? `gegen ${hhmm(bt.bed)} ins Bett` : 'möglichst bald ins Bett';
+        jobs.push({ type: 'eveEarly', key: 'eve-' + s.id, title: `Morgen ${hhmm(start!.min)}: ${s.title}`,
+          body: `${prepFor(s, L.profile)}.${test} Aufstehen etwa ${hhmm(bt.wake)}, deshalb ${bedTxt} (etwa ${fmtH(bt.need)} h Schlaf).`, url: './?go=plan', until: bed });
+      }
     }
   }
-  // Abends: nicht abgehakt oder ohne Gefühl
-  if (T.evening && due(X.evening) && !ill) {
-    const open = list.filter(s => { const st = L.state.sessions[s.id] || {}; return !st.skipped && (!st.completed || !st.quality); });
-    if (open.length) jobs.push({ type: 'evening', key: 'evening', title: 'Wie war\'s?', body: `${open.map(s => s.title).join(', ')}: kurz abhaken und Gefühl eintragen.`, url: './?go=heute&open=export', until: bed });
+  // Auftrag 43: am Vortag eines Tests mit Ablauf (ist der Test früh, steht der Ablauf schon in der Vorabend-Erinnerung)
+  if (T.testEve !== false && !illTomorrow && !ill) {
+    const test = tList.find(s => isTestS(s) && s.id !== eveSessId && !stOf(s).skipped && !stOf(s).completed);
+    if (test && due(X.testEve || '19:00')) jobs.push({ type: 'testEve', key: 'test-' + test.id, title: `Morgen Test: ${test.title}`,
+      body: `Ablauf: ${testSteps(test)}. Heute locker oder frei und gut schlafen. Gleiche Strecke bzw. gleiches Becken wie beim letzten Test, damit die Werte vergleichbar sind.`, url: './?go=plan', until: bed });
+  }
+  // Auftrag 43: Wettkampfwoche (6 Tage vorher) und Vortag, mit Verweis auf Countdown und Checkliste (Mehr → Wettkampf)
+  if (T.race !== false) {
+    const g = raceModeGoal(L.goals || [], date);
+    const d = g ? daysUntil(date, g.date!) : null;
+    if (g && (d === 6 || d === 1) && due(X.race || '18:00')) {
+      const br = briefing(g, date);
+      const first = br.text.split(/(?<=\.)\s/).slice(0, 2).join(' ');
+      jobs.push({ type: 'race', key: 'race-' + (g.id || g.date) + '-' + d, title: d === 6 ? `Wettkampfwoche: ${g.name || 'dein Wettkampf'}` : `${br.title}: ${g.name || 'dein Wettkampf'}`,
+        body: `${first} Countdown und Checkliste: Mehr → Wettkampf.`, url: './?go=wettkampf', until: bed });
+    }
+  }
+  // „Wie war's?“ nach der typischen Trainingszeit (Ende der Einheit + 45 min), nur wenn noch offen; ohne bekannte Zeit zur eingestellten Abendzeit
+  if (T.evening && !ill) {
+    const open = list.filter(s => { const st = stOf(s); return !st.skipped && !st.completed; });
+    if (open.length) {
+      const ends = open.map(s => { const s0 = sessionStart(s, stOf(s), L, date, learned, prefs); return s0 ? s0.min + (s.plannedMinutes || 45) + 45 : null; });
+      const at = ends.every(e => e != null) ? Math.min(Math.max(...(ends as number[])), (qs ?? 22 * 60 + 30) - 15) : toMin(X.evening);
+      const names = open.map(s => s.title).join(', ');
+      if (due(at)) jobs.push({ type: 'evening', key: 'evening', title: 'Wie war\'s?', body: `${names}: kurz abhaken und Gefühl eintragen.`, alt: [`Noch offen: ${names}. Gemacht, anders oder ausgefallen?`], url: './?go=heute&open=export', until: bed });
+    }
   }
   // Routinen
   // Abend-Check nur für Teamsportler (Leiste und Adduktoren bei Fußball und Laufen), sonst nie.
   // Auftrag 33: und nur, solange eine passende Beschwerde aktiv ist (Leiste/Adduktoren als Berücksichtigung oder Schmerzangabe der letzten
   // 7 Tage, nach „wieder schmerzfrei“ nicht mehr). Vorher kam sie jedem Fußballer Mo/Mi/Fr, auch ganz ohne Beschwerden.
   const team = !!(L.profile && (L.profile.teamSport || (L.profile.sports || []).includes('football')));
-  if (T.adductors && team && [1, 3, 5].includes(b.dow) && due(X.adductors) && !ill && C.groinComplaint({ ...(L.state || {}), profile: L.profile }, weeks, date)) jobs.push({ type: 'adductors', key: 'adductors', title: 'Adduktoren-Übungen', body: 'Kurz die Adduktoren-Übungen machen, 10 Minuten reichen.', url: './?go=heute', until: bed });
-  if (T.food && due(X.food) && list.length && !ill) {
+  if (T.adductors && team && [1, 3, 5].includes(b.dow) && due(X.adductors) && !ill && C.groinComplaint({ ...(L.state || {}), profile: L.profile }, weeks, date)) jobs.push({ type: 'adductors', key: 'adductors', title: 'Adduktoren-Übungen', body: 'Kurz die Adduktoren-Übungen machen, 10 Minuten reichen.', alt: ['Heute an die Adduktoren denken: 10 Minuten Übungen.'], url: './?go=heute', until: bed });
+  // „Genug gegessen?“ nur für Nutzer, die regelmäßig Essen eintragen (sonst sagt „nichts eingetragen“ nichts)
+  if (T.food && due(X.food) && list.length && !ill && logsFood(L.state, date)) {
     const low = C.nutritionKcalLow(L.state, weeks, date, L.nutritionProfile);
     const eaten = ((L.state.nutrition || {})[date] || {}).kcal || 0;
-    if (eaten < low * 0.5) jobs.push({ type: 'food', key: 'food', title: 'Genug gegessen?', body: `Bisher ${eaten ? eaten + ' kcal' : 'nichts'} eingetragen, Ziel ab ${low} kcal. Heute ist Trainingstag, iss gut zu Abend.`, url: './?go=essen', until: bed });
+    const so = eaten ? eaten + ' kcal' : 'nichts';
+    if (eaten < low * 0.5) jobs.push({ type: 'food', key: 'food', title: 'Genug gegessen?', health: true, safe: { title: 'Erinnerung', body: 'Trainingstag: denk an ein gutes Abendessen. Details in der App.', alt: ['Heute ist Trainingstag: Abendessen mit Kohlenhydraten und Eiweiß einplanen.'] }, body: `Bisher ${so} eingetragen, Ziel ab ${low} kcal. Heute ist Trainingstag, iss gut zu Abend.`, alt: [`Trainingstag: Abendessen mit Kohlenhydraten und Eiweiß einplanen (bisher ${so} eingetragen).`], url: './?go=essen', until: bed });
   }
   // Sonntag: Wochenrückblick und Vorschau
   if (T.weekly && b.dow === 0 && due(X.weekly)) jobs.push(weeklyJob(L, b));
-  return jobs;
+  for (const j of jobs) j.prio = PRIORITY[j.type] ?? 9;
+  // Auftrag 43: Sperrbildschirm vor der Wiederholungs-Prüfung (geprüft wird, was wirklich angezeigt wird)
+  return noRepeat(jobs.map(j => lockScreenSafe(j, prefs)), hist || {}, date);
+}
+/* Auftrag 43: keine gleiche Botschaft an Folgetagen. Gleicher Text wie gestern → zweite Fassung (alt), sonst entfällt die Mitteilung. */
+export function noRepeat(jobs: any[], hist: Record<string, { day: string; body: string }>, date: string): any[] {
+  const yest = addDaysStr(date, -1);
+  const out: any[] = [];
+  for (const j of jobs) {
+    const h = hist[j.type];
+    if (!h || h.day !== yest || normText(h.body) !== normText(j.body)) { out.push(j); continue; }
+    const alt = (j.alt || []).find((a: string) => normText(a) !== normText(h.body));
+    if (alt) out.push({ ...j, body: alt });
+  }
+  return out;
+}
+/* Auftrag 43: „Inhalte auf dem Sperrbildschirm ausblenden“: Gesundheitswerte (Ampel, Temperatur, Essen, Warnungen) nur in der App */
+export function lockScreenSafe(job: any, prefs: any, isWarning = false): any {
+  if (!prefs.hideContent || job.hidden || !(job.health || isWarning || job.type === 'warnings')) return job;
+  // Plan-Inhalte bleiben sichtbar (z. B. „Heute: Lockerer Lauf“), nur Werte wie Ampel, Temperatur oder kcal nicht
+  if (job.safe) return { ...job, title: job.safe.title, body: job.safe.body, alt: job.safe.alt || [], hidden: true };
+  return { ...job, title: 'Hinweis vom Coach', body: 'Tippen, um ihn in der App zu sehen.', alt: [], hidden: true };
+}
+/* Auftrag 43: welche geplanten Mitteilungen heute Platz haben: den ganzen Tag einmal durchplanen, wichtigste zuerst */
+export function dayRanking(L, b, prefs, hist?: any): any[] {
+  return buildJobs(L, { ...b, hour: 23, minute: 59 }, prefs, -1, hist).sort((x, y) => x.prio - y.prio);
 }
 
 /* Wochenrückblick und Vorschau (Sonntag) */
 export function weeklyJob(L, b) {
-  const created = Object.values(L.state.adjustments || {}).filter(a => a && a.date === b.date);
+  const created = Object.values(L.state.adjustments || {}).filter((a: any) => a && a.date === b.date) as any[];
   const S = C.weekSummary(L.state, L.baseWeeks, b.date);
   const own = C.ownLoadSeries(L.state, C.applyAdjustments(L.baseWeeks, L.state.adjustments), b.date);
   const ctlNow = own.length ? own[own.length - 1].ctl : null;
   const ctlBefore = own.length > 7 ? own[own.length - 8].ctl : null;
-  const fit = ctlNow != null && ctlBefore != null ? ` Fitness ${ctlNow - ctlBefore >= 0 ? '+' : ''}${Math.round((ctlNow - ctlBefore) * 10) / 10}.` : '';
+  const fit = ctlNow != null && ctlBefore != null ? ` Fitness ${ctlNow - ctlBefore >= 0 ? '+' : ''}${fmtH(Math.round((ctlNow - ctlBefore) * 10) / 10)}.` : '';
   const weeks = C.applyAdjustments(L.baseWeeks, L.state.adjustments);
   const next = C.planDays(weeks).filter(d => d.date > b.date && d.date <= addDaysStr(b.date, 7)).flatMap(d => d.sessions.filter(s => s.sport !== 'rest' && !s.cancelled));
   const hours = Math.round(next.reduce((a, s) => a + (s.plannedMinutes || 0), 0) / 6) / 10;
   const note = created.find(a => a.type === 'note');
-  return { type: 'weekly', key: 'weekly', title: 'Deine Woche', body: `${S.nDone} von ${S.nPlanned} Einheiten erledigt.${fit} Nächste Woche: ${next.length} Einheiten, ${String(hours).replace('.', ',')} h.${note ? ' ' + note.what + '.' : ''}`, url: './?go=plan' };
+  // Auftrag 43: Extra-Einheiten (eigene Einträge, Aufzeichnungen ohne Plan-Einheit) zählen mit
+  const extra = S.nExtra ? `, dazu ${S.nExtra} extra` : '';
+  const noteTxt = note && note.what ? ' ' + String(note.what).trim().replace(/\.$/, '') + '.' : '';
+  return { type: 'weekly', key: 'weekly', title: 'Deine Woche', body: `${S.nDone} von ${S.nPlanned} Einheiten erledigt${extra}.${fit} Nächste Woche: ${next.length} Einheiten, ${fmtH(hours)} h.${noteTxt}`, url: './?go=plan', prio: PRIORITY.weekly };
 }
 
 /* Bestwerte nach dem Abruf prüfen */
@@ -258,9 +450,9 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
   const b = ctx.berlin || berlinParts();
   const min = b.hour * 60 + b.minute;
   const tick = (await getMeta(env, uid, 'notify_tick')) || {};
-  // Nur begrenzt zurückschauen (35 min, reicht auch bei 30-Minuten-Läufen), damit nach einer Pause keine alten Mitteilungen nachkommen
-  const prevMin = Math.max(tick.date === b.date ? tick.min : -1, min - 35);
-  await setMeta(env, uid, 'notify_tick', { date: b.date, min });
+  const nowMs = ctx.now || Date.now();
+  const prevMin = prevMinFor(tick, b, nowMs);
+  await setMeta(env, uid, 'notify_tick', { date: b.date, min, at: nowMs });
   const subs = await env.DB.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE user_id = ?').bind(uid).first();
   if (!subs || !subs.n) return { skipped: 'keine Geräte angemeldet' };
 
@@ -282,27 +474,38 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
   const quiet = inQuiet(prefs, min, b.dow);
   const sent = await sentToday(env, uid, b.date);
   const sentKeys = new Set(sent.map(r => r.key));
-  let count = sent.filter(r => r.type !== 'test' && !r.skipped).length;   // Tests und nicht verschickte zählen nicht zum Tageslimit
-  const warnSent = sent.some(r => WARNING_TYPES.has(r.type));
-  const max = prefs.maxPerDay || 4;
+  // Tests, nicht verschickte und Gesundheits-Warnungen zählen nicht zum Tageslimit
+  let count = sent.filter(r => r.type !== 'test' && !r.skipped && !isExemptKey(r.key)).length;
+  const max = Math.min(3, prefs.maxPerDay || 3);
   const out: any[] = [];
+  const hist = (await getMeta(env, uid, 'notify_last')) || {};
+  // Auftrag 43: Plätze des Tages für geplante Mitteilungen – wichtigste zuerst (z. B. Vorabend vor einer frühen Einheit vor „Genug gegessen?“)
+  // offen = noch nicht verschickt, nicht schon verfallen (Ruhezeit, Limit) und noch gültig
+  const ranking = dayRanking(L, b, prefs, hist).filter(j => !sentKeys.has(j.key) && !sentKeys.has(j.key + '~limit') && !sentKeys.has(j.key + '~quiet') && (j.until == null || j.until > min)).map(j => j.key);
 
   const trySend = async (job, isWarning, scheduled = false) => {
     if (sentKeys.has(job.key)) return false;
     const typeOn = isWarning ? prefs.types.warnings : prefs.types[job.type] !== false;
     if (!typeOn) return false;
+    // Auftrag 43: abgelaufene Mitteilung (z. B. nach einer Reise nach Osten nachgeholt) nicht mehr schicken
+    if (job.until != null && job.until <= min) return false;
     const type = isWarning ? 'warnings' : job.type, mid = b.date + '|' + job.key;
-    // Ein Platz bleibt für Warnungen frei, solange heute noch keine kam
-    const limit = isWarning ? max : (warnSent ? max : max - 1);
-    if (count >= limit) {
+    const exempt = !!isWarning && isExemptKey(job.key);
+    // geplante: nur, wenn sie zu den wichtigsten noch offenen des Tages gehört
+    const rankOk = !scheduled || !ranking.includes(job.key) || ranking.slice(0, Math.max(0, max - count)).includes(job.key);
+    if (!exempt && (count >= max || !rankOk)) {
       // Auftrag 33: fällige geplante Mitteilung über dem Tageslimit im Protokoll als „geplant, nicht gesendet“ (Warteschlange wartet weiter)
       if (scheduled) await claim(env, uid, b.date, job.key + '~limit', type, mid, 'limit');
       return false;
     }
     // Auftrag 33: erst eintragen, dann senden – nur ein Lauf verschickt sie (genau einmal)
     if (!await claim(env, uid, b.date, job.key, type, mid)) { sentKeys.add(job.key); return false; }
-    sentKeys.add(job.key); count++;
-    const payload = { title: job.title, body: job.body, url: job.url || './', tag: job.key, badge: openCount(L, b.date), urgent: !!isWarning };
+    sentKeys.add(job.key); if (!exempt) count++;
+    const ri = ranking.indexOf(job.key); if (ri >= 0) ranking.splice(ri, 1);
+    const shown = lockScreenSafe(job, prefs, !!isWarning);
+    const payload = { title: shown.title, body: shown.body, url: job.url || './', tag: job.key, badge: openCount(L, b.date), urgent: !!isWarning };
+    // Auftrag 43: Text merken (keine gleiche Botschaft am nächsten Tag)
+    if (!isWarning) { hist[job.type] = { day: b.date, body: job.body }; await setMeta(env, uid, 'notify_last', hist); }
     const n = await deliver(env, uid, payload, { mid, day: b.date, type, ...deliveryOpts(job, min, !!isWarning) });
     await env.DB.prepare('UPDATE push_log SET delivered = ? WHERE user_id = ? AND day = ? AND key = ?').bind(n, uid, b.date, job.key).run();
     out.push(job.key);
@@ -320,7 +523,7 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
     }
   }
   // 2) Geplante Mitteilungen (in der Ruhezeit verfallen sie – Auftrag 33: dann als „geplant, Ruhezeit“ im Protokoll)
-  for (const job of buildJobs(L, b, prefs, prevMin)) {
+  for (const job of buildJobs(L, b, prefs, prevMin, hist)) {
     if (!quiet) await trySend(job, false, true);
     else if (!sentKeys.has(job.key) && prefs.types[job.type] !== false) await claim(env, uid, b.date, job.key + '~quiet', job.type, b.date + '|' + job.key, 'quiet');
   }

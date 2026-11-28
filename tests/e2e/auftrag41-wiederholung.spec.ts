@@ -11,40 +11,24 @@ import { type Page } from '@playwright/test';
 import { manyUsers, MANY_TODAY } from '../../fixtures/manyusers';
 import { simulate } from '../helpers/many-sim';
 import { seed, TODAY } from './helpers';
+import { lineRepeats, nearText } from '../../shared/repeatcheck';
 
 const PICK = ['n06-fitness', 'n22-run-half', 'n25-tri-sprint', 'n28-tri-long', 'n31-bike-event', 'n32-swim-goal', 'n57-mama', 'n60-team-tri'];
 const USERS = manyUsers().filter(u => PICK.includes(u.id));
 
 /** Prüfung im Browser: liefert gefundene Wiederholungen (mit Stelle) */
 export async function repeats(page: Page, where: string): Promise<string[]> {
-  const found: string[] = await page.evaluate(() => {
+  // Auftrag 43: Zeilen-Regeln und „fast gleich“ aus shared/repeatcheck.ts (eine Regel für App, Mitteilungen und Wochenrückblick)
+  const found: string[] = await page.evaluate(([lrSrc, nearSrc]) => {
     const out: string[] = [];
+    const lineRepeats = new Function('return ' + lrSrc)() as (t: string) => string[];
+    const near = new Function('return ' + nearSrc)() as (a: string, b: string) => boolean;
     const vis = (el: Element) => { const h = el as HTMLElement; if (!h.offsetParent && getComputedStyle(h).position !== 'fixed') return false; for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) { if (!(d as HTMLDetailsElement).open && !el.closest('summary')) return false; } return true; };
     const norm = (s: string) => s.toLowerCase().replace(/[›‹»«„“"'()]/g, '').replace(/\s+/g, ' ').trim();
     const roots = [document.querySelector('#app'), document.querySelector('#sheetPanel'), document.querySelector('#subPanel')].filter(r => r && (r as HTMLElement).offsetParent !== null) as HTMLElement[];
-    const near = (a: string, b: string) => {
-      if (a === b) return true; if (Math.min(a.length, b.length) < 24) return false;
-      if (Math.abs(a.length - b.length) > Math.max(a.length, b.length) * 0.1) return false;
-      // Levenshtein mit Abbruch (fast gleich = höchstens 8 % anders)
-      const lim = Math.floor(Math.max(a.length, b.length) * 0.08); let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
-      for (let i = 1; i <= a.length; i++) { const cur = [i]; let mn = i; for (let j = 1; j <= b.length; j++) { cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); mn = Math.min(mn, cur[j]); } if (mn > lim) return false; prev = cur; }
-      return prev[b.length] <= lim;
-    };
     const LISTY = 'ol, ul, table, .list, .ablauf, .week, .crit-grid, .steps, [data-missed-list], .feed, .tbl, .wo-diagram-wrap, .scroll-x, .pm-bars, .chips, select, .fgrid';
     for (const root of roots) {
-      const text = root.innerText || '';
-      // interne Platzhalter
-      if (/Begründung nicht für die KI freigegeben|Trainingsangabe \(/.test(text)) out.push('interner Platzhalter im Text');
-      // X → X
-      for (const line of text.split('\n')) {
-        const m = /(?:^|[:\s])([^→\n:]{3,90}?)\s+→\s+([^→\n]{3,90})$/.exec(line.trim());
-        if (m && norm(m[1]) === norm(m[2])) out.push(`„X → X“: ${line.trim().slice(0, 120)}`);
-        if (/^(vorher|nachher):\s*(–|-)?\s*$/i.test(line.trim())) out.push(`leeres vorher/nachher: ${line.trim()}`);
-        // derselbe Satzteil mehrfach in einer Zeile
-        const parts = line.split(/\s(?:\+|·|;|\|)\s|,\s/).map(norm).filter(p => p.length >= 6 && /\D/.test(p));
-        const seen = new Set<string>();
-        for (const p of parts) { if (seen.has(p)) { out.push(`Satzteil doppelt in einer Zeile: ${line.trim().slice(0, 120)}`); break; } seen.add(p); }
-      }
+      out.push(...lineRepeats(root.innerText || ''));
       // gleiche bzw. fast gleiche Zeilen im selben Kasten
       const boxes = Array.from(root.querySelectorAll('[data-kopf], .adj-info, .banner, .session-hero, .msg, .coach-review, .card, .li, .hint')).filter(b => vis(b) && !b.querySelector(LISTY) && !b.closest(LISTY.replace(/, \.list/, '')));
       for (const b of boxes) {
@@ -59,7 +43,7 @@ export async function repeats(page: Page, where: string): Promise<string[]> {
       }
     }
     return [...new Set(out)];
-  });
+  }, [lineRepeats.toString(), nearText.toString()]);
   return found.map(f => `${where}: ${f}`);
 }
 const closeAll = async (page: Page) => { for (let i = 0; i < 3; i++) { if (await page.locator('#sub:not([hidden])').count() || await page.locator('#sheet:not([hidden])').count()) await page.keyboard.press('Escape'); } };
