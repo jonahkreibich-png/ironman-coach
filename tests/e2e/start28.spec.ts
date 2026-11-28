@@ -183,7 +183,8 @@ test.describe('Ich habe schon ein Konto', () => {
     // richtiger Wiederherstellungscode, klein geschrieben und ohne Striche
     await page.fill('#acc-code', rc.toLowerCase().replace(/-/g, ''));
     await page.locator('[data-act="acc-login"]').click();
-    await expect.poll(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem('ec_state_v2') || '{}').profile || {}).notes)), { timeout: 15000 }).toEqual(['montags frei']);
+    // die App lädt nach der Anmeldung neu – ein Lesen genau währenddessen zählt als „noch nicht da“ (Release-Lauf 3.30.0)
+    await expect.poll(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem('ec_state_v2') || '{}').profile || {}).notes).catch(() => null)), { timeout: 15000 }).toEqual(['montags frei']);
     // zweites Gerät mit Kopplungscode im selben Feld
     const pc = (await (await request.post('/api/pair/create', { headers: { Authorization: 'Bearer ' + acc.token }, data: {} })).json()).code;
     const p2 = await page.context().browser()!.newPage();
