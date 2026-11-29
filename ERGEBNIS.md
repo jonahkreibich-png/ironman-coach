@@ -1,6 +1,6 @@
 # Auftrag 43: Große Prüfung, Mitteilungen, Steigerung nach echten Ergebnissen, Vorschläge A–H (28.11.)
 
-**Stand:** Version **3.30.0** – Veröffentlichung läuft (erst Test-App, dann echte App mit Sicherung).
+**Stand:** Version **3.30.0** – veröffentlicht am 29.11. (erst Test-App, dann echte App mit Sicherung; Kopie der echten Daten aller Nutzer geprüft, Start-Test aller Nutzer ok, 10 Minuten ohne Startfehler).
 
 ## 1. Mitteilungen
 | Was | Status |
@@ -70,7 +70,8 @@ Alle eingebaut: Englisch und imperial in „Mehr“ ausgeblendet (wer es nutzt, 
 - Unit 3.478 grün, Typprüfung ok.
 - Simulation: 36 Nutzer über 12–24 Monate (19.292 Tage) 0 Fehler; dazu Mitteilungen 30 Nutzer × 8 Wochen (1.680 Tage) und Steigerung 7 Profile (2.371 Tage), 0 Fehler. Neu durchgerechnet in 20 min.
 - Großer Test 63 min (Rechner ausgelastet, sonst 34 min): Rot durch Zeitlimits einzeln wiederholt und grün; echte Funde oben behoben (Entscheidungen 680–682).
-- Entscheidungen 661–682.
+- Browser-Tests 875 grün (beide iPhone-Browser). Zwei Release-Läufe hielten an: ein veralteter Trends-Test (gesperrte Karten stehen seit Vorschlag F unten) und ein Start-Test, der genau beim Neuladen nach der Anmeldung las – beide Tests korrigiert; ein Bildraten-Ausreißer bei Last war allein dreimal grün.
+- Entscheidungen 661–683.
 
 # Auftrag 41 (von dir „Auftrag 40“ genannt): keine Wiederholungen, Anleitung oben, Kopf aufgeräumt (23.11.)
 
