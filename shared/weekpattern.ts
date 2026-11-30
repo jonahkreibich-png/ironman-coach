@@ -171,9 +171,10 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
         : swimEndurance(inp.swim, min, first, ph, inp.repMax ?? 400, st.weekN || 0);
       // Auftrag 19: in einer von zwei Schwimmeinheiten ein kurzer harter Teil (Lernende: kurze schnelle Stücke, ab 200 m Schwellen-Sets,
       // ab 400 m CSS-Intervalle); die Technik bleibt in jeder Einheit
+      // Auftrag 44: im festen Wochenaufbau Schwimmen ohne höhere Startstufe (Dauer ist fest vorgegeben)
       const sq = first && !rec && !inp.entry && ph !== 'race' && !easyDay(date) ? pickQuality('swim', (st.swimQN || {})[ph] || 0, { ...K.libEnv(), phase: ph, goal, level: inp.level || 'advanced', noZ5: inp.noZ5, swimCont: inp.swimStage ? (W.SWIM_STAGE_M[inp.swimStage.n] || 25) : inp.repMax ?? 400, gear: inp.swim.gear || [] }) : null;
       const anyQ = !rec && !inp.entry && ph !== 'race';
-      const make = (min: number) => { let v = K.fitSwim(K.swimVariant(base(min), (st.weekN || 0) + (first ? 0 : 1), st.blockWeek || 0, ph), min); if (!first && anyQ) v = K.fitSwim(noFast(v), min); return sq && sq.key !== 'swim.drills' ? swimQuality(sq.key, sq.stage, v, { repMax: inp.swimStage ? (W.SWIM_STAGE_M[inp.swimStage.n] || 25) : inp.repMax ?? 400, learner: !!inp.swimStage, minutes: min }) : v; };
+      const make = (min: number) => { let v = K.fitSwim(K.swimVariant(base(min), (st.weekN || 0) + (first ? 0 : 1), st.blockWeek || 0, ph), min); if (!first && anyQ) v = K.fitSwim(noFast(v), min); return sq && sq.key !== 'swim.drills' ? swimQuality(sq.key, sq.base ?? sq.stage, v, { repMax: inp.swimStage ? (W.SWIM_STAGE_M[inp.swimStage.n] || 25) : inp.repMax ?? 400, learner: !!inp.swimStage, minutes: min }) : v; };
       out.push({ dow: sl.dow, slot: sl, s: null, make, min: swimMin, adj: t && t.swim ? undefined : rec ? [30, 45] : ph === 'taper' || ph === 'race' ? [30, 40] : [40, inp.caps ? inp.caps.swim : 60] });
     } else if (sl.role === 'full') {
       // Auftrag 19: Kraft Ganzkörper (z. B. Di 30 min); vor der Rad-Qualität leichter
