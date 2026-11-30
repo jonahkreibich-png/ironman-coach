@@ -1,3 +1,76 @@
+# Auftrag 42 + 44: Ernährungsziel, Saison und Pausen, Fragebogen, Vorschläge I–L, langes Drücken (30.11.)
+
+**Stand:** Version **3.31.0** – veröffentlicht am 30.11. (erst Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok, 10 Minuten ohne Startfehler).
+
+## Was neu bzw. erweitert ist
+| Was | Status |
+|---|---|
+| Auftrag 42: Ernährungsziel (Leistung, halten, langsam abnehmen, Muskelaufbau); Abnehmen nur ab 18, nur an leichten Tagen, kleines Minus | erweitert (Bedarfsrechnung, Essen, Coach) |
+| Auftrag 42: Foto-Schätzung entfernt (App, Server, Freischaltung) | entfernt |
+| Teamsport: Saison als Monate, Pausen jedes Jahr, „endet am …“, an Feiertagen frei (außer gewünscht) | erweitert, alte Daten übernommen |
+| Mehrere Teamsportarten bzw. Gruppentermine (z. B. Fußball + Lauftreff), je mit eigener Saison | erweitert (Lauftreff = feste Laufeinheit) |
+| Ändern ohne Fragebogen in den Berücksichtigungen; danach passt sich der Plan an | erweitert (gleiches Vormerken wie bisher) |
+| „Gibt es eine Winterpause?“ (ab 15.11., Sommer ab 15.5.), einmal pro Jahr | neu |
+| Feiertage nach Land/Bundesland (DE, AT, CH) ohne Kosten berechnet; „an Feiertagen frei / normal / mehr Zeit“ | neu |
+| Fragebogen kürzer: Pflicht nur Ziel, Person + Gesundheits-Check, Sportarten, Können, Wochenraster (Teamsport-Teil nur bei „ja“) | umgebaut |
+| Gesundheits-Check nach PAR-Q (7 Fragen) statt Ja/Nein; bei Ja Hinweis auf ärztliche Abklärung, Plan vorsichtiger | erweitert |
+| „Wann trainierst du meistens?“ (je Wochentag optional) – wirkt jetzt auf die Erinnerungen; gelernte Zeiten haben Vorrang | erweitert (vorher wirkungslos) |
+| Kraft nach Ort/Ausrüstung und Erfahrung (Übungen und Sätze) | erweitert |
+| Rest als „Ergänzen“-Karte auf Heute (höchstens eine pro Tag, Regel C) | neu |
+| Jeden Fragebogen-Teil einzeln ändern (Profil → Deine Angaben), Plan passt sich an; „Fragebogen neu“ bleibt | neu |
+| Vorschlag I: Erfahrene (18–59) starten eine Stufe höher, Erholungswoche bleibt 60–70 % | erweitert |
+| Vorschlag J: harte Radeinheit etwa einmal im Monat bei wenig Zeit + Teamsport (nur mit Rad im Ziel) | erweitert |
+| Vorschlag K: Wetter-Hinweise (Hitze, Gewitter, Glätte, Sturm) über Open-Meteo, nur mit grobem Ort | neu |
+| Vorschlag L: neue Test-Art auch für schon geplante Tests (mit Vorschau, rückgängig) | erweitert |
+| Langes Drücken wie in einer echten App (kein Markieren/Menü/Bild sichern/Doppeltipp-Zoom; Felder, Coach-Antworten, Codes bleiben markierbar) | neu |
+| M später, N nicht (VORSCHLAEGE.md) | vermerkt |
+
+## Frage → wo sie wirkt
+| Frage | Wirkt in |
+|---|---|
+| Ziele (Art, Datum, Priorität, Wunschzeit) | Plan-Phasen, Tapering, Prognose, Realismus-Check |
+| Warum diese Ziele? | Coach-Kontext (neu; vorher wirkungslos) |
+| Geburtsjahr | Zonen-Schätzung, Altersregeln, Steigerung, Schlafbedarf, Essen |
+| Geschlecht | Schwellen-Schätzung, Essens-Bedarf, Zyklus-Hinweise |
+| Größe, Gewicht | Essens-Bedarf, Kraft-Werte |
+| Verletzungen/Beschwerden | Regeln (z. B. kein Bergablaufen), Tipps in Einheiten, Coach |
+| Gesundheits-Check (7 Fragen) | vorsichtiger Plan, Hinweis auf ärztliche Abklärung, Coach |
+| Sportarten | Plan |
+| Teamsport ja/nein | Teamsport-Teil, feste Termine |
+| Erfahrung (Jahre) | Niveau, Startstufe (Vorschlag I), Schwellen-Schätzung, Mehrjahres-Hinweis |
+| Stunden bisher | Start-Umfang |
+| Bestzeiten | Zonen |
+| Kraul, Strecke, Brust, Becken, Hilfsmittel, Freiwasser (+ Monate) | Schwimm-Stufen und -Einheiten, Freiwasser-Einheiten |
+| Laufen am Stück, längste Radfahrt | Länge der Einheiten, Lauf-Geh-Stufen |
+| Räder, Wattmesser, Rolle, Gelände | Rad-Einheiten, Watt/Zonen, Berg- und Bahn-Einheiten |
+| Teams (Tage, Dauer, Spiele, Saison, Pausen, Ende, Feiertage) | feste Termine, Spieltag-Regeln, Belastung, Wochenumfang |
+| Wochenraster | Zeit je Tag, Wochenstunden, Häufigkeit, Regeln |
+| Wann trainierst du meistens? | Uhrzeit der Erinnerungen (neu) |
+| Ort, Land, Bundesland | Feiertage, Wetter-Hinweise |
+| An Feiertagen … | Zeit an Feiertagen im Plan |
+| Besondere Wünsche (Sätze) | Regeln |
+| Kraft: Ort, Erfahrung | Übungen und Sätze |
+| Ernährung (vegetarisch/vegan) | Essens-Ideen |
+| Ernährungsziel | Essens-Bedarf, Coach |
+| Jetzt verbinden | Verbindungen |
+| Einstiegstest | Tests in den ersten 2 Wochen |
+
+**Gestrichen (wirkten nirgends):** „Plan genau oder flexibel“, „Übliche Schlafdauer“, „Was nutzt du?“ (Geräte); im Profil „Plan-Stil“ und „Lieber Intensität oder Umfang“. **Doppelt und entfernt:** Profil-Schalter „gesundheitliche Einschränkungen“ und „vegetarisch“ (stehen jetzt im Fragebogen-Teil). Ein Test prüft jede Frage automatisch: anders beantwortet → anderes Profil bzw. anderer Plan.
+
+## Gefundene Fehler (behoben, mit Test)
+| Fehler | Ursache | Behoben |
+|---|---|---|
+| Schalter „Wechseljahre“ wurde nie gespeichert | fehlte in der Liste der vorzumerkenden Felder | ja |
+| Erholungswoche nach einem Trainingswettkampf nur 47 % | Woche mit C-Wettkampf (kleiner geplant) galt als Bezug | ja (Generator, Prüfer, Plan-Pflege gleich) |
+| „Fragebogen neu“ löschte gemessene Schwimmwerte, Notizen und Vorlieben | Können wurde ersetzt statt zusammengeführt | ja |
+| Teamsport nach dem Saison-Ende nie wieder | Saison als festes Datum mit Jahr | ja (jährlich) |
+
+## Tests (tatsächlich gelaufen)
+- Einheitentests: 3577 bestanden, 1 übersprungen (169 Dateien), darunter 20 neue Test-Nutzer (66 Tests) und Auftrag 44 (31 Tests).
+- Browser (iPhone-Breite, Chromium und WebKit): 889 bestanden, 0 rot (159 nur für die andere Umgebung übersprungen), darunter langes Drücken, Pausen eintippen, Ernährungsziel, einzelne Teile ändern mit Wetter, Ergänzen-Karte, kurzer Fragebogen mit Gesundheits-Check, Überlauf.
+- Veröffentlichung: Sicherung beider Datenbanken geprüft, Kopie der echten Daten aller Nutzer: laden fehlerfrei, 0 Befunde.
+- Erster Lauf hielt bei 1 Test an (ein Langzeit-Nutzer nur 1× statt 2× Schwimmen durch Vorschlag I). Ursache behoben, zweiter Lauf grün.
+
 # Auftrag 43: Große Prüfung, Mitteilungen, Steigerung nach echten Ergebnissen, Vorschläge A–H (28.11.)
 
 **Stand:** Version **3.30.0** – veröffentlicht am 29.11. (erst Test-App, dann echte App mit Sicherung; Kopie der echten Daten aller Nutzer geprüft, Start-Test aller Nutzer ok, 10 Minuten ohne Startfehler).
