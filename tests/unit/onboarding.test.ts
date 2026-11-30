@@ -1,9 +1,10 @@
 import { test, expect } from 'vitest';
-import { BLOCKS, missingRequired, progress, prefillFromData, applyOnboarding, profileFromAnswers, understood, parseDur } from '../../shared/onboarding';
+import { BLOCKS, missingRequired, progress, prefillFromData, applyOnboarding, profileFromAnswers, understood, parseDur , visibleBlocks } from '../../shared/onboarding';
 
 test('Pflichtfragen: nur das Nötigste, mit Stern', () => {
   const req = BLOCKS.flatMap(b => b.questions.filter(q => q.required).map(q => q.id));
-  expect(req).toEqual(['goals', 'birthYear', 'injuries', 'sports', 'weeklyHoursNow', 'swimCrawl', 'dayLoad']);
+  // Auftrag 44: Gesundheits-Check (PAR-Q, 7 Fragen) und „Teamsport ja/nein“ gehören zum sicheren ersten Plan
+  expect(req).toEqual(['goals', 'birthYear', 'injuries', 'hq_heart', 'hq_chest', 'hq_dizzy', 'hq_bp', 'hq_meds', 'hq_joints', 'hq_pregnant', 'sports', 'teamYes', 'weeklyHoursNow', 'swimCrawl', 'dayLoad']);
   expect(missingRequired({}).length).toBe(req.length - 1); // Kraulen nur, wenn Schwimmen gewählt ist
   // „kein Training“ an allen Tagen zählt nicht als Antwort
   expect(missingRequired({ dayLoad: { 1: 0, 2: 0 } }).some(m => m.q.id === 'dayLoad')).toBe(true);
@@ -14,10 +15,10 @@ test('Fragen erscheinen nur, wenn sie passen (Schwimmen, Teamsport)', () => {
   expect(q('swimCrawl').show!({ sports: ['swim'] })).toBe(true);
   expect(q('swimCrawlM').show!({ sports: ['swim'], swimCrawl: 'no' })).toBe(false);
   expect(q('swimBreast').show!({ sports: ['swim'], swimCrawl: 'no' })).toBe(true);
-  expect(q('teamGameDays').show!({ teamYes: false })).toBe(false);
-  expect(q('teamGameDays').show!({ teamYes: true })).toBe(false);
-  expect(q('teamGameDays').show!({ teamYes: true, teamGames: false })).toBe(false);
-  expect(q('teamGameDays').show!({ teamYes: true, teamGames: true })).toBe(true);
+  // Auftrag 44: Teamsport als eigener Block (mehrere Teams mit Saison und Pausen) nur bei „ja“
+  expect(visibleBlocks({ teamYes: false }).some(b => b.id === 'team')).toBe(false);
+  expect(visibleBlocks({ teamYes: true }).some(b => b.id === 'team')).toBe(true);
+  expect(q('hq_pregnant').show!({ sex: 'm' })).toBe(false);
   // B1: keine Uhrzeiten mehr
   expect(BLOCKS.flatMap(b => b.questions).some(x => x.type === 'windows' || x.type === 'fixed')).toBe(false);
 });

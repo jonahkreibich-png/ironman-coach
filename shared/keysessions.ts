@@ -42,7 +42,13 @@ export function bikeKey(ctx: W.PaceCtx, phase: Ph, goal: GoalType, n: number, to
   // Auftrag 19: Form und Stufe aus der Einheiten-Bibliothek (Sweet Spot → Schwelle → Over-Unders → VO2max, niedrige Kadenz am Berg/Rolle)
   const lp = phase === 'race' ? 'taper' : phase;
   const pk = pickQuality('bike', n, { ...ENV, phase: lp, goal, level: o.level || ENV.level || 'advanced', noZ5: !!o.noZ5 || !!ENV.noZ5 });
-  if (pk) { const sp = bikeQualitySpec(pk.key, phase === 'taper' ? Math.min(1, pk.stage) : pk.stage, ctx, goal, { total, noZ5: o.noZ5 }); if (sp) return sp; }
+  if (pk) {
+    const mk = (st: number) => bikeQualitySpec(pk.key, phase === 'taper' ? Math.min(1, st) : st, ctx, goal, { total, noZ5: o.noZ5 });
+    let sp = mk(pk.stage);
+    // Auftrag 44 (Vorschlag I): höhere Startstufe nur, wenn die Einheit nicht länger wird
+    if (pk.base != null) { const lo = mk(pk.base); if (!sp || (lo && W.totals(sp).min > W.totals(lo).min + 2)) sp = lo; }
+    if (sp) return sp;
+  }
   return bikeKeyOld(ctx, phase, goal, n, total, o);
 }
 function bikeKeyOld(ctx: W.PaceCtx, phase: Ph, goal: GoalType, n: number, total?: number, o: { noZ5?: boolean } = {}): W.Spec {
@@ -88,7 +94,10 @@ export function runQualityStep(phase: Ph, goal: GoalType, n: number, minor: bool
   // kurze Intervalle; spezifisch Wettkampftempo der Zieldistanz). Jede Form steigt mit jeder Wiederholung eine Stufe.
   if (phase !== 'base') {
     const lv = o.level || ENV.level || 'advanced';
-    const pk = pickQuality('run', n, { ...ENV, phase, goal, level: lv, noZ5 });
+    const pk0 = pickQuality('run', n, { ...ENV, phase, goal, level: lv, noZ5 });
+    // Auftrag 44 (Vorschlag I): höhere Startstufe nur, wenn der Hauptteil nicht länger wird
+    const runLen = (x: any) => x ? (x.reps || 1) * (x.min || 0) + Math.max(0, (x.reps || 1) - 1) * (x.rest || 0) : Infinity;
+    const pk = pk0 && pk0.base != null && runLen(runMain(pk0.key, pk0.stage, { runThrSec: 300 }, goal, { noZ5, taper: phase === 'taper' })) > runLen(runMain(pk0.key, pk0.base, { runThrSec: 300 }, goal, { noZ5, taper: phase === 'taper' })) + 1 ? { ...pk0, stage: pk0.base } : pk0;
     if (pk) {
       const m = runMain(pk.key, pk.stage, { runThrSec: 300 }, goal, { noZ5, taper: phase === 'taper' });
       if (m) {
@@ -156,7 +165,8 @@ export function runBaseVariant(ctx: W.PaceCtx, min: number, k: number): W.Spec {
   // Auftrag 19: Grundlage im Wechsel Steigerungen, Hügelsprints (nur mit Hügeln, nicht bei Achillessehnen-Beschwerden), Tempowechsel-Lauf,
   // Lauf-ABC, Progressionslauf – aus der Einheiten-Bibliothek, jede Form mit ihrer Stufe
   const pk = pickQuality('run', k, { ...ENV, phase: 'base', goal: null, level: ENV.level || 'advanced' });
-  if (pk) { const sp = runEasyForm(pk.key, pk.stage, ctx, min); if (sp) return sp; }
+  // Auftrag 44: lockere Formen der Grundlage (Steigerungen, Lauf-ABC …) ohne höhere Startstufe – sie sollen nicht müde machen
+  if (pk) { const sp = runEasyForm(pk.key, pk.base ?? pk.stage, ctx, min); if (sp) return sp; }
   return runBaseVariantOld(ctx, min, k);
 }
 /* Auftrag 20: lockerer Lauf in der Grundlage mit klar benanntem kurzem Reiz, im Wechsel: Steigerungen und Hügelsprints (auch zwischen

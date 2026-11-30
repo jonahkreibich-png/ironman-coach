@@ -136,7 +136,7 @@ function renderTop() {
   const title = sub === 'vorlagen' ? 'Trainingsvorlagen' : sub ? t('sub.' + sub, { app: APP.name }) : HAS_PLAN ? t('tab.' + UI.tab) : APP.name;
   morph(byId('top'), sub
     ? `<button class="icon-btn" data-act="back" aria-label="${esc(t('common.back'))}">${ic('back')}</button><h1 class="top-title">${esc(title)}</h1><span style="width:40px"></span>`
-    : `<h1 class="top-title"><img class="mark" src="icons/icon-192.png" alt="" aria-hidden="true" width="26" height="26">${esc(title)}</h1>${HAS_PLAN && UI.tab === 'heute' ? `<button class="icon-btn" data-act="checkin-open" aria-label="${esc(t('heute.enterValues'))}">${ic('heart')}</button>` : '<span style="width:40px"></span>'}`);
+    : `<h1 class="top-title"><img class="mark" src="icons/icon-192.png" alt="" aria-hidden="true" draggable="false" width="26" height="26">${esc(title)}</h1>${HAS_PLAN && UI.tab === 'heute' ? `<button class="icon-btn" data-act="checkin-open" aria-label="${esc(t('heute.enterValues'))}">${ic('heart')}</button>` : '<span style="width:40px"></span>'}`);
   document.title = sub || UI.tab !== 'heute' ? `${title} · ${APP.name}` : APP.name;
 }
 function renderTabs() {
@@ -317,6 +317,11 @@ async function withUndo(el: HTMLElement, name: string, run: () => any, pending?:
     }
   }
 }
+/* Auftrag 44: kein Kontextmenü und kein Bild-Ziehen in der Oberfläche (wie eine echte App); in Eingabefeldern, Coach-Antworten,
+   Codes und Links zum Weitergeben bleibt beides (gleiche Liste wie in styles.css) */
+export const SELECTABLE = 'input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, .selectable';
+document.addEventListener('contextmenu', e => { const t = e.target as HTMLElement | null; if (!t || !t.closest || !t.closest(SELECTABLE)) e.preventDefault(); });
+document.addEventListener('dragstart', e => { const t = e.target as HTMLElement | null; if (t && (t.tagName === 'IMG' || t.tagName === 'A' || (t.closest && t.closest('svg')))) e.preventDefault(); });
 document.addEventListener('click', async e => {
   if (chartTap(e)) return;
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;

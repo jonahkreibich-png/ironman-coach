@@ -80,7 +80,7 @@ function creator(env: Env): CreateFn {
   return (params: any) => client.beta.messages.create(params);
 }
 
-export interface AiStatus { entitled: boolean; food: boolean; keyPresent: boolean; enabled: boolean; consent: boolean; active: boolean; monthUsd: number; budgetUsd: number; todayMessages: number; maxPerDay: number }
+export interface AiStatus { entitled: boolean; keyPresent: boolean; enabled: boolean; consent: boolean; active: boolean; monthUsd: number; budgetUsd: number; todayMessages: number; maxPerDay: number }
 /* parentNeeded: unter 16 zählt die Einwilligung nur zusammen mit der eines Elternteils (parentConsent).
    entitled: Admin immer, andere Nutzer nur mit Freischaltung „ai“. */
 export async function aiStatus(env: Env, uid: number, settings: any, parentNeeded = false): Promise<AiStatus> {
@@ -92,7 +92,7 @@ export async function aiStatus(env: Env, uid: number, settings: any, parentNeede
   const keyPresent = !!(env.ANTHROPIC_API_KEY && String(env.ANTHROPIC_API_KEY).trim().length > 20) || !!createOverride;
   const budgetUsd = Math.min(Number(ai.budgetUsd || env.AI_MONTHLY_BUDGET_USD || 5), Number(env.AI_MONTHLY_BUDGET_MAX_USD || 20));
   const maxPerDay = Number(ai.maxPerDay || env.AI_MAX_MESSAGES_PER_DAY || 30);
-  const st = { entitled: ent.ai, food: ent.ai && ent.foodPhoto, keyPresent, enabled: !!ai.enabled, consent: !!ai.consentAt && (!parentNeeded || !!ai.parentConsent), monthUsd: (m ? m.c : 0) / 1e6, budgetUsd, todayMessages: d ? d.messages : 0, maxPerDay, active: false };
+  const st = { entitled: ent.ai, keyPresent, enabled: !!ai.enabled, consent: !!ai.consentAt && (!parentNeeded || !!ai.parentConsent), monthUsd: (m ? m.c : 0) / 1e6, budgetUsd, todayMessages: d ? d.messages : 0, maxPerDay, active: false };
   st.active = st.entitled && st.keyPresent && st.enabled && st.consent && st.monthUsd < st.budgetUsd && st.todayMessages < st.maxPerDay;
   return st;
 }
@@ -238,28 +238,6 @@ export async function aiRephrase(env: Env, uid: number, ctx: EngineCtx, msg: Coa
     const text = (res.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join(' ').trim();
     return text && res.stop_reason !== 'refusal' ? { ...msg, text, from: 'ai' } : msg;
   } catch (e) { return msg; }
-}
-
-/* Essen per Foto: Schätzung als Bereich. Das Foto wird nicht gespeichert. */
-export interface FoodEstimate { kcal: [number, number]; carbs: [number, number]; protein: [number, number]; fat: [number, number]; items: string[]; note: string }
-export async function aiFoodEstimate(env: Env, uid: number, settings: any, imageB64: string, mediaType: string, question: string, minor: boolean, parentNeeded = false): Promise<{ estimate: FoodEstimate; status: AiStatus }> {
-  const st = await aiStatus(env, uid, settings, parentNeeded);
-  if (st.active && !st.food) throw new HttpError(403, 'Essen per Foto ist für dein Konto noch nicht freigeschaltet.');
-  if (!st.active) throw new HttpError(403, 'Essen per Foto braucht den KI-Coach. Bis dahin kannst du Foto und Frage an die Claude-App schicken.');
-  if (!/^image\/(jpeg|png|webp|gif)$/.test(mediaType)) throw new HttpError(400, 'Nur Fotos (JPEG, PNG, WebP).');
-  if (imageB64.length > 5 * 1024 * 1024) throw new HttpError(413, 'Das Foto ist zu groß.');
-  const res = await creator(env)({
-    model: MODELS.routine, max_tokens: 3000, output_config: { effort: EFFORT.routine },
-    system: 'Du schätzt Nährwerte von Mahlzeiten auf Fotos. Antworte NUR mit JSON: {"kcal":[min,max],"carbs":[min,max],"protein":[min,max],"fat":[min,max],"items":["…"],"note":"ein Satz"}. Gramm für Makros. Immer Bereiche, nie exakte Werte. Keine Bewertung des Essens, keine Diät-Tipps.' + (minor ? ' Der Nutzer ist minderjährig: keine Hinweise zu Gewicht oder Abnehmen.' : ''),
-    messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: mediaType, data: imageB64 } }, { type: 'text', text: question || 'Wie viel ist das ungefähr?' }] }]
-  });
-  await addUsage(env, uid, MODELS.routine, res.usage || {}, true);
-  const text = (res.content || []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  let est: any;
-  try { est = JSON.parse(text.slice(a, b + 1)); } catch (e) { throw new HttpError(502, 'Die Schätzung konnte nicht gelesen werden. Versuch es nochmal.'); }
-  const rng = (v: any): [number, number] => Array.isArray(v) && v.length === 2 ? [Math.max(0, Math.round(+v[0])), Math.max(0, Math.round(+v[1]))] : [0, 0];
-  return { estimate: { kcal: rng(est.kcal), carbs: rng(est.carbs), protein: rng(est.protein), fat: rng(est.fat), items: Array.isArray(est.items) ? est.items.slice(0, 8).map(String) : [], note: String(est.note || '').slice(0, 200) }, status: await aiStatus(env, uid, settings, parentNeeded) };
 }
 
 /* Vorschlag übernehmen oder ablehnen */

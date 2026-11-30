@@ -7,7 +7,13 @@ import { STATE, HAS_PLAN, PLAN_KEY, readPlan, saveState, profile, saveProfile } 
 import { esc, todayStr, parseNum } from '../util';
 import { t } from '../../../shared/i18n';
 import { on, onChange, ic, field, select, armed, more, sportLabel, timeField, readTime, tfInvalid, tfData, tfHint, durHint, readNumberInput } from '../kit';
-import { BLOCKS, visibleQuestions, missingRequired, progress, prefillFromData, applyOnboarding, profileFromAnswers, understood, availableDays, goalTarget, DAYLOAD_OPTIONS, type Answers, type Question } from '../../../shared/onboarding';
+import { BLOCKS, visibleBlocks, visibleQuestions, missingRequired, progress, prefillFromData, applyOnboarding, profileFromAnswers, understood, availableDays, goalTarget, DAYLOAD_OPTIONS, TRAINTIME_OPTIONS, BLOCK_FIELDS, PLAN_BLOCKS, type Answers, type Question, type Block } from '../../../shared/onboarding';
+import { registerTeamTarget, teamEditor, newTeam } from './teamui';
+import { teamsOf, normTeam } from '../../../shared/teamseason';
+import { HEALTH_KEYS } from '../../../shared/health';
+import { COUNTRIES, DE_STATES } from '../../../shared/holidays';
+import { geocodePlace } from '../weather';
+import { isMinor } from '../../../shared/profile';
 import { GOALS, type GoalType } from '../../../shared/goals';
 import { currentStages, replanFuture, replanFrom } from '../replan';
 import { goalAllowed } from '../../../shared/rules';
@@ -29,20 +35,37 @@ const DOW = [1, 2, 3, 4, 5, 6, 0];
 /* Regeln im Fragebogen: Wochenraster und Sätze landen in den Antworten (answers.rules, answers.notes) */
 registerTarget('ob', {
   get: () => { const a = draft().answers; const notes = Array.isArray(a.notes) ? a.notes : String(a.notes || '').split(/\n+/).map((x: string) => x.trim()).filter(Boolean);
-    return { notes, rules: Array.isArray(a.rules) ? a.rules : [], dayLoad: a.dayLoad || {}, sports: a.sports || [], team: a.teamYes ? { name: String(a.teamName || 'Teamsport'), trainingDays: (a.teamTrainingDays || []).map(Number), gameDays: a.teamGames === false ? [] : (a.teamGameDays || []).map(Number) } : null,
+    const tl = a.teamYes ? obTeams(a) : [];
+    return { notes, rules: Array.isArray(a.rules) ? a.rules : [], dayLoad: a.dayLoad || {}, sports: a.sports || [], team: tl.length ? { name: tl.map(x => x.name).join(' und '), trainingDays: [...new Set(tl.flatMap(x => x.trainingDays || []))], gameDays: [...new Set(tl.flatMap(x => x.gameDays || []))] } : null,
       weeklyHours: a.weeklyHours, weeklyHoursSet: a.weeklyHoursSet, maxDayHours: a.maxDayHours, freq: a.freq }; },
   setWeek: patch => { Object.assign(draft().answers, patch); saveState(); nav.rerender(); },
   set: next => { const a = draft().answers; a.notes = next.notes; a.rules = next.rules; saveState(); nav.rerender(); },
   setFreq: (sport, n) => { const a = draft().answers; a.freq = { ...(a.freq || {}), [sport]: [n, n] }; saveState(); nav.rerender(); }
 });
-const draft = (): { answers: Answers; block: number; done?: boolean; confirmed?: boolean } => (STATE.onboarding = STATE.onboarding || { answers: {}, block: 0 });
+/* Auftrag 44: full = auch die optionalen Blöcke; single = nur ein Block ändern (aus Profil, Mehr oder einer „Ergänzen“-Karte) */
+type Draft = { answers: Answers; block: number; done?: boolean; confirmed?: boolean; full?: boolean; single?: string | null };
+const draft = (): Draft => (STATE.onboarding = STATE.onboarding || { answers: {}, block: 0 });
+const blocksOf = (d: Draft): Block[] => d.single ? BLOCKS.filter(b => b.id === d.single) : visibleBlocks(d.answers, !!d.full);
+/* Teams im Fragebogen: neue Liste (a.teams) oder alte Einzel-Antworten */
+function obTeams(a: Answers): any[] {
+  if (Array.isArray(a.teams)) return a.teams;
+  if (!a.teamYes) return [];
+  const games = a.teamGames === false ? [] : (a.teamGameDays || []).map(Number);
+  return [normTeam({ name: String(a.teamName || 'Teamsport'), trainingDays: (a.teamTrainingDays || []).map(Number), trainingMinutes: +a.teamTrainingMinutes || 90, gameDays: games, gameMinutes: games.length ? +a.teamGameMinutes || 90 : 0, seasonFrom: a.teamSeasonFrom || null, seasonTo: a.teamSeasonTo || null })];
+}
+registerTeamTarget('ob', { list: () => { const a = draft().answers; const l = obTeams(a); return l.length ? l : [newTeam()]; }, set: list => { const a = draft().answers; a.teams = list; saveState(); nav.rerender(); } });
+/* Auftrag 44: einen einzelnen Block ändern (Profil → Angaben, Mehr, „Ergänzen“-Karte). Danach passt sich der Plan an, ohne alles neu zu erstellen. */
+export function startSingle(blockId: string): void {
+  STATE.onboarding = { answers: { ...fromProfile() }, block: 0, single: blockId, full: true };
+  saveState(); nav.go('mehr:onboarding');
+}
 
 /* ---------- Start (noch kein Plan) ---------- */
 export function renderWelcome(): string {
   const needInstall = isIOS() && !isStandalone();
   const d = STATE.onboarding;
   return `<div class="welcome stack">${recoveryBanner()}
-    <div style="text-align:center;margin:var(--s4) 0 var(--s2)"><img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px"><h1 style="margin:var(--s2) 0 4px">${esc(APP.name)}</h1><div class="muted">${esc(t('welcome.tagline'))}</div></div>
+    <div style="text-align:center;margin:var(--s4) 0 var(--s2)"><img src="icons/icon-192.png" alt="" draggable="false" width="72" height="72" style="border-radius:18px"><h1 style="margin:var(--s2) 0 4px">${esc(APP.name)}</h1><div class="muted">${esc(t('welcome.tagline'))}</div></div>
     ${needInstall ? `<div class="card stack"><div class="lbl">${esc(t('welcome.step1'))}</div><div class="hint">${esc(t('welcome.installFirst'))}</div>${installSteps()}</div>` : ''}
     <div class="card stack"><div class="lbl">${esc(t('welcome.newTitle'))}</div><div class="hint">${esc(t('welcome.newHint'))}</div><button class="btn block" data-act="ob-start">${ic('wand')} ${esc(t(d && Object.keys(d.answers || {}).length ? 'welcome.continue' : 'welcome.newBtn'))}</button></div>
     ${isSyncOn() ? `<div class="banner info"><b>${esc(t('welcome.connectedNoData'))}</b><br>${esc(t(isAdmin() ? 'welcome.connectedNoDataHint' : 'welcome.connectedNoDataUser'))}</div><button class="btn ghost" data-act="sync-recheck">${ic('sync')} ${esc(t('welcome.recheck'))}</button>` : `<div class="card stack"><div class="lbl">${esc(t('welcome.haveTitle'))}</div>${connectPanel()}</div>`}
@@ -69,7 +92,17 @@ function fromProfile(): Answers {
   if (p.sex) a.sex = p.sex; a.sports = p.sports.filter(s => s !== 'football'); a.weeklyHours = p.weeklyHours; a.maxDayHours = p.maxDayHours;
   if (Object.keys(p.dayLoad || {}).length) a.dayLoad = p.dayLoad;
   if (Object.keys(p.freq || {}).length) a.freq = p.freq;
-  if (p.teamSport) { a.teamYes = true; a.teamName = p.teamSport.name; a.teamTrainingDays = p.teamSport.trainingDays; a.teamTrainingMinutes = p.teamSport.trainingMinutes; a.teamGames = (p.teamSport.gameDays || []).length > 0; a.teamGameDays = p.teamSport.gameDays; a.teamGameMinutes = p.teamSport.gameMinutes; a.teamSeasonFrom = p.teamSport.seasonFrom; a.teamSeasonTo = p.teamSport.seasonTo; }
+  // Auftrag 44: alle Teams bzw. Gruppentermine (mit Saison und Pausen); alte Einzel-Antworten weg, damit nichts doppelt gilt
+  { const tl = teamsOf(p as any).map(normTeam); delete a.teamName; delete a.teamTrainingDays; delete a.teamTrainingMinutes; delete a.teamGames; delete a.teamGameDays; delete a.teamGameMinutes; delete a.teamSeasonFrom; delete a.teamSeasonTo;
+    if (tl.length) { a.teamYes = true; a.teams = tl; } else { a.teams = []; a.teamYes = Object.keys(p.answers || {}).length ? false : undefined; } }
+  // Auftrag 44: Gesundheits-Check, Trainingszeit, Ort, Feiertage, Kraft, Ernährung
+  if (p.health) HEALTH_KEYS.forEach(k => { if (typeof (p.health as any)[k] === 'boolean') a['hq_' + k] = (p.health as any)[k]; });
+  a.timeOfDay = p.timeOfDay || ''; if (p.trainTimes) a.trainTimes = { ...p.trainTimes };
+  if (p.region) a.region = { ...p.region };
+  if (p.holidayMode) a.holidayMode = p.holidayMode;
+  if (p.strengthSetup) { a.strengthPlace = p.strengthSetup.place || undefined; a.strengthExp = p.strengthSetup.exp || undefined; }
+  if (p.nutritionGoal) a.nutritionGoal = p.nutritionGoal;
+  if (a.diet === undefined && p.vegetarian) a.diet = 'vegetarian';
   const sk = p.skills || {}; Object.assign(a, { swimCrawl: sk.swimCrawl ?? a.swimCrawl, swimCrawlM: sk.swimCrawlM ?? a.swimCrawlM, swimBreast: sk.swimBreast ?? a.swimBreast, swimGear: sk.swimGear ?? a.swimGear, runContinuousMin: sk.runContinuousMin ?? a.runContinuousMin, bikeLongestMin: sk.bikeLongestMin ?? a.bikeLongestMin });
   if (sk.poolM) a.poolM = String(sk.poolM); if (sk.openWater != null) { a.openWater = sk.openWater; a.openWaterFrom = sk.openWaterFrom != null ? String(sk.openWaterFrom) : a.openWaterFrom; a.openWaterTo = sk.openWaterTo != null ? String(sk.openWaterTo) : a.openWaterTo; }
   if ((p.bikes || []).length) a.bikes = p.bikes; a.powerMeter = p.powerMeter; if (p.trainerType) a.trainerType = p.trainerType;
@@ -84,20 +117,29 @@ function fromProfile(): Answers {
 export function renderOnboarding(): string {
   const d = draft();
   if (!Object.keys(d.answers).length) d.answers = { ...prefillFromData(D().activities, STATE.trend, todayStr()), ...fromProfile() };
-  if (d.done) return d.confirmed ? preview() : understoodPage();
-  const b = BLOCKS[Math.min(d.block, BLOCKS.length - 1)];
+  if (d.single && !BLOCKS.some(b => b.id === d.single)) d.single = null;
+  if (d.done && !d.single) return d.confirmed ? preview() : understoodPage();
+  const list = blocksOf(d);
+  if (d.block >= list.length) d.block = Math.max(0, list.length - 1);
+  const b = list[d.block];
   const a = d.answers;
-  const pct = progress(a);
+  const pct = progress(a, !!d.full);
+  // Auftrag 44: einen einzelnen Block ändern – ohne Fortschritt und Sprungleiste, mit „Übernehmen“
+  if (d.single) return `<div class="stack ob" data-ob-single="${esc(b.id)}">
+    <div class="ob-block" data-block="${esc(b.id)}"><h2 style="margin:var(--s3) 0 2px">${esc(b.title)}</h2><div class="hint">${esc(b.intro)}</div></div>
+    <div class="card stack">${visibleQuestions(b, a).map(q => question(q, a)).join('')}</div>
+    <div class="hint">${esc(t(PLAN_BLOCKS.includes(b.id) && HAS_PLAN ? 'ob.singlePlanHint' : 'ob.singleHint'))}</div>
+    <div class="row" style="justify-content:space-between"><button class="btn ghost" data-act="ob-single-cancel">${esc(t('common.cancel'))}</button><button class="btn" data-act="ob-single-apply">${esc(t('ob.singleApply'))}</button></div></div>`;
   return `<div class="stack ob">
-    <div class="spread"><span class="lbl">${esc(t('ob.block', { i: d.block + 1, n: BLOCKS.length }))}</span><span class="xs muted">${esc(t('ob.progress', { p: pct }))}</span></div>
+    <div class="spread"><span class="lbl">${esc(t('ob.block', { i: d.block + 1, n: list.length }))}</span><span class="xs muted">${esc(t('ob.progress', { p: pct }))}</span></div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>
     <div class="ob-block" data-block="${esc(b.id)}"><h2 style="margin:var(--s3) 0 2px">${esc(b.title)}</h2><div class="hint">${esc(b.intro)}</div></div>
     <div class="card stack">${visibleQuestions(b, a).map(q => question(q, a)).join('')}</div>
-    <div class="hint">${esc(t('ob.requiredHint'))}</div>
+    <div class="hint">${esc(t(b.optional ? 'ob.optionalHint' : 'ob.requiredHint'))}</div>
     <div class="row" style="justify-content:space-between">
       ${d.block > 0 ? `<button class="btn ghost" data-act="ob-back">${ic('back')} ${esc(t('common.back'))}</button>` : '<span></span>'}
-      <span class="row" style="gap:8px"><button class="btn ghost" data-act="ob-skip">${esc(t('ob.skip'))}</button><button class="btn" data-act="ob-next">${esc(d.block === BLOCKS.length - 1 ? t('ob.toSummary') : t('common.next'))}</button></span></div>
-    <div class="row" style="justify-content:center;gap:6px;flex-wrap:wrap">${BLOCKS.map((x, i) => `<button class="chip ${i === d.block ? 'on' : ''}" data-act="ob-jump" data-i="${i}" aria-label="${esc(x.title)}">${i + 1}</button>`).join('')}</div></div>`;
+      <span class="row" style="gap:8px"><button class="btn ghost" data-act="ob-skip">${esc(t('ob.skip'))}</button><button class="btn" data-act="ob-next">${esc(d.block === list.length - 1 ? t('ob.toSummary') : t('common.next'))}</button></span></div>
+    <div class="row" style="justify-content:center;gap:6px;flex-wrap:wrap">${list.map((x, i) => `<button class="chip ${i === d.block ? 'on' : ''}" data-act="ob-jump" data-i="${i}" aria-label="${esc(x.title)}">${i + 1}</button>`).join('')}</div></div>`;
 }
 const star = (q: Question) => q.required ? ' *' : '';
 const DAYS = (sel: number[], q: string) => `<div class="daychips">${DOW.map(d => { const on = sel.includes(d); return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="ob-day" data-q="${q}" data-d="${d}">${esc(t('dow.' + d))}</button>`; }).join('')}</div>`;
@@ -113,7 +155,8 @@ function question(q: Question, a: Answers): string {
     case 'grid': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span>${hint}${gridHtml('ob')}</div>`;
     case 'hoursnow': return hoursNowQ(q, a, lab, pre) + hint;
     case 'week': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span>${hint}${weekHtml('ob')}</div>`;
-    case 'select': return `<div class="fld wide" data-qid="${q.id}"><label for="q-${q.id}">${lab}</label><select class="inp" id="q-${q.id}" data-ch="ob-q" data-q="${q.id}">${(q.options || []).some(o => o[0] === '') ? '' : `<option value="" ${v == null || v === '' ? 'selected' : ''} disabled>${esc(t('ob.pick'))}</option>`}${(q.options || []).map(([k, l]) => `<option value="${esc(k)}" ${String(v ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>${hint}`;
+    case 'select': { const opts = (q.options || []).filter(([k]) => !(q.id === 'nutritionGoal' && k === 'lose' && isMinor({ birthYear: +a.birthYear || null }, todayStr())));
+      return `<div class="fld wide" data-qid="${q.id}"><label for="q-${q.id}">${lab}</label><select class="inp" id="q-${q.id}" data-ch="ob-q" data-q="${q.id}">${opts.some(o => o[0] === '') ? '' : `<option value="" ${v == null || v === '' ? 'selected' : ''} disabled>${esc(t('ob.pick'))}</option>`}${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(v ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>${hint}`; }
     case 'yesno': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span><div class="seg">${[['1', t('common.yes')], ['0', t('common.no')]].map(([k, l]) => `<button class="${(v === true && k === '1') || (v === false && k === '0') ? 'on' : ''}" data-act="ob-yn" data-q="${q.id}" data-v="${k}">${esc(l)}</button>`).join('')}</div></div>${hint}`;
     case 'multi': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}${pre}</span><div class="chips" style="flex-wrap:wrap">${(q.options || []).map(([k, l]) => { const on = Array.isArray(v) && v.includes(k); return `<button class="chip ${on ? 'on' : ''}" aria-pressed="${on}" data-act="ob-multi" data-q="${q.id}" data-v="${esc(k)}">${esc(l)}</button>`; }).join('')}</div></div>${hint}`;
     case 'days': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span>${DAYS(Array.isArray(v) ? v.map(Number) : [], q.id)}</div>${hint}`;
@@ -122,6 +165,10 @@ function question(q: Question, a: Answers): string {
     case 'bests': return bestsQ(q, a) + hint;
     case 'goals': return goalsQ(q, a) + hint;
     case 'connect': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span>${connectList('onboarding')}</div>${hint}`;
+    // Auftrag 44: Teams mit Saison und Pausen (derselbe Baustein wie in den Berücksichtigungen)
+    case 'teams': return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span>${teamEditor('ob')}</div>${hint}`;
+    case 'traintimes': return trainTimesQ(q, a, lab) + hint;
+    case 'region': return regionQ(q, a, lab) + hint;
     default: return `<div class="hint">${lab}</div>`;
   }
 }
@@ -136,6 +183,22 @@ function hoursNowQ(q: Question, a: Answers, lab: string, pre: string): string {
     <div class="card flat tight stack" data-hn-calc><div class="small">${esc(t('ob.hnCalc'))}</div>
       <div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><input class="inp" style="max-width:64px" inputmode="numeric" aria-label="${esc(t('ob.hnTimes'))}" data-ch="ob-hn" data-k="n" value="${c.n}"><span>× ${esc(t('ob.hnPerWeek'))}</span><input class="inp" style="max-width:72px" inputmode="numeric" aria-label="${esc(t('ob.hnMinutes'))}" data-ch="ob-hn" data-k="min" value="${c.min}"><span>min ≈ <b data-hn-result>${String(h).replace('.', ',')} h</b></span>
       <button class="btn ghost sm" data-act="ob-hn-take">${esc(t('ob.hnTake'))}</button></div></div></div>`;
+}
+/* Auftrag 44: übliche Trainingszeit – meistens … und je Wochentag anders (optional) */
+function trainTimesQ(q: Question, a: Answers, lab: string): string {
+  const tt = a.trainTimes || {};
+  const per = Object.values(tt).some(Boolean);
+  return `<div class="fld wide" data-qid="${q.id}"><label for="q-tod">${lab}</label><select class="inp" id="q-tod" data-ch="ob-tod">${TRAINTIME_OPTIONS.map(([k, l]) => `<option value="${k}" ${String(a.timeOfDay || '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    ${more(t('ob.ttPerDay'), `<div class="fgrid" data-traintimes>${DOW.map(d => `<div class="fld"><label for="q-tt-${d}">${esc(t('dow.' + d))}</label><select class="inp" id="q-tt-${d}" data-ch="ob-ttd" data-d="${d}">${[['', t('ob.ttSame')], ...TRAINTIME_OPTIONS.slice(1)].map(([k, l]) => `<option value="${k}" ${String((tt as any)[d] || '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`).join('')}</div>`, per)}</div>`;
+}
+/* Auftrag 44: Land, Bundesland (Feiertage) und grober Ort (Wetter) */
+function regionQ(q: Question, a: Answers, lab: string): string {
+  const r = a.region || {};
+  return `<div class="fld wide" data-qid="${q.id}"><span class="lab">${lab}</span><div class="fgrid">
+    ${select('q-country', t('cons.country'), r.country || '', [['', t('cons.countryNone')], ...COUNTRIES.map(([k, l]) => [k, l] as [string, string])], 'data-ch="ob-region" data-k="country"')}
+    ${r.country === 'DE' ? select('q-state', t('cons.state'), r.state || '', [['', '–'], ...DE_STATES], 'data-ch="ob-region" data-k="state"') : ''}
+    ${field('q-place', t('cons.place'), r.place || '', { placeholder: t('cons.placePh'), data: 'data-ch="ob-place"' })}</div>
+    <div class="xs muted" data-place-status>${esc(r.place ? (r.lat != null ? t('cons.placeOk', { p: r.place }) : t('cons.placeUnknown')) : t('cons.placeHint'))}</div></div>`;
 }
 /* B1: pro Tag kurz/mittel/lang statt Uhrzeiten */
 function dayLoadQ(q: Question, a: Answers): string {
@@ -189,12 +252,17 @@ function goalsQ(q: Question, a: Answers): string {
 
 /* ---------- F2: „Das habe ich verstanden“ ---------- */
 function understoodPage(): string {
-  const a = draft().answers;
-  const miss = missingRequired(a);
-  if (miss.length) return `<div class="card stack"><div class="lbl">${esc(t('ob.missingTitle'))}</div><ul class="small" style="padding-left:18px;margin:0">${miss.map(m => `<li><button class="link" data-act="ob-jump" data-i="${BLOCKS.findIndex(b => b.id === m.block)}">${esc(m.q.label)}</button></li>`).join('')}</ul></div>`;
+  const d = draft(); const a = d.answers;
+  const list = blocksOf(d); const idx = (id: string) => { const i = list.findIndex(b => b.id === id); return i >= 0 ? i : 0; };
+  const miss = missingRequired(a, !!d.full);
+  // Auftrag 44: kurzer Anfang – die optionalen Teile kann man jetzt oder später ergänzen
+  const opt = visibleBlocks(a, true).filter(b => b.optional);
+  const moreCard = !d.full && opt.length ? `<div class="card stack" data-ob-more><div class="lbl">${esc(t('ob.moreTitle'))}</div><div class="hint">${esc(t('ob.moreHint', { list: opt.map(b => b.title).join(', ') }))}</div><button class="btn ghost" data-act="ob-full">${ic('plus')} ${esc(t('ob.moreBtn'))}</button></div>` : '';
+  if (miss.length) return `<div class="stack"><div class="card stack"><div class="lbl">${esc(t('ob.missingTitle'))}</div><ul class="small" style="padding-left:18px;margin:0">${miss.map(m => `<li><button class="link" data-act="ob-jump" data-i="${idx(m.block)}">${esc(m.q.label)}</button></li>`).join('')}</ul></div>${moreCard}</div>`;
   const u = understood(a, todayStr());
   return `<div class="stack understood"><h2 style="margin:var(--s2) 0 0">${esc(t('ob.understoodTitle'))}</h2><div class="hint">${esc(t('ob.understoodHint'))}</div>
-    <div class="list">${u.map(x => `<div class="li" data-u="${esc(x.label)}"><span class="grow"><span class="lbl">${esc(x.label)}</span><br><span class="t">${esc(x.text)}</span></span><button class="btn ghost sm" data-act="ob-jump" data-i="${BLOCKS.findIndex(b => b.id === x.block)}">${esc(t('ob.change'))}</button></div>`).join('')}</div>
+    <div class="list">${u.map(x => `<div class="li" data-u="${esc(x.label)}"><span class="grow"><span class="lbl">${esc(x.label)}</span><br><span class="t">${esc(x.text)}</span></span><button class="btn ghost sm" data-act="ob-jump-id" data-id="${esc(x.block)}">${esc(t('ob.change'))}</button></div>`).join('')}</div>
+    ${moreCard}
     <button class="btn block" data-act="ob-confirm">${ic('wand')} ${esc(t('ob.buildPlan'))}</button></div>`;
 }
 
@@ -205,6 +273,8 @@ function preview(): string {
   // vorhandener Plan: fortsetzen statt neu beginnen (Auftrag 7)
   // gilt ab heute (ab 18 Uhr ab morgen), Auftrag 11
   const from = replanFrom();
+  // Auftrag 44: wer den ganzen Fragebogen durchgegangen ist, bekommt keine „Ergänzen“-Karten für diese Teile
+  if (draft().full) { a.alltagDone = true; a.foodDone = true; a.devicesDone = true; }
   RESULT = applyOnboarding(a, todayStr(), STATE.profile ? profile() : undefined, HAS_PLAN ? { old: readPlan(), state: STATE, adjustments: STATE.adjustments || {}, stages: currentStages(), from } : { from });
   const g = RESULT.gen;
   return `<div class="stack"><h2 style="margin:var(--s2) 0 0">${esc(t('ob.planTitle'))}</h2>
@@ -225,10 +295,46 @@ function preview(): string {
 const A = () => draft().answers;
 const redraw = () => { saveState(); nav.rerender(); };
 const top = () => window.scrollTo(0, 0);
-on('ob-next', () => { const d = draft(); if (d.block >= BLOCKS.length - 1) { d.done = true; d.confirmed = false; } else d.block++; redraw(); top(); });
-on('ob-skip', () => { const d = draft(); if (d.block >= BLOCKS.length - 1) { d.done = true; d.confirmed = false; } else d.block++; redraw(); top(); });
+const lastIdx = () => blocksOf(draft()).length - 1;
+on('ob-next', () => { const d = draft(); if (d.block >= lastIdx()) { d.done = true; d.confirmed = false; } else d.block++; redraw(); top(); });
+on('ob-skip', () => { const d = draft(); if (d.block >= lastIdx()) { d.done = true; d.confirmed = false; } else d.block++; redraw(); top(); });
 on('ob-back', () => { const d = draft(); d.block = Math.max(0, d.block - 1); redraw(); top(); });
 on('ob-jump', el => { const d = draft(); d.block = Math.max(0, +el.dataset.i!); d.done = false; d.confirmed = false; redraw(); top(); });
+/* Auftrag 44: Sprung zu einem Block nach Name (aus der Zusammenfassung; optionaler Block → vollständiger Fragebogen) */
+on('ob-jump-id', el => { const d = draft(); const id = el.dataset.id!; const b = BLOCKS.find(x => x.id === id); if (b && b.optional) d.full = true; const i = blocksOf(d).findIndex(x => x.id === id); d.block = Math.max(0, i); d.done = false; d.confirmed = false; redraw(); top(); });
+on('ob-full', () => { const d = draft(); d.full = true; const i = blocksOf(d).findIndex(b => b.optional); d.block = Math.max(0, i); d.done = false; d.confirmed = false; redraw(); top(); });
+on('ob-single-cancel', () => { delete STATE.onboarding; saveState(); nav.go(HAS_PLAN ? 'mehr:profil' : 'mehr'); });
+/* Einzelnen Block übernehmen: nur die Felder dieses Blocks ins Profil, dann den Plan anpassen (nicht neu erstellen) */
+on('ob-single-apply', () => {
+  const d = draft(); const id = d.single; if (!id) return;
+  const a = d.answers; const today = todayStr();
+  const miss = missingRequired(a, true).filter(m => m.block === id);
+  if (miss.length) { toast(t('ob.singleMissing', { q: miss[0].q.label })); return; }
+  const cur = profile(); const r = profileFromAnswers(a, today, cur);
+  const next: any = { ...cur, answers: { ...(cur.answers || {}), ...a, [id + 'Done']: true } };
+  for (const k of BLOCK_FIELDS[id] || []) next[k] = (r.profile as any)[k];
+  saveProfile(next);
+  if (id === 'goal' && r.goals.length) { const g: any = {}; Object.values(STATE.goals || {}).forEach((x: any) => { if (x && x.result) g[x.id] = x; }); r.goals.forEach(x => { g[x.id] = { ...((STATE.goals || {})[x.id] || {}), ...x, createdAt: ((STATE.goals || {})[x.id] || {}).createdAt || Date.now() }; }); STATE.goals = g; }
+  delete STATE.onboarding; saveState(); invalidate();
+  const title = (BLOCKS.find(b => b.id === id) || { title: id }).title;
+  if (HAS_PLAN && PLAN_BLOCKS.includes(id)) {
+    const res = replanFuture(t('ob.singleReason', { b: title }), t('ob.singleWhy', { b: title }), id === 'test' && a.wantTests ? { needTests: { run: next.sports.includes('run'), bike: next.sports.includes('bike'), swim: next.sports.includes('swim') } } : undefined);
+    toast(res.ok ? t('ob.singleDone') : res.msg);
+  } else toast(t('common.saved'));
+  r.warnings.filter(w => /ärztlich/.test(w)).forEach(w => toast(w));
+  nav.go(HAS_PLAN ? 'mehr:profil' : 'mehr');
+});
+onChange('ob-tod', el => { A().timeOfDay = (el as HTMLSelectElement).value; saveState(); });
+onChange('ob-ttd', el => { const a = A(); const v = (el as HTMLSelectElement).value; const tt = { ...(a.trainTimes || {}) }; if (v) tt[el.dataset.d!] = v; else delete tt[el.dataset.d!]; a.trainTimes = tt; saveState(); });
+onChange('ob-region', el => { const a = A(); const k = el.dataset.k!; const v = (el as HTMLSelectElement).value; const r = { ...(a.region || {}) }; r[k] = v || null; if (k === 'country' && v !== 'DE') r.state = null; a.region = r; redraw(); });
+onChange('ob-place', async el => {
+  const a = A(); const v = (el as HTMLInputElement).value.trim().slice(0, 60);
+  if (!v) { a.region = { ...(a.region || {}), place: null, lat: null, lon: null }; redraw(); return; }
+  const g = await geocodePlace(v, (a.region || {}).country || null);
+  if (!g) toast(t('cons.placeNotFound'));
+  a.region = { ...(a.region || {}), place: g ? g.name : v, lat: g ? g.lat : null, lon: g ? g.lon : null, ...(g && g.country && !(a.region || {}).country ? { country: g.country } : {}) };
+  redraw();
+});
 on('ob-edit', () => { const d = draft(); d.done = false; d.confirmed = false; d.block = 0; redraw(); });
 on('ob-confirm', () => { const d = draft(); d.confirmed = true; redraw(); top(); });
 onChange('ob-q', el => {

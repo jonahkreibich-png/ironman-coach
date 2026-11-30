@@ -58,9 +58,16 @@ describe('Trainingszeit lernen', () => {
 });
 
 describe('zeitgebundene Erinnerungen nur mit bekannter Zeit', () => {
-  test('ohne Uhrzeit und ohne Aufzeichnungen: keine Erinnerung vor der Einheit und kein Vorabend – auch nicht für „morgens“-Menschen', () => {
-    const L = L0({ profile: { timeOfDay: 'morning' }, days: [dayOf(MON, []), dayOf(add(MON, 1), [{ id: 't', sport: 'swim', title: 'Kraul-Technik', plannedMinutes: 45 }])] });
+  test('ohne Uhrzeit, ohne Aufzeichnungen und ohne angegebene Trainingszeit: keine Erinnerung vor der Einheit und kein Vorabend', () => {
+    const L = L0({ profile: { timeOfDay: '' }, days: [dayOf(MON, []), dayOf(add(MON, 1), [{ id: 't', sport: 'swim', title: 'Kraul-Technik', plannedMinutes: 45 }])] });
     expect(dayJobs(L, MON).filter(j => ['preSession', 'eveEarly'].includes(j.type))).toEqual([]);
+  });
+  // Auftrag 44: „Wann trainierst du meistens?“ wirkt – morgens = früh (Vorabend-Hinweis), aber keine Erinnerung mit falscher Uhrzeit
+  test('angegebene Trainingszeit „morgens“: Vorabend-Hinweis, keine Uhrzeit-Erinnerung', () => {
+    const L = L0({ profile: { timeOfDay: 'morning' }, days: [dayOf(MON, []), dayOf(add(MON, 1), [{ id: 't', sport: 'swim', title: 'Kraul-Technik', plannedMinutes: 45 }])] });
+    const j = dayJobs(L, MON);
+    expect(j.filter(x => x.type === 'preSession')).toEqual([]);
+    expect(j.filter(x => x.type === 'eveEarly').length).toBe(1);
   });
   test('Einheit mit Uhrzeit 17:00: Erinnerung um 16:00 mit Hinweis passend zur Einheit (kein Zufall nach Datum)', () => {
     const s = { id: 's1', sport: 'run', title: 'Langer Lauf', plannedMinutes: 100, long: true, time: '17:00', zone: 'Zone 2' };

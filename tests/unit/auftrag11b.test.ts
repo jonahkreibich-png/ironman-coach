@@ -14,10 +14,11 @@ const team: any = { goals: [{ id: 'g1', type: 'run_10k', name: '10 km', date: '2
   dayLoad: { 1: 2, 2: 2, 3: 2, 4: 2, 5: 2, 6: 3, 0: 3 }, teamYes: true, teamName: 'Volleyball', teamTrainingDays: [2, 4], teamTrainingMinutes: 90 };
 
 describe('2. Teamsport ohne Spiele', () => {
-  test('Fragebogen: erst „Gibt es Spiele?“, Spieltage nur bei Ja', () => {
-    const q = (id: string) => BLOCKS.flatMap(b => b.questions).find(x => x.id === id)!;
-    expect(q('teamGames').show!({ teamYes: true })).toBe(true);
-    expect(q('teamGameMinutes').show!({ teamYes: true, teamGames: false })).toBe(false);
+  // Auftrag 44: Teamsport-Teil mit eigenem Formular je Team („Gibt es Spiele?“ ja/nein, Spieltage nur bei Ja – web/src/views/teamui.ts);
+  // alte Antworten ohne Spiele bleiben ohne Spiele (Test darunter)
+  test('Fragebogen: Teamsport-Teil nur bei „ja“', () => {
+    expect(BLOCKS.find(b => b.id === 'team')!.show!({ teamYes: true })).toBe(true);
+    expect(BLOCKS.find(b => b.id === 'team')!.show!({ teamYes: false })).toBe(false);
   });
   test('ohne Spiele: keine Spiel-Einheiten, keine Spieltag-Regel, auch wenn alte Spieltage in den Antworten stehen', () => {
     const r = applyOnboarding({ ...team, teamGames: false, teamGameDays: [6] }, today);

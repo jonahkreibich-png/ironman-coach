@@ -24,11 +24,13 @@ test('A1/B/F2/A4/A5: Test-Person „Vater“ füllt den ganzen Fragebogen aus, s
   await fill(page, '#og-date-1', '2026-12-31');
   await page.selectOption('#og-prio-1', 'C');
   await next(page);
-  // 2 Person
+  // 2 Person und Gesundheits-Check (Auftrag 44: PAR-Q, alles Nein)
   await fill(page, '#q-birthYear', '1976'); await fill(page, '#q-injuries', 'keine');
+  for (const k of ['heart', 'chest', 'dizzy', 'bp', 'meds', 'joints', 'pregnant']) { const b = page.locator(`[data-act="ob-yn"][data-q="hq_${k}"][data-v="0"]`); if (await b.count()) await b.click(); }
   await next(page);
-  // 3 Sportarten: Rad, Laufen, Kraft (kein Schwimmen)
+  // 3 Sportarten: Rad, Laufen, Kraft (kein Schwimmen); kein Teamsport (Auftrag 44: Frage hier, der Teamsport-Block erscheint nur bei Ja)
   for (const s of ['bike', 'run', 'strength']) await page.locator(`[data-act="ob-multi"][data-q="sports"][data-v="${s}"]`).click();
+  await page.locator('[data-act="ob-yn"][data-q="teamYes"][data-v="0"]').click();
   await fill(page, '#q-weeklyHoursNow', '5');
   await next(page);
   // 4 Können und Räder
@@ -36,11 +38,8 @@ test('A1/B/F2/A4/A5: Test-Person „Vater“ füllt den ganzen Fragebogen aus, s
   await fill(page, '#q-runContinuousMin', '40'); await fill(page, '#q-bikeLongestMin', '150');
   await page.locator('[data-act="ob-multi"][data-q="bikes"][data-v="gravel"]').click();
   await next(page);
-  // 5 kein Teamsport
-  await page.locator('[data-act="ob-yn"][data-q="teamYes"][data-v="0"]').click();
-  await expect(page.locator('[data-qid="teamGameDays"]')).toHaveCount(0);
-  await next(page);
-  // 6 Zeit pro Tag (keine Uhrzeiten), Häufigkeit
+  await expect(page.locator('.ob-block[data-block="team"]')).toHaveCount(0);
+  // 5 Zeit pro Tag (keine Uhrzeiten), Häufigkeit
   await expect(page.locator('input[type="time"]')).toHaveCount(0);
   // Auftrag 11: ein Wochenraster – Zeit pro Tag antippen (– → 45′ → 90′ → lang), Stunden, längster Tag und Häufigkeit daraus
   for (const [d, n] of [['2', 2], ['3', 1], ['4', 2], ['6', 3], ['0', 3]] as [string, number][]) for (let k = 0; k < n; k++) await page.locator(`[data-act="week-time"][data-t="ob"][data-d="${d}"]`).click();
@@ -56,11 +55,17 @@ test('A1/B/F2/A4/A5: Test-Person „Vater“ füllt den ganzen Fragebogen aus, s
   await expect(sum.locator('.freq-row', { hasText: 'Kraft' })).toContainText('2×');
   await expect(page.locator('#q-weeklyHours')).toHaveCount(0);
   await next(page);
-  // 7 Berücksichtigungen
+  // Auftrag 44: kurzer Anfang fertig → Zusammenfassung mit „Mehr angeben“; die Berücksichtigungen stehen im optionalen Teil
+  await page.locator('[data-act="ob-full"]').click();
+  await expect(page.locator('.ob-block[data-block="alltag"]')).toBeVisible();
   await page.fill('#rule-new-ob', 'Knie links zwickt beim Bergablaufen'); await page.locator('[data-act="rule-check"]').click();
   await expect(page.locator('[data-rule-confirm]')).toContainText('Knie: keine Lauf-Intervalle, kein Bergablaufen');
   await page.locator('[data-act="rule-ok"]').click();
-  await next(page); await next(page); await next(page);
+  await next(page);
+  // Kraft: Studio, Erfahrung etwas
+  await expect(page.locator('.ob-block[data-block="strength"]')).toBeVisible();
+  await page.selectOption('#q-strengthPlace', 'gym'); await page.selectOption('#q-strengthExp', 'some');
+  await next(page); await next(page); await next(page); await next(page);
   // F2: Das habe ich verstanden
   await expect(page.locator('h2', { hasText: 'Das habe ich verstanden' })).toBeVisible();
   await expect(page.locator('[data-u="Teamsport"]')).toContainText('kein Teamsport');
@@ -222,8 +227,11 @@ test.describe('mit Server', () => {
     await page.locator('[data-act="back"]').click();
     await page.locator('[data-act="ob-start"]').click();
     await fill(page, '#q-why', 'Gesund bleiben');
-    await page.locator('[data-act="ob-jump"][data-i="7"]').click();
-    await expect(page.locator('[data-connect-list]')).toBeVisible();
+  // Auftrag 44: Uhr und Verbindungen sind ein freiwilliger Teil (über „Mehr angeben“)
+  await page.locator('[data-act="ob-jump"]').last().click(); await page.locator('[data-act="ob-next"]').click();
+  await page.locator('[data-act="ob-full"]').click();
+  for (let k = 0; k < 4 && !(await page.locator('.ob-block[data-block="devices"]').count()); k++) await page.locator('[data-act="ob-next"]').click();
+  await expect(page.locator('[data-connect-list]')).toBeVisible();
     // Garmin: geführter Weg über intervals.icu in 3 Schritten
     await page.locator('[data-act="conn-open"][data-id="garmin"]').click();
     await expect(page.locator('[data-guide] li')).toHaveCount(3);

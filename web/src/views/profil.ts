@@ -17,7 +17,12 @@ import { invalidate, goalPrognosis } from '../data';
 import { nav } from '../nav';
 import { toast } from '../toast';
 import { avatarHtml } from './mehr';
-import { stage, draftProfile, draftGoals, draftGoal, stageBarHtml, lastApplied, PLAN_FIELDS } from '../staged';
+import { stage, draftProfile, draftGoals, draftGoal, stageBarHtml, lastApplied, PLAN_FIELDS, hasDraft } from '../staged';
+import { visibleBlocks, blockAnswered } from '../../../shared/onboarding';
+import { teamsOf, seasonText } from '../../../shared/teamseason';
+import { healthText } from '../../../shared/health';
+import { NUTRITION_GOALS } from '../../../shared/nutrition';
+import { startSingle } from './onboarding';
 
 const SCREEN = 'profil';
 
@@ -50,18 +55,35 @@ export function renderProfil(): string {
     </div>${ageOf(p, todayStr()) != null ? `<div class="hint">${esc(t('prof.age', { n: ageOf(p, todayStr()) }))}${isMinor(p, todayStr()) ? ' · ' + esc(t('prof.minorHint')) : ''}</div>` : ''}</div>`);
   h += sec(t('prof.training'), `<div class="card"><div class="lbl">${esc(t('prof.sports'))}</div><div class="chips" style="margin:6px 0 var(--s3)">${SPORT_KEYS.filter(s => s !== 'football' || dp.teamSport || dp.sports.includes('football')).map(s => `<button class="chip ${dp.sports.includes(s) ? 'on' : ''}" data-act="pf-sport" data-s="${s}" aria-pressed="${dp.sports.includes(s)}">${esc(s === 'football' && dp.teamSportName ? dp.teamSportName : sportLabel(s))}</button>`).join('')}</div>
     <div class="fgrid">${dp.sports.includes('football') ? field('pf-team', t('prof.teamSport'), dp.teamSportName, { data: 'data-ch="pf" data-k="teamSportName"' }) : ''}
-    ${field('pf-exp', t('prof.experience'), dp.experienceYears ?? '', { inputmode: 'numeric', data: 'data-ch="pf" data-k="experienceYears" data-num="1"' })}
-    ${select('pf-style', t('prof.planStyle'), dp.planStyle, [['flexible', t('prof.flexible')], ['strict', t('prof.strict')]], 'data-ch="pf" data-k="planStyle"')}
-    ${select('pf-likes', t('prof.likes'), dp.likesIntensity, [['balanced', t('prof.balanced')], ['intensity', t('prof.intensity')], ['volume', t('prof.volume')]], 'data-ch="pf" data-k="likesIntensity"')}</div>
+    ${field('pf-exp', t('prof.experience'), dp.experienceYears ?? '', { inputmode: 'numeric', data: 'data-ch="pf" data-k="experienceYears" data-num="1"' })}</div>
     <div class="fld wide" data-week-link><span class="lab">${esc(t('prof.timeTitle'))}</span><span class="small">${esc(t('prof.timeSummary', { h: String(dp.weeklyHours).replace('.', ','), d: String(dp.maxDayHours).replace('.', ',') }))}</span><button class="btn ghost sm" data-act="go-sub" data-sub="beruecksichtigungen" style="margin-top:6px">${esc(t('prof.timeEdit'))}</button></div>
     <div class="fld wide"><label for="pf-inj">${esc(t('prof.injuries'))}</label><input class="inp" id="pf-inj" data-ch="pf" data-k="injuries" value="${esc(dp.injuries)}" placeholder="${esc(t('prof.injuriesPh'))}"></div>
-    ${toggle('pf-med', t('prof.medical'), dp.medicalCaution, 'data-ch="pf" data-k="medicalCaution" data-bool="1"')}
-    <div class="hint">${esc(t('stage.profHint'))}</div>${toggle('pf-veg', t('prof.vegetarian'), !!p.vegetarian, 'data-ch="pf" data-k="vegetarian" data-bool="1"')}
+    <div class="hint">${esc(t('stage.profHint'))}</div>
     <div class="hint">${esc(t('prof.thresholdsHint'))}</div><button class="btn ghost sm" data-act="go-sub" data-sub="zonen">${esc(t('prof.toZones'))}</button></div>`);
+  // Auftrag 44: jeden Teil des Fragebogens einzeln ändern (danach passt sich der Plan an); „Fragebogen neu“ bleibt für einen Neustart
+  { const a = { ...(p.answers || {}), sports: p.sports, teamYes: teamsOf(p as any).length > 0 };
+    h += sec(t('prof.answers'), `<div class="hint" style="margin:0 2px var(--s2)">${esc(t('prof.answersHint'))}</div><div class="list" data-answers-list>${visibleBlocks(a, true).map(b => { const open = b.optional && !blockAnswered(b.id, p); const sum = blockSummary(b.id, p);
+      return `<div class="li" data-answer-block="${esc(b.id)}"><span class="grow"><span class="t">${esc(b.title)}</span>${open ? ' ' + pill(t('prof.answersOpen'), '') : ''}${sum ? `<br><span class="s">${esc(sum)}</span>` : ''}</span><button class="btn ghost sm" data-act="pf-block" data-b="${esc(b.id)}">${esc(t('ob.change'))}</button></div>`; }).join('')}</div>`); }
   h += `<button class="btn ghost block" data-act="go-sub" data-sub="onboarding" style="margin-top:var(--s3)">${ic('wand')} ${esc(t('prof.redoOnboarding'))}</button>`;
   return h + stageBarHtml(SCREEN);
 }
 
+/* Auftrag 44: kurze Zusammenfassung je Fragebogen-Teil */
+function blockSummary(id: string, p: Profile): string {
+  const tl = teamsOf(p as any);
+  switch (id) {
+    case 'goal': return draftGoals(SCREEN).filter(g => !g.result).map(g => g.name).join(', ');
+    case 'person': return [p.birthYear ? String(p.birthYear) : '', p.health ? (healthText(p.health) ? 'Gesundheit: ' + healthText(p.health) : 'Gesundheits-Check: alles Nein') : p.medicalCaution ? 'vorsichtiger Plan' : ''].filter(Boolean).join(' · ');
+    case 'background': return [p.sports.filter(s => s !== 'football').map(s => sportLabel(s)).join(', '), p.experienceYears != null ? t('prof.expYears', { n: p.experienceYears }) : ''].filter(Boolean).join(' · ');
+    case 'team': return tl.map(x => `${x.name} (${seasonText(x)})`).join(' · ');
+    case 'time': return t('prof.timeSummary', { h: String(p.weeklyHours).replace('.', ','), d: String(p.maxDayHours).replace('.', ',') });
+    case 'alltag': return [p.region && p.region.place, p.region && p.region.country, p.holidayMode === 'off' ? 'Feiertage frei' : p.holidayMode === 'more' ? 'Feiertage mehr Zeit' : ''].filter(Boolean).join(' · ');
+    case 'strength': return p.strengthSetup ? [({ gym: t('cons.spGym'), home: t('cons.spHome'), none: t('cons.spNone') } as any)[p.strengthSetup.place || ''], ({ new: t('cons.seNew'), some: t('cons.seSome'), experienced: t('cons.seExp') } as any)[p.strengthSetup.exp || '']].filter(Boolean).join(' · ') : '';
+    case 'food': return p.nutritionGoal ? (NUTRITION_GOALS.find(x => x[0] === p.nutritionGoal) || ['', ''])[1] : '';
+    default: return '';
+  }
+}
+on('pf-block', el => { if (hasDraft(SCREEN)) { toast(t('prof.answersDraft')); return; } startSingle(el.dataset.b!); });
 onChange('pf', el => {
   const p: any = profile(); const k = el.dataset.k!;
   const inp = el as HTMLInputElement;

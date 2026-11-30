@@ -7,6 +7,7 @@ import { defaultProfile, withEstimates } from '../../shared/profile';
 import { validateWeeks, ownWeekMinutes, weekVolume } from '../../shared/rules';
 import { evaluate } from '../../shared/constraints';
 import * as C from '../../shared/core';
+import { teamFreeDay } from '../../shared/holidays';
 
 import { today, oldPlan, targets, profile, goals, state } from '../../fixtures/pattern-person';
 const r = replanPlan(oldPlan(), profile, goals, today, { state: state(), adjustments: {}, stages: { swim: { ladder: 'swim', n: 2 } }, from: '2026-10-19' })!;
@@ -96,11 +97,14 @@ describe('Umfang nach den Vorgaben', () => {
 describe('Aufbau einer normalen Woche', () => {
   test('Mo nur Fußball, Di Schwimmen + Kraft Unterkörper, Fr Kraft Oberkörper + Spiel, Sa Schwimmen + lange Ausfahrt, So langer Lauf', () => {
     for (const w of future.slice(0, 16)) {
+      // Auftrag 44: Wochen mit einem Feiertag am Teamsport-Tag (25.12., 1.1.) planen um den freien Tag herum (Ruhetag-Regel)
+      if (w.days.some((d: any) => [1, 5].includes(new Date(d.date + 'T12:00:00Z').getUTCDay()) && teamFreeDay(d.date, profile.region))) continue;
       expect(titles(w, 1).every((t: string) => /Fußball/.test(t))).toBe(true);
       expect(day(w, 2).sessions.some((s: any) => s.sport === 'swim')).toBe(true);
       expect(day(w, 2).sessions.some((s: any) => s.sport === 'strength' && s.area === 'lower')).toBe(true);
       expect(day(w, 5).sessions.some((s: any) => s.sport === 'strength' && s.area === 'upper')).toBe(true);
-      expect(day(w, 5).sessions.some((s: any) => /Spiel/.test(s.title))).toBe(true);
+      // Auftrag 44: an Feiertagen (hier Fr 25.12.) kein Teamsport-Termin
+      expect(day(w, 5).sessions.some((s: any) => /Spiel/.test(s.title)) || !!teamFreeDay(day(w, 5).date, profile.region)).toBe(true);
       // Auftrag 18: höchstens 2 Sportarten pro Tag – in Koppel-Wochen (Rad + Koppellauf am Samstag) wandert das Schwimmen auf den Sonntag
       const brick = day(w, 6).sessions.some((s: any) => /^Koppellauf/.test(s.title));
       // Auftrag 19: in der Erholungswoche mit zwei Ruhetagen kann das Schwimmen vom Samstag auf den Sonntag wandern

@@ -1,4 +1,14 @@
-# Neue Vorschläge (Auftrag 43, 28.11.) – nicht eingebaut, du entscheidest
+# Neue Vorschläge (Auftrag 44, 30.11.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| O | **Wetter auch im Coach** („Soll ich heute bei 33 °C laufen?“) | Die Wetter-Hinweise stehen nur auf Heute; der Coach kennt sie noch nicht | klein | ja |
+| P | **Feiertage auch für die Schweiz je Kanton** | Heute nur die landesweit üblichen Tage | klein | wenn es Schweizer Nutzer gibt |
+| Q | **Saison als mehrere Zeiträume im Formular** (z. B. Hallen- und Feldsaison) | Gespeichert werden kann es schon, das Formular zeigt einen Zeitraum | klein | später |
+
+**Stand Vorschläge I–N (Auftrag 44):** I, J, K, L eingebaut (Version 3.31.0, Entscheidungen 696–699). **M später** (Anfrage-Grenze in der Datenbank). **N nicht** (iOS-Web-Push kann keine Aktions-Knöpfe).
+
+# Vorschläge Auftrag 43 (28.11.)
 
 Aufwand: klein (unter 1 Tag), mittel (1–3 Tage), groß (mehr).
 

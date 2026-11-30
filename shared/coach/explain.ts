@@ -68,7 +68,7 @@ export function specOf(s: any, prof: Profile, today: string): W.Spec | null {
     for (const m of desc.matchAll(/([A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß \-]{2,30}?)\s+(\d+)\s*[x×]\s*(\d+\s*(?:s|sek|je seite|je bein)?)/g)) ex.push({ name: m[1].trim().replace(/ue/g, 'ü').replace(/oe/g, 'ö').replace(/ae/g, 'ä'), sets: +m[2], reps: m[3].trim() });
     if (ex.length) return { sport: 'strength', kind: 'strength', ctx: {}, title: s.title, exercises: ex, steps: [{ part: 'warm', min: 5 }, { part: 'main', min: Math.max(10, min - 5) }] };
     const area = /oberk/i.test(title) ? 'upper' : /unterk|beine/i.test(title) ? 'lower' : /rumpf|core/i.test(title) ? 'core' : null;
-    return area ? { ...W.strengthArea(area as any, { light: /leicht/i.test(title) }), title: s.title } : { ...W.strengthSession(prof.sports, { minutes: min }), title: s.title };
+    return area ? { ...W.strengthArea(area as any, { light: /leicht/i.test(title), setup: (prof as any).strengthSetup }), title: s.title } : { ...W.strengthSession(prof.sports, { minutes: min, setup: (prof as any).strengthSetup }), title: s.title };
   }
   if (s.sport === 'football') return { sport: 'football', kind: C.isGame(s) ? 'game' : 'team', ctx: {}, title: s.title, noDistance: true, steps: [{ part: 'main', min, note: C.isGame(s) ? 'Spieltag: zählt als harter Tag.' : 'Fester Termin, zählt als Belastung.' }] };
   return null;

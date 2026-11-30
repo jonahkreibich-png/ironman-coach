@@ -174,7 +174,7 @@ function specFor(sport: string, kind: string, min: number, prev?: any): W.Spec {
   if (sport === 'run') return kind === 'intervals' ? W.scaleSpec(W.runIntervals(ctx, 5, 3, 2, 4), m / 54) : kind === 'tempo' ? W.runTempo(ctx, Math.max(10, m - 25), 3) : kind === 'long' ? W.runLong(ctx, m) : W.runEasy(ctx, m);
   if (sport === 'bike') return kind === 'intervals' ? W.scaleSpec(W.bikeIntervals(ctx, 3, 10, 4, 5), m / 70) : kind === 'tempo' ? W.bikeIntervals(ctx, 2, Math.max(8, Math.round((m - 30) / 2)), 3, 5) : kind === 'long' ? W.bikeLong(ctx, m) : W.bikeEasy(ctx, m);
   if (sport === 'swim') { const base = W.swimSession(ctx, 'endurance', [{ part: 'main', reps: 4, m: 200, zone: 2, mode: (ctx.css ? 'crawl' : 'breast') as any, restSec: 30 }]); return W.scaleSpec(base, m / Math.max(1, W.totals(base).min)); }
-  return W.strengthSession(p.sports, { minutes: m });
+  return W.strengthSession(p.sports, { minutes: m, setup: (p as any).strengthSetup });
 }
 on('edit-save', () => {
   const x = sess(); if (!x) return; const { d, s } = x;

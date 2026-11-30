@@ -13,6 +13,8 @@ import { ageOf, sleepNeed } from '../profile';
 import { mainGoal, GOALS } from '../goals';
 import { PLAN_FORMAT_HINT } from './plancode';
 import { mmss } from './texts';
+import { teamsOf, teamOffReason, isTeamGame, seasonText } from '../teamseason';
+import { healthText } from '../health';
 
 const SPORT: Record<string, string> = { swim: 'Schwimmen', bike: 'Rad', run: 'Laufen', strength: 'Kraft', football: 'Teamsport', rest: 'Ruhe' };
 const d2 = (d: string) => d.slice(8) + '.' + d.slice(5, 7) + '.';
@@ -37,14 +39,18 @@ export function buildContext(ctx: EngineCtx, opts: { days?: number; question?: s
   if (p.strengthPlan) L.push(`Kraft: ${(p.strengthPlan.lower || []).map(d => 'Unterkörper ' + DOW[d]).concat((p.strengthPlan.upper || []).map(d => 'Oberkörper ' + DOW[d])).join(', ')}; nie Beine am Spieltag`);
   if (p.morning) L.push(`Morgens ${p.morning.label || 'vor der Schule'} (${p.morning.days.map(d => DOW[d]).join(', ')}): höchstens ${p.morning.maxMin} min${p.morning.noPool ? ', kein Schwimmbad' : ''}`);
   if (p.runGoal) L.push(`Langfristiges Lauf-Ziel: ${mmss(p.runGoal.paceSec)}/km bei Puls ${p.runGoal.hr}`);
-  if (p.teamSport) L.push(`Teamsport: ${p.teamSport.name}, Training ${p.teamSport.trainingDays.map(d => DOW[d]).join(', ')}, ${p.teamSport.gameDays.length ? 'Spiel ' + p.teamSport.gameDays.map(d => DOW[d]).join(', ') : 'keine Spiele'}${p.teamSport.seasonTo ? ` bis ${d2(p.teamSport.seasonTo)}${p.teamSport.seasonTo.slice(0, 4)}` : ''}`);
+  // Auftrag 44: alle Teams bzw. Gruppentermine mit Saison, Pausen und heutigem Stand
+  teamsOf(p).forEach(ts => { const off = teamOffReason(ts, today, p.region); L.push(`${isTeamGame(ts) ? 'Teamsport' : 'Gruppentermin'}: ${ts.name}, Training ${ts.trainingDays.map(d => DOW[d]).join(', ') || '–'}, ${ts.gameDays.length ? 'Spiel ' + ts.gameDays.map(d => DOW[d]).join(', ') : 'keine Spiele'}; ${seasonText(ts)}${off ? `; heute ${({ season: 'außerhalb der Saison', break: 'Pause', ended: 'beendet', holiday: 'Feiertag, frei' } as any)[off]}` : ''}`); });
+  if (p.holidayMode && p.holidayMode !== 'normal') L.push(`Feiertage: ${p.holidayMode === 'off' ? 'trainingsfrei' : 'mehr Zeit'}${p.region && p.region.country ? ` (${p.region.country}${p.region.state ? '-' + p.region.state : ''})` : ''}`);
+  if (p.strengthSetup && (p.strengthSetup.place || p.strengthSetup.exp)) L.push(`Kraft: ${({ gym: 'im Studio', home: 'mit Hanteln zu Hause', none: 'ohne Geräte' } as any)[p.strengthSetup.place || ''] || ''}${p.strengthSetup.exp ? `, Erfahrung ${({ new: 'neu', some: 'etwas', experienced: 'viel' } as any)[p.strengthSetup.exp]}` : ''}`);
+  if (p.nutritionGoal && p.nutritionGoal !== 'perform') L.push(`Ernährungsziel: ${({ maintain: 'Gewicht halten', lose: 'langsam abnehmen (nie an harten Tagen, nie unter dem Grundbedarf)', gain: 'Muskelaufbau' } as any)[p.nutritionGoal]}`);
   (p.focus || []).forEach(f => L.push('- ' + f));
   if (p.injuries) L.push(`Beschwerden/Verletzungen: ${p.injuries}`);
-  if (p.medicalCaution) L.push('Gesundheit: ärztliche Freigabe empfohlen, vorsichtig planen.');
+  if (p.medicalCaution) L.push(`Gesundheit: ärztliche Freigabe empfohlen, vorsichtig planen${healthText(p.health) ? ` (Gesundheits-Check: ${healthText(p.health)})` : ''}.`);
   L.push('## Ziele');
   const goals = [...ctx.goals].sort((a, b) => String(a.date).localeCompare(String(b.date)));
   if (!goals.length) L.push('keins eingetragen');
-  goals.forEach(g => L.push(`- ${g.priority}: ${g.name} (${GOALS[g.type] ? g.type : 'fitness'})${g.date ? ` am ${d2(g.date)}${g.date.slice(0, 4)}` : ''}${g.targetTimeSec ? `, Zielzeit ${Math.floor(g.targetTimeSec / 3600)}:${String(Math.floor(g.targetTimeSec % 3600 / 60)).padStart(2, '0')} h` : ''}${g.result ? ', erledigt' : ''}`));
+  goals.forEach(g => L.push(`- ${g.priority}: ${g.name} (${GOALS[g.type] ? g.type : 'fitness'})${g.date ? ` am ${d2(g.date)}${g.date.slice(0, 4)}` : ''}${g.targetTimeSec ? `, Zielzeit ${Math.floor(g.targetTimeSec / 3600)}:${String(Math.floor(g.targetTimeSec % 3600 / 60)).padStart(2, '0')} h` : ''}${g.result ? ', erledigt' : ''}${g.why && !g.result ? ` – Warum (eigene Worte, zum Motivieren): ${String(g.why).slice(0, 140)}` : ''}`));
   const weeks = C.applyAdjustments(ctx.baseWeeks, ctx.state.adjustments || {});
   const all = C.planDays(weeks);
   L.push(`## Plan nächste 14 Tage (${(ctx.planMeta && ctx.planMeta.blockName) || 'aktueller Block'})`);

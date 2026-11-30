@@ -260,7 +260,8 @@ export function rotation(sport: 'run' | 'bike' | 'swim', phase: LPhase, goal: LG
   return ['swim.css|swim.threshold|swim.fast', 'swim.broken|swim.threshold|swim.fast', 'swim.racestart|swim.descend|swim.fast'];
 }
 /* n-te Qualitätseinheit dieser Sportart in der Phase → Form und Stufe. Die Stufe zählt, wie oft die Form vorher dran war (Leiter). */
-export interface Pick { key: string; stage: number }
+/** base: Stufe ohne „Erfahrene eine höher“ (Auftrag 44); die Aufrufer nehmen die höhere nur, wenn die Einheit dadurch nicht länger wird */
+export interface Pick { key: string; stage: number; base?: number }
 export function pickQuality(sport: 'run' | 'bike' | 'swim', n: number, o: PickOpts): Pick | null {
   const g = libGoal(o.goal);
   const rot = rotation(sport, o.phase, g);
@@ -280,11 +281,14 @@ export function pickQuality(sport: 'run' | 'bike' | 'swim', n: number, o: PickOp
   // Einsteiger: beginnen mit der kürzesten Stufe und steigen langsamer (höchstens bis zur dritten); unter 18/ab 60: höchstens die Mitte der Leiter.
   // Oben angekommen wechseln sich die obersten zwei erlaubten Stufen ab (nie zweimal genau dieselbe Einheit hintereinander)
   const top = d.stages.length - 1;
-  // Auftrag 43: geprüft – Erfahrene eine Stufe höher starten verlängerte die Aufbauwochen (Erholungswoche unter 50 %); bleibt ein Vorschlag
-  let raw = o.level === 'beginner' ? Math.floor(stage / 2) : stage;
+  // Auftrag 44 (Vorschlag I): Erfahrene (18-59) starten eine Stufe höher. Ausgleich: die Aufrufer nehmen die höhere Stufe nur, wenn die Einheit
+  // dadurch nicht länger wird (base = normale Stufe) – Wochenumfang, Tageszeit und Erholungswoche (60-70 %) bleiben gleich.
   const cap = Math.min(top, o.level === 'beginner' ? 2 : top, o.noZ5 ? Math.max(0, Math.floor(top / 2)) : top);
-  if (cap < top && raw > cap) raw = cap > 0 && (raw - cap) % 2 === 1 ? cap - 1 : cap;
-  return { key, stage: cap < top ? raw : ladderIndex(top + 1, raw) };
+  const fit = (r0: number) => { let raw = r0; if (cap < top && raw > cap) raw = cap > 0 && (raw - cap) % 2 === 1 ? cap - 1 : cap; return cap < top ? raw : ladderIndex(top + 1, raw); };
+  const raw0 = o.level === 'beginner' ? Math.floor(stage / 2) : stage;
+  const base = fit(raw0);
+  const hi = o.level === 'experienced' && !o.noZ5 ? fit(raw0 + 1) : base;
+  return hi !== base ? { key, stage: hi, base } : { key, stage: base };
 }
 /* Stufe einer Leiter: steigt mit jeder Einheit; oben angekommen wechseln sich die letzten Stufen ab (nie zweimal genau gleich) */
 export function ladderIndex(n: number, lvl: number): number { if (lvl < n) return Math.max(0, lvl); const k = Math.min(3, n); return n - k + ((lvl - n) % k + 1) % k; }

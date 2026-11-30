@@ -20,12 +20,13 @@ import { toast } from '../toast';
 import { keepDays } from './coach';
 import { reviewMode } from '../review';
 import { DAYS } from '../store';
-import { TEST_VARIANT_LABEL, TEST_SAME } from '../../../shared/workouts';
+import { TEST_VARIANT_LABEL, TEST_SAME, testVariantSwaps } from '../../../shared/workouts';
+import * as C from '../../../shared/core';
 import { effStatus } from '../domain';
 import { isTestS } from '../../../shared/trainingrules';
 import { hrZoneSuggest, applyHrSuggestion, dismissHrSuggestion, originText, HR_LABEL } from '../../../shared/hrzones';
 import { refreshFuture } from '../../../shared/refresh';
-import { BASE_WEEKS, PLAN, replacePlanInPlace } from '../store';
+import { BASE_WEEKS, PLAN, replacePlanInPlace, rebuildPlanIndex } from '../store';
 
 const NOTIFY_DEFAULTS = {
   types: { morning: true, preSession: true, eveEarly: true, evening: true, warnings: true, adductors: true, food: true, weekly: true, achievements: true, testEve: true, race: true },
@@ -104,7 +105,26 @@ function testKindCard(): string {
   const rows = opt.filter(([k]) => sp.includes(k)).map(([k, label, list]) => select('tk-' + k, label, v[k] || list[0], list.map(x => [x, TEST_VARIANT_LABEL[x]]), `data-ch="test-kind" data-k="${k}"`)).join('');
   return rows ? `<div class="card stack" data-test-kind><div class="lbl">${esc(t('set.testKind'))}</div><div class="fgrid">${rows}</div><div class="xs muted">${esc(TEST_SAME)} ${esc(t('set.testKindHint'))}</div></div>` : '';
 }
-onChange('test-kind', el => { const k = el.dataset.k!; const v = (el as HTMLSelectElement).value; const p: any = profile(); saveProfile({ ...p, testVariants: { ...(p.testVariants || {}), [k]: v } }); invalidate(); toast(t('common.saved')); });
+/* Auftrag 44 (Vorschlag L): neue Test-Art gilt auch für schon geplante Tests – erst Vorschau, dann übernehmen (rückgängig machbar) */
+let TK: { sport: 'run' | 'bike' | 'swim'; swaps: ReturnType<typeof testVariantSwaps> } | null = null;
+onChange('test-kind', el => {
+  const k = el.dataset.k as 'run' | 'bike' | 'swim'; const v = (el as HTMLSelectElement).value; const p: any = profile();
+  const tv = { ...(p.testVariants || {}), [k]: v };
+  saveProfile({ ...p, testVariants: tv }); invalidate();
+  const days = C.planDays(C.applyAdjustments(BASE_WEEKS, STATE.adjustments || {}));
+  const swaps = testVariantSwaps(days, k, tv, todayStr(), STATE.sessions || {}, { watts: !!p.powerMeter || p.trainerType === 'smart' });
+  if (!swaps.length) { toast(t('common.saved')); return; }
+  TK = { sport: k, swaps };
+  openSheet(t('set.tkTitle'), () => TK ? `<div class="stack" data-tk-preview><div class="hint">${esc(t('set.tkHint', { n: TK.swaps.length }))}</div><div class="list">${TK.swaps.map(x => `<div class="li"><span class="t">${esc(`${fmtDate(x.date)}: ${x.from} → ${x.to}`)}</span></div>`).join('')}</div>
+    <div class="row wrap"><button class="btn" data-act="tk-apply">${esc(t('set.tkApply'))}</button><button class="btn ghost" data-act="tk-skip">${esc(t('set.tkSkip'))}</button></div></div>` : '');
+});
+on('tk-apply', () => {
+  if (!TK) { closeSheet(); return; }
+  const now = Date.now(); const today = todayStr();
+  TK.swaps.forEach((x, i) => { STATE.adjustments[x.adj.id] = { ...x.adj, createdAt: now + i, date: today }; });
+  rebuildPlanIndex(); saveState(); invalidate(); TK = null; closeSheet(); toast(t('set.tkDone')); nav.rerender();
+});
+on('tk-skip', () => { TK = null; closeSheet(); toast(t('common.saved')); });
 
 /* ---------- Zonen ---------- */
 function zonesCard(): string {

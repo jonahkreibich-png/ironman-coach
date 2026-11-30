@@ -829,8 +829,25 @@ const AREA: Record<'lower' | 'upper' | 'core', Exercise[]> = {
   core: [{ name: 'Unterarmstütz', sets: 3, reps: '40 s' }, { name: 'Seitstütz', sets: 3, reps: '30 s je Seite' }, { name: 'Dead Bug', sets: 3, reps: '10 je Seite' }, { name: 'Superman (Rückenstrecker)', sets: 3, reps: '12' }]
 };
 export const AREA_LABEL: Record<'lower' | 'upper' | 'core', string> = { lower: 'Unterkörper', upper: 'Oberkörper', core: 'Rumpf' };
-export function strengthArea(area: 'lower' | 'upper' | 'core', o: { light?: boolean; knee?: boolean; back?: boolean; shoulder?: boolean; why?: string; minutes?: number; easy?: boolean } = {}): Spec {
-  let ex = AREA[area].map(e => ({ ...e }));
+/* Auftrag 44: Übungen nach Ort/Ausrüstung (Studio, Hanteln zu Hause, ohne Geräte) und Erfahrung. Ohne Angabe bleibt alles wie bisher
+   (Band, Kurzhantel oder Körpergewicht), damit gespeicherte Übungsnamen und die Steigerung je Übung gleich bleiben. */
+export type StrengthSetupLike = { place?: 'gym' | 'home' | 'none' | null; exp?: 'new' | 'some' | 'experienced' | null } | null | undefined;
+const EQUIP: Record<'gym' | 'home' | 'none', Record<string, string>> = {
+  gym: { 'Kniebeuge': 'Kniebeuge mit Langhantel', 'Ausfallschritte': 'Ausfallschritte mit Kurzhanteln', 'Hüftbrücke': 'Hip Thrust mit Langhantel', 'Kreuzheben einbeinig': 'Rumänisches Kreuzheben mit Kurzhanteln', 'Rudern mit Band': 'Rudern am Kabelzug', 'Rudern mit Band oder Kurzhantel': 'Rudern am Kabelzug', 'Klimmzug (mit Band) oder Latzug': 'Latzug oder Klimmzug', 'Außenrotation mit Band': 'Außenrotation am Kabelzug', 'Wadenheben einbeinig': 'Wadenheben an der Maschine oder mit Kurzhantel' },
+  home: { 'Kniebeuge': 'Goblet-Kniebeuge mit Kurzhantel', 'Ausfallschritte': 'Ausfallschritte mit Kurzhanteln', 'Kreuzheben einbeinig': 'Kreuzheben einbeinig mit Kurzhantel', 'Rudern mit Band': 'Kurzhantel-Rudern einarmig', 'Rudern mit Band oder Kurzhantel': 'Kurzhantel-Rudern einarmig', 'Klimmzug (mit Band) oder Latzug': 'Rudern mit Band an der Tür' },
+  none: { 'Rudern mit Band': 'Rudern am Tisch (umgekehrtes Rudern)', 'Rudern mit Band oder Kurzhantel': 'Rudern am Tisch (umgekehrtes Rudern)', 'Klimmzug (mit Band) oder Latzug': 'Rudern am Tisch, enger Griff', 'Außenrotation mit Band': 'Außenrotation in Seitlage ohne Gewicht', 'Kreuzheben einbeinig': 'Standwaage (Kreuzheben einbeinig ohne Gewicht)' }
+};
+const MAIN_LIFT = /Kniebeuge|Kreuzheben|Rudern|Hip Thrust|Ausfallschritt|Latzug/;
+export function adaptStrength(ex: Exercise[], s: StrengthSetupLike): Exercise[] {
+  if (!s || (!s.place && !s.exp)) return ex;
+  let out = ex.map(e => ({ ...e, name: (s.place && EQUIP[s.place][e.name]) || e.name }));
+  if (s.exp === 'new') out = out.filter(e => !/Nordic/.test(e.name)).map(e => ({ ...e, sets: Math.min(2, e.sets), note: [e.note, 'Technik zuerst, leichtes Gewicht'].filter(Boolean).join(', ') }));
+  if (s.exp === 'experienced' && (s.place === 'gym' || s.place === 'home')) out = out.map(e => MAIN_LIFT.test(e.name) && /^\d+(-\d+)?( je Bein)?$/.test(e.reps) ? { ...e, sets: Math.min(4, e.sets + 1), reps: '6-8' + (/je Bein/.test(e.reps) ? ' je Bein' : ''), note: [e.note, 'schwer, 2 Wiederholungen Reserve'].filter(Boolean).join(', ') } : e);
+  // doppelte Namen (z. B. zweimal „Rudern am Tisch“) zusammenfassen
+  return out.filter((e, i) => out.findIndex(x => x.name === e.name) === i);
+}
+export function strengthArea(area: 'lower' | 'upper' | 'core', o: { light?: boolean; knee?: boolean; back?: boolean; shoulder?: boolean; why?: string; minutes?: number; easy?: boolean; setup?: StrengthSetupLike } = {}): Spec {
+  let ex = adaptStrength(AREA[area].map(e => ({ ...e })), o.setup);
   // am Tag vor einem Test: 2 Sätze, nichts Explosives
   if (o.easy) ex = ex.filter(e => !/Nordic|Sprung/.test(e.name)).map(e => ({ ...e, sets: Math.min(2, e.sets), note: [e.note, 'leicht, nichts Explosives'].filter(Boolean).join(', ') }));
   if (o.knee) ex = ex.map(e => /Kniebeuge|Ausfallschritt/.test(e.name) ? { ...e, name: e.name + ' (nur so tief, wie es schmerzfrei geht)' } : e);
@@ -842,14 +859,14 @@ export function strengthArea(area: 'lower' | 'upper' | 'core', o: { light?: bool
   return { sport: 'strength', kind: 'strength', ctx: {}, exercises: ex, why: o.why, area, steps: [S('warm', { min: 5 }), S('main', { min: mainMin })] } as Spec;
 }
 /* Krafteinheit passend zu den Sportarten. light: Erholungswoche oder Tapering (weniger Sätze). */
-export function strengthSession(sports: string[], o: { light?: boolean; minutes?: number; back?: boolean; knee?: boolean; shoulder?: boolean; why?: string; variant?: number } = {}): Spec {
+export function strengthSession(sports: string[], o: { light?: boolean; minutes?: number; back?: boolean; knee?: boolean; shoulder?: boolean; why?: string; variant?: number; setup?: StrengthSetupLike } = {}): Spec {
   const pick: Exercise[] = [];
   const add = (f: Focus, n: number) => LIB[f].forEach(e => { if (pick.length < 7 && !pick.some(x => x.name === e.name) && n-- > 0) pick.push({ ...e }); });
   const main = sports.includes('run') ? 'run' : sports.includes('bike') ? 'bike' : sports.includes('swim') ? 'swim' : 'general';
   // Variante A/B: unterschiedliche Reihenfolge, damit zwei Einheiten pro Woche nicht gleich sind
   if (o.variant === 1 && sports.includes('swim')) { add('swim', 3); add(main as Focus, 3); } else { add(main as Focus, 4); if (sports.includes('swim') && main !== 'swim') add('swim', 2); else if (sports.includes('bike') && main !== 'bike') add('bike', 2); }
   if (sports.includes('football')) add('team', 2);
-  let ex = pick;
+  let ex = adaptStrength(pick, o.setup);
   if (o.knee) ex = ex.map(e => /Kniebeuge|Ausfallschritt/.test(e.name) ? { ...e, name: e.name + ' (nur so tief, wie es schmerzfrei geht)' } : e);
   if (o.back) ex = ex.filter(e => !/Kreuzheben/.test(e.name));
   if (o.shoulder) ex = ex.filter(e => !/Liegestütz|Y-T-W/.test(e.name));
@@ -876,6 +893,23 @@ export function bike2x8Test(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 
 export function bikeRampTest(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: 'ramp', title: 'Rampentest Rad', ctx, noDistance: true, why: 'Jede Minute etwas mehr Watt bis zum Ende: FTP etwa 75 % der besten Minute. Kurz, aber nur mit Wattmessung sinnvoll.', tip: 'Bei „Ø Watt“ die Watt der letzten vollen Minute eintragen. ' + TEST_SAME, steps: [S('warm', { min: 10, zone: 1, note: 'locker einfahren' }), S('main', { min: 20, zone: 5, note: 'jede Minute etwa 20 W mehr, bis die Trittfrequenz nicht mehr zu halten ist' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] } as Spec; }
 export function swimT30Test(ctx: PaceCtx): Spec { const m = Math.max(600, Math.round(1800 / ((ctx.css || 130) / 100) / 50) * 50); return { sport: 'swim', kind: 'test', testKind: 't30', title: 'Schwimmtest T30', ctx, why: '30 min am Stück so weit wie möglich: das Tempo pro 100 m ist etwa deine Schwimm-Schwelle (CSS).', tip: 'Meter in 30 min eintragen. ' + TEST_SAME, steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m, zone: 4, mode: 'crawl', note: '30 min am Stück so weit wie möglich, gleichmäßig; Meter zählen' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] } as Spec; }
 /* Test der gewählten Variante (ohne Wahl der Standard); Rampentest nur mit vertrauenswürdiger Wattmessung */
+/* Auftrag 44 (Vorschlag L): neue Test-Art auch für schon geplante Tests. Findet kommende, offene Tests dieser Sportart (nicht Kraul-Check,
+   nicht Wettkampf) und baut sie mit der neuen Art neu – als normale Plan-Änderung (modify, rückgängig machbar), Dauer aus den Bausteinen. */
+const TEST_TITLE: Record<string, RegExp> = { run: /^Lauftest/, bike: /^(Radtest|Rampentest)/, swim: /^Schwimmtest/ };
+export function testVariantSwaps(days: { date: string; sessions: any[] }[], sport: 'run' | 'bike' | 'swim', v: TestVariants | null | undefined, today: string, sessions: Record<string, any>, o: { watts?: boolean; ctx?: (s: any) => PaceCtx } = {}): { date: string; from: string; to: string; adj: any }[] {
+  const out: { date: string; from: string; to: string; adj: any }[] = [];
+  for (const d of days) {
+    if (d.date < today) continue;
+    for (const s of d.sessions || []) {
+      if (!s || s.sport !== sport || s.cancelled || s.race || !TEST_TITLE[sport].test(String(s.title || '')) || !(s.spec && s.spec.kind === 'test')) continue;
+      const st = sessions[s.id] || {}; if (st.completed || st.skipped) continue;
+      const b = build(testFor(sport, o.ctx ? o.ctx(s) : (s.spec.ctx || {}), v, { watts: o.watts }));
+      if (b.title === s.title) continue;
+      out.push({ date: d.date, from: s.title, to: b.title, adj: { id: `test-kind-${s.id}`, type: 'modify', sessionId: s.id, group: `test-kind-${sport}-${today}`, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${s.title} → ${b.title}`, reason: 'Test-Art geändert', why: 'Du hast eine andere Test-Art gewählt. Gleiche Art jedes Mal = vergleichbare Werte.' } });
+    }
+  }
+  return out;
+}
 export function testFor(sport: 'run' | 'bike' | 'swim', ctx: PaceCtx, v: TestVariants | null | undefined, o: { watts?: boolean } = {}): Spec {
   const x = v || {};
   if (sport === 'run') return x.run === '5k' ? run5kTest(ctx) : runTest(ctx);

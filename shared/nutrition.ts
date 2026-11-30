@@ -1,5 +1,6 @@
 /* Ernährung: Tagestyp, Bedarf, Vorschläge und Verpflegung im Wettkampf.
-   Grundsatz: Die App hilft, GENUG zu essen. Sie zeigt nie ein Kalorien-Defizit und für Minderjährige keine Gewichtsziele. */
+   Grundsatz: Die App hilft, GENUG zu essen. Für Minderjährige keine Gewichtsziele. Auftrag 42: Ernährungsziel (siehe nutritionTargets);
+   ein kleines Defizit gibt es nur für Erwachsene mit Ziel „langsam abnehmen“ und nur an leichten Tagen. */
 
 export type DayType = 'rest' | 'training' | 'hard' | 'race' | 'match' | 'sick';
 export const NUTRI_TYPES: Record<DayType, { label: string; carbs: [number, number]; note: string }> = {
@@ -84,7 +85,19 @@ export interface Targets { weight: number; bmr: number; daily: number; act: numb
 export function dayTypesFor(o: { team: boolean; races: boolean }): DayType[] {
   return (['rest', 'training', 'hard', 'race', 'match', 'sick'] as DayType[]).filter(k => (k !== 'match' || o.team) && (k !== 'race' || o.races));
 }
-export function nutritionTargets(o: { age: number; heightCm: number; weightKg: number; pal: number; sex?: 'f' | 'm' | 'd' | null; sessions: DaySession[]; ill: boolean; override?: DayType | null; team?: boolean }): Targets {
+/* Auftrag 42: Ernährungsziel. Grundsatz bleibt: genug fürs Training.
+   perform (Standard): Verbrauch bis +10 %. maintain: rund um den Verbrauch. gain: +200 bis +400 kcal, mehr Protein.
+   lose: nur ab 18 und ohne Untergewicht (BMI ab 20), nur an Ruhe- und normalen Trainingstagen höchstens 10 % bzw. 400 kcal unter dem
+   Verbrauch, nie unter dem 1,2-fachen Grundumsatz; an langen/harten Tagen, Spiel-, Wettkampf- und Krankheitstagen kein Defizit. */
+export type NutritionGoal = 'perform' | 'maintain' | 'lose' | 'gain';
+export const NUTRITION_GOALS: [NutritionGoal, string][] = [['perform', 'Genug fürs Training (Leistung)'], ['maintain', 'Gewicht halten'], ['lose', 'Langsam abnehmen'], ['gain', 'Muskeln aufbauen']];
+export function goalAllowedFor(goal: NutritionGoal | null | undefined, age: number, heightCm?: number | null, weightKg?: number | null): { goal: NutritionGoal; note: string | null } {
+  const g = goal || 'perform';
+  if (g === 'lose' && age < 18) return { goal: 'perform', note: 'Unter 18 gibt es kein Abnehm-Ziel: Dein Körper braucht die Energie zum Wachsen und Trainieren.' };
+  if (g === 'lose' && heightCm && weightKg && weightKg / Math.pow(heightCm / 100, 2) < 20) return { goal: 'maintain', note: 'Abnehmen ist bei deinem Gewicht nicht sinnvoll. Die App rechnet mit „Gewicht halten“.' };
+  return { goal: g, note: null };
+}
+export function nutritionTargets(o: { age: number; heightCm: number; weightKg: number; pal: number; sex?: 'f' | 'm' | 'd' | null; sessions: DaySession[]; ill: boolean; override?: DayType | null; team?: boolean; goal?: NutritionGoal | null }): Targets & { goal: NutritionGoal; goalNote: string | null } {
   const w = o.weightKg;
   const bmr = 10 * w + 6.25 * o.heightCm - 5 * o.age + (o.sex === 'f' ? -161 : 5);
   const daily = bmr * o.pal;
@@ -94,8 +107,19 @@ export function nutritionTargets(o: { age: number; heightCm: number; weightKg: n
   const typeAuto = classifyDay(o.sessions, o.ill, { team: o.team });
   const type = o.override && NUTRI_TYPES[o.override] ? o.override : typeAuto;
   const t = NUTRI_TYPES[type];
+  const ga = goalAllowedFor(o.goal, o.age, o.heightCm, o.weightKg);
+  let kcal: [number, number] = [r50(tdee), r50(tdee * 1.1)];
+  let protein: [number, number] = [r5(1.6 * w), r5(2.0 * w)];
+  let note = ga.note;
+  if (ga.goal === 'maintain') kcal = [r50(tdee * 0.97), r50(tdee * 1.05)];
+  if (ga.goal === 'gain') { kcal = [r50(tdee + 200), r50(tdee + 400)]; protein = [r5(1.8 * w), r5(2.2 * w)]; }
+  if (ga.goal === 'lose') {
+    protein = [r5(1.8 * w), r5(2.2 * w)];
+    if (type === 'rest' || type === 'training') { const low = Math.max(bmr * 1.2, tdee - Math.min(400, tdee * 0.1)); kcal = [r50(low), r50(Math.max(low + 100, tdee * 0.98))]; }
+    else note = note || 'Heute kein Defizit: Für lange oder harte Einheiten, Spiele, Wettkämpfe und Krankheit braucht der Körper die volle Energie.';
+  }
   return { weight: w, bmr, daily, act, tdee, type, typeAuto, overridden: !!(o.override && NUTRI_TYPES[o.override]), actDetails,
-    kcal: [r50(tdee), r50(tdee * 1.1)], carbs: [r5(t.carbs[0] * w), r5(t.carbs[1] * w)], protein: [r5(1.6 * w), r5(2.0 * w)], fat: [r5(1.0 * w), r5(1.5 * w)] };
+    kcal, carbs: [r5(t.carbs[0] * w), r5(t.carbs[1] * w)], protein, fat: [r5(1.0 * w), r5(1.5 * w)], goal: ga.goal, goalNote: note };
 }
 /* Mehrere Tage deutlich unter dem Bedarf → freundlicher Hinweis, bei Warnzeichen auch auf Hilfe */
 export function underEatingCheck(days: { kcal: number | null; low: number }[], minor: boolean): { level: 0 | 1 | 2; text: string } {

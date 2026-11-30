@@ -1,5 +1,10 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.31.0', items: [
+    'Teamsport mit Saison und Pausen, die jedes Jahr gelten (z. B. Winterpause 15.12.–31.1.), „endet am …“, mehrere Teams oder Gruppentermine (z. B. Fußball und Lauftreff). An Feiertagen keine Termine. Ändern unter Mehr → Berücksichtigungen, der Plan passt sich an.',
+    'Fragebogen kürzer: am Anfang nur das Nötigste mit kurzem Gesundheits-Check, der Rest später als kleine „Ergänzen“-Karte. Jeden Teil einzeln ändern unter Profil → Deine Angaben. Neu: Trainingszeit (für Erinnerungen), Ort (Feiertage, Wetter-Hinweise bei Hitze, Gewitter, Glätte, Sturm), Kraft nach Ort und Erfahrung, Ernährungsziel.',
+    'Essen: Ernährungsziel wählbar, die Foto-Schätzung ist weg. Neue Test-Art gilt auf Wunsch auch für schon geplante Tests. App fühlt sich beim langen Drücken wie eine echte App an.'
+  ] },
   { version: '3.30.0', items: [
     'Mitteilungen passen zu deinem Training: Erinnerungen nur, wenn die Uhrzeit bekannt ist (eingetragen oder aus deinen Aufzeichnungen gelernt), am Vorabend früher Einheiten mit Packliste und Bettzeit, höchstens 3 pro Tag, nie zweimal derselbe Text. Neu: Test-Vortag mit Ablauf, Wettkampfwoche, „Inhalte auf dem Sperrbildschirm ausblenden“.',
     'Steigerung nach echten Ergebnissen jetzt auch beim Schwimmen und bei Kraft (mehr Gewicht nach geschafften Sätzen), nach Pausen eine Stufe zurück. Die Warum-Zeile nennt Stufe und nächste Stufe. Neue Test-Arten (5 km, 2 × 8 min, Rampe, T30) unter Zonen und Tests.',

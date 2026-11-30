@@ -36,7 +36,7 @@ export function mehrGroups(): Group[] {
   const daily: Row[] = [
     ...(race ? [{ sub: 'wettkampf', icon: 'flag', color: 'var(--accent)', title: t('sub.wettkampf'), sub2: race.date && race.date >= d.today ? t('race.inDays', { name: race.name, n: daysUntil(d.today, race.date) }) : t('race.enterResult', { name: race.name }), keys: 'rennwoche pacing verpflegung ergebnis' }] : []),
     { sub: 'werte', icon: 'heart', color: 'var(--info)', title: t('sub.werte'), sub2: t('mehr.werte'), keys: 'morgenwerte ruhepuls hrv schlaf gewicht belastung ctl atl tsb form' },
-    { sub: 'essen', icon: 'food', color: 'var(--good)', title: t('sub.essen'), sub2: t('mehr.essen'), keys: 'essen ernährung kalorien kohlenhydrate eiweiß foto gewicht' }
+    { sub: 'essen', icon: 'food', color: 'var(--good)', title: t('sub.essen'), sub2: t('mehr.essen'), keys: 'essen ernährung ernährungsziel abnehmen kalorien kohlenhydrate eiweiß gewicht' }
   ];
   const units = p.units === 'imperial' ? t('prof.imperial') : t('prof.metric');
   const groups: Group[] = [
@@ -78,7 +78,7 @@ export function avatarHtml(size = 56): string {
   const name = String(p.name || '').trim();
   const initials = name ? name.split(/\s+/).map((w: string) => w[0]).slice(0, 2).join('').toUpperCase() : '';
   return p.photo && /^data:image\/(jpeg|png|webp);base64,/.test(p.photo)
-    ? `<img class="avatar" src="${esc(p.photo)}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`
+    ? `<img class="avatar" src="${esc(p.photo)}" alt="" draggable="false" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`
     : `<span class="avatar ph" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.38)}px" aria-hidden="true">${initials ? esc(initials) : ic('user')}</span>`;
 }
 function profileCard(): string {

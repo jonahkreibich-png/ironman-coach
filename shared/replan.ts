@@ -6,7 +6,7 @@ import { personalResponse } from './response';
    bleiben im Plan. Auftrag 11: Änderungen gelten ab heute (ab 18 Uhr ab morgen), nicht erst ab nächstem Montag. Vergangene Tage und
    erledigte Einheiten der laufenden Woche bleiben unverändert, der Rest der Woche wird neu verteilt (Erledigtes zählt mit).
    Vom Nutzer als „fest“ markierte Einheiten werden übernommen. */
-import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCap, enforceRecovery, type GenResult } from './plangen';
+import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCapOn, enforceRecovery, abilityCap, type GenResult } from './plangen';
 import { checkTrainingRules, repairTrainingRules, capLongSessions, TRULE_LABEL } from './trainingrules';
 import * as C from './core';
 import * as W from './workouts';
@@ -94,7 +94,7 @@ export function extendPlan(plan: any, profile: Profile, goals: Goal[], today: st
   const rules = rulesOf(profile, parseFor(from));
   const fixes = repairSpacing([tail, ...next.weeks.slice(weeks.length)], profile, {
     from, noMove: true, keep: (s: any) => !!s.pinned || !!s.locked || !!s._done,
-    dayCap: (date: string) => Math.min(dayCap(profile, new Date(date + 'T12:00:00Z').getUTCDay()), dayLimit(rules, date).cap),
+    dayCap: (date: string) => Math.min(dayCapOn(profile, date), dayLimit(rules, date).cap),
     allowed: (s: any, date: string) => !evaluate(rules, s, date).hard.length && dayLimit(rules, date).cap > 0 && !(s.sport === 'swim' && s.place !== 'outdoor' && !allowedHard(rules, { sport: 'swim', place: 'pool' }, date)),
   });
   // The first new day also observes the old block's final hard day, across sports.
@@ -168,7 +168,7 @@ export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals
   })));
   const rules = rulesOf(profile, parseFor(today));
   const dow = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
-  const capOf = (date: string) => Math.min(dayCap(profile, dow(date)), dayLimit(rules, date).cap);
+  const capOf = (date: string) => Math.min(dayCapOn(profile, date), dayLimit(rules, date).cap);
   const opts: any = { ...tOpts, keep: (s: any) => keepIds.has(s.id), dayCap: capOf, runQualityOk: meta.runIntervalsAllowed !== false,
     allowed: (s: any, date: string) => !evaluate(rules, { ...s, long: !!s.long, hard: !!s.hard }, date).hard.length && dayLimit(rules, date).cap > 0 && !(s.sport === 'swim' && s.place !== 'outdoor' && !allowedHard(rules, { sport: 'swim', place: 'pool' }, date)) };
   const fixTexts: string[] = [];
@@ -188,8 +188,8 @@ export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals
   for (const x of issues0.filter(i => i.rule === 'recoveryDepth')) {
     const i = weeks.findIndex((w: any) => w.weekNumber === x.week); if (i < 1) continue;
     // Auftrag 36: gleiche Bezugswoche wie die Prüfung (eine vom Coach gekürzte Woche zählt mit)
-    let j = i - 1; while (j >= 0 && (weeks[j].isRecoveryWeek || weeks[j].partial || weeks[j].entry || (weeks[j].reduced && !weeks[j].reducedByCoach) || weeks[j].phase === 'taper' || weeks[j].phase === 'race')) j--;
-    if (j >= 0) { const b0 = snap(); enforceRecovery([weeks[i]], weeks[j], keepIds, capOf); mark(b0, TRULE_LABEL.recoveryDepth); }
+    let j = i - 1; while (j >= 0 && (weeks[j].isRecoveryWeek || weeks[j].partial || weeks[j].entry || (weeks[j].reduced && !weeks[j].reducedByCoach) || weeks[j].phase === 'taper' || weeks[j].phase === 'race' || (weeks[j].days || []).some((d: any) => (d.sessions || []).some((s: any) => s && s.race && !s.cancelled)))) j--; // Auftrag 44: Wettkampfwoche kein Bezug
+    if (j >= 0) { const b0 = snap(); enforceRecovery([weeks[i]], weeks[j], keepIds, capOf, false, (sp: string, date: string) => sp === 'run' || sp === 'bike' ? abilityCap(profile, sp, Math.max(0, Math.floor((Date.parse(date) - Date.parse(today)) / 6048e5))) : null); mark(b0, TRULE_LABEL.recoveryDepth); }
   }
   // 3) lange Einheiten: genau auf die Grenze aus der Prüfung (gleiche Zahlen wie der Daten-Check)
   const bL = snap();

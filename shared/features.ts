@@ -1,6 +1,6 @@
 /* Freischaltungen pro Nutzer. Der Betreiber (Admin) hat immer alles.
    Andere Nutzer bekommen Funktionen einzeln (heute vom Admin für Tester, später z. B. per Kauf im Store). */
-export const FEATURE_KEYS = ['ai', 'foodPhoto'] as const;
+export const FEATURE_KEYS = ['ai'] as const; // Auftrag 42: 'foodPhoto' entfernt (Essen per Foto gibt es nicht mehr)
 export type FeatureKey = typeof FEATURE_KEYS[number];
 export type Entitlements = Record<FeatureKey, boolean>;
 

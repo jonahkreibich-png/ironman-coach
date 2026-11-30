@@ -32,7 +32,7 @@ export function inviteHtml(): string {
   const code = pendingInvite()!;
   const safariFirst = isIOS() && !isStandalone();
   return `<div class="welcome stack" data-invite>
-    <div style="text-align:center;margin:var(--s4) 0 var(--s2)"><img src="icons/icon-192.png" alt="" width="72" height="72" style="border-radius:18px"><h1 style="margin:var(--s2) 0 4px">${esc(t('intro.inviteTitle', { app: APP.name }))}</h1><div class="muted">${esc(t('intro.inviteSub'))}</div></div>
+    <div style="text-align:center;margin:var(--s4) 0 var(--s2)"><img src="icons/icon-192.png" alt="" draggable="false" width="72" height="72" style="border-radius:18px"><h1 style="margin:var(--s2) 0 4px">${esc(t('intro.inviteTitle', { app: APP.name }))}</h1><div class="muted">${esc(t('intro.inviteSub'))}</div></div>
     ${safariFirst ? `<div class="card stack"><div class="lbl">${esc(t('intro.safariTitle'))}</div><div class="hint">${esc(t('intro.safariHint'))}</div>${installSteps()}
       <div class="pair-code num">${esc(code)}</div><button class="btn ghost" data-act="intro-copy">${esc(t('intro.copyCode'))}</button></div>` : ''}
     <div class="card stack"><div class="fld"><label for="intro-name">${esc(t('intro.yourName'))}</label><input class="inp" id="intro-name" autocomplete="given-name" placeholder="${esc(t('intro.namePh'))}"></div>

@@ -506,7 +506,7 @@ export async function signOut() {
 }
 
 /* KI-Status (der KI-Coach ist im Testbetrieb abgeschaltet, solange kein Schlüssel hinterlegt ist) */
-let AI: any = { entitled: false, food: false, active: false, keyPresent: false, enabled: false, consent: false, monthUsd: 0, budgetUsd: 5, todayMessages: 0, maxPerDay: 30, free: null, chatActive: false, tier: null };
+let AI: any = { entitled: false, active: false, keyPresent: false, enabled: false, consent: false, monthUsd: 0, budgetUsd: 5, todayMessages: 0, maxPerDay: 30, free: null, chatActive: false, tier: null };
 export function aiState() { return AI; }
 /* Auftrag 26: beim Start fragten main.ts und sync.ts gleichzeitig – jetzt teilen sich gleichzeitige Aufrufe eine Anfrage */
 let aiFlight: Promise<any> | null = null;

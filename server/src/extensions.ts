@@ -7,7 +7,7 @@ import type { Auth } from './auth';
 import { HttpError, readJson } from './http';
 import * as X from './connect';
 import { runEngineFor, loadState, engineCtx, runAnalysis } from './coach';
-import { aiChat, aiStatus, aiFoodEstimate, decideProposal, aiRephrase, aiParseRules } from './ai';
+import { aiChat, aiStatus, decideProposal, aiRephrase, aiParseRules } from './ai';
 import { waiChat, freeStatus, waiUsageReport, FallbackError } from './wai';
 import { sanitizeRule } from '../../shared/constraints';
 import { parseRules } from '../../shared/ruleparse';
@@ -155,12 +155,8 @@ export async function extraRoutes(req: Request, env: Env, url: URL, p: string, a
   }
   const pr = /^\/api\/coach\/proposal\/([\w.-]+)$/.exec(p);
   if (pr && M === 'POST') return decideProposal(env, a.uid, pr[1], !!(await readJson(req)).accept);
-  if (p === '/api/coach/food' && M === 'POST') {
-    const body = await readJson(req);
-    const s = await getRecord(env, a.uid, 'settings', 'main');
-    const prof = await getRecord(env, a.uid, 'profile', 'main');
-    return aiFoodEstimate(env, a.uid, (s && s.data && s.data.settings) || {}, String(body.image || ''), String(body.mediaType || ''), String(body.question || ''), prof ? isMinor(prof.data, berlinParts().date) : false, prof ? needsParentConsent(ageOf(prof.data, berlinParts().date)) : false);
-  }
+  // Auftrag 42: Essen per Foto entfernt; ältere App-Versionen bekommen eine klare Meldung statt eines Fehlers
+  if (p === '/api/coach/food' && M === 'POST') throw new HttpError(410, 'Essen per Foto gibt es nicht mehr. Bitte die Werte unter „Eintragen“ eingeben.');
   if (p === '/api/coach/run' && M === 'POST') {
     const body = await readJson(req);
     const ev = ['daily', 'weekly', 'activity', 'nutrition', 'illness'].includes(body.type) ? { type: body.type } : null;

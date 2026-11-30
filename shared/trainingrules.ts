@@ -14,6 +14,7 @@ import { rulesOf, evaluate, dayLimit, allowedHard } from './constraints';
 import { parseFor } from './ruleparse';
 import { legsOf } from './goals';
 import { markExcuse } from './planrules';
+import { teamsOf, teamWeek as teamWeekOf, isTeamGame } from './teamseason';
 
 export type TRuleId = 'restDay' | 'teenHours' | 'bigDayNext' | 'maxSports' | 'hardCount' | 'hardAdjacent' | 'hardBeforeEvent' | 'goalQuality' | 'afterRace' | 'raceWeek'
   | 'longCap' | 'longStep' | 'legsStrength' | 'strengthGameDay' | 'recoveryIntervals' | 'testLoad' | 'warmup' | 'raceSim' | 'minFreq' | 'longRunTempo' | 'recoveryDepth' | 'testAfterRace';
@@ -145,28 +146,29 @@ const RUN_GOAL10 = new Set(['run_10k', 'run_half', 'run_marathon']);
    je Training oder Spiel 0,5 Läufe, höchstens 1 pro Woche. Vor einem Laufziel bleiben mindestens 2 eigene Läufe, sonst mindestens 1. */
 export const RUN_TEAM_RE = /fu(ß|ss)ball|soccer|futsal|handball|basketball|hockey|rugby|lacrosse|ultimate|frisbee|floorball|unihockey|football/i;
 export function teamRunCredit(w: any, p: Profile): number {
-  const ts = p.teamSport;
+  const names = teamsOf(p).filter(isTeamGame).map(x => x.name || '').join(' ');
   let n = 0;
-  if (w && Array.isArray(w.days) && w.days.length) n = w.days.flatMap((d: any) => live(d)).filter((s: any) => s.sport === 'football' && !s.race && RUN_TEAM_RE.test(`${s.title || ''} ${(ts && ts.name) || ''}`)).length;
-  else if (ts && RUN_TEAM_RE.test(ts.name || '') && w && w.startDate && (!ts.seasonFrom || w.startDate >= ts.seasonFrom) && (!ts.seasonTo || w.startDate <= ts.seasonTo)) n = (ts.trainingDays || []).length + (ts.gameDays || []).length;
+  if (w && Array.isArray(w.days) && w.days.length) n = w.days.flatMap((d: any) => live(d)).filter((s: any) => s.sport === 'football' && !s.race && RUN_TEAM_RE.test(`${s.title || ''} ${names}`)).length;
+  // Auftrag 44: Saison und Pausen jedes Jahr (shared/teamseason.ts), alle Teams mit viel Laufen
+  else if (w && w.startDate) n = teamsOf(p).filter(x => isTeamGame(x) && RUN_TEAM_RE.test(x.name || '')).reduce((a, x) => a + teamWeekOf({ teamSport: x, moreTeams: [] }, w.startDate).count, 0);
   return Math.min(1, 0.5 * n);
 }
 const fmtN = (n: number) => String(n).replace('.', ',');
 export function lowTime(p: Profile, date: string): boolean {
-  const ts = p.teamSport; const on = !!ts && (!ts.seasonFrom || date >= ts.seasonFrom) && (!ts.seasonTo || date <= ts.seasonTo);
-  const team = on ? (ts!.trainingDays || []).length + (ts!.gameDays || []).length : 0;
-  const teamMin = on ? (ts!.trainingDays || []).length * (ts!.trainingMinutes || 90) + (ts!.gameDays || []).length * (ts!.gameMinutes || 90) : 0;
-  const own = (p.weeklyHours || 5) * 60 - (p.budgetInclTeam ? teamMin : 0);
+  const mon = (() => { const t = new Date(date + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10); })();
+  const tw = teamWeekOf(p, mon, { teamGamesOnly: true }); const all = teamWeekOf(p, mon);
+  const team = tw.count;
+  const own = (p.weeklyHours || 5) * 60 - (p.budgetInclTeam ? all.minutes : 0);
   // Auftrag 20: Teamsport mit viel Laufen zählt stattdessen halb als Lauf (teamRunCredit)
-  return own < 360 || (team >= 2 && !RUN_TEAM_RE.test((ts && ts.name) || ''));
+  return own < 360 || (team >= 2 && !teamsOf(p).filter(isTeamGame).some(x => RUN_TEAM_RE.test(x.name || '')));
 }
 export function minFreqOf(w: any, p: Profile, races: RaceAt[], o: TOpts, noCredit = false): Partial<Record<'run' | 'bike' | 'swim', number>> {
   const t = cycleType(w, w.startDate, races, o);
   const chosen = new Set<string>(p.sports || []);
   // Plätze in der Woche: je Tag mit Zeit höchstens 2 Einheiten (an Teamsport-Tagen 1); verteilt auf die Ausdauer-Sportarten
-  const dl = p.dayLoad || {}; const ts = p.teamSport;
+  const dl = p.dayLoad || {}; const tl = teamsOf(p); const ts = tl.length ? tl[0] : null;
   // kurze Tage (bis 45 min) tragen eine Einheit, an Teamsport-Tagen eine weniger; mit Teamsport bleibt ein Platz für den Ruhetag alle 2 Wochen
-  const team = (d: number) => !!ts && ((ts.trainingDays || []).includes(d) || (ts.gameDays || []).includes(d));
+  const team = (d: number) => tl.some(x => (x.trainingDays || []).includes(d) || (x.gameDays || []).includes(d));
   const slots = Object.keys(dl).length ? [0, 1, 2, 3, 4, 5, 6].reduce((a, d) => { const v = (dl as any)[d] || 0; return a + Math.max(0, (v >= 2 ? 2 : v >= 1 ? 1 : 0) - (team(d) ? 1 : 0)); }, 0) - (ts ? 1 : 0) : 14;
   const cap = (n: number, k: number) => Math.max(1, Math.min(n, Math.floor(slots / Math.max(1, k))));
   // Auftrag 20: die Gutschrift erspart zusätzliche Läufe, nimmt aber keinen vorhandenen weg (Ruhetag: noCredit)
@@ -379,7 +381,8 @@ export function checkTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): TIs
   for (let i = 1; i < weeks.length; i++) {
     // Woche mit Rennen oder direkt danach: dort gelten „Wettkampfwoche“ und „Locker nach dem Wettkampf“
     const w = weeks[i]; if (!w.isRecoveryWeek || w.partial || w.vorgabe || (o.from && w.startDate < o.from) || (races.some(r => r.date >= addD(w.startDate, -7) && r.date <= w.endDate))) continue;
-    let j = i - 1; while (j >= 0 && (weeks[j].isRecoveryWeek || weeks[j].partial || weeks[j].entry || plannedReduced(weeks[j]) || weeks[j].phase === 'taper' || weeks[j].phase === 'race')) j--;
+    // Auftrag 44: Woche mit (C-)Wettkampf ist kein Bezug (kleiner geplant) – gleiche Regel wie enforceRecovery
+    let j = i - 1; while (j >= 0 && (weeks[j].isRecoveryWeek || weeks[j].partial || weeks[j].entry || plannedReduced(weeks[j]) || weeks[j].phase === 'taper' || weeks[j].phase === 'race' || (weeks[j].days || []).some((d: any) => live(d).some((s: any) => s.race)))) j--;
     if (j < 0) continue;
     // Auftrag 36: liegt zwischen Bezugswoche und Erholungswoche ein A/B-Wettkampf (Tapering, Rennen, Neubeginn), gibt es keinen sinnvollen
     // Vergleich (vorher: erste Erholungswoche nach dem Rennen gegen eine Aufbauwoche davor → „32 %“)
@@ -746,7 +749,7 @@ export function repairTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): st
         const js = D.map((y, j) => ({ y, j })).filter(({ y, j }) => y.w === w && j !== i);
         const t = js.find(({ j }) => canPlace(D, s, j, { noRest: true }));
         if (t) { moveTo(d, t.y.d, s); fixes.push(`${s.title}: ${d.date} → ${t.y.d.date} (Kraft Beine nicht vor Spiel/Wettkampf/langem Lauf)`); continue; }
-        const nx = { ...W.build({ ...W.strengthArea('core', { minutes: Math.min(30, minOf(s)), why: 'Rumpf statt Beine: am Tag davor oder danach ist ein Spiel, Wettkampf oder langer Lauf.' }) }), id: s.id, ...(s.adjacentOk ? { adjacentOk: s.adjacentOk } : {}) };
+        const nx = { ...W.build({ ...W.strengthArea('core', { setup: p.strengthSetup, minutes: Math.min(30, minOf(s)), why: 'Rumpf statt Beine: am Tag davor oder danach ist ein Spiel, Wettkampf oder langer Lauf.' }) }), id: s.id, ...(s.adjacentOk ? { adjacentOk: s.adjacentOk } : {}) };
         setS(d, s, nx); fixes.push(`${d.date}: ${s.title} → ${nx.title} (keine Beine vor Spiel/Wettkampf/langem Lauf)`);
       }
       if (live(d).some(isGame)) for (const s of [...live(d).filter((y: any) => y.sport === 'strength')]) {

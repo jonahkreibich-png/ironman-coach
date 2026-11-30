@@ -65,13 +65,34 @@ export interface WeekPattern { slots: PatternSlot[]; targets?: WeekTarget[];
 /** Zeit pro Wochentag: 0 kein Training, 1 kurz (bis 45 min), 2 mittel (bis 90 min), 3 lang (mehr als 90 min) */
 export type DayLoad = 0 | 1 | 2 | 3;
 export const DAYLOAD_MIN: Record<DayLoad, number> = { 0: 0, 1: 45, 2: 90, 3: 180 };
+/** Auftrag 44: wiederkehrender Zeitraum ohne Jahr (MM-TT), gilt jedes Jahr; darf über den Jahreswechsel gehen (z. B. 12-15 bis 01-31) */
+export interface DayRange { from: string; to: string; label?: string }
 export interface TeamSport {
   name: string;
   trainingDays: number[]; trainingMinutes: number;
   gameDays: number[]; gameMinutes: number;
-  /** Saison (Spiele und Training) von … bis; außerhalb ist Pause. Leer = ganzjährig */
+  /** alt (bis Auftrag 43): Saison als fester Zeitraum mit Jahr. Wird beim Lesen in season übernommen (shared/teamseason.ts) */
   seasonFrom?: string | null; seasonTo?: string | null;
+  /** Auftrag 44: Saison als wiederkehrende Zeiträume (leer = ganzjährig) */
+  season?: DayRange[] | null;
+  /** Auftrag 44: Pausen, jedes Jahr gültig (z. B. Winterpause 12-15 bis 01-31) */
+  breaks?: DayRange[] | null;
+  /** Auftrag 44: Teamsport endet am … (danach keine Termine mehr) */
+  endsAt?: string | null;
+  /** Auftrag 44: Termine auch an Feiertagen (sonst an Feiertagen, Heiligabend und Silvester frei) */
+  onHolidays?: boolean;
+  /** Auftrag 44: fester Gruppentermin einer Ausdauer-Sportart (z. B. Lauftreff = run); ohne Angabe Teamsport */
+  sport?: 'football' | 'run' | 'bike' | 'swim' | 'strength';
+  /** Auftrag 44: Jahr, in dem schon nach einer Winter- bzw. Sommerpause gefragt wurde */
+  askedBreak?: Record<string, number> | null;
 }
+/** Auftrag 44: grober Ort (freiwillig) für Feiertage und Wetter. lat/lon auf 0,1° gerundet (etwa 10 km) */
+export interface Region { country?: 'DE' | 'AT' | 'CH' | '' | null; state?: string | null; place?: string | null; lat?: number | null; lon?: number | null }
+/** Auftrag 44: Kraft: Ort/Ausrüstung und Erfahrung */
+export interface StrengthSetup { place?: 'gym' | 'home' | 'none' | null; exp?: 'new' | 'some' | 'experienced' | null }
+/** Auftrag 44: Gesundheits-Check nach PAR-Q (true = ja) */
+export type HealthKey = 'heart' | 'chest' | 'dizzy' | 'bp' | 'meds' | 'joints' | 'pregnant';
+export type TrainTime = '' | 'morning' | 'noon' | 'evening';
 export interface Skills {
   /** Kraul: ja / ein bisschen / nein */
   swimCrawl?: 'yes' | 'some' | 'no' | null;
@@ -129,10 +150,25 @@ export interface Profile {
   availability: Record<number, DayWindow[]>;
   /** Zeit je Wochentag (0=So … 6=Sa) */
   dayLoad: Record<number, DayLoad>;
-  timeOfDay: '' | 'morning' | 'evening';
+  /** Auftrag 44: übliche Trainingszeit (vorher „Mitteilungen eher …“). Gelernte Zeiten aus Aufzeichnungen haben Vorrang. */
+  timeOfDay: TrainTime;
+  /** Auftrag 44: übliche Trainingszeit je Wochentag (0=So … 6=Sa), optional; sonst timeOfDay */
+  trainTimes?: Partial<Record<number, TrainTime>> | null;
   /** gewünschte Häufigkeit pro Woche je Sportart [mindestens, höchstens] */
   freq: Partial<Record<SportKey, [number, number]>>;
   teamSport: TeamSport | null;
+  /** Auftrag 44: weitere Teamsportarten bzw. feste Gruppentermine, jeweils mit eigener Saison und Pausen */
+  moreTeams?: TeamSport[] | null;
+  /** Auftrag 44: grober Ort für Feiertage und Wetter (freiwillig) */
+  region?: Region | null;
+  /** Auftrag 44: eigene Zeit an Feiertagen: off = frei, normal = wie immer, more = mehr Zeit (wie ein langer Tag) */
+  holidayMode?: 'off' | 'normal' | 'more';
+  /** Auftrag 44: Kraft-Ort und -Erfahrung */
+  strengthSetup?: StrengthSetup | null;
+  /** Auftrag 44: Gesundheits-Check (PAR-Q). Ein Ja → medicalCaution */
+  health?: Partial<Record<HealthKey, boolean>> | null;
+  /** Auftrag 42: Ernährungsziel. perform = genug für Training (Standard), maintain = Gewicht halten, lose = langsam abnehmen (nur ab 18), gain = Muskelaufbau */
+  nutritionGoal?: 'perform' | 'maintain' | 'lose' | 'gain' | null;
   skills: Skills;
   bikes: string[];
   powerMeter: boolean;

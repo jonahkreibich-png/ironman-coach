@@ -846,3 +846,12 @@ body.no-plan .tab-lens { display: none; }
 .fld .seg { flex-wrap: wrap; }
 .fld .seg > button { min-width: min(5.5em, 100%); }
 .origin-list { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+
+/* Auftrag 44: langes Drücken wie in einer echten App – in der Oberfläche (Knöpfe, Leiste, Überschriften, Symbole, Logo, Karten,
+   Diagramme) kein Markieren, kein Kontextmenü, kein „Bild sichern“/Ziehen, keine Link-Vorschau, kein Doppeltipp-Zoom.
+   Erlaubt bleibt Markieren/Kopieren in Eingabefeldern, Notizen, Coach-Antworten, Codes und Links zum Weitergeben. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+img, svg, a { -webkit-user-drag: none; }
+input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, .selectable, .selectable * {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}

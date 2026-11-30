@@ -1,19 +1,20 @@
 import {effectiveCustomWorkouts} from '../store';
-/* Essen: Bedarf des Tages, Gegessenes, Vorschläge, Gewicht. Ziel ist GENUG zu essen: kein Defizit, für Minderjährige keine Gewichtsziele.
-   Essen per Foto ist vorbereitet: ohne KI-Coach geht Foto und Frage per Teilen-Menü an die Claude-App. */
-import { STATE, saveState, findDay, UI } from '../store';
+/* Essen: Bedarf des Tages, Gegessenes, Vorschläge, Gewicht. Ziel ist GENUG zu essen, für Minderjährige keine Gewichtsziele.
+   Auftrag 42: Ernährungsziel (Leistung, halten, langsam abnehmen, Muskelaufbau) wählbar; die Foto-Schätzung ist entfernt
+   (kostete pro Foto, war nur als Spanne möglich und wurde nicht genutzt). */
+import { STATE, saveState, findDay, UI, profile, saveProfile } from '../store';
+import { invalidate } from '../data';
 import { esc, fmtDate, dowShort, dowLong, addDays, parseNum, todayStr } from '../util';
 import { INPUTS } from '../../../shared/validate';
 import { readNumberInput } from '../kit';
 import { t, num, weight } from '../../../shared/i18n';
 import { D } from '../data';
-import { on, onChange, sec, field, select, ic, more, openSheet, closeSheet, refreshSheet } from '../kit';
-import { nutritionTargets, NUTRI_SLOTS, mealsFor, underEatingCheck, dayTypesFor, type DaySession } from '../../../shared/nutrition';
+import { on, onChange, sec, field, select, ic, more, openSheet } from '../kit';
+import { nutritionTargets, NUTRI_SLOTS, mealsFor, underEatingCheck, dayTypesFor, NUTRITION_GOALS, type DaySession } from '../../../shared/nutrition';
 import { effStatus, sessState } from '../domain';
 import { lineChart } from '../charts';
 import { nav } from '../nav';
 import { toast } from '../toast';
-import { aiState, apiCall } from '../sync';
 import { ageOf } from '../../../shared/profile';
 import * as C from '../../../shared/core';
 
@@ -38,7 +39,7 @@ function weightFor(date: string): number {
 export function targetsFor(date: string) {
   const p = D().profile;
   const age = ageOf(p, date) ?? STATE.nutritionProfile.age ?? 30;
-  return nutritionTargets({ age, heightCm: p.heightCm || STATE.nutritionProfile.heightCm || 175, weightKg: weightFor(date), pal: p.pal || 1.4, sex: p.sex, sessions: sessionsFor(date), ill: !!C.illnessAt(STATE.illnessPeriods, date), override: ((STATE.nutrition || {})[date] || {}).typeOverride || null, team: hasTeam() });
+  return nutritionTargets({ age, heightCm: p.heightCm || STATE.nutritionProfile.heightCm || 175, weightKg: weightFor(date), pal: p.pal || 1.4, sex: p.sex, sessions: sessionsFor(date), ill: !!C.illnessAt(STATE.illnessPeriods, date), override: ((STATE.nutrition || {})[date] || {}).typeOverride || null, team: hasTeam(), goal: (p as any).nutritionGoal || null });
 }
 const hasTeam = () => { const p = D().profile; return !!(p.teamSport || p.sports.includes('football')); };
 export function nutritionToday() {
@@ -59,8 +60,9 @@ export function renderEssen(): string {
   <div class="card"><div class="lbl">${esc(t('food.target'))}</div><div class="big" data-range>${tg.kcal[0]}–${tg.kcal[1]}<wbr> kcal</div>
     <div class="hint num">${esc(t('food.macros', { c: `${tg.carbs[0]}-${tg.carbs[1]}`, p: `${tg.protein[0]}-${tg.protein[1]}`, f: `${tg.fat[0]}-${tg.fat[1]}` }))}</div>
     ${nbar(t('food.kcal'), e.kcal ?? null, tg.kcal[0], tg.kcal[1], '')}${nbar(t('food.carbs'), e.carbs ?? null, tg.carbs[0], tg.carbs[1], ' g')}${nbar(t('food.protein'), e.protein ?? null, tg.protein[0], tg.protein[1], ' g')}
-    <div class="hint">${esc(t('food.note.' + tg.type))}</div>
-    <div class="row wrap"><button class="btn grow" data-act="food-photo" style="flex:1 1 auto">${ic('camera')} ${esc(t('food.photo'))}</button><button class="btn ghost" data-act="food-edit">${ic('edit')} ${esc(t('food.enter'))}</button></div></div>`;
+    <div class="hint">${esc(t('food.note.' + tg.type))}</div>${tg.goalNote ? `<div class="hint" data-goal-note>${esc(tg.goalNote)}</div>` : ''}
+    <div class="row wrap"><button class="btn grow" data-act="food-edit" style="flex:1 1 auto">${ic('edit')} ${esc(t('food.enter'))}</button></div></div>
+  <div class="card stack" data-food-goal style="margin-top:var(--s3)">${select('food-goal', t('food.goal'), (D().profile as any).nutritionGoal || 'perform', NUTRITION_GOALS.filter(([k]) => k !== 'lose' || !minor).map(([k, l]) => [k, l] as [string, string]), 'data-ch="food-goal"')}<div class="xs muted">${esc(t('food.goalHint'))}</div></div>`;
   // Hinweis bei zu wenig Essen
   const days = [] as { kcal: number | null; low: number }[];
   for (let i = 6; i >= 1; i--) { const d = addDays(date, -i); const ee = (STATE.nutrition || {})[d]; days.push({ kcal: ee && ee.kcal != null ? ee.kcal : null, low: targetsFor(d).kcal[0] }); }
@@ -88,23 +90,6 @@ function editSheet(): string {
     <button class="btn block" data-act="sheet-close">${esc(t('common.done'))}</button></div>`;
 }
 
-/* Essen per Foto: mit aktivem KI-Coach eine Schätzung als Bereich, sonst Teilen an die Claude-App */
-let PHOTO: { b64: string; type: string; est: any; question: string } | null = null;
-function photoSheet(): string {
-  const ai = aiState();
-  if (!PHOTO) return `<div class="stack"><div class="hint">${esc((ai.active && ai.food !== false) ? t('food.photoHintAi') : t('food.photoHintShare'))}</div>
-    <label class="btn block" for="food-file">${ic('camera')} ${esc(t('food.takePhoto'))}</label><input type="file" id="food-file" accept="image/*" capture="environment" hidden data-ch="food-file">
-    <div class="fld"><label for="food-q">${esc(t('food.question'))}</label><input class="inp" id="food-q" data-ch="food-q" placeholder="${esc(t('food.questionPh'))}"></div></div>`;
-  if (!PHOTO.est) return `<div class="stack"><img src="data:${PHOTO.type};base64,${PHOTO.b64}" alt="" style="width:100%;border-radius:16px">
-    ${(ai.active && ai.food !== false) ? `<button class="btn block" data-act="food-estimate">${esc(t('food.estimate'))}</button>` : `<button class="btn block" data-act="food-share">${ic('share')} ${esc(t('food.shareClaude'))}</button>`}
-    <button class="btn ghost block" data-act="food-reset">${esc(t('food.otherPhoto'))}</button></div>`;
-  const e = PHOTO.est;
-  return `<div class="stack"><div class="hint">${esc(e.items.join(', '))}</div><div class="hint">${esc(e.note)}</div>
-    <div class="fgrid">${[['kcal', t('food.kcal')], ['carbs', t('food.carbs')], ['protein', t('food.protein')], ['fat', t('food.fat')]].map(([k, l]) => field('fp-' + k, `${l} (${e[k][0]}-${e[k][1]})`, Math.round((e[k][0] + e[k][1]) / 2), { inputmode: 'decimal', data: `data-k="${k}"` })).join('')}</div>
-    <div class="hint">${esc(t('food.confirmHint'))}</div>
-    <button class="btn block" data-act="food-confirm">${esc(t('food.confirm'))}</button></div>`;
-}
-
 function setFood(date: string, patch: any) { STATE.nutrition[date] = { ...(STATE.nutrition[date] || {}), ...patch }; saveState(); nav.rerender(); }
 onChange('food-date', el => { UI.foodDate = (el as HTMLInputElement).value || todayStr(); nav.rerender(); });
 onChange('food-type', el => { const v = (el as HTMLSelectElement).value; setFood(UI.foodDate || D().today, { typeOverride: v === 'auto' ? null : v }); });
@@ -116,46 +101,6 @@ on('food-add', el => {
   setFood(date, { kcal: (e.kcal || 0) + m.k, carbs: (e.carbs || 0) + m.c, protein: (e.protein || 0) + m.pr, fat: (e.fat || 0) + m.f });
   toast(`${m.n}: +${m.k} kcal`);
 });
-on('food-photo', () => { PHOTO = null; openSheet(t('food.photo'), photoSheet); });
-on('food-reset', () => { PHOTO = null; refreshSheet(); });
-onChange('food-q', el => { if (PHOTO) PHOTO.question = (el as HTMLInputElement).value; else (window as any).__foodQ = (el as HTMLInputElement).value; });
-onChange('food-file', async el => {
-  const f = (el as HTMLInputElement).files && (el as HTMLInputElement).files![0]; if (!f) return;
-  const b64 = await shrink(f);
-  PHOTO = { b64, type: 'image/jpeg', est: null, question: (window as any).__foodQ || '' };
-  refreshSheet();
-});
-on('food-estimate', async el => {
-  if (!PHOTO) return; (el as HTMLButtonElement).disabled = true;
-  try { const r = await apiCall('POST', '/api/coach/food', { image: PHOTO.b64, mediaType: PHOTO.type, question: PHOTO.question }); PHOTO.est = r.estimate; PHOTO.b64 = ''; refreshSheet(); }
-  catch (e) { toast((e as Error).message); (el as HTMLButtonElement).disabled = false; }
-});
-on('food-share', async () => {
-  if (!PHOTO) return;
-  const bin = atob(PHOTO.b64); const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const file = new File([bytes], 'essen.jpg', { type: 'image/jpeg' });
-  const text = t('food.shareText', { q: PHOTO.question || t('food.questionPh') });
-  try {
-    if ((navigator as any).canShare && (navigator as any).canShare({ files: [file] })) await navigator.share({ files: [file], text } as any);
-    else { await navigator.clipboard.writeText(text); toast(t('coach.copied')); }
-    closeSheet();
-  } catch (e) { /* abgebrochen */ }
-});
-on('food-confirm', () => {
-  const date = UI.foodDate || D().today; const e = STATE.nutrition[date] || {};
-  const v = (k: string) => parseNum((document.getElementById('fp-' + k) as HTMLInputElement).value) || 0;
-  setFood(date, { kcal: (e.kcal || 0) + v('kcal'), carbs: (e.carbs || 0) + v('carbs'), protein: (e.protein || 0) + v('protein'), fat: (e.fat || 0) + v('fat') });
-  PHOTO = null; closeSheet(); toast(t('food.added'));
-});
-/* Foto verkleinern (max. 1280 px, JPEG) – das Original wird nicht gespeichert */
-async function shrink(f: File): Promise<string> {
-  const url = URL.createObjectURL(f);
-  try {
-    const img = new Image(); img.src = url; await img.decode();
-    const k = Math.min(1, 1280 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.82).split(',')[1];
-  } finally { URL.revokeObjectURL(url); }
-}
+/* Auftrag 42: Ernährungsziel gilt sofort (kein Plan-Feld) */
+onChange('food-goal', el => { const v = (el as HTMLSelectElement).value; saveProfile({ ...profile(), nutritionGoal: v === 'perform' ? null : v } as any); invalidate(); nav.rerender(); toast(t('common.saved')); });
 void weight; void more;

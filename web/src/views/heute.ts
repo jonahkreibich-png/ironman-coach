@@ -22,6 +22,14 @@ import { daysUntil } from '../../../shared/race';
 import { syncStatusLine, pushSupported, enablePush, ensurePush } from '../sync';
 import { connIssues } from './verbindungen';
 import { recoveryReminder } from './intro';
+import { isOutdoor, weatherHints } from '../../../shared/weather';
+import { weatherFor } from '../weather';
+import { breakQuestion, teamsOf, normTeam, setTeams, fmtDayMonth } from '../../../shared/teamseason';
+import { BLOCKS, OPTIONAL_BLOCKS, blockAnswered } from '../../../shared/onboarding';
+import { startSingle } from './onboarding';
+import { saveProfile } from '../store';
+import { invalidate } from '../data';
+import { replanFuture } from '../replan';
 
 const STATUS_KEY = ['heute.st.ready', 'heute.st.easy', 'heute.st.rest', 'heute.st.novalues'];
 
@@ -232,6 +240,55 @@ on('notify-offer-on', async el => {
   catch (e: any) { toast(e && e.message ? e.message : 'Mitteilungen konnten nicht eingeschaltet werden.'); (el as HTMLButtonElement).disabled = false; }
   nav.rerender();
 });
+/* Auftrag 44 (Vorschlag K): Wetter-Hinweise für Draußen-Einheiten heute und morgen (nur mit Ort im Profil) */
+function weatherCard(): string {
+  const d = D(); const r = (d.profile as any).region; if (!r || r.lat == null || r.lon == null) return '';
+  const rows = [d.today, addDays(d.today, 1)].map((date, i) => {
+    const day = findDay(date);
+    const sports = day ? [...new Set(day.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled && isOutdoor(s) && !(i === 0 && (sessState(s.id).completed || sessState(s.id).skipped))).map((s: any) => s.sport as string))] : [];
+    if (!sports.length) return '';
+    const hs = weatherHints(weatherFor(r, date, () => nav.rerender()), sports as string[]);
+    return hs.length ? `<div class="small" data-weather-day="${i}"><b>${esc(t(i ? 'weather.tomorrow' : 'weather.today'))}:</b> ${hs.map(h => esc(h.text)).join(' ')}</div>` : '';
+  }).filter(Boolean);
+  return rows.length ? `<div class="banner warn stack" data-weather style="margin-top:var(--s3)"><b>${esc(t('weather.title'))}</b>${rows.join('')}</div>` : '';
+}
+/* Auftrag 44: vor einer möglichen Pause einmal freundlich fragen („Gibt es eine Winterpause?“) */
+function breakAskCard(): string {
+  const d = D(); const q = breakQuestion(d.profile, d.today); if (!q) return '';
+  const rng = `${fmtDayMonth(q.suggest.from)}–${fmtDayMonth(q.suggest.to)}`;
+  return `<div class="card stack" data-break-ask style="margin-top:var(--s3)"><b>${esc(t(q.kind === 'winter' ? 'tm.askWinter' : 'tm.askSummer', { n: q.name }))}</b><div class="hint">${esc(t('tm.askHint'))}</div>
+    <div class="row wrap"><button class="btn sm" data-act="ba-yes" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askYes', { r: rng }))}</button><button class="btn ghost sm" data-act="ba-other" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askOther'))}</button><button class="btn ghost sm" data-act="ba-no" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askNo'))}</button></div></div>`;
+}
+function markAsked(p: any, i: number, kind: string, year: number, addBreak?: any): void {
+  const list = teamsOf(p).map(normTeam);
+  if (!list[i]) return;
+  list[i] = { ...list[i], askedBreak: { ...(list[i].askedBreak || {}), [kind]: year }, ...(addBreak ? { breaks: [...(list[i].breaks || []), addBreak] } : {}) };
+  setTeams(p, list);
+}
+on('ba-yes', el => { const d = D(); const q = breakQuestion(d.profile, d.today); if (!q) return; const p: any = profile(); markAsked(p, +el.dataset.i!, el.dataset.k!, +d.today.slice(0, 4), q.suggest); saveProfile(p); const r = replanFuture(t('ob.singleReason', { b: q.suggest.label || 'Pause' }), t('tm.askSaved')); invalidate(); toast(r.ok ? t('tm.askSaved') : r.msg); nav.rerender(); });
+on('ba-no', el => { const d = D(); const p: any = profile(); markAsked(p, +el.dataset.i!, el.dataset.k!, +d.today.slice(0, 4)); saveProfile(p); invalidate(); nav.rerender(); });
+on('ba-other', el => { const d = D(); const p: any = profile(); markAsked(p, +el.dataset.i!, el.dataset.k!, +d.today.slice(0, 4)); saveProfile(p); invalidate(); nav.go('mehr:beruecksichtigungen'); });
+/* Auftrag 44: „Ergänzen“-Karte für freiwillige Teile des Fragebogens – höchstens eine pro Tag, derselbe Teil den ganzen Tag */
+function ergaenzenCard(): string {
+  if (!HAS_PLAN || !STATE.profile) return '';
+  const d = D(); const st = STATE.settings || {}; const e = st.ergaenzen || {};
+  const p = profile();
+  let id: string | null = e.day === d.today ? e.block : null;
+  if (id && blockAnswered(id, p)) return '';
+  if (!id) {
+    if (e.day === d.today) return '';
+    // Uhr und Einstiegstest nur, solange noch keine Aufzeichnungen da sind (wer schon Daten hat, braucht beides nicht mehr)
+    const hasData = (d.activities || []).length >= 3;
+    id = OPTIONAL_BLOCKS.filter(b => !(hasData && (b === 'devices' || b === 'test'))).find(b => !blockAnswered(b, p) && !(e.later && e.later[b] && e.later[b] > addDays(d.today, -14))) || null;
+    if (!id) return '';
+    STATE.settings = { ...st, ergaenzen: { ...e, day: d.today, block: id } };
+  }
+  const b = BLOCKS.find(x => x.id === id)!;
+  return `<div class="card stack" data-ergaenzen="${esc(id)}" style="margin-top:var(--s3)"><b>${esc(t('erg.title', { b: b.title }))}</b><div class="hint">${esc(b.intro)} ${esc(t('erg.hint'))}</div>
+    <div class="row wrap"><button class="btn sm" data-act="erg-go" data-b="${esc(id)}">${esc(t('erg.go'))}</button><button class="btn ghost sm" data-act="erg-later" data-b="${esc(id)}">${esc(t('erg.later'))}</button></div></div>`;
+}
+on('erg-go', el => startSingle(el.dataset.b!));
+on('erg-later', el => { const st = STATE.settings || {}; const e = st.ergaenzen || {}; STATE.settings = { ...st, ergaenzen: { ...e, later: { ...(e.later || {}), [el.dataset.b!]: D().today } } }; saveState(); nav.rerender(); });
 export function renderHeute(): string {
   const d = D();
   // Fix 3.23.0: Datum schrumpft nicht (bei langem Zielnamen war es 12 px breit), die Ziel-Pille bricht in die nächste Zeile um
@@ -242,12 +299,13 @@ export function renderHeute(): string {
   if (UI.heuteVariant === 'feed') return head + b('conn', connBanner) + b('feed', feedVariant) + b('illness', illnessBlock) + b('race', raceBanner) + b('week', week) + b('food', foodMini);
   // Auftrag 43 (Vorschlag C): höchstens 2 Hinweis-Karten gleichzeitig (Reihenfolge: Verbindung, offene Einheiten, Mitteilungen, Pflege-Hinweise),
   // der Rest eingeklappt unter „Weitere Hinweise“ – die Einheit des Tages rutscht nicht nach unten
-  const hints: [string, () => string][] = [['conn', connBanner], ['weekask', weekAskCard], ['notify', notifyOffer], ['care', careHints]];
+  // Auftrag 44: Wetter (Sicherheit) direkt nach der Verbindung, Pausen-Frage und „Ergänzen“ zuletzt (höchstens eine pro Tag)
+  const hints: [string, () => string][] = [['conn', connBanner], ['weather', weatherCard], ['weekask', weekAskCard], ['breakask', breakAskCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
   const shown = hints.map(([k, fn]) => [k, b(k, fn)] as [string, string]).filter(([, h]) => h && h.trim());
   const top = new Map(shown.slice(0, 2)); const rest = shown.slice(2);
   const hint = (k: string) => top.get(k) || '';
   const more = () => rest.length ? `<details class="more" data-more-hints style="margin-top:var(--s3)"><summary>${esc(t('heute.moreHints', { n: rest.length }))}<span class="chev">${ic('down')}</span></summary><div class="body stack">${rest.map(([, h]) => h).join('')}</div></details>` : '';
-  return head + hint('conn') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
+  return head + hint('conn') + hint('weather') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('breakask') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
 }
 
 on('plan-day', el => { UI.planDate = el.dataset.date; nav.go('plan'); });

@@ -200,7 +200,7 @@ export function learnedStarts(state: any, date: string): Record<string, number> 
 }
 /* Wann beginnt die Einheit? Eingetragen (Einheit, Plan, Text) > vor der Schule (Morgen-Zeitfenster aus dem Profil + Schulbeginn) >
    gelernt aus den Aufzeichnungen dieses Wochentags. Ohne bekannte Zeit: null – dann keine zeitgebundene Erinnerung. */
-export function sessionStart(s: any, st: any, L: any, date: string, learned: Record<string, number>, prefs: any): { min: number; src: 'eingetragen' | 'schule' | 'gelernt' } | null {
+export function sessionStart(s: any, st: any, L: any, date: string, learned: Record<string, number>, prefs: any): { min: number; src: 'eingetragen' | 'schule' | 'gelernt' | 'angegeben' } | null {
   const t = C.sessionTime(s, st); if (t) return { min: toMin(t)!, src: 'eingetragen' };
   const txt = ((s && s.title) || '') + ' ' + ((s && s.description) || '');
   const mo = L.profile && L.profile.morning;
@@ -208,8 +208,14 @@ export function sessionStart(s: any, st: any, L: any, date: string, learned: Rec
     return { min: Math.round((toMin(prefs.schoolStart)! - 20 - (s.plannedMinutes || 40)) / 5) * 5, src: 'schule' };
   }
   const dw = dowOf(date); const m = learned[dw + ':' + s.sport] ?? learned[dw + ':*'];
-  return m != null ? { min: m, src: 'gelernt' } : null;
+  if (m != null) return { min: m, src: 'gelernt' };
+  // Auftrag 44: sonst die angegebene übliche Trainingszeit (Fragebogen „Wann trainierst du meistens?“, je Wochentag oder allgemein)
+  const p = L.profile || {}; const tt = (p.trainTimes || {})[dw] || p.timeOfDay;
+  const at = TRAIN_TIME_MIN[tt as string];
+  return at != null ? { min: at, src: 'angegeben' } : null;
 }
+/* Auftrag 44: grobe Uhrzeit zur angegebenen Trainingszeit (morgens 7:00, mittags 12:15, abends 18:30) */
+export const TRAIN_TIME_MIN: Record<string, number> = { morning: 7 * 60, noon: 12 * 60 + 15, evening: 18 * 60 + 30 };
 
 /* Art der Einheit für passende Texte */
 type Kind = 'test' | 'race' | 'long' | 'hard' | 'swim' | 'easy' | 'strength' | 'team';
@@ -317,7 +323,7 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
     const at = start.min - (prefs.preSessionMinutes || 60);
     if (!due(at)) return;
     const bpm = C.zoneBpm(s, L.profile.thresholds, L.plan && L.plan.zonePercents);
-    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${start.src === 'gelernt' ? 'Bald' : hhmm(start.min)}: ${s.title}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
+    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${start.src === 'gelernt' || start.src === 'angegeben' ? 'Bald' : hhmm(start.min)}: ${s.title}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
   });
   // Vorabend: nur, wenn eine Einheit morgen bekannt früh ist (vor 9 Uhr), mit Inhalt passend zur Einheit und Bettzeit nach Schlafbedarf
   let eveSessId: string | null = null;

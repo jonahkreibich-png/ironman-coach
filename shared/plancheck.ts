@@ -10,7 +10,8 @@ import { mainGoal } from './goals';
 import { addDays, sessionTitleIssue } from './core';
 import { validateWeeks, isIntense } from './rules';
 import * as W from './workouts';
-import { abilityCap, dayCap, freqOf, teamActive } from './plangen';
+import { abilityCap, dayCapOn, freqOf } from './plangen';
+import { teamDay, teamsOf, isTeamGame } from './teamseason';
 import { rulesOf, effectsOf, hardViolations, allowedHard, dayLimit } from './constraints';
 import { parseFor } from './ruleparse';
 import { checkPlanRules } from './planrules';
@@ -45,7 +46,7 @@ export function checkPlan(weeks: any[], profile: Profile, goals: Goal[], today: 
       const list = (d.sessions || []).filter((s: any) => s && s.sport !== 'rest' && !s.cancelled);
       // Tagesdauer (Teamsport und Wettkampf sind feste Termine)
       const own = list.filter((s: any) => !s.fixed && !s.race).reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0);
-      const cap = dayCap(profile, dow);
+      const cap = dayCapOn(profile, d.date);
       if (own > cap + 5 && !list.some((s: any) => s.race)) out.push({ rule: 'dayTime', week: w.weekNumber, date: d.date, msg: `${d.date}: ${own} min geplant, angegeben sind höchstens ${cap} min.` });
       for (const s of list) {
         // Koppellauf gehört zur Radeinheit und zählt nicht als eigener Lauf
@@ -74,14 +75,14 @@ export function checkPlan(weeks: any[], profile: Profile, goals: Goal[], today: 
         out.push(...checkSession(s, w.weekNumber, d.date));
       }
       // Teamsport
-      if (ts && teamActive(ts, d.date)) {
-        if (ts.trainingDays.includes(dow) && !list.some((s: any) => s.sport === 'football') && !list.some((s: any) => s.race)) out.push({ rule: 'teamSport', week: w.weekNumber, date: d.date, msg: `${d.date}: ${ts.name || 'Teamsport'}-Training fehlt.` });
-        if (ts.gameDays.includes(dow)) {
+      // Auftrag 44: alle Teams mit Saison, Pausen, Ende und Feiertagen (dieselbe Stelle wie der Generator)
+      { const td = teamDay(profile, d.date);
+        if (td.trainings.some(isTeamGame) && !list.some((s: any) => s.sport === 'football') && !list.some((s: any) => s.race)) out.push({ rule: 'teamSport', week: w.weekNumber, date: d.date, msg: `${d.date}: ${td.trainings.find(isTeamGame)!.name || 'Teamsport'}-Training fehlt.` });
+        if (td.games.some(isTeamGame)) {
           const prev = (w.days || []).find((x: any) => x.date === addDays(d.date, -1));
-          if (prev && prev.sessions.some((s: any) => s && !s.cancelled && isIntense(s) && s.sport !== 'football')) out.push({ rule: 'teamSport', week: w.weekNumber, date: prev.date, msg: `${prev.date}: harte Einheit am Tag vor dem Spiel.` });
-        }
-      }
-      if (!ts && list.some((s: any) => s.sport === 'football')) out.push({ rule: 'teamSport', week: w.weekNumber, date: d.date, msg: `${d.date}: Teamsport im Plan, obwohl keiner angegeben ist.` });
+          if (prev && prev.sessions.some((s: any) => s && !s.cancelled && isIntense(s) && s.sport !== 'football' && !s.fixed)) out.push({ rule: 'teamSport', week: w.weekNumber, date: prev.date, msg: `${prev.date}: harte Einheit am Tag vor dem Spiel.` });
+        } }
+      if (!teamsOf(profile).some(isTeamGame) && !ts && list.some((s: any) => s.sport === 'football')) out.push({ rule: 'teamSport', week: w.weekNumber, date: d.date, msg: `${d.date}: Teamsport im Plan, obwohl keiner angegeben ist.` });
       // Kraft nicht direkt vor harten Tagen
       // Auftrag 17: bewusst leichte Kraft (2 Sätze, nichts Explosives) vor dem harten Tag ist erlaubt
       const lightStrength = (s: any) => !!s.spec && Array.isArray(s.spec.exercises) && s.spec.exercises.length > 0 && s.spec.exercises.every((e: any) => /leicht/.test(e.note || ''));
@@ -97,7 +98,7 @@ export function checkPlan(weeks: any[], profile: Profile, goals: Goal[], today: 
       if (n > f[1]) out.push({ rule: 'frequency', week: w.weekNumber, msg: `Woche ${w.weekNumber}: ${n}× ${sp}, gewünscht höchstens ${f[1]}×.` });
       const blocked = sp === 'swim' && (eff.noSwim || (eff.noSwimMonths && eff.noSwimMonths.includes(+w.startDate.slice(5, 7))));
       // Wunsch-Häufigkeit nur so weit, wie die harten Regeln Tage erlauben (sonst meldet der Plan einen Konflikt)
-      const can = (w.days || []).filter((d: any) => dayCap(profile, dowOf(d.date)) > 0 && dayLimit(rules, d.date).cap > 0 && !d.sessions.some((s: any) => s.race) && allowedHard(rules, { sport: sp, place: sp === 'swim' ? 'pool' : undefined }, d.date)).length;
+      const can = (w.days || []).filter((d: any) => dayCapOn(profile, d.date) > 0 && dayLimit(rules, d.date).cap > 0 && !d.sessions.some((s: any) => s.race) && allowedHard(rules, { sport: sp, place: sp === 'swim' ? 'pool' : undefined }, d.date)).length;
       // Auftrag 18: fällt eine Einheit für den Ruhetag weg (Woche sonst ohne freien Tag), ist das kein Fehler
       if (normal && n < Math.min(f[0], can) && !blocked && !(w.restDropped || []).includes(sp)) out.push({ rule: 'frequency', week: w.weekNumber, msg: `Woche ${w.weekNumber}: ${n}× ${sp}, gewünscht mindestens ${f[0]}×.` });
     }

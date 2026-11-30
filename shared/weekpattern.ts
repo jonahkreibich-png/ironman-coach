@@ -55,7 +55,7 @@ export interface PatternWeekIn {
   /** 400 m Kraul am Stück geschafft: CSS-Test statt Kraul-Check */
   crawl400: boolean;
   /** längstes Kraul-Stück im normalen Training (Strecke am Stück, Auftrag 11) */ repMax?: number;
-  strength: { knee?: boolean; back?: boolean; shoulder?: boolean };
+  strength: { knee?: boolean; back?: boolean; shoulder?: boolean; setup?: W.StrengthSetupLike };
   goalName: string;
   /** Auftrag 14: Niveau, Woche in der Grundlage, keine Zone 5 (unter 18, ab 60) */
   level?: 'beginner' | 'advanced' | 'experienced'; baseWeek?: number; noZ5?: boolean;
@@ -256,7 +256,7 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
       .map(x => x.dow).filter((d, i, a) => a.indexOf(d) === i).sort((a, b) => busy(a) - busy(b));
     if (cand.length) {
       const dow = cand[0];
-      const spec = W.strengthArea('core', { minutes: 25, back: inp.strength.back, shoulder: inp.strength.shoulder, why: 'Zweite Kraft-Einheit in der Grundlage: Rumpf und Oberkörper stabil, ohne die Beine vor Spiel oder langem Lauf zu belasten.' });
+      const spec = W.strengthArea('core', { minutes: 25, back: inp.strength.back, shoulder: inp.strength.shoulder, setup: inp.strength.setup, why: 'Zweite Kraft-Einheit in der Grundlage: Rumpf und Oberkörper stabil, ohne die Beine vor Spiel oder langem Lauf zu belasten.' });
       spec.lib = { key: 'strength.core2', stage: 0 };
       { const mainS = spec.steps.find(x => x.part === 'main'); if (mainS) mainS.min = 20; }
       out.push({ dow, slot: { dow, sport: 'strength', role: 'core' } as any, s: null, strength: true, make: () => spec } as any);

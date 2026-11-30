@@ -18,6 +18,10 @@ import { weekSummary } from '../../../shared/weekgrid';
 import { dayCap } from '../../../shared/plangen';
 import { todayStr } from '../util';
 import { illnessCard, cycleCard, shoeCard } from './einstellungen';
+import { registerTeamTarget, teamEditor, newTeam } from './teamui';
+import { teamsOf, setTeams } from '../../../shared/teamseason';
+import { COUNTRIES, DE_STATES } from '../../../shared/holidays';
+import { geocodePlace } from '../weather';
 
 const SCREEN = 'beruecksichtigungen';
 const MONTH_OPTS = (): [string, string][] => Array.from({ length: 12 }, (_, i) => [String(i + 1), t('month.' + (i + 1))]);
@@ -46,6 +50,10 @@ export function renderBeruecksichtigungen(): string {
   if (LAST) h += `<div class="banner good" data-replanned style="margin-bottom:var(--s3)">${esc(LAST)}</div>`;
   h += sec(t('rules.gridTitle'), `<div class="card stack"><div class="hint">${esc(t('week.hint'))}</div>${weekHtml('cons')}</div>`);
   h += sec(t('cons.team'), teamCard(p));
+  // Auftrag 44: Feiertage und grober Ort (freiwillig): keine Teamsport-Termine an Feiertagen, eigene Zeit an Feiertagen, Wetter-Hinweise
+  h += sec(t('cons.holidays'), regionCard(p));
+  // Auftrag 44: Kraft (Ort/Ausrüstung, Erfahrung) – Übungen und Umfang richten sich danach
+  if ((p.sports || []).includes('strength')) h += sec(t('cons.strengthSetup'), strengthCard(p));
   // Auftrag 30: „In eigenen Worten“ entfernt (Raster reicht, Sonderwünsche über den Coach). Bisherige Sätze und Regeln aus dem Chat bleiben
   // sichtbar und wirken weiter; nur wer welche hat, sieht den Abschnitt.
   { const cur = draftProfile(SCREEN);
@@ -96,24 +104,43 @@ onChange('cs-pm', el => { const v = (el as HTMLInputElement).checked; stage(GEAR
 onChange('cs-tt', el => { const v = (el as HTMLSelectElement).value; stage(GEAR, p => { p.trainerType = v === 'smart' || v === 'basic' ? v : null; }); });
 on('cs-bike', el => { const v = el.dataset.v!; stage(GEAR, p => { p.bikes = (p.bikes || []).includes(v) ? p.bikes.filter(x => x !== v) : [...(p.bikes || []), v]; }); });
 
-/* Teamsport mit derselben Logik wie im Fragebogen (Auftrag 11): erst „Gibt es Spiele?“, nur dann Spieltage und Dauer */
-const DOWS = [1, 2, 3, 4, 5, 6, 0];
+/* Auftrag 44: Teamsport und Gruppentermine über den gemeinsamen Baustein (web/src/views/teamui.ts): mehrere Teams, Saison und Pausen
+   jedes Jahr, Ende, Feiertage. Änderungen werden wie alles hier vorgemerkt; „Übernehmen“ passt den Plan an (nicht neu). */
+registerTeamTarget('cons', { list: () => teamsOf(draftProfile(SCREEN)), set: list => stage(SCREEN, (p: any) => setTeams(p, list)) });
 function teamCard(p: any): string {
-  const ts = p.teamSport;
-  const yn = (act: string, on: boolean | null) => `<div class="seg">${[['1', t('common.yes')], ['0', t('common.no')]].map(([k, l]) => `<button class="${(on === true && k === '1') || (on === false && k === '0') ? 'on' : ''}" data-act="${act}" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
-  const days = (key: string, sel: number[]) => `<div class="daychips">${DOWS.map(d => `<button class="chip ${sel.includes(d) ? 'on' : ''}" aria-pressed="${sel.includes(d)}" data-act="ct-day" data-k="${key}" data-d="${d}">${esc(t('dow.' + d))}</button>`).join('')}</div>`;
-  if (!ts) return `<div class="card stack" data-team-card><div class="lab">${esc(t('cons.teamYes'))}</div>${yn('ct-yes', false)}</div>`;
-  const games = (ts.gameDays || []).length > 0 || ts.gameMinutes > 0;
-  return `<div class="card stack" data-team-card><div class="lab">${esc(t('cons.teamYes'))}</div>${yn('ct-yes', true)}
-    <div class="fgrid">${field('ct-name', t('prof.teamSport'), ts.name || '', { data: 'data-ch="ct" data-k="name"' })}${field('ct-tmin', t('cons.teamMin'), ts.trainingMinutes || 90, { dur: true, data: 'data-ch="ct" data-k="trainingMinutes" data-num="1"' })}</div>
-    <div class="lab">${esc(t('cons.teamDays'))}</div>${days('trainingDays', ts.trainingDays || [])}
-    <div class="lab">${esc(t('cons.teamGames'))}</div>${yn('ct-games', games)}
-    ${games ? `<div class="lab">${esc(t('cons.gameDays'))}</div>${days('gameDays', ts.gameDays || [])}<div class="fgrid">${field('ct-gmin', t('cons.gameMin'), ts.gameMinutes || 90, { dur: true, data: 'data-ch="ct" data-k="gameMinutes" data-num="1"' })}</div>` : `<div class="hint">${esc(t('cons.noGames'))}</div>`}</div>`;
+  const has = teamsOf(p).length > 0;
+  const yn = `<div class="seg">${[['1', t('common.yes')], ['0', t('common.no')]].map(([k, l]) => `<button class="${(has && k === '1') || (!has && k === '0') ? 'on' : ''}" data-act="ct-yes" data-v="${k}">${esc(l)}</button>`).join('')}</div>`;
+  return `<div class="card stack" data-team-card><div class="lab">${esc(t('cons.teamYes'))}</div>${yn}${has ? teamEditor('cons') : ''}</div>`;
 }
-on('ct-yes', el => stage(SCREEN, (p: any) => {
-  if (el.dataset.v === '1') { if (!p.teamSport) p.teamSport = { name: p.teamSportName || 'Teamsport', trainingDays: [], trainingMinutes: 90, gameDays: [], gameMinutes: 0, seasonFrom: null, seasonTo: null }; if (!p.sports.includes('football')) p.sports = [...p.sports, 'football']; }
-  else { p.teamSport = null; p.sports = p.sports.filter((x: string) => x !== 'football'); }
-}));
-on('ct-games', el => stage(SCREEN, (p: any) => { if (!p.teamSport) return; if (el.dataset.v === '1') p.teamSport = { ...p.teamSport, gameMinutes: p.teamSport.gameMinutes || 90 }; else p.teamSport = { ...p.teamSport, gameDays: [], gameMinutes: 0 }; }));
-on('ct-day', el => stage(SCREEN, (p: any) => { if (!p.teamSport) return; const k = el.dataset.k!; const d = +el.dataset.d!; const cur: number[] = p.teamSport[k] || []; p.teamSport = { ...p.teamSport, [k]: cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d].sort() }; }));
-onChange('ct', el => { const k = el.dataset.k!; let v: any = (el as HTMLInputElement).value; if (el.dataset.num) { v = readNumberInput(el, INPUTS.skills[k] || { label: 'Dauer', unit: 'min', min: 15, max: 240 }); if (v == null) return; } stage(SCREEN, (p: any) => { if (!p.teamSport) return; p.teamSport = { ...p.teamSport, [k]: v }; if (k === 'name') p.teamSportName = v; }); });
+on('ct-yes', el => stage(SCREEN, (p: any) => { const has = teamsOf(p).length > 0; if (el.dataset.v === '1' && !has) setTeams(p, [newTeam(p.teamSportName || 'Teamsport')]); else if (el.dataset.v === '0') setTeams(p, []); }));
+
+/* Auftrag 44: Land/Bundesland (Feiertage), grober Ort (Wetter), eigene Zeit an Feiertagen */
+function regionCard(p: any): string {
+  const r = p.region || {};
+  return `<div class="card stack" data-region-card><div class="fgrid">
+    ${select('cs-country', t('cons.country'), r.country || '', [['', t('cons.countryNone')], ...COUNTRIES.map(([k, l]) => [k, l] as [string, string])], 'data-ch="cs-region" data-k="country"')}
+    ${r.country === 'DE' ? select('cs-state', t('cons.state'), r.state || '', [['', '–'], ...DE_STATES], 'data-ch="cs-region" data-k="state"') : ''}
+    ${select('cs-holmode', t('cons.holidayMode'), p.holidayMode || 'normal', [['normal', t('cons.holNormal')], ['off', t('cons.holOff')], ['more', t('cons.holMore')]], 'data-ch="cs-holmode"')}</div>
+    <div class="hint">${esc(t('cons.holidayHint'))}</div>
+    <div class="fgrid">${field('cs-place', t('cons.place'), r.place || '', { placeholder: t('cons.placePh'), data: 'data-ch="cs-place"' })}</div>
+    <div class="xs muted" data-place-status>${esc(r.place ? (r.lat != null ? t('cons.placeOk', { p: r.place }) : t('cons.placeUnknown')) : t('cons.placeHint'))}</div></div>`;
+}
+onChange('cs-region', el => { const k = el.dataset.k!; const v = (el as HTMLSelectElement).value; stage(SCREEN, (p: any) => { const r = { ...(p.region || {}) }; r[k] = v || null; if (k === 'country' && v !== 'DE') r.state = null; p.region = r; }); });
+onChange('cs-holmode', el => { const v = (el as HTMLSelectElement).value; stage(SCREEN, (p: any) => { p.holidayMode = v === 'off' || v === 'more' ? v : 'normal'; }); });
+onChange('cs-place', async el => {
+  const v = (el as HTMLInputElement).value.trim().slice(0, 60);
+  if (!v) { stage(SCREEN, (p: any) => { p.region = { ...(p.region || {}), place: null, lat: null, lon: null }; }); return; }
+  const g = await geocodePlace(v, (draftProfile(SCREEN) as any).region?.country || null);
+  if (!g) toast(t('cons.placeNotFound'));
+  stage(SCREEN, (p: any) => { p.region = { ...(p.region || {}), place: g ? g.name : v, lat: g ? g.lat : null, lon: g ? g.lon : null, ...(g && g.country && !(p.region || {}).country ? { country: g.country } : {}) }; });
+});
+
+/* Auftrag 44: Kraft – Ort/Ausrüstung und Erfahrung */
+function strengthCard(p: any): string {
+  const s = p.strengthSetup || {};
+  return `<div class="card stack" data-strength-card><div class="fgrid">
+    ${select('cs-splace', t('cons.strengthPlace'), s.place || '', [['', '–'], ['gym', t('cons.spGym')], ['home', t('cons.spHome')], ['none', t('cons.spNone')]], 'data-ch="cs-strength" data-k="place"')}
+    ${select('cs-sexp', t('cons.strengthExp'), s.exp || '', [['', '–'], ['new', t('cons.seNew')], ['some', t('cons.seSome')], ['experienced', t('cons.seExp')]], 'data-ch="cs-strength" data-k="exp"')}</div>
+    <div class="hint">${esc(t('cons.strengthHint'))}</div></div>`;
+}
+onChange('cs-strength', el => { const k = el.dataset.k!; const v = (el as HTMLSelectElement).value; stage(SCREEN, (p: any) => { p.strengthSetup = { ...(p.strengthSetup || {}), [k]: v || null }; }); });

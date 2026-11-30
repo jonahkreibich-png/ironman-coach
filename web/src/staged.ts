@@ -16,8 +16,9 @@ import type { Profile } from '../../shared/profile';
 import { goalsChangePlan, type Goal } from '../../shared/goals';
 
 /* Felder, die den Plan bestimmen. Alles andere (Name, Gewicht, Sprache …) wird weiter sofort gespeichert. */
-export const PLAN_FIELDS = ['rules', 'notes', 'skills', 'bikes', 'freq', 'sports', 'dayLoad', 'teamSport', 'weeklyHoursSet', 'weeklyHours', 'maxDayHours', 'experienceYears', 'planStyle', 'likesIntensity', 'injuries', 'medicalCaution', 'teamSportName', 'powerMeter', 'trainerType'] as const;
-const FIELD_LABEL: Record<string, string> = { sports: 'prof.sports', weeklyHours: 'prof.weeklyHours', maxDayHours: 'prof.maxDayHours', experienceYears: 'prof.experience', planStyle: 'prof.planStyle', likesIntensity: 'prof.likes', injuries: 'prof.injuries', medicalCaution: 'prof.medical', teamSportName: 'prof.teamSport', skills: 'cons.skills', bikes: 'cons.bikes', powerMeter: 'cons.powerMeter', trainerType: 'cons.trainer', dayLoad: 'week.timeChanged', teamSport: 'cons.team' };
+/* Auftrag 44: moreTeams, region, holidayMode, strengthSetup, health dazu; menopause fehlte (Schalter „Wechseljahre“ wurde nie gespeichert) */
+export const PLAN_FIELDS = ['rules', 'notes', 'skills', 'bikes', 'freq', 'sports', 'dayLoad', 'teamSport', 'moreTeams', 'weeklyHoursSet', 'weeklyHours', 'maxDayHours', 'experienceYears', 'planStyle', 'likesIntensity', 'injuries', 'medicalCaution', 'health', 'teamSportName', 'powerMeter', 'trainerType', 'menopause', 'region', 'holidayMode', 'strengthSetup'] as const;
+const FIELD_LABEL: Record<string, string> = { sports: 'prof.sports', weeklyHours: 'prof.weeklyHours', maxDayHours: 'prof.maxDayHours', experienceYears: 'prof.experience', planStyle: 'prof.planStyle', likesIntensity: 'prof.likes', injuries: 'prof.injuries', medicalCaution: 'prof.medical', health: 'prof.health', teamSportName: 'prof.teamSport', skills: 'cons.skills', bikes: 'cons.bikes', powerMeter: 'cons.powerMeter', trainerType: 'cons.trainer', dayLoad: 'week.timeChanged', teamSport: 'cons.team', moreTeams: 'tm.more', menopause: 'cons.menopause', region: 'cons.region', holidayMode: 'cons.holidayMode', strengthSetup: 'cons.strengthSetup' };
 
 interface Draft { screen: string; profile: Profile; goals: Record<string, Goal> }
 let DR: Draft | null = null;
