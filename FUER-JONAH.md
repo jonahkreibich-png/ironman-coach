@@ -1,5 +1,13 @@
 # Für Jonah
 
+**Nach dem Update auf 3.32.0:**
+1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
+2. Auf Heute kann einmal die Frage kommen, ob das Morgen-Zeitfenster weg soll. Trainierst du nie morgens: „Entfernen“.
+
+---
+
+## Frühere Hinweise
+
 **Nach dem Update auf 3.25.0:**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
 2. Einheit öffnen: oben steht jetzt der „Ablauf“. Teil antippen (Aufwärmen, Satz, Wiederholung, Übung) → Fenster → ändern → „Speichern“. Vertippt? Unten „Rückgängig“ tippen.

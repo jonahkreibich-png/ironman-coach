@@ -1,6 +1,6 @@
 # Auftrag 46: Intervalle, Dauer, weniger Text, Mitteilungen, Verbindungen (2.12.)
 
-**Stand:** Version **3.32.0** – fertig gebaut, **noch nicht veröffentlicht** (STAND-PLATZHALTER).
+**Stand:** Version **3.32.0** – veröffentlicht am 2.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller 3 echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). `main` bleibt unverändert, bis Jonah bestätigt.
 
 ## Wichtig: zwei Ursachen waren anders als vermutet
 | Thema | Vermutet | Gefunden (an einer Kopie der echten Daten) |
@@ -68,7 +68,16 @@ Gerechnet mit dem heutigen Plan-Stand. Deshalb deckt sich „vorher“ nicht gen
 Ein Gesundheitswert ist hier ausgeblendet, weil diese Datei auf GitHub liegt.
 
 ## Tests
-TESTS-PLATZHALTER
+- **Unit- und Server-Tests:** 3656 bestanden, 1 übersprungen.
+- **Browser-Tests (Chromium und WebKit als iPhone):** 912 bestanden, 160 übersprungen, 0 rot.
+- **1. Release-Lauf hielt an**, bevor etwas auf den Server ging: Beim Rad sprang Enter von Dauer zur neuen Strecke statt zu Watt. Behoben, der 2. Lauf war komplett grün.
+
+**Vorher beim Testen gefunden und behoben:**
+- Die neue Zuordnung der Intervalle hing bei unlesbaren Werten endlos. Das hat etwa 3 Stunden gekostet.
+- Die Frage zum Morgen-Zeitfenster wurde auf Heute nie angezeigt.
+- Zwei Testläufe gleichzeitig störten sich an denselben Ports. Das erklärt sehr wahrscheinlich die früheren roten `push31`-Läufe; kein Fehler der App.
+
+**Noch offen:** Der neue 60-%-Breiten-Test läuft nur in `auftrag46.spec.ts`, noch nicht in den allgemeinen Layout- und Überlauf-Tests.
 
 # Auftrag 42 + 44: Ernährungsziel, Saison und Pausen, Fragebogen, Vorschläge I–L, langes Drücken (30.11.)
 
