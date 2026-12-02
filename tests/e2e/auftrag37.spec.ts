@@ -141,7 +141,8 @@ test('Abgehakt = still wie geplant + eine Abweichung; Rückgängig (mehrere Schr
   await human(sub(page).locator('#iv-2-hr'), '172');
   await closeSub(page);
   await expect(ab(page).locator('.ab-rep[data-iv-row="2"]')).toContainText('4:05/km');
-  await expect(ab(page).locator('.ab-rep[data-iv-row="1"]')).toContainText('wie geplant');
+  // Auftrag 46: sobald etwas eingetragen ist, heißt leer „nicht eingetragen“
+  await expect(ab(page).locator('.ab-rep[data-iv-row="1"]')).toContainText('nicht eingetragen');
   st = await stored(page);
   expect(st.sessions.r37.metrics.intervals[2].plan).toBeUndefined();
   expect(st.sessions.r37.metrics.intervals[1].hr ?? null).toBeNull();

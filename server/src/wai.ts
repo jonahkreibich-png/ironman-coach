@@ -49,6 +49,11 @@ export async function freeStatus(env: Env, uid: number, settings: any, parentNee
   st.active = st.reason == null;
   return st;
 }
+/** Auftrag 46: verbrauchtes Tageskontingent (für die Nachricht an den Betreiber) */
+export async function waiBudget(env: Env): Promise<{ used: number; budget: number }> {
+  const r: any = await env.DB.prepare('SELECT COALESCE(SUM(neurons), 0) AS n FROM wai_usage WHERE day = ?').bind(utcDay()).first();
+  return { used: (r && r.n) || 0, budget: limits(env).budget };
+}
 export async function addWaiUsage(env: Env, uid: number, u: { questions?: number; calls?: number; neurons?: number; tin?: number; tout?: number; errors?: number; fallbacks?: number }) {
   await env.DB.prepare(`INSERT INTO wai_usage (day, user_id, questions, calls, neurons, tokens_in, tokens_out, errors, fallbacks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT (day, user_id) DO UPDATE SET questions = questions + excluded.questions, calls = calls + excluded.calls, neurons = neurons + excluded.neurons,

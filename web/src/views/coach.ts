@@ -6,6 +6,9 @@ import { STATE, saveState, UI, profile, saveProfile, rebuildPlanIndex, findDay }
 import { esc, fmtDate, dowShort, todayStr, addDays, ymd } from '../util';
 import { t } from '../../../shared/i18n';
 import { D, invalidate, coachText } from '../data';
+import { shortTitle, plainText, splitMsg } from '../../../shared/texttidy';
+import { WEATHER_Q } from '../../../shared/weather';
+import { weatherFor } from '../weather';
 import { on, onChange, ic, openSheet, refreshSheet, empty, pill } from '../kit';
 import { type ChatAction } from '../../../shared/coach/intents';
 import { converse, quickOptions, type Opt } from '../../../shared/coach/dialog';
@@ -82,13 +85,15 @@ function streamUpdate() {
 }
 on('typing-skip', el => { const id = el.dataset.msg!; if (TYPING[id]) { finishTyping(id); nav.rerender(); } });
 
+/* ältere Überschriften in einfacher Sprache */
+const titleOf = (x: any) => { const t0 = plainText(x).replace(/^Bewertung aktualisiert: /, 'Bewertung: ').replace(/^Plan an die Trainingsregeln angepasst$/, 'Plan angepasst'); const m = /^(Bewertung: )(.+)$/.exec(t0); return m ? m[1] + shortTitle(m[2]) : t0; };
 function msgHtml(m: any, latest: boolean): string {
   if (isTyping(m.id)) {
     const ty = TYPING[m.id]; const before = ty.ms < 0;
     return `<div class="msg coach typing" data-msg="${esc(m.id)}" data-act="typing-skip" role="button" tabindex="0" aria-live="polite" title="${esc(t('chat.tapAll'))}">${before ? dotsHtml() : ''}<span class="mt">${esc(before ? '' : partial(ty))}</span></div>`;
   }
   const cls = m.from === 'user' ? 'user' : `coach ${m.kind === 'warning' ? 'warning' : m.kind === 'adjust' ? 'adjust' : m.kind === 'proposal' || m.kind === 'proposal-local' ? 'proposal' : ''}`;
-  const head = m.from !== 'user' && m.title ? `<div class="h">${m.kind === 'warning' ? ic('info') : m.kind === 'adjust' ? ic('calendar') : m.from === 'ai' ? ic('wand') : ''}${esc(m.title)}</div>` : '';
+  const head = m.from !== 'user' && m.title ? `<div class="h">${m.kind === 'warning' ? ic('info') : m.kind === 'adjust' ? ic('calendar') : m.from === 'ai' ? ic('wand') : ''}${esc(titleOf(m.title))}</div>` : '';
   // Auftrag 21: jeder Vorschlag zeigt klar, was sich ändert (Einheit, von wann, nach wann)
   // Auftrag 32: der Vorschlag hängt an der Antwort selbst (eine Nachricht, ein „Übernehmen“); alte Vorschlags-Karten bleiben lesbar
   const hasProp = (m.kind === 'proposal' || m.kind === 'answer') && m.proposal && Array.isArray(m.proposal.changes);
@@ -108,7 +113,9 @@ function msgHtml(m: any, latest: boolean): string {
   const sugg = (m.suggestions || []).length && latest ? `<div class="suggest">${m.suggestions.map((s: string) => `<button class="chip" data-act="chat-say" data-text="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : '';
   const pin = m.from !== 'user' ? `<button class="msg-pin ${m.pinned ? 'on' : ''}" data-act="chat-pin" data-id="${esc(m.id)}" aria-label="${esc(m.pinned ? t('chat.unpin') : t('chat.pin'))}" title="${esc(m.pinned ? t('chat.unpin') : t('chat.pin'))}">${ic('flag')}</button>` : '';
   const by = m.from === 'ai' && !m.title && m.kind === 'answer' ? `<div class="xs muted" data-by-ai>${esc(t('coach.byAi'))}</div>` : '';
-  return `<div class="msg ${cls}${m.pinned ? ' pinned' : ''}" data-msg="${esc(m.id)}">${pin}${head}<span class="mt">${esc(coachText(m))}</span>${by}${prop}${m.details?.length ? '<details class="more"><summary>Details zu den betroffenen Einheiten</summary><div class="body">'+m.details.map((x:string)=>'<p>'+esc(x)+'</p>').join('')+'</div></details>' : ''}${acts}${opts}${undo}${adjUndo}${sugg}<div class="time">${time(m.at)}</div></div>`;
+  // Auftrag 46: Nachrichten von selbst (nicht Antworten): Kernaussage und höchstens 2 Sätze, Rest beim Antippen
+  const full = coachText(m); const auto = m.from !== 'user' && ['briefing', 'session', 'adjust', 'week', 'warning', 'info'].includes(m.kind); const sp = auto ? splitMsg(full) : { lead: full, more: '' };
+  return `<div class="msg ${cls}${m.pinned ? ' pinned' : ''}" data-msg="${esc(m.id)}">${pin}${head}<span class="mt">${esc(sp.lead)}</span>${sp.more ? `<details class="more msg-more" data-msg-more data-key="mm-${esc(m.id)}"><summary>Details<span class="chev">${ic('down')}</span></summary><span class="mt">${esc(sp.more)}</span></details>` : ''}${by}${prop}${m.details?.length ? '<details class="more"><summary>Details zu den betroffenen Einheiten</summary><div class="body">'+m.details.map((x:string)=>'<p>'+esc(x)+'</p>').join('')+'</div></details>' : ''}${acts}${opts}${undo}${adjUndo}${sugg}<div class="time">${time(m.at)}</div></div>`;
 }
 
 /* Was der Coach gerade sieht (Auftrag 7): die 3 wichtigsten Erkenntnisse der Analyse mit Begründung und Tipp.
@@ -149,7 +156,7 @@ function nowCard(open: any[]): string {
   const list = today ? today.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled) : [];
   const done = list.filter((s: any) => ((STATE.sessions || {})[s.id] || {}).completed).length;
   const R = d.readiness; const lvl = d.ill ? t('chat.now.sick') : R && R.level < 3 ? [t('chat.now.green'), t('chat.now.yellow'), t('chat.now.red')][R.level] : '';
-  const line = list.length ? `${t('chat.now.today')}: ${list.map((s: any) => s.title).join(', ')}${done ? ` (${done}/${list.length} ${t('chat.now.done')})` : ''}` : t('chat.now.rest');
+  const line = list.length ? `${t('chat.now.today')}: ${list.map((s: any) => shortTitle(s.title)).join(', ')}${done ? ` (${done}/${list.length} ${t('chat.now.done')})` : ''}` : t('chat.now.rest');
   return `<div class="card now-card" data-now><div class="spread"><b>${esc(t('chat.now.title'))}</b>${lvl ? pill(lvl, R && R.level === 0 ? 'good' : R && R.level === 1 ? 'warn' : 'bad') : ''}</div>
     <div class="small">${esc(line)}</div>${open.length ? `<div class="small" data-now-open>${esc(t('chat.now.open', { n: open.length }))}: ${open.map(m => `<button class="link" data-act="chat-jump" data-id="${esc(m.id)}">${esc((m.title || coachText(m) || '').slice(0, 50))}</button>`).join(' · ')}</div>` : ''}</div>`;
 }
@@ -194,12 +201,12 @@ export function renderCoach(): string {
   h += `<div class="feed">${hidden ? `<button class="btn ghost sm feed-more" data-act="feed-more" data-feed-more>${esc(t('chat.older', { n: hidden }))}</button>` : ''}${feed.length ? feedHtml(feed, last) : STREAM ? '' : empty(t('coach.empty'))}${streamHtml()}</div>`;
   const dlg = STATE.chatDialog || {};
   const quick = quickOptions(D().engine, dlg).slice(0, 5);
-  h += `<div class="chips quick" style="margin:var(--s3) 0 var(--s2)" data-quick>${quick.map(q => `<button class="chip" data-act="chat-say" data-text="${esc(q.say)}">${esc(q.label)}</button>`).join('')}</div>`;
+  h += `<div class="coach-dock" data-coach-dock><div class="chips quick scroll-x" data-quick>${quick.map(q => `<button class="chip" data-act="chat-say" data-text="${esc(q.say)}">${esc(q.label)}</button>`).join('')}</div>`;
   h += `<div class="composer"><textarea id="coach-in" rows="1" placeholder="${esc(t('coach.ask'))}" aria-label="${esc(t('coach.ask'))}"></textarea><button class="btn" data-act="coach-send" aria-label="${esc(t('coach.send'))}">${ic('right')}</button></div>`;
-  if (ai.tier === 'claude') h += `<div class="xs muted" style="text-align:center;margin-top:6px">${esc(t('coach.aiCost', { used: ai.monthUsd.toFixed(2), budget: ai.budgetUsd.toFixed(2) }))}</div>`;
-  else if (ai.tier === 'free' && ai.free) h += `<div class="xs muted" style="text-align:center;margin-top:6px" data-free-count>${esc(t('coach.freeAiToday', { n: ai.free.todayQuestions || 0, max: ai.free.maxPerDay || 30 }))}</div>`;
-  else h += `<div class="hint" style="text-align:center;margin-top:var(--s2)"><button class="link" data-act="go-sub" data-sub="coachset">${esc(t('coach.aiSettings'))}</button></div>`;
-  return h;
+  if (ai.tier === 'claude') h += `<div class="xs muted dock-note">${esc(t('coach.aiCost', { used: ai.monthUsd.toFixed(2), budget: ai.budgetUsd.toFixed(2) }))}</div>`;
+  else if (ai.tier === 'free' && ai.free) h += `<div class="xs muted dock-note" data-free-count>${esc(t('coach.freeAiToday', { n: ai.free.todayQuestions || 0, max: ai.free.maxPerDay || 30 }))}</div>`;
+  else h += `<div class="hint dock-note"><button class="link" data-act="go-sub" data-sub="coachset">${esc(t('coach.aiSettings'))}</button></div>`;
+  return h + '</div>';
 }
 /* Ältere Nachrichten dazunehmen, ohne dass die gerade sichtbare Stelle springt (nur zeichnen, nichts neu rechnen) */
 function showOlder(): void {
@@ -266,7 +273,9 @@ export async function ask(text: string, el?: HTMLButtonElement, o: { local?: boo
     // alte Knöpfe sind beantwortet
     const last = lastMsgId(); if (last && STATE.coachMsgs[last] && STATE.coachMsgs[last].options) STATE.coachMsgs[last] = { ...STATE.coachMsgs[last], answered: true, pendingOpen: false };
     const userMsg = { id: `msg-u-${now}`, at: now, date: todayStr(), kind: 'user', from: 'user', text };
-    if (!o.local && aiState().chatActive && !(STATE.chatDialog && STATE.chatDialog.pending)) {
+    // Auftrag 46 (Vorschlag O): Wetter kennt nur die App (Vorhersage im Browser), die KI auf dem Server nicht
+    const weatherQ = WEATHER_Q.test(text);
+    if (!o.local && !weatherQ && aiState().chatActive && !(STATE.chatDialog && STATE.chatDialog.pending)) {
       if (el) el.disabled = true;
       // Frage sofort zeigen, Antwort als Strom (Auftrag 12); ohne Strom die bisherige Anfrage
       try {
@@ -286,7 +295,8 @@ export async function ask(text: string, el?: HTMLButtonElement, o: { local?: boo
       catch (e) { STREAM = null; delete STATE.coachMsgs[userMsg.id]; /* ohne Verbindung, Kontingent leer oder Fehler: der Regel-Coach antwortet */ if (!FELL_BACK) { FELL_BACK = true; toast(t('coach.freeFallback')); } loadAiState().then(() => nav.rerender()); } finally { if (el) el.disabled = false; }
     }
     invalidate(); const d = D();
-    const { reply, dialog } = converse(d.engine, STATE.chatDialog || {}, text, { scores: d.scores, prognosis: d.prognosis, form: d.form });
+    const reg = weatherQ && d.profile ? (d.profile as any).region : null; const ctx = weatherQ && reg ? { ...d.engine, weather: [d.today, addDays(d.today, 1)].map(x => weatherFor(reg, x)).filter(Boolean) as any[] } : d.engine;
+    const { reply, dialog } = converse(ctx, STATE.chatDialog || {}, text, { scores: d.scores, prognosis: d.prognosis, form: d.form });
     STATE.chatDialog = dialog;
     const msg: any = { id: `msg-a-${now}`, at: now + 1, date: todayStr(), kind: reply.intent === 'safety' ? 'warning' : 'answer', from: 'coach', chat: true, intent: reply.intent, text: reply.text, options: reply.options || [], suggestions: reply.suggestions || [], pendingOpen: !!reply.pending,
       // Auftrag 32: Angebot der Tagesentscheidung bleibt an der Nachricht (gilt bis Ja/Nein; Folgefragen beziehen sich darauf)

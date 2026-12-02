@@ -152,6 +152,8 @@ export interface Profile {
   dayLoad: Record<number, DayLoad>;
   /** Auftrag 44: übliche Trainingszeit (vorher „Mitteilungen eher …“). Gelernte Zeiten aus Aufzeichnungen haben Vorrang. */
   timeOfDay: TrainTime;
+  /** Auftrag 46: wann „Wann trainierst du meistens?“ ausdrücklich beantwortet wurde (ohne Datum: alte Antwort, zählt nicht) und einmalige Nachfragen */
+  timeOfDayAt?: string | null; timeAsked?: { slot?: boolean; morning?: boolean };
   /** Auftrag 44: übliche Trainingszeit je Wochentag (0=So … 6=Sa), optional; sonst timeOfDay */
   trainTimes?: Partial<Record<number, TrainTime>> | null;
   /** gewünschte Häufigkeit pro Woche je Sportart [mindestens, höchstens] */
@@ -292,6 +294,15 @@ export function withEstimates(p: Profile, today: string): Profile {
   const th: Thresholds = { ...p.thresholds };
   const est = new Set<ThresholdKey>(th.estimated || []);
   const e = estimateThresholds(p, today).values;
+  /* Auftrag 46: Ein aus den Uhrdaten (Trend) übernommener Wert ist nicht mehr geschätzt. Vorher blieb er in „estimated“ und wurde beim nächsten
+     Laden mit der groben Schätzung überschrieben (Nutzer 1: CSS 2:39 → wieder 2:50). Steht die Schätzung schon wieder drin, gilt sie als
+     Schätzung und der Trend darf neu rechnen. */
+  const origin: any = (th as any).origin;
+  if (origin) for (const k of [...est]) {
+    if (!origin[k] || !/^Trend/.test(String(origin[k].src || ''))) continue;
+    if ((th as any)[k] && (th as any)[k] !== (e as any)[k]) est.delete(k);
+    else { const { [k]: _weg, ...rest } = (th as any).origin; void _weg; (th as any).origin = rest; th.trendAt = null; }
+  }
   const fill = (k: ThresholdKey, v: number | null) => {
     const cur = (th as any)[k];
     if (cur == null || cur === 0 || est.has(k)) { (th as any)[k] = v; if (v != null) est.add(k); else est.delete(k); }
@@ -310,6 +321,25 @@ export function setThreshold(p: Profile, k: ThresholdKey, v: number | null, orig
   if (origin) th.origin = { ...((p.thresholds as any).origin || {}), [k]: origin };
   th.estimated = (p.thresholds.estimated || []).filter(x => x !== k);
   return { ...p, thresholds: th };
+}
+
+/* Schwimm-Schwelle für Planung und Bewertung (Auftrag 14, seit Auftrag 46 hier): geschätzte CSS nur ab 400 m Kraul am Stück; sonst rechnet die App
+   Kraul aus dem eigenen Tempo bzw. etwa wie Brust, damit Meter und Zeit für alle zusammenpassen, die erst kurze Strecken kraulen. */
+export function cssFor(p: Profile): number | null {
+  const th = p.thresholds; const v = typeof th.cssSec === 'number' && th.cssSec > 0 ? th.cssSec : null;
+  if (!v) return null;
+  const est = (th.estimated || []).includes('cssSec');
+  return est && ((p.skills || {}).swimCrawlM || 0) < 400 ? null : v;
+}
+/** Auftrag 46: eine Quelle für Schwimm-Ziele (Plan, Anleitung, Ablauf, Bewertung): CSS, Kraul- und Brust-Tempo der Person */
+export function swimBase(p: Profile, today: string): { css: number | null; breast100: number; crawl100: number | null } {
+  const th = p.thresholds; const sk: any = p.skills || {}; const age = ageOf(p, today) ?? 35;
+  const pos = (v: any): number | null => (typeof v === 'number' && v > 0 ? v : null);
+  const css = cssFor(p);
+  return { css, breast100: pos(th.breast100Sec) || pos(sk.swimPaceBreast) || (pos(sk.swimPace100) ? Math.max(120, Math.round(pos(sk.swimPace100)! + 5)) : 165 + (age >= 50 ? 15 : 0) + (p.sex === 'f' ? 5 : 0)),
+    // ohne CSS: Kraul-Tempo aus dem Kraul-Check (25 m auf Zeit, auf 100 m hochgerechnet mit Wenden und Ermüdung),
+    // Auftrag 20: sonst das eigene gemessene Tempo (Uhr oder eingetragen), damit Meter und Zeit realistisch sind
+    crawl100: css ? null : pos(th.crawl25Sec) ? Math.round(pos(th.crawl25Sec)! * 4 * 1.1) : pos(sk.swimPaceCrawl) ? Math.round(pos(sk.swimPaceCrawl)!) : pos(sk.swimPace100) ? Math.round(pos(sk.swimPace100)!) : null };
 }
 
 /* Aus alten Einstellungen (STATE.settings, nutritionProfile) ein Profil bauen. Werte kommen aus den eigenen Daten, nicht aus dem Code. */

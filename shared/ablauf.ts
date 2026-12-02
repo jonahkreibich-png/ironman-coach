@@ -4,7 +4,7 @@
    Ein Modell für Anzeige und Bearbeiten: jede Zeile hat Soll (grau), Ist (fett) und ein kurzes Urteil (✓, zu hart, zu locker, anders …).
    Gespeichert wird weiter in den bestehenden Feldern (metrics.sections, metrics.intervals, metrics.exercises), damit vorhandene Daten,
    Coach, Scores, Schwimm-Stufen und Sync unverändert weiterlaufen (siehe ENTSCHEIDUNGEN.md). */
-import { plannedIntervals, evaluateIntervals, actualRows, stampRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, strokeLabel, stepOrder,
+import { plannedIntervals, evaluateIntervals, actualRows, stampRows, matchRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, strokeLabel, stepOrder,
   type IvRow, type IvTarget, type IvThresholds, type IvLine, type IvEval } from './intervals';
 import { sectionsOf, SEC_PARTS, plannedShape, zoneOfHr, applyTotals, plannedPart, type SecRow, type SecPart, type SecResult } from './sections';
 export { plannedPart };
@@ -17,7 +17,7 @@ export interface AbRep { kind: 'rep'; key: string; i: number; n: number; soll: s
 export interface AbSet { kind: 'set'; key: string; gi: number; idx: number[]; label: string; count: string; reps: AbRep[] }
 export interface AbEx { kind: 'ex'; key: string; i: number; label: string; soll: string; ist: string; verdict: AbVerdict | null; plan: boolean }
 export type AbItem = AbSec | AbSet | AbEx;
-export interface Ablauf { sport: string; items: AbItem[]; e: IvEval | null; targets: IvTarget[]; rows: IvRow[]; sec: SecResult | null; missingParts: SecPart[]; ivSource: string; secSource: string }
+export interface Ablauf { sport: string; /** Einheit abgehakt */ done?: boolean; items: AbItem[]; e: IvEval | null; targets: IvTarget[]; rows: IvRow[]; sec: SecResult | null; missingParts: SecPart[]; ivSource: string; secSource: string }
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const paceSec = (v: any): number | null => { if (typeof v === 'number') return v; const m = /^(\d+)[:.,](\d{2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };
@@ -27,6 +27,7 @@ const minTxt = (sec: number) => (sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? 
 
 export const VERDICT: Record<string, AbVerdict> = {
   ok: { word: '✓', cls: 'good' }, hard: { word: 'zu hart', cls: 'bad' }, easy: { word: 'zu locker', cls: 'warn' }, short: { word: 'kürzer', cls: 'warn' },
+  faster: { word: 'schneller, locker', cls: 'info' }, open: { word: 'nicht eingetragen', cls: '' }, skipped: { word: 'ausgelassen', cls: '' },
   plan: { word: 'wie geplant', cls: 'plan' }, missing: { word: 'nicht gemacht', cls: '' }, extra: { word: 'zusätzlich', cls: 'info' }, other: { word: 'anders', cls: 'info' }
 };
 /** „Kraul statt Brust“ → „Kraul (statt Brust)“ */
@@ -42,7 +43,7 @@ export function ivRowsFor(planned: any, st: any, act: any, thr: IvThresholds, sp
   const ar = actualRows(st || {}, act, sport);
   let rows: IvRow[];
   if (ar.source === 'manual' || ar.source === 'plan') {
-    rows = ar.rows.map(r => ({ ...r }));
+    rows = matchRows(ar.rows.map(r => ({ ...r })), targets, sport);   // Auftrag 46: nach Inhalt statt nach Position
     // Auftrag 38: Listen von vor 3.26 kennen die lockeren Teile des Hauptteils nicht – an ihrer Stelle (leer, also „wie geplant“) einfügen
     if (!rows.some(r => r && r.full) && targets.some(t => t.steady)) rows = withSteady(stampRows(rows, targets, sport), targets);
   }
@@ -100,13 +101,15 @@ export function repIst(r: IvRow, t: IvTarget | null, sport: string): string {
   if (r.aborted) bits.push('abgebrochen');
   return bits.join(' · ');
 }
-function repVerdict(l: IvLine | null, r: IvRow, t: IvTarget | null, done: boolean, watch = false): AbVerdict | null {
+function repVerdict(l: IvLine | null, r: IvRow, t: IvTarget | null, done: boolean, watch = false, partly = false): AbVerdict | null {
+  if (r.skip && !rowHasValues(r)) return VERDICT.skipped;
   const diff = l && l.diff && l.diff.length;
   if (l && l.extra) return VERDICT.extra;
   // Auftrag 38: nicht eingetragen in einer erledigten Einheit = wie geplant (nicht gemessen); nur aus der Uhr heißt „nicht gefunden“ nicht gemacht
-  if (!rowHasValues(r)) return t && done ? (watch ? (t.steady ? null : VERDICT.missing) : VERDICT.plan) : t ? null : VERDICT.extra;
+  if (!rowHasValues(r)) return t && done ? (watch ? (t.steady ? null : VERDICT.missing) : partly ? VERDICT.open : VERDICT.plan) : t ? null : VERDICT.extra;
   if (!t) return VERDICT.extra;
   const v = l ? l.verdict : null;
+  if (l && l.easy) return VERDICT.faster;
   if (v === 'plan') return diff ? VERDICT.other : VERDICT.plan;
   if (v && VERDICT[v]) return VERDICT[v];
   return diff ? VERDICT.other : null;
@@ -118,7 +121,7 @@ function repVerdict(l: IvLine | null, r: IvRow, t: IvTarget | null, done: boolea
 export function partsShown(sport: string, planned: any, secRows: SecRow[], hasSets: boolean): { shown: SecPart[]; missing: SecPart[] } {
   const all = ((SEC_PARTS as any)[sport] || []).map((x: any) => x[0]) as SecPart[];
   const rowOf = (p: SecPart) => secRows.find(r => r.part === p);
-  const has = (p: SecPart) => { const r = rowOf(p); return !!r && !r.off && (!!r.added || Object.keys(r).some(k => k !== 'part' && (r as any)[k] != null && (r as any)[k] !== '')); };
+  const has = (p: SecPart) => { const r = rowOf(p); return !!r && !r.off && (!!r.added || Object.keys(r).some(k => k !== 'part' && k !== 'by' && k !== 'tok' && (r as any)[k] != null && (r as any)[k] !== '')); };
   const want = all.filter(p => {
     const r = rowOf(p); if (r && r.off) return false;
     if (has(p)) return true;
@@ -145,9 +148,10 @@ export function secIst(r: SecRow | null, sport: string): string {
   if (num(r.hr) != null) bits.push(`Puls ${Math.round(num(r.hr)!)}`);
   return bits.join(' · ');
 }
-function secVerdict(r: SecRow | null, part: SecPart, planned: any, sport: string, lthr: number | null | undefined, done = false, watch = false): AbVerdict | null {
+function secVerdict(r: SecRow | null, part: SecPart, planned: any, sport: string, lthr: number | null | undefined, done = false, watch = false, partly = false): AbVerdict | null {
+  if (r && r.off) return VERDICT.skipped;
   // Auftrag 38: abgehakt ohne Werte = wie geplant (nicht gemessen); aus der Uhr ohne Abschnitt kein Urteil
-  if (!r || r.off || !secIst(r, sport)) return done && !watch && !(r && r.off) && plannedPart(planned, part) != null ? VERDICT.plan : null;
+  if (!r || r.off || !secIst(r, sport)) return done && !watch && !(r && r.off) && plannedPart(planned, part) != null ? (partly ? VERDICT.open : VERDICT.plan) : null;
   if (r.plan) return VERDICT.plan;
   const z = part === 'main' ? plannedShape(planned).zone : null;
   if (z && lthr && num(r.hr) != null && sport !== 'swim') { const got = zoneOfHr(num(r.hr)!, lthr); return got > z ? VERDICT.hard : got < z - 1 && !(planned && planned.spec && planned.spec.kind === 'runwalk') /* Auftrag 40: Gehpausen drücken den Puls */ ? VERDICT.easy : VERDICT.ok; }
@@ -172,10 +176,13 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
     const { list, own } = exercisesFor(planned, st);
     const soll: any[] = (planned && planned.spec && planned.spec.exercises) || [];
     list.forEach((e, i) => {
-      const p = soll.find(x => x.name === e.name) || null;
+      // Auftrag 46: gleiche Übung auch bei anderer Schreibweise; Reihenfolge egal; weniger Sätze = „2 × statt 3 ×“
+      const nm = (x: any) => String(x || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9(]/g, '').replace(/[(].*$/, '');
+      const p = soll.find(x => x.name === e.name) || soll.find(x => nm(x.name) && nm(x.name) === nm(e.name) && !list.some(o => o !== e && o.name === x.name)) || null;
+      const fewer = p && num(e.sets) != null && num(p.sets) != null && num(e.sets)! < num(p.sets)!;
       const ist = own ? exTxt(e) : '';
       // Auftrag 38: abgehakt ohne eigene Übungen = wie geplant (nicht gemessen)
-      const v = !own ? (o.done ? VERDICT.plan : null) : e.plan ? VERDICT.plan : !p ? VERDICT.extra : String(p.sets) === String(e.sets) && String(p.reps) === String(e.reps) ? VERDICT.ok : VERDICT.other;
+      const v = !own ? (o.done ? VERDICT.plan : null) : e.plan ? VERDICT.plan : !p ? VERDICT.extra : String(p.sets) === String(e.sets) && String(p.reps) === String(e.reps) ? VERDICT.ok : fewer ? { word: `${e.sets} × statt ${p.sets} ×`, cls: 'info' as const } : VERDICT.other;
       items.push({ kind: 'ex', key: 'ex:' + i, i, label: e.name || `Übung ${i + 1}`, soll: p ? exTxt(p) : own ? '' : exTxt(e), ist: e.plan ? 'wie geplant' : ist, verdict: v, plan: !!e.plan });
     });
     return { sport, items, e: null, targets: [], rows: [], sec: null, missingParts: [], ivSource: 'none', secSource: 'none' };
@@ -192,11 +199,13 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
   const hasSets = !o.none && (rows.length > 0 || targets.length > 0 || !!o.free);
   const { shown, missing } = partsShown(sport, planned, sec.rows, hasSets);
   const lthr = sport === 'bike' ? thr.lthrBike : thr.lthrRun;
+  // Auftrag 46: Sobald etwas im Ablauf eingetragen ist, heißt leer „nicht eingetragen“ (ohne jeden Eintrag abgehakt: weiter wie geplant)
+  const partly = (own && rows.some(r => r && (rowHasValues(r) || r.skip))) || (sec.source === 'manual' && sec.rows.some(r => r && !r.off && !r.plan && secIst(r, sport)));
   // von Hand: mit den vervollständigten Zeilen bewerten (gleiche Objekte → Urteil je Zeile eindeutig)
   const e2 = own ? evaluateIntervals(pl || { sport }, { ...(st || {}), metrics: { ...((st && st.metrics) || {}), intervals: rows }, metricsSrc: { ...((st && st.metricsSrc) || {}), intervals: 'manual' } }, act, thr, sport) : e;
   const secItem = (p: SecPart): AbSec => {
     const r = sec.rows.find(x => x.part === p) || null;
-    return { kind: 'sec', key: 'sec:' + p, part: p, label: ((SEC_PARTS as any)[sport] as [SecPart, string][]).find(x => x[0] === p)![1], soll: secSoll(planned, p, sport), ist: secIst(r, sport), verdict: secVerdict(r, p, planned, sport, lthr, !!o.done, !['manual', 'plan', 'none'].includes(sec.source)), plan: !!(r && r.plan), row: r };
+    return { kind: 'sec', key: 'sec:' + p, part: p, label: ((SEC_PARTS as any)[sport] as [SecPart, string][]).find(x => x[0] === p)![1], soll: secSoll(planned, p, sport), ist: secIst(r, sport), verdict: secVerdict(r, p, planned, sport, lthr, !!o.done, !['manual', 'plan', 'none'].includes(sec.source), partly), plan: !!(r && r.plan), row: r };
   };
   const before = shown.filter(p => p === 'warm' || p === 'tech'), after = shown.filter(p => p === 'main' || p === 'cool');
   before.forEach(p => items.push(secItem(p)));
@@ -206,7 +215,7 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
         const r = rows[i] || {}; const t = targetOfRow(rows, targets, i); const l = lineOf(e2, rows, i, own, targets.length);
         const d = l && l.diff && l.diff.length ? l.diff : rowHasValues(r) ? ivDiff(ivAttrs(r, t, sport), t, sport) : [];
         const ist = [repIst(r, t, sport), d.length ? diffText(d) : ''].filter(Boolean).join(' · ');
-        return { kind: 'rep', key: 'rep:' + i, i, n: k + 1, soll: repSoll(t, sport), ist, verdict: repVerdict(l, r, t, !!o.done, !own && ar.source !== 'none'), plan: !!r.plan, line: l };
+        return { kind: 'rep', key: 'rep:' + i, i, n: k + 1, soll: repSoll(t, sport), ist, verdict: repVerdict(l, r, t, !!o.done, !own && ar.source !== 'none', partly), plan: !!r.plan, line: l };
       });
       // Satz-Kopf: „3 × 100 m Brust · 2/3 im Ziel“ bzw. bei gemischten Lagen „3 × 100 m (2 Brust, 1 Kraul)“
       let label = g.label;
@@ -221,7 +230,7 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
     });
   }
   after.forEach(p => items.push(secItem(p)));
-  return { sport, items, e: e2, targets, rows, sec, missingParts: missing, ivSource: ar.source, secSource: sec.source };
+  return { sport, done: !!o.done, items, e: e2, targets, rows, sec, missingParts: missing, ivSource: ar.source, secSource: sec.source };
 }
 
 /* ---------- „Wie geplant gemacht“ ---------- */
@@ -241,7 +250,7 @@ export function fillAsPlanned(planned: any, st0: any, act: any, thr: IvThreshold
   let ivRows: IvRow[] | null = null;
   if (!watchIv && rows.length) {
     ivRows = rows.map((r, i) => {
-      if (rowHasValues(r)) return r;
+      if (rowHasValues(r) || r.skip) return r;
       const t = targetOfRow(rows, targets, i); if (!t) return r;
       return { ...r, plan: true, ti: t.i, set: r.set ?? t.set, ...(sport === 'swim' ? { m: t.m, stroke: r.stroke || t.stroke || null, gear: Array.isArray(r.gear) ? r.gear : [...(t.gear || [])] } : { sec: t.sec }), ...(t.restSec ? { restSec: t.restSec } : {}) };
     });
@@ -279,13 +288,15 @@ export function fillAsPlanned(planned: any, st0: any, act: any, thr: IvThreshold
    Werte der Uhr (Runden) ändern den Titel nicht – dort ist das Gemessene ohnehin das Gemachte. */
 export interface DoneSummary { changed: boolean; title: string; planTitle: string; changes: string[]; /** nur Sätze/Wiederholungen */ setChanges: string[]; short: string;
   /** Belastungszeit der harten Sätze in Minuten (Schwimmen: Meter): geplant / gemacht */ workPlan: number; workDone: number; more: 'more' | 'less' | null;
+  /** Auftrag 46: geplante Teile ohne Eintrag (weder gemacht noch ausgelassen); alles gemacht, nur in anderer Reihenfolge */ notEntered: string[]; order: boolean;
   /** Wort der Belastung („Sweet Spot“, „Schwelle“, „Zone 3“) */ word: string }
 const SPN: Record<string, string> = { run: 'Lauf', bike: 'Rad', swim: 'Schwimmen' };
 const ZW: Record<number, string> = { 1: 'ganz locker', 2: 'locker', 3: 'zügig', 4: 'Schwelle', 5: 'sehr hart' };
-function wordOf(planned: any, t: IvTarget | null, zone: number | null, sport: string): string {
+function wordOf(planned: any, t: IvTarget | null, zone: number | null, sport: string, a?: { stroke: any; gear: string[] } | null): string {
   if (t && t.title) return t.title;
   if (t && t.hill) return 'bergauf';
-  if (sport === 'swim') return t && t.stroke ? strokeLabel(t.stroke) : '';
+  // Auftrag 46: Lage und Pull Buoy auch bei zusätzlichen Sätzen nennen
+  if (sport === 'swim') { const st = (a && a.stroke) || (t && t.stroke); const g = a ? a.gear : (t && t.gear) || []; return st ? strokeLabel(st) + (g.includes('buoy') ? ' mit Pull Buoy' : '') : ''; }
   const z = zone ?? (t ? t.zone : null);
   if (planned && planned.spec && planned.spec.kind === 'sweetspot' && z === 3) return 'Sweet Spot';
   return z ? ZW[z] || `Zone ${z}` : '';
@@ -298,24 +309,27 @@ export function doneSummary(planned: any, st: any, act: any, thr: IvThresholds, 
   const ab = buildAblauf(planned, st, act, thr, sport, { done: true });
   const own = ab.ivSource === 'manual' || ab.ivSource === 'plan';
   const swim = sport === 'swim';
-  const changes: string[] = [];
+  const changes: string[] = []; const notEntered: string[] = [];
   const targets = ab.targets; const rows = ab.rows;
   const byStep = new Map<number, IvTarget[]>(); stepOrder(targets).forEach(t => { const l = byStep.get(t.set) || []; l.push(t); byStep.set(t.set, l); });
   const sizeOfT = (t: IvTarget | null) => (t ? (swim ? t.m : t.sec) : null);
   let workPlan = 0, workDone = 0; const hardPlan: string[] = [], hardDone: string[] = []; let word = ''; let hardChanged = false;
   byStep.forEach(ts => { if (!ts[0].steady) { workPlan += ts.reduce((a, t) => a + (sizeOfT(t) || 0), 0); hardPlan.push(descT(ts.length, sizeOfT(ts[0]), sport)); if (!word) word = wordOf(planned, ts[0], null, sport); } });
   if (own) {
-    const groups = ivGroups(rows, targets, sport);
+    const groups = ivGroups(rows, targets, sport); const anyIst = rows.some(r => r && (rowHasValues(r) || r.skip));
     const seen = new Set<number>();
     groups.forEach(g => {
       const m = /^[sp](\d+)$/.exec(g.key); const si = m ? +m[1] : null;
       const ts = si != null ? byStep.get(si) || null : null;
       const t0 = ts ? ts[0] : g.target;
-      const sizes = g.idx.map(i => { const r = rows[i] || {}; const v = swim ? num(r.m) : num(r.sec); return v ?? sizeOfT(targetOfRow(rows, targets, i)); }).filter((x): x is number => x != null);
+      const skipN = g.idx.filter(i => rows[i] && rows[i].skip && !rowHasValues(rows[i])).length;
+      const openN = anyIst ? g.idx.filter(i => !rowHasValues(rows[i]) && !(rows[i] && rows[i].skip) && targetOfRow(rows, targets, i)).length : 0;
+      const doneN = g.idx.length - skipN - openN;
+      const sizes = g.idx.filter(i => !(rows[i] && rows[i].skip && !rowHasValues(rows[i]))).map(i => { const r = rows[i] || {}; const v = swim ? num(r.m) : num(r.sec); return v ?? sizeOfT(targetOfRow(rows, targets, i)); }).filter((x): x is number => x != null);
       const size = mode(sizes);
       const zone = g.attrs ? g.attrs.zone : null;
       const steady = t0 ? !!t0.steady && !(zone != null && zone >= 3) : zone != null && zone <= 2;
-      const w = wordOf(planned, t0, zone, sport);
+      const w = wordOf(planned, t0, zone, sport, ts ? null : g.attrs);
       // Auftrag 41: Schwimm-Sätze immer mit Lage („3 × 100 m Brust“)
       const dDesc = swim && w ? `${descT(g.reps, size, sport)} ${w}` : descT(g.reps, size, sport);
       if (!steady) { workDone += sizes.reduce((a, x) => a + x, 0); hardDone.push(dDesc); }
@@ -324,7 +338,14 @@ export function doneSummary(planned: any, st: any, act: any, thr: IvThresholds, 
       const pw = swim ? wordOf(planned, ts[0], null, sport) : '';
       const pDesc = pw ? `${descT(ts.length, sizeOfT(ts[0]), sport)} ${pw}` : descT(ts.length, sizeOfT(ts[0]), sport);
       const sizeDiff = size != null && sizeOfT(ts[0]) != null && Math.abs(size - sizeOfT(ts[0])!) > (swim ? 0 : 2);
-      if (g.reps !== ts.length || sizeDiff) { changes.push(`${dDesc} statt ${pDesc}`); if (!ts[0].steady || !steady) hardChanged = true; }
+      if (skipN === g.idx.length) { seen.delete(si!); return; }   // ganz ausgelassen → unten „ohne …“
+      if (!doneN && openN) { notEntered.push(pDesc + (pw ? '' : w ? ' ' + w : '')); return; }
+      if (openN) notEntered.push(`${openN} × ${[sizeT(sizeOfT(ts[0]), sport), w].filter(Boolean).join(' ')}`);
+      const n = doneN + openN;
+      if (n < ts.length && !sizeDiff) { changes.push(`${n} × statt ${ts.length} × ${[sizeT(sizeOfT(ts[0]), sport), w].filter(Boolean).join(' ')}`); if (!ts[0].steady || !steady) hardChanged = true; }
+      else if (g.reps !== ts.length || sizeDiff) { changes.push(`${dDesc} statt ${pDesc}`); if (!ts[0].steady || !steady) hardChanged = true; }
+      // einzelne deutlich andere Länge im Satz („1 × 100 m statt 150 m“)
+      if (!sizeDiff) { const p0 = sizeOfT(ts[0]); const off = sizes.filter(x => p0 && Math.abs(x - p0) / p0 > 0.2); if (off.length) { changes.push(`${off.length} × ${sizeT(off[0], sport)} statt ${sizeT(p0, sport)}${w ? ' ' + w : ''}`); if (!ts[0].steady) hardChanged = true; } }
       if (zone != null && zone !== ts[0].zone) { changes.push(`${dDesc} in Zone ${zone} statt ${ts[0].zone}`); if (!ts[0].steady) hardChanged = true; }
     });
     byStep.forEach((ts, si) => { if (!seen.has(si) && rows.length) { changes.push(`ohne ${[descT(ts.length, sizeOfT(ts[0]), sport), wordOf(planned, ts[0], null, sport)].filter(Boolean).join(' ')}`); if (!ts[0].steady) hardChanged = true; } });
@@ -350,7 +371,11 @@ export function doneSummary(planned: any, st: any, act: any, thr: IvThresholds, 
   const title = !(hardChanged && hardDone.length) ? planTitle
     : one ? `${SPN[sport]} ${one}${word && !(swim && one.endsWith(word)) ? ' ' + word : ''}`
     : totTxt ? `${SPN[sport]} ${totTxt}${word ? ' · ' + word : ''}` : planTitle;
-  return { changed: changes.length > 0, title, planTitle, changes, setChanges, short: changes.join('; '), workPlan, workDone, more, word };
+  // Reihenfolge: gemachte Sätze in anderer Folge als geplant (kein „anders als geplant“)
+  const seq = own ? rows.filter(r => r && r.ti != null && rowHasValues(r) && targets[r.ti]).map(r => targets[r.ti!].set) : [];
+  const order = seq.some((x, i) => i > 0 && x < seq[i - 1]);
+  ab.items.forEach(it => { if (it.kind === 'sec' && it.verdict === VERDICT.open) notEntered.push(it.label); });
+  return { notEntered, order, changed: changes.length > 0, title, planTitle, changes, setChanges, short: changes.join('; '), workPlan, workDone, more, word };
 }
 /** Satz für den Coach („3 × 10 min statt 2 × 8 min – mehr Sweet-Spot-Zeit (30 statt 16 min), gut.“) */
 export function doneSentence(d: DoneSummary | null): string {

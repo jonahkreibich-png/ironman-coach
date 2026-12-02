@@ -80,7 +80,7 @@ test('Abschnitte von Hand: eintippen, neu laden, Gesamtwerte, Zone im Hauptteil,
   await noOverflow(page, '#subPanel');
   await closeSub(page);
   await noOverflow(page, '#sheetPanel');
-  await expect(sheet(page).locator('button[data-key="sec:main"]')).toContainText('45 min · 7,5 km · Puls 147');
+  await expect(sheet(page).locator('button[data-key="sec:main"]')).toContainText('45 min · 7,5 km · 6:00/km · Puls 147' /* Auftrag 46: Pace aus Dauer und Strecke berechnet */);
   await expect(sheet(page).locator('[data-sec-main]')).toHaveText('Hauptteil 45 min, Ø Puls 147 (Zone 2)');
   // Gesamtwerte aus den Abschnitten: 60 min, Ø Puls zeitgewichtet
   await expect(sheet(page).locator('#fd-min')).toHaveValue('60');

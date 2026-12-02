@@ -97,7 +97,7 @@ function fromProfile(): Answers {
     if (tl.length) { a.teamYes = true; a.teams = tl; } else { a.teams = []; a.teamYes = Object.keys(p.answers || {}).length ? false : undefined; } }
   // Auftrag 44: Gesundheits-Check, Trainingszeit, Ort, Feiertage, Kraft, Ernährung
   if (p.health) HEALTH_KEYS.forEach(k => { if (typeof (p.health as any)[k] === 'boolean') a['hq_' + k] = (p.health as any)[k]; });
-  a.timeOfDay = p.timeOfDay || ''; if (p.trainTimes) a.trainTimes = { ...p.trainTimes };
+  a.timeOfDay = p.timeOfDay || ''; if (p.timeOfDayAt) (a as any).timeOfDayAt = p.timeOfDayAt; if (p.trainTimes) a.trainTimes = { ...p.trainTimes };
   if (p.region) a.region = { ...p.region };
   if (p.holidayMode) a.holidayMode = p.holidayMode;
   if (p.strengthSetup) { a.strengthPlace = p.strengthSetup.place || undefined; a.strengthExp = p.strengthSetup.exp || undefined; }
@@ -324,7 +324,7 @@ on('ob-single-apply', () => {
   r.warnings.filter(w => /ärztlich/.test(w)).forEach(w => toast(w));
   nav.go(HAS_PLAN ? 'mehr:profil' : 'mehr');
 });
-onChange('ob-tod', el => { A().timeOfDay = (el as HTMLSelectElement).value; saveState(); });
+onChange('ob-tod', el => { A().timeOfDay = (el as HTMLSelectElement).value; (A() as any).timeOfDayAt = todayStr(); saveState(); });
 onChange('ob-ttd', el => { const a = A(); const v = (el as HTMLSelectElement).value; const tt = { ...(a.trainTimes || {}) }; if (v) tt[el.dataset.d!] = v; else delete tt[el.dataset.d!]; a.trainTimes = tt; saveState(); });
 onChange('ob-region', el => { const a = A(); const k = el.dataset.k!; const v = (el as HTMLSelectElement).value; const r = { ...(a.region || {}) }; r[k] = v || null; if (k === 'country' && v !== 'DE') r.state = null; a.region = r; redraw(); });
 onChange('ob-place', async el => {

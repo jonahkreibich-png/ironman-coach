@@ -6,7 +6,7 @@ import type { IvThresholds } from '../../../shared/intervals';
 export type Tg = { kind: 'session' | 'custom'; id: string; date: string; sport: string; planned?: any };
 export interface AbHost {
   rec: (tg: Tg) => any; put: (tg: Tg, next: any) => void; redraw: () => void; rev: (tg: Tg) => void;
-  activities: () => Record<string, any>; thresholds: () => IvThresholds;
+  activities: () => Record<string, any>; thresholds: () => IvThresholds; /** Beckenlänge in m */ pool: () => number;
   /** geplante Einheit (nur bei geplanten Einheiten) */ planned: (tg: Tg) => any;
   /** 'free' = andere Intervalle als geplant (eigene Liste ohne Soll), 'none' = keine Sätze */ mode: (tg: Tg) => 'none' | 'free' | 'planned';
 }

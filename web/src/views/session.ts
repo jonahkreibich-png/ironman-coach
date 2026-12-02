@@ -29,6 +29,7 @@ import { convertBlock } from './convertui';
 import { doneSummary, type DoneSummary } from '../../../shared/ablauf';
 import { shortPlan } from '../../../shared/workouts';
 import { ivThr } from '../../../shared/coach/review';
+import { shortTitle, plainText } from '../../../shared/texttidy';
 
 export function zoneText(s: any): string {
   const bpm = C.zoneBpm(s, profile().thresholds, null);
@@ -38,8 +39,9 @@ export function metaLine(s: any): string {
   // Auftrag 35/38: Lauf/Rad mit Minuten und km (dieselben Zahlen wie die Gesamtzeile der Einheit)
   const k = kmOf(s);
   if (k) return [duration(s.plannedMinutes || k.min), `ca. ${dist(k.km)}`, zoneText(s) || null].filter(Boolean).join(' · ');
-  return [s.plannedMinutes ? duration(s.plannedMinutes) : null, s.plannedKm ? (s.sport === 'swim' ? `${Math.round(s.plannedKm * 1000)} m` : dist(s.plannedKm)) : null, zoneText(s) || null].filter(Boolean).join(' · ');
+  return [s.plannedMinutes ? duration(s.plannedMinutes) : null, s.plannedKm ? (s.sport === 'swim' ? swimM(s) : dist(s.plannedKm)) : null, zoneText(s) || null].filter(Boolean).join(' · ');
 }
+const swimM = (s: any) => `${Math.round(s.plannedKm * 1000).toLocaleString('de-DE')} m`;
 /** Auftrag 38: was laut Ablauf wirklich gemacht wurde (Titel, Änderungen) – eine Quelle mit dem Coach (shared/ablauf doneSummary) */
 export function doneOf(s: any, st: any = sessState(s.id)): DoneSummary | null {
   if (!s || !st || !st.completed || !s.spec || !['run', 'bike', 'swim'].includes(s.sport) || changedOf(st)) return null;
@@ -50,7 +52,7 @@ export function sessionTitle(s: any, st: any = sessState(s.id)): string {
   // Auftrag 29: anders gemacht → der Titel zeigt, was wirklich gemacht wurde (eine Quelle: shared/results actualTitle)
   if (st?.completed && changedOf(st)) return actualTitle(s, st, st.activityId ? STATE.activities?.[st.activityId] : null);
   const d = doneOf(s, st); if (d && d.changed) return d.title;
-  return s.sport === 'strength' && st?.completed ? actualStrength(st, st.activityId ? STATE.activities?.[st.activityId] : null).title : s.title;
+  return s.sport === 'strength' && st?.completed ? actualStrength(st, st.activityId ? STATE.activities?.[st.activityId] : null).title : shortTitle(s.title);
 }
 /** kleine Zeile „geplant: …“ unter dem Titel (nur wenn anders gemacht) */
 export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${s.title}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
@@ -58,7 +60,7 @@ export function doneLine(s: any): string {
   const m = (sessState(s.id).metrics) || {};
   const parts: string[] = [];
   if (m.min) parts.push(duration(+String(m.min).replace(',', '.')));
-  if (s.sport === 'swim' && m.meters) parts.push(`${m.meters} m`); else if (m.km) parts.push(dist(+String(m.km).replace(',', '.')));
+  if (s.sport === 'swim' && m.meters) parts.push(`${Number.isFinite(+m.meters) ? (+m.meters).toLocaleString('de-DE') : m.meters} m`); else if (m.km) parts.push(dist(+String(m.km).replace(',', '.')));
   if (m.pace && s.sport === 'run') parts.push(`${m.pace}/km`);
   if (m.pace100 && s.sport === 'swim') parts.push(`${m.pace100}/100 m`);
   if (m.hr) parts.push(`${t('m.hr')} ${m.hr}`);
@@ -93,7 +95,7 @@ export function adjBox(s: any): string {
   const add = (key: string, label: string, a: string, b: string) => { if (String(a) !== String(b)) rows.push([key, label, a || '–', b || '–']); };
   if (!nc.added) {
     if (nc.moved) add('date', 'Tag', dayTxt(o.date), dayTxt(s.date));
-    if (nc.fields.includes('title')) add('title', 'Titel', o.title, s.title);
+    if (nc.fields.includes('title')) add('title', 'Titel', shortTitle(o.title), shortTitle(s.title));
     if (nc.fields.includes('plannedMinutes')) add('min', 'Dauer', o.plannedMinutes ? duration(o.plannedMinutes) : '', s.plannedMinutes ? duration(s.plannedMinutes) : '');
     if (nc.fields.includes('plannedKm')) add('km', 'Strecke', amountTxt({ ...o, sport: s.sport }), amountTxt(s));
     if (nc.fields.includes('zone')) add('zone', 'Zone', o.zone, s.zone);
@@ -105,10 +107,10 @@ export function adjBox(s: any): string {
     if (s.cancelled) rows.push(['cancelled', '', '', 'fällt aus']);
     if (!rows.length) return '';
   }
-  const why = [...new Set(list.map((a: any) => cleanTxt(a.reason, s)).filter(Boolean))].join('; ');
+  const why = [...new Set(list.map((a: any) => plainText(cleanTxt(a.reason, s)).replace(/^Trainingsregel: /, '')).filter(Boolean))].slice(-1).join('');
   const seen = new Set<string>();
   const steps = list.map((a: any) => { const txt = stepText(a, s); const d = a.date || (a.createdAt ? new Date(a.createdAt).toISOString().slice(0, 10) : ''); return { txt, d }; })
-    .filter((x: any) => { if (seen.has(x.txt)) return false; seen.add(x.txt); return true; });
+    .filter((x: any) => { if (seen.has(x.txt) || (rows.length && /→/.test(x.txt))) return false; seen.add(x.txt); return true; });
   const label = adjLabel(s);
   const rowHtml = rows.map(([k, l, a, b]) => `<div data-adj-row="${k}">${l ? `<span class="muted">${esc(l)}:</span> ` : ''}${a ? `${esc(a)} → ` : ''}<b>${esc(b)}</b></div>`).join('');
   const stepHtml = steps.length ? `<div class="adj-steps" data-adj-steps>${steps.map((x: any) => `<div class="muted" data-adj-step>${x.d ? esc(fmtDate(x.d)) + ': ' : ''}${esc(x.txt)}</div>`).join('')}</div>` : '';
@@ -175,13 +177,14 @@ function sessionSheet(id: string): string {
   const spInTitle = !!sp && (STEM[s.sport] ? STEM[s.sport].test(shown) : shown.toLowerCase().includes(sp.toLowerCase().slice(0, 5)));
   // frühere Änderung mit Grund („Rad-Intervalle … · Grund: müde“) steht in derselben Zeile
   const pl = st.completed ? String(plannedLine(s, st) || '').replace(/^geplant:\s*/i, '') : '';
-  const planTxt = pl ? [pl, metaLine(s)].filter(Boolean).join(' · ') : [shown !== s.title ? s.title : '', metaLine(s) || (shown !== s.title ? '' : s.title)].filter(Boolean).join(' · ');
+  const planTxt = pl ? [pl, metaLine(s)].filter(Boolean).join(' · ') : metaLine(s) || (shown !== shortTitle(s.title) ? shortTitle(s.title) : '');  // Auftrag 46: nur die Zahlen, der lange Plan-Titel steht nicht noch einmal da
   // Kopf
   let h = `<div class="stack sess-page">
     <div class="stack sess-kopf" data-kopf>
-      <div class="row">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<div class="grow"><div class="lbl" data-kopf-date>${esc(dowShort(s.date))}, ${fmtDate(s.date)}${spInTitle ? '' : ` · ${esc(sp)}`}</div>
+      <div class="row">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<div class="lbl grow" data-kopf-date>${esc(dowShort(s.date))}, ${fmtDate(s.date)}${spInTitle ? '' : ` · ${esc(sp)}`}</div></div>
+      ${badge ? `<div data-badge>${badge}</div>` : ''}<div class="kopf-txt">
         ${planTxt ? `<div class="small" data-kopf-plan${pl ? ' data-planned-was' : ''}><span class="muted">Geplant:</span> ${esc(planTxt)}</div>` : ''}
-        ${done ? `<div class="small" data-kopf-done><span class="muted">Gemacht:</span> <b>${esc(done)}</b></div>` : ''}${ds && ds.changed ? `<div class="small" data-kopf-changes><span class="muted">Anders als geplant:</span> ${esc(ds.short)}</div>` : ''}${gearChips(s)}</div><span data-badge>${badge}</span></div>
+        ${done ? `<div class="small" data-kopf-done><span class="muted">Gemacht:</span> <b>${esc(done)}</b></div>` : ''}${ds && ds.changed ? `<div class="small" data-kopf-changes><span class="muted">Anders als geplant:</span> ${esc(ds.short)}</div>` : ''}${st.completed && ds && ds.order && !ds.changed ? '<div class="small muted" data-kopf-order>Reihenfolge anders</div>' : ''}${gearChips(s)}</div>
       ${urteil ? `<div class="row pills" data-urteil>${urteil}</div>` : ''}`;
   h += adjBox(s);
   if (real && status !== 'cancelled') {

@@ -115,7 +115,7 @@ export function runQualityStep(phase: Ph, goal: GoalType, n: number, minor: bool
     const [reps, min] = ladderStep(RUN_LADDER.tempo, n);
     return { reps, min, zone: 3, rest: 2, label: 'Tempo', kind: 'tempo', why: 'Tempoläufe in der späten Grundlage bereiten auf die Schwelle vor: zügig, aber kontrolliert.' };
   }
-  if (phase === 'taper') { const sh = fast || short(goal); return { reps: 4, min: sh ? 2 : 3, zone: sh ? 4 : 3, rest: 2, label: 'Wettkampftempo, kurz', kind: 'racepace', why: 'Kurze Reize im Wettkampftempo halten die Beine wach, ohne müde zu machen.' }; }
+  if (phase === 'taper') { const sh = fast || short(goal); return { reps: 4, min: sh ? 2 : 3, zone: sh ? 4 : 3, rest: 2, label: 'Wettkampftempo, kurz', kind: 'racepace', why: 'Kurze Stücke im Wettkampftempo halten die Beine wach, ohne müde zu machen.' }; }
   const vo2 = (k: number): RunQ => { const [reps, min] = ladderStep(RUN_LADDER.vo2, k); return { reps, min, zone: 5, rest: min, label: 'VO2max', kind: 'vo2', why: 'Kurz und hart: hebt die maximale Sauerstoffaufnahme, wichtig für 5 und 10 km.' }; };
   if (phase === 'build') {
     if (fast && n % 2 === 1 && !noZ5) return vo2(Math.floor(n / 2));

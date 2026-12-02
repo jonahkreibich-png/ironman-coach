@@ -40,7 +40,7 @@ async function icuGet(env: Env, creds: Creds, path: string) {
   const res = await fetch(base + path, {
     headers: { Authorization: 'Basic ' + btoa('API_KEY:' + String(creds.key).trim()), Accept: 'application/json' }
   });
-  if (res.status === 401 || res.status === 403 || res.status === 404) throw new Error(accessHint(creds, res.status));
+  if (res.status === 401 || res.status === 403 || res.status === 404) throw Object.assign(new Error(accessHint(creds, res.status)), { denied: res.status !== 404 });
   if (res.status === 429) throw new Error('intervals.icu bremst gerade (zu viele Abrufe). In ein paar Minuten klappt es wieder.');
   if (res.status >= 500) throw new Error('intervals.icu ist gerade nicht erreichbar. Der nächste Abruf versucht es wieder.');
   if (!res.ok) throw new Error('intervals.icu antwortet mit Fehler ' + res.status);
@@ -180,7 +180,7 @@ export async function icuIntervalRows(env: Env, creds: Creds, id: string, sport:
 /* ---------- Hauptlauf ---------- */
 export async function runImport(env: Env, uid: number, opts?: any): Promise<any> {
   opts = opts || {};
-  const status: any = { at: Date.now(), ok: false, wellnessDays: 0, matched: 0, extras: 0, custom: [] };
+  const status: any = { at: Date.now(), ok: false, wellnessDays: 0, matched: 0, extras: 0, custom: [] }; let denied = false;
   try {
     const creds = await intervalsCreds(env, uid);
     if (!creds) throw new Error('Noch kein intervals.icu-Schlüssel hinterlegt.');
@@ -297,8 +297,11 @@ export async function runImport(env: Env, uid: number, opts?: any): Promise<any>
     // Auftrag 21: einmalig die Historie (12 Monate) nachladen; ein Fehler dabei stört den normalen Abruf nicht
     try { const h = await importIcuHistory(env, uid, creds); if (h) status.history = h; } catch (e) { status.historyError = String((e as Error).message || e).slice(0, 120); }
   } catch (e) {
-    status.error = e.message;
+    status.error = e.message; denied = !!(e && (e as any).denied);
   }
   await setMeta(env, uid, 'intervals_last', status);
+  // Auftrag 46: letzter Abruf auch in der Verbindung; nur ein abgelehnter Schlüssel heißt „neu verbinden“
+  await env.DB.prepare("UPDATE connections SET last_sync_at = ?, last_ok_at = CASE WHEN ? THEN ? ELSE last_ok_at END, last_error = ?, status = ? WHERE user_id = ? AND provider = 'intervals' AND status <> 'disconnected'")
+    .bind(Date.now(), status.ok ? 1 : 0, Date.now(), status.ok ? null : String(status.error || '').slice(0, 300), status.ok ? 'connected' : denied ? 'reauth' : 'error', uid).run();
   return status;
 }

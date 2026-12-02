@@ -130,7 +130,9 @@ export async function feedbackRoutes(req: Request, env: Env, p: string, a: Auth)
     }
     const byLast = (x: any, y: any) => y.lastAt - x.lastAt;
     const short = (g: any) => ({ ...g, userCount: g.users.length, users: g.users.length > 5 ? [...g.users.slice(0, 3), `+${g.users.length - 3} weitere`] : g.users });
-    return { groups: Object.values(groups).sort(byLast).map(short), operator: Object.values(ops).sort(byLast), datacheck: Object.values(dc).sort(byLast).map(short) };
+    const { operatorIssues } = await import('./operator');
+    const issues = await operatorIssues(env).catch(() => []);
+    return { issues: issues.map(i => ({ key: i.key, kind: i.kind, text: i.text, urgent: i.urgent })), groups: Object.values(groups).sort(byLast).map(short), operator: Object.values(ops).sort(byLast), datacheck: Object.values(dc).sort(byLast).map(short) };
   }
   if (p === '/api/admin/errors/ack' && M === 'POST') {
     const b = await readJson(req);

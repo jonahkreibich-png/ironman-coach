@@ -3,6 +3,7 @@
    Antworten können Aktionen vorschlagen (Krankheit eintragen, Woche umplanen, Einheit verschieben …),
    die erst nach Bestätigung im Chat ausgeführt werden. Versteht sie etwas nicht, sagt sie ehrlich, was sie kann. */
 import * as C from '../core';
+import { ironWho } from './analysis';
 import type { EngineCtx } from './engine';
 import { readinessFacts, readinessOf } from './engine';
 import { answerQuick } from './quick';
@@ -190,7 +191,7 @@ const CAFFEINE = (ctx: EngineCtx) => isMinor(ctx.profile, ctx.today)
   : 'Koffein kann Ausdauer und Konzentration etwas verbessern: etwa 3 mg pro kg Körpergewicht 45-60 min vor dem Wettkampf oder einer harten Einheit (z. B. 1-2 Tassen Kaffee). Nur ausprobieren, was du vom Training kennst, nicht am Nachmittag (Schlaf) und nicht mehr als üblich. Bei Herzproblemen oder Bluthochdruck vorher ärztlich klären.';
 const SWEAT = 'Schweißrate messen: vor und nach einer etwa einstündigen Einheit nackt wiegen, getrunkene Menge dazuzählen. Beispiel: 70,0 kg vorher, 69,2 kg nachher, 0,5 l getrunken → 1,3 l Schweiß pro Stunde. Im Wettkampf etwa 60-80 % davon ersetzen, bei Hitze mit Salz. Nicht mehr trinken, als du verlierst (Gewicht darf nicht steigen). Bei verschiedenen Temperaturen wiederholen.';
 const GUT = 'Magen-Training: Der Magen gewöhnt sich an Verpflegung wie ein Muskel. In langen Einheiten mit 30 g Kohlenhydraten pro Stunde beginnen und über einige Wochen bis zur geplanten Wettkampfmenge steigern (bei langen Rennen 60-90 g). Dieselben Gels, Riegel und Getränke wie im Rennen nehmen, auch im wettkampfnahen Tempo üben. Nichts Neues am Renntag.';
-const IRON = (ctx: EngineCtx) => `Anhaltende Müdigkeit trotz Erholung kann viele Gründe haben. ${isMinor(ctx.profile, ctx.today) ? 'Sprich mit deinen Eltern und lass beim Arzt' : 'Lass beim Arzt'} Blutwerte prüfen, vor allem Eisen (Ferritin) und Vitamin D – das kommt im Ausdauersport häufig vor, besonders bei Frauen, vegetarischer Ernährung und im Winter. Bitte nichts auf eigene Faust einnehmen, zu viel Eisen schadet. Bis dahin: mehr Schlaf, ein paar lockere Tage.`;
+const IRON = (ctx: EngineCtx) => `Anhaltende Müdigkeit trotz Erholung kann viele Gründe haben. ${isMinor(ctx.profile, ctx.today) ? 'Sprich mit deinen Eltern und lass beim Arzt' : 'Lass beim Arzt'} Blutwerte prüfen, vor allem Eisen (Ferritin) und Vitamin D – das kommt im Ausdauersport häufig vor, besonders bei ${ironWho(ctx.profile)}. Bitte nichts auf eigene Faust einnehmen, zu viel Eisen schadet. Bis dahin: mehr Schlaf, ein paar lockere Tage.`;
 
 /* ---------- Absichten ---------- */
 interface Intent { id: string; when: (toks: string[], raw: string) => boolean; answer: (ctx: EngineCtx, toks: string[], raw: string, x: Extra) => ChatReply | string }

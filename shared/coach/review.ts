@@ -20,7 +20,7 @@ import { paceCtx } from '../plangen';
 import { speedRange, kindOf, bikeSpeedsOf } from '../bikespeed';
 import { de, mmss, dowName, joinDe } from './texts';
 import { patternOf, intervalsOf, type Pattern } from '../activity/structure';
-import { evaluateIntervals, plannedIntervals, evalToIntervalOut, ivDiffNotes, type IvEval, type IvThresholds } from '../intervals';
+import { evaluateIntervals, plannedIntervals, evalToIntervalOut, ivDiffNotes, ivThresholds, type IvEval, type IvThresholds } from '../intervals';
 import { mainPart, type MainPart } from '../sections';
 import { doneSummary, doneSentence, type DoneSummary } from '../ablauf';
 
@@ -183,7 +183,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     else if (d.change.kind === 'harder') better.push(`Härter als geplant (Zone ${changeZone(d.st, d.changedFrom)})${why === 'motivation' ? ', weil es sich gut angefühlt hat' : ''}. Das kostet mehr Erholung: die nächste harte Einheit erst nach einem lockeren Tag.`);
     else if (d.change.kind === 'aborted') better.push(`Nach ${v.min ? Math.round(v.min) + ' min' : 'kurzer Zeit'} abgebrochen${why === 'pain' ? ' wegen Schmerzen – richtig so. Bei anhaltenden Schmerzen bitte abklären lassen' : why === 'ill' ? ' – bei Krankheit richtig so' : why === 'tired' ? ' – bei Müdigkeit ist Aufhören klug' : ''}. Die Einheit zählt mit der tatsächlichen Dauer${keyPlanned ? '; ob die Schlüsseleinheit nachgeholt wird, prüfe ich mit den Regeln' : ''}.`);
     else if (d.change.kind === 'place') good.push(`${placeLabel(d.changedFrom.sport, d.change.place)} statt wie geplant – zählt ganz normal${d.change.place === 'in' && d.changedFrom.sport === 'bike' ? ' (Tempo drinnen sagt wenig, Puls und Dauer zählen)' : ''}.`);
-    else if (d.change.kind === 'split') { const p = changeParts(d.st); good.push(`In ${p.length >= 2 ? p.length + ' Teilen' : 'Teilen'} gemacht${p.length >= 2 ? ` (${p.map(x => Math.round(x)).join(' + ')} min)` : ''} – zählt zusammen${p.length ? ` ${Math.round(p.reduce((a, b) => a + b, 0))} min` : ''}. Am Stück wäre der Reiz für die Ausdauer etwas größer.`); }
+    else if (d.change.kind === 'split') { const p = changeParts(d.st); good.push(`In ${p.length >= 2 ? p.length + ' Teilen' : 'Teilen'} gemacht${p.length >= 2 ? ` (${p.map(x => Math.round(x)).join(' + ')} min)` : ''} – zählt zusammen${p.length ? ` ${Math.round(p.reduce((a, b) => a + b, 0))} min` : ''}. Am Stück bringt es etwas mehr für die Ausdauer.`); }
     else if (d.change.kind === 'omit') good.push(d.change.omit === 'brick' ? 'Koppellauf weggelassen – die Radeinheit zählt normal, den Wechsel üben wir beim nächsten Mal.' : d.change.omit === 'breastOnly' ? 'Nur Brust geschwommen – zählt als Schwimmen, aber nicht für deine Kraul-Stufe.' : d.change.omit === 'aids' ? 'Ohne Hilfsmittel geschwommen – das ist sogar anspruchsvoller.' : `Einheit ${omitLabel(d.change.omit)} – zählt mit dem, was du gemacht hast.`);
   }
 
@@ -304,7 +304,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     }
     if (v.crawlShare != null && v.crawlShare < 70) better.push(`Kraul-Anteil ${Math.round(v.crawlShare)} %: Stück für Stück mehr Kraul, Brust nur zum Erholen.`);
     if (v.technique) better.push(`Technik-Thema „${v.technique}“: ${/bein|sinken|wasserlage|kopf/i.test(v.technique) ? 'Kopf ruhig und Blick nach unten, dann kommen die Beine hoch' : /atm/i.test(v.technique) ? 'unter Wasser lang ausatmen, beim Drehen nur einatmen' : 'eine Sache pro Bahn üben'}.`);
-    if (v.longestPull != null && v.longestPull > 0) good.unshift(`${v.longestPull} m mit Pull Buoy am Stück (eigener Nachweis, kein Kraulnachweis ohne Hilfsmittel).`);
+    if (v.longestPull != null && v.longestPull > 0) good.unshift(`Neu: ${v.longestPull} m am Stück mit Pull Buoy.`);
     if (!v.spl && !v.longest && !v.longestPull) missing.push('Züge pro Bahn oder Kraul am Stück');
     if (!v.min && !v.meters) missing.push('Dauer oder Meter');
   }
@@ -615,7 +615,7 @@ export function reviewChange(old: any, text: string, sig: string): 'same' | 'qui
    Im Zielbereich? Gleichmäßig oder abfallend? Pulsanstieg über die Intervalle (Ermüdung), Erholung in den Pausen,
    Vergleich mit derselben Einheit vor 2-4 Wochen. Daraus: nächste Stufe, wiederholen oder leichter, Zonen-Hinweis.
    Nur Ist-Werte (von Hand oder Uhr) zählen; geplante Werte nie. */
-export const ivThr = (p: any): IvThresholds => { const th = (p && p.thresholds) || {}; return { lthrRun: th.lthrRun, lthrBike: th.lthrBike, ftp: p && (p.powerMeter || p.trainerType === 'smart') ? th.ftp : null, runThrSec: th.thresholdPaceRunSec, css: th.cssSec }; };
+export const ivThr = (p: any): IvThresholds => ivThresholds(p);
 export function ivEvalOf(ctx: EngineCtx, d: Done): IvEval | null {
   if (d.sport !== 'run' && d.sport !== 'bike' && d.sport !== 'swim') return null;
   return evaluateIntervals(d.planned || { sport: d.sport }, d.st, d.act, ivThr(ctx.profile), d.sport);
@@ -639,8 +639,9 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
   const parts: string[] = [];
   if (e.judged) {
     const firstWhy = (v: string) => (e.lines.find(l => l.verdict === v) || { why: '' }).why;
-    if (e.inTarget === e.judged) parts.push(`${e.judged === 1 ? 'Intervall' : `alle ${e.judged} Intervalle`} im Zielbereich`);
-    else if (e.tooHard > e.judged / 2) { out.better.push(`${e.tooHard} von ${e.judged} Intervallen zu hart, z. B. ${firstWhy('hard')}. Im Ziel bringt es denselben Reiz bei weniger Müdigkeit.`); out.fatigue += 0.4; }
+    if (e.fasterEasy >= e.judged / 2 && !e.tooHard) parts.push(`${e.fasterEasy} von ${e.judged} Intervallen schneller als geplant, dabei locker`);
+    else if (e.inTarget === e.judged) parts.push(`${e.judged === 1 ? 'Intervall' : `alle ${e.judged} Intervalle`} im Zielbereich`);
+    else if (e.tooHard > e.judged / 2) { out.better.push(`${e.tooHard} von ${e.judged} Intervallen zu hart, z. B. ${firstWhy('hard')}. Im Ziel bringt es genauso viel und macht weniger müde.`); out.fatigue += 0.4; }
     else if (e.tooEasy > e.judged / 2) out.better.push(`${e.tooEasy} von ${e.judged} Intervallen unter dem Ziel, z. B. ${firstWhy('easy')}.`);
     else parts.push(`${e.inTarget} von ${e.judged} Intervallen im Zielbereich`);
   }
@@ -660,7 +661,8 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
   if (e.asPlanned) out.good.push(`${e.asPlanned === e.done ? (e.done === 1 ? 'Das Intervall' : `Alle ${e.done} Intervalle`) : `${e.asPlanned} Intervall${e.asPlanned > 1 ? 'e' : ''}`} „wie geplant“ eingetragen – ohne Messwerte kann ich zu Tempo und Puls dort nichts sagen.`);
   if (e.extra && !(d.done && d.done.changed)) out.good.push(`${e.extra} Intervall${e.extra > 1 ? 'e' : ''} mehr als geplant – zählt mit, die nächste Stufe richtet sich nach den geplanten.`);
   if (e.short) out.better.push(`${e.short} Intervall${e.short > 1 ? 'e' : ''} abgebrochen oder deutlich kürzer. Lieber alle etwas ruhiger als das letzte abbrechen.`);
-  else if (e.done < n) out.better.push(`${e.done} von ${n} Intervallen gemacht${quality}.`);
+  else if (e.done + e.open < n) out.better.push(`${e.done} von ${n} Intervallen gemacht${quality}.`);
+  else if (e.open) out.next.push(`${e.open} von ${n} Intervallen noch nicht eingetragen: in der Einheit „gemacht“ oder „ausgelassen“ antippen.`);
   // Vergleich mit derselben Einheit vor 2-4 Wochen
   const prev = ivEarlier(ctx, d);
   const a = ivPerfTxt(sp, e), b = prev ? ivPerfTxt(sp, prev.e) : null;
@@ -672,14 +674,14 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
     else if (dh >= 5 && rel <= 1) { out.better.push(`Puls in den Intervallen ${dh} Schläge höher als am ${fmtD(prev.d.date)} bei ${rel < -2 ? 'weniger' : 'gleicher'} Leistung (${a.txt} statt ${b.txt}).`); out.fatigue += 0.4; }
   }
   // Folgen: nächste Stufe nur, wenn die Ist-Werte passen (dieselbe Regel wie die Plan-Anpassung)
-  const v = d.planned && (d.planned.spec?.lib || /sweet/i.test(d.planned.title || '')) ? C.ladderVerdictOf(d.planned, d.st, d.act, ctx.profile.thresholds || {}) : null;
+  const v = d.planned && (d.planned.spec?.lib || /sweet/i.test(d.planned.title || '')) ? C.ladderVerdictOf(d.planned, d.st, d.act, { ...(ctx.profile.thresholds || {}), swim: ivThr(ctx.profile).swim }) : null;
   if (v) {
     if (v.result === 'up') out.next.push(`Nächstes Mal eine Stufe weiter (${v.why}).`);
     else if (v.result === 'fail') out.next.push(`Nächstes Mal dieselbe Stufe, etwas ruhiger; klappt es zweimal nicht, wird sie leichter (${v.why}).`);
     else out.next.push(`Nächstes Mal dieselbe Stufe wiederholen (${v.why}).`);
   }
   // Zonen-Hinweis: Tempo/Watt deutlich neben dem Ziel, der Puls passt aber
-  if (e.zoneFaster >= 2 && e.zoneFaster >= e.judged / 2) out.next.push(`Bei passendem Puls warst du in ${e.zoneFaster} Intervallen schneller als das Ziel: deine Zonen sind wahrscheinlich zu niedrig, ein Test bringt sie auf den neuen Stand.`);
+  if (e.zoneFaster >= 2 && e.zoneFaster >= e.judged / 2) out.next.push(`Schneller als geplant ${e.fasterEasy ? 'und dabei locker' : 'bei passendem Puls'}: Deine Zonen sind wohl veraltet. Ein Test bringt sie auf den neuen Stand.`);
   else if (e.zoneSlower >= 2 && e.zoneSlower >= e.judged / 2) out.next.push(`Bei passendem Puls warst du in ${e.zoneSlower} Intervallen langsamer als das Ziel: entweder müde oder die Zonen sind zu hoch – ein Test zeigt es.`);
   return out;
 }

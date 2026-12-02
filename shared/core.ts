@@ -1,7 +1,7 @@
 import {effectiveCustomBuckets} from './custom-state26';
 /* Gemeinsame Coach-Logik für App und Server (keine Abhängigkeiten, keine DOM-Zugriffe). */
 // Bewusst locker typisiert: Datensätze kommen aus Sync und Backups und sind nicht immer vollständig.
-import { GENERIC_LTHR, sleepNeed } from './profile';
+import { GENERIC_LTHR, sleepNeed, swimBase } from './profile';
 import { loadSeriesFromDaily, validDate } from './load';
 import * as W from './workouts';
 import * as K from './keysessions';
@@ -260,6 +260,8 @@ function readinessSnapshot(state: any, weeks: any[], profile: any, date: string)
 /* Schwellenpuls aus Profil oder Einstellungen, sonst eine allgemeine Formel (keine Werte einer Person) */
 const LTHR_DEFAULT = GENERIC_LTHR;
 function thrOf(state) { return (state && state.profile && state.profile.thresholds) || (state && state.settings) || {}; }
+/* Auftrag 46: Schwimm-Ziele aus derselben Quelle wie Plan und Anleitung */
+const swimThr = (state, today) => (state && state.profile && state.profile.thresholds ? swimBase(state.profile, today) : null);
 const toNum = v => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 const clone = o => JSON.parse(JSON.stringify(o));
 const HARD_RE = /sweet|schwelle|intervall|vo2|zone\s*[45]|\bz[45]\b|tempo|\d\s*[×x]\s*\d/i;
@@ -691,9 +693,10 @@ function ladderVerdict(s, st, act, thrIn): { result: 'up' | 'stay' | 'fail'; why
   const m = STEP_RE.exec((s && s.title) || '');
   const plannedReps = m ? +m[1] : null;
   // Auftrag 22: Intervalle Soll gegen Ist (von Hand oder Uhr): nächste Stufe nur, wenn die Ist-Werte passen. Geplante Werte zählen nie.
-  const ie = s && s.spec ? evaluateIntervals(s, st, act, { lthrRun: thr.lthrRun, lthrBike: thr.lthrBike, ftp: thr.ftp, runThrSec: thr.thresholdPaceRunSec }, s.sport) : null;
+  const ie = s && s.spec ? evaluateIntervals(s, st, act, { lthrRun: thr.lthrRun, lthrBike: thr.lthrBike, ftp: thr.ftp, runThrSec: thr.thresholdPaceRunSec, swim: thr.swim }, s.sport) : null;
   if (ie && ie.planned && ie.source !== 'none' && ie.done + ie.extra > 0) {
     const n = ie.planned, ok = ie.inTarget;
+    if (ie.done < n && ie.done + ie.open >= n) return { result: 'stay', why: `${ie.open} von ${n} Intervallen nicht eingetragen` };
     if (ie.done < n) return { result: 'fail', why: `nur ${ie.done} von ${n} Intervallen` };
     if (ie.short) return { result: 'fail', why: `${ie.short} Intervall${ie.short > 1 ? 'e' : ''} abgebrochen oder deutlich kürzer` };
     if (ie.fadePct != null && ie.fadePct >= 8) return { result: 'fail', why: `im letzten Intervall ${Math.round(ie.fadePct)} % schwächer als im ersten` };
@@ -739,7 +742,7 @@ function libStatus(state, weeks, date) {
   // Grundlage ist die letzte ERLEDIGTE Einheit einer Form (eine später ausgelassene mit höherer Stufe zählt nicht als Nachweis).
   // Pause: mindestens 3 Wochen in dieser Sportart gar nichts trainiert (Plan, Extra oder Aufzeichnung) → eine Stufe zurück, ab 6 Wochen zwei.
   // Eine Form, die nur alle paar Wochen dran ist, zählt dabei nicht als Pause, solange die Sportart trainiert wird.
-  const thr = { ...thrOf(state), lthrBike: (thrOf(state).lthrBike) || LTHR_DEFAULT.bike };
+  const thr = { ...thrOf(state), swim: swimThr(state, date), lthrBike: (thrOf(state).lthrBike) || LTHR_DEFAULT.bike };
   const all = planDays(weeks).filter(d => d.date <= date && d.date > addDays(date, -180)).flatMap(d => d.sessions.filter(x => x && x.spec && x.spec.lib && LIB[x.spec.lib.key] && LIB[x.spec.lib.key].quality && ['run', 'bike', 'swim'].includes(x.sport) && !x.cancelled).map(x => ({ s: x, st: (state.sessions || {})[x.id] || {}, date: d.date }))).sort((a, b) => a.date.localeCompare(b.date));
   const verdictOf = (x) => x.st.completed && !changeKeepsStage(x.st) ? { result: 'stay', why: 'anders trainiert als geplant' } : x.st.completed ? ladderVerdict(x.s, x.st, (state.activities || {})[x.st.activityId], thr) : x.st.skipped || x.date < date ? { result: 'stay', why: 'nicht erledigt' } : null;
   const from28 = addDays(date, -28);
@@ -1317,7 +1320,7 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
     const cur = ladderIndex(last.s.title);
     if (cur >= 0) {
       const lthrBike = (thrOf(state).lthrBike) || LTHR_DEFAULT.bike;
-      const verdict = ladderVerdict(last.s, last.st, (state.activities || {})[last.st.activityId], { ...thrOf(state), lthrBike });
+      const verdict = ladderVerdict(last.s, last.st, (state.activities || {})[last.st.activityId], { ...thrOf(state), swim: swimThr(state, date), lthrBike });
       const prev = doneSS[doneSS.length - 2];
       const prevVerdict = prev ? ladderVerdict(prev.s, prev.st, (state.activities || {})[prev.st.activityId], { ...thrOf(state), lthrBike }) : null;
       let target = cur;
@@ -1462,7 +1465,9 @@ function sessionTime(s, st) {
   const cand = [st && st.time, s && (s.time || s.startTime)];
   for (const c of cand) if (c && /^\d{1,2}:\d{2}$/.test(c)) return c.padStart(5, '0');
   // Uhrzeit wie "17:30" oder "6.15 Uhr", aber keine Pace wie "5:39/km" oder "2:05 min"
-  const m = /\b([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,:]|\s*(?:\/|min|km|m\b|s\b))/i.exec(((s && s.title) || '') + ' ' + ((s && s.description) || ''));
+  // Auftrag 46: auch kein Pace-Bereich („7:21–7:55/km“ galt als 07:21 Uhr → fast täglich „bereitlegen“ um 21 Uhr und Uhrzeiten im Morgen-Text)
+  const txt = (((s && s.title) || '') + ' ' + ((s && s.description) || '')).replace(/\d{1,3}[:.]\d{2}(?:\s*(?:[–—-]|bis)\s*\d{1,3}[:.]\d{2})?\s*(?:\/\s*(?:km|100)|min\b|km\b|m\b|s\b|h\b)/gi, ' ');
+  const m = /\b([01]?\d|2[0-3])[:.]([0-5]\d)(?![\d.,:]|\s*(?:\/|min|km|m\b|s\b))/i.exec(txt);
   return m ? m[1].padStart(2, '0') + ':' + m[2] : null;
 }
 function isEarly(s, st) {

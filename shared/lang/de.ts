@@ -234,7 +234,7 @@ export const de: Record<string, string> = {
   'conn.intro': 'Verbinde, was du nutzt. Jeder Wert zeigt seine Quelle. Was du von Hand einträgst, bleibt immer erhalten.',
   'conn.sources': 'Quellen', 'conn.priority': 'Welche Quelle zählt?', 'conn.priorityAside': 'je Messwert',
   'conn.later': 'Später möglich', 'conn.laterAside': 'Freischaltung nötig',
-  'conn.connected': 'verbunden', 'conn.reauth': 'neu verbinden', 'conn.notConnected': 'nicht verbunden', 'conn.errorState': 'Fehler',
+  'conn.connected': 'verbunden', 'conn.reauth': 'neu verbinden', 'conn.notConnected': 'nicht verbunden', 'conn.errorState': 'vorübergehend gestört',
   'conn.lastFile': 'Letzte Datei', 'conn.noFileYet': 'noch keine', 'conn.lastCheck': 'Letzter Abruf', 'conn.checkOk': '{ago}, ok', 'conn.checkFail': '{ago}, fehlgeschlagen',
   'conn.folderAuto': 'wird automatisch gesucht', 'conn.dbxFolderPh': 'leer = automatisch (/Apps/HealthFit)', 'conn.fileErrors': 'Nicht gelesen: {list}', 'conn.queue': 'Noch {n} Datei(en) in der Warteschlange. Sie kommen nach und nach an (alle 5 min eine) oder mit „Jetzt abrufen“.', 'conn.queueing': 'Hole weitere Dateien … noch {n}',
   'conn.help.folder': 'So behebst du es: 1. In HealthFit unten „Einstellungen“ (Zahnrad) → „Automatischer Export“ → Dropbox einschalten, Format FIT. 2. Ein Training in HealthFit antippen → Teilen → Dropbox, damit der Ordner entsteht. 3. Hier „Jetzt abrufen“. Kommt der Fehler wieder, liegt es an der Dropbox-App des Servers (Betreiber).',

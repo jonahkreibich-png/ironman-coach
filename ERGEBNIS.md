@@ -1,3 +1,75 @@
+# Auftrag 46: Intervalle, Dauer, weniger Text, Mitteilungen, Verbindungen (2.12.)
+
+**Stand:** Version **3.32.0** – fertig gebaut, **noch nicht veröffentlicht** (STAND-PLATZHALTER).
+
+## Wichtig: zwei Ursachen waren anders als vermutet
+| Thema | Vermutet | Gefunden (an einer Kopie der echten Daten) |
+|---|---|---|
+| „bereitlegen“ um 21 Uhr | alte Antwort `timeOfDay = morning` | `timeOfDay` war in allen Sicherungen seit 8.11. leer. Die App las die **Pace „7:21–7:55/km“ als Uhrzeit 07:21**. Freitags kam zusätzlich der feste Morgen-Platz (06:30) dazu. Beides behoben, `timeOfDay` ist trotzdem wie gewünscht abgesichert. |
+| Kraul-Ziele | zwei Rechnungen | Stimmt. Dazu ging die neue CSS verloren: am 25.11. 2:50 → 2:39, danach wieder 2:50, weil der Wert noch als „geschätzt“ galt. Behoben; der Trend darf neu rechnen. |
+
+## Was vorhanden war und was geändert ist
+| Punkt | Vorhanden | Jetzt |
+|---|---|---|
+| 1 Layout | Abzeichen neben dem Text, halb durchsichtige Kopfzeile | Abzeichen eigene Zeile, Kopfzeile deckend, Coach unten feste deckende Leiste, keine Karte in der Karte. Der Breiten-Test (60 %) fand noch eine enge Stelle im Wettkampf-Pacing, behoben. |
+| 2 Intervalle | Zuordnung nach Position | Zuordnung nach Inhalt (Laufen, Rad, Schwimmen; Kraft nach Übung). „Reihenfolge anders“, „1 × statt 2 ×“, „nicht eingetragen“ mit „gemacht“ / „ausgelassen“. |
+| 3 Zielwerte | drei Kopien der Schwellen | eine Quelle. Pull Buoy war fest 3 s langsamer angesetzt (ohne Begründung), jetzt gleich wie ohne. „Schneller, locker“ statt „zu hart“; die vorhandene Vorschlags-Karte schlägt auch Pace, CSS und FTP vor. |
+| 4 Zwei von drei | keine Berechnung | `shared/triple.ts` (neu, für Wiederholungen und Abschnitte). Widerspruch fragt „Zeit inklusive Pause?“, speichert trotzdem. |
+| 5 Text | Wiederholungs-Prüfer | Text-Regeln in CLAUDE.md, `shared/texttidy.ts` (neu), Text-Prüfer im Einheiten- und im Browser-Test |
+| 6 Mitteilungen | siehe oben | Abwechslung mit echten Daten, 7 Tage kein gleicher Text, Morgen nur mit Neuem, Warnungen zusammengefasst, gestrige Warnung kommt nicht mehr am nächsten Morgen. Einmalige Frage, ob das Morgen-Zeitfenster weg soll. |
+| 7 O und Q | Regeln und Daten da | Wetter-Fragen im Coach, bis zu 4 Saison-Zeiträume. P später. |
+| 9 Verbindungen | Erneuern nur beim Abruf, jeder Fehler = „neu verbinden“ | nur bei echter Ablehnung; sonst mehrere Versuche und „vorübergehend gestört“; nachts vorab erneuern; letzter erfolgreicher Abruf sichtbar. **Zusätzlich gefunden:** Gleichzeitige Abrufe konnten ein einmal gültiges Token verlieren. Das kann die Oura-Trennung im November erklären, beweisen lässt es sich nicht mehr. |
+| 9 Betreiber | nur Listen | `server/src/operator.ts` (neu): Sammel-Nachricht höchstens einmal am Tag, Dringendes sofort, Liste „Zu prüfen“ im Admin-Bereich. Keine Namen, keine Gesundheitsdaten. |
+
+## Text-Prüfer
+- 401 gespeicherte Coach-Nachrichten aller echten Nutzer: vorher 54 mit Befund, jetzt **0**. Umgeschrieben wird bei der Anzeige, die Datenbank bleibt unverändert. Häufigste Funde: interne Wörter, „Frauen“ bei Männern (8×), Widerspruch „länger“ / „so gut wie dein Bestwert“ (3×).
+- Browser-Tour und Quelltext: „Reiz“ an 5 Stellen umgeschrieben (Fortschritt, Lexikon, zwei Plan-Texte, Coach-Bewertung).
+- 12 Test-Nutzer (Coach-Nachrichten, Titel, 7 Tage Mitteilungen): 0 Befunde. Gegenprobe: Der Prüfer findet die alten Texte.
+
+## Bilder (vorher / nachher)
+- Kopf: [kopf](docs/previews/auftrag46/kopf-vorher-nachher.png)
+- Ablauf mit getauschten Sätzen: [ablauf](docs/previews/auftrag46/ablauf-vorher-nachher.png)
+- Coach-Nachrichten und Leiste unten: [coach](docs/previews/auftrag46/coach-vorher-nachher.png)
+
+## Simulierte Woche für Nutzer 1 (23.–29.11., Kopie der echten Daten)
+Gerechnet mit dem heutigen Plan-Stand. Deshalb deckt sich „vorher“ nicht genau mit dem, was wirklich kam.
+
+**Vorher (3.31.0): 12 Mitteilungen**
+
+| Zeit | Titel | Text |
+|---|---|---|
+| Mo 23.11. 07:10 | Guten Morgen | Noch keine Morgenwerte, kurz eintragen? Heute: Fußball-Training (90 min), 07:21 Langer Lauf 70 min (70 min) |
+| Di 24.11. 07:10 | Guten Morgen | Noch keine Morgenwerte, kurz eintragen? Heute: Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · Technik (1.750 m) (60 min), Kraft Ganzkörper 30 min (30 min) |
+| Di 24.11. 09:00 | 🔴 Ampel rot | (Gesundheitswert hier ausgeblendet). Heute Ruhe oder ganz locker. |
+| Di 24.11. 17:45 | Bald: Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · Technik (1.750 m) | Zone 2. Schwimmsachen dabei? Brille, Handtuch, Pull Buoy. |
+| Mi 25.11. 06:00 | 🔴 Ampel rot | (Gesundheitswert hier ausgeblendet). Heute Ruhe oder ganz locker. |
+| Mi 25.11. 07:10 | Guten Morgen | Noch keine Morgenwerte, kurz eintragen? Heute: Kein Training geplant. |
+| Do 26.11. 07:10 | Guten Morgen | Noch keine Morgenwerte, kurz eintragen? Heute: 07:21 Lockerer Lauf 35 min mit Steigerungen (35 min) |
+| Do 26.11. 21:00 | Morgen 06:30: Lockeres Rad am Morgen 30 min (Rolle) | Rolle aufbauen, Flasche, Handtuch und Ventilator bereitstellen. Aufstehen etwa 06:00, deshalb gegen 22:00 ins Bett (etwa 8 h Schlaf). |
+| Fr 27.11. 07:10 | Guten Morgen | Noch keine Morgenwerte, kurz eintragen? Heute: Fußball: Spiel (90 min), 06:30 Lockeres Rad am Morgen 30 min (Rolle) (30 min) |
+| Sa 28.11. 09:00 | Deine Ampel heute: 🟢 Intervalle möglich | Heute: Kein Training geplant. |
+| So 29.11. 09:00 | Deine Ampel heute: 🟢 Intervalle möglich | Heute: Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · Beinschlag (1.500 m) (55 min) |
+| So 29.11. 19:30 | Deine Woche | 4 von 8 Einheiten erledigt, dazu 2 extra. Fitness +0,6. Nächste Woche: 12 Einheiten, 10,8 h. Woche 12: 24 % weniger Umfang. |
+
+**Nachher (3.32.0): 9 Mitteilungen**
+
+| Zeit | Titel | Text |
+|---|---|---|
+| Mo 23.11. 07:10 | Guten Morgen | Auf dem Plan: Fußball-Training (90 min), Langer Lauf 70 min. Zuletzt am So: Schwimmen: 100-m-Stücke Kraul, 1.550 m. Morgenwerte noch offen. |
+| Di 24.11. 07:10 | Guten Morgen | Heute: Schwimmen: 100-m-Stücke Kraul, 1.750 m (60 min), Kraft Ganzkörper 30 min. Die Morgenwerte fehlen noch. Zuletzt am Mo: Langer Lauf 70 min. |
+| Di 24.11. 09:00 | 🔴 Ampel rot | (Gesundheitswert hier ausgeblendet). Heute Ruhe oder ganz locker. |
+| Di 24.11. 17:45 | Bald: Schwimmen: 100-m-Stücke Kraul, 1.750 m | Zone 2. Schwimmsachen dabei? Brille, Handtuch, Pull Buoy. |
+| Do 26.11. 07:10 | Guten Morgen | Auf dem Plan: Lockerer Lauf 35 min mit Steigerungen. Diese Woche schon 3 von 8 geschafft. Morgenwerte noch offen. |
+| Fr 27.11. 07:10 | Guten Morgen | Heute: Fußball: Spiel (90 min), Lockeres Rad am Morgen 30 min (Rolle). Die Morgenwerte fehlen noch. Zuletzt am Di: Kraft Ganzkörper 30 min. |
+| Sa 28.11. 09:00 | 🟢 Intervalle möglich (gestern 🟡) | Ruhetag, gute Erholung. Noch 127 Tage bis Halbmarathon. |
+| So 29.11. 09:00 | 🟢 Intervalle möglich | Schwimmen: 100-m-Stücke Kraul, 1.500 m (55 min) steht an. Diese Woche schon 4 von 8 geschafft. |
+| So 29.11. 19:30 | Deine Woche | 4 von 8 Einheiten erledigt, dazu 2 extra. Fitness +0,6. Nächste Woche: 12 Einheiten, 10,8 h. Woche 12: 24 % weniger Umfang. |
+
+Ein Gesundheitswert ist hier ausgeblendet, weil diese Datei auf GitHub liegt.
+
+## Tests
+TESTS-PLATZHALTER
+
 # Auftrag 42 + 44: Ernährungsziel, Saison und Pausen, Fragebogen, Vorschläge I–L, langes Drücken (30.11.)
 
 **Stand:** Version **3.31.0** – veröffentlicht am 30.11. (erst Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok, 10 Minuten ohne Startfehler).

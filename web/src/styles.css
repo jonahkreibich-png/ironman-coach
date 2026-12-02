@@ -57,7 +57,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .icon-btn { width: var(--tap); height: var(--tap); border-radius: var(--r-sm); border: 0; background: transparent; display: grid; place-items: center; color: var(--ink); flex-shrink: 0; }
 .icon-btn svg { width: 22px; height: 22px; }
 .icon-btn:active { background: var(--surface-2); }
-main { max-width: 720px; margin: 0 auto; padding: var(--s2) max(var(--s4), env(safe-area-inset-right, 0px)) calc(var(--nav-h) + 40px + env(safe-area-inset-bottom, 0px)) max(var(--s4), env(safe-area-inset-left, 0px)); }
+main { --main-pb: calc(var(--nav-h) + 40px + env(safe-area-inset-bottom, 0px)); max-width: 720px; margin: 0 auto; padding: var(--s2) max(var(--s4), env(safe-area-inset-right, 0px)) var(--main-pb) max(var(--s4), env(safe-area-inset-left, 0px)); }
 .tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 .tabbar-in { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); }
 .tab { height: var(--nav-h); border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--ink-3); font-size: min(0.6765rem, 23px); font-weight: 600; position: relative; }
@@ -222,7 +222,15 @@ details.more > .body { margin-top: var(--s2); display: flex; flex-direction: col
 .msg.adjust { border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
 .msg.proposal { border-color: var(--info); }
 .msg .time { font-size: min(0.6471rem, 22px); color: var(--ink-3); margin-top: 6px; }
-.composer { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px) + 8px); display: flex; gap: var(--s2); padding: var(--s2); border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); margin-top: var(--s4); }
+/* Auftrag 46: feste, undurchsichtige Leiste unten im Coach (Schnellantworten, Eingabefeld, Zähler); reicht bis hinter die Tab-Leiste, damit
+   zwischen Feld und Tabs nichts durchscheint und die letzte Nachricht darüber ganz lesbar bleibt */
+.coach-dock { position: sticky; bottom: 0; z-index: 8; background: var(--bg); border-top: 1px solid var(--line); margin: var(--s4) calc(-1 * var(--s4)) calc(-1 * var(--main-pb)); padding: var(--s2) var(--s4) calc(var(--main-pb) - 18px); }
+.coach-dock .quick { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 var(--s2); }
+.coach-dock .quick::-webkit-scrollbar { display: none; }
+.coach-dock .quick .chip { flex: 0 0 auto; white-space: nowrap; }
+.coach-dock .dock-note { text-align: center; margin-top: 6px; }
+@media (max-height: 520px) { .coach-dock { position: static; } }
+.composer { display: flex; gap: var(--s2); padding: var(--s2); border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .composer textarea { flex: 1; border: 0; background: transparent; resize: none; min-height: 40px; max-height: 140px; padding: 8px; font-size: max(16px, min(0.9412rem, 32px)); }
 .composer textarea:focus { outline: none; }
 
@@ -266,7 +274,7 @@ table.tbl td { padding: 8px; border-top: 1px solid var(--line); white-space: now
 .sheet-bg { position: absolute; inset: 0; background: var(--scrim); }
 .sheet { position: relative; width: 100%; max-width: 640px; max-height: 90%; overflow-y: auto; background: var(--bg); border-radius: 22px 22px 0 0; padding: 0 var(--s4) calc(var(--s5) + env(safe-area-inset-bottom, 0px)); box-shadow: 0 -8px 40px rgba(0,0,0,.25); animation: up .2s ease; }
 .sheet-grip { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; }
-.sheet-h { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) 0; }
+.sheet-h { position: sticky; top: 0; z-index: 12; background: var(--bg); display: flex; align-items: center; justify-content: space-between; gap: var(--s2); padding: var(--s3) 0; }
 .sheet-h h2 { margin: 0; font: 700 var(--t-xl)/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; }
 @media (min-width: 700px) { .sheet-wrap { align-items: center; } .sheet { border-radius: 22px; max-height: 86%; } }
 @keyframes up { from { transform: translateY(24px); opacity: .6; } }
@@ -422,6 +430,12 @@ div.ab-set-h { cursor: default; }
 .wo-diagram-wrap[data-diagram-tap] .dia-hit { cursor: pointer; }
 .sub-wrap { z-index: 55; }
 .sub-sheet { max-height: 86%; }
+/* Auftrag 46: Abzeichen in eigener Zeile, Text in voller Breite */
+.sess-kopf [data-badge] { display: flex; flex-wrap: wrap; min-width: 0; }
+.sess-kopf .kopf-txt { min-width: 0; overflow-wrap: anywhere; }
+.ab-mark { flex-wrap: wrap; gap: 6px; padding: 4px 8px 6px; }
+.calc-tag { font-size: var(--t-xs, .75rem); color: var(--ink-2); font-weight: 500; }
+.inp.calc { color: var(--ink-2); font-style: italic; }
 .sess-kopf .pills { gap: 6px; flex-wrap: wrap; }
 .sess-actions { flex-wrap: wrap; }
 .totals > summary { list-style: none; cursor: pointer; min-height: 44px; flex-wrap: wrap; gap: 4px 8px; }
@@ -593,6 +607,8 @@ div.ab-set-h { cursor: default; }
 /* Auftrag 43 (Vorschlag H): ohne Eintrag grau mit „?“ */
 .pr.pr-unknown .pr-t .t, .pr.pr-unknown .pr-m { color: var(--ink-2); font-weight: 400; }
 .pr-q { flex: 0 0 auto; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line, rgba(127,127,127,.25)); color: var(--ink-2); font-size: var(--t-xs); font-weight: 700; }
+/* Auftrag 46: keine Karte in der Karte */
+.plan-week .msg { max-width: 100%; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding-left: 0; }
 .plan-week > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
 .pr-hard { display: inline-flex; vertical-align: -2px; color: var(--warn); }
 .pr-hard svg { width: 14px; height: 14px; }

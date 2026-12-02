@@ -147,7 +147,7 @@ export const WORKOUTS: WorkoutDef[] = [
   { key: 'swim.threshold', sport: 'swim', name: 'Schwellen-Sets', purpose: 'Schneller werden knapp unter der Schwelle.', level: 'beginner', phases: ['build', 'specific'], goals: A,
     example: '8×50, 6×100 m knapp unter der Schwelle', structure: 'Einschwimmen, Technik, Stücke knapp unter der Schwelle (Zone 4) mit 15-20 s Pause, locker ausschwimmen.', stages: ['8×50 m', '10×50 m', '6×100 m', '8×100 m'],
     load: 'hart', zone: 'Z4', swimMin: 200, quality: true },
-  { key: 'swim.css', sport: 'swim', name: 'CSS-Intervalle', purpose: 'Training an der Schwimm-Schwelle (CSS) – der wichtigste Reiz für Ausdauer-Tempo im Wasser.', level: 'beginner', phases: ['build', 'specific'], goals: A,
+  { key: 'swim.css', sport: 'swim', name: 'CSS-Intervalle', purpose: 'Training an der Schwimm-Schwelle (CSS) – das wichtigste Training für Ausdauer-Tempo im Wasser.', level: 'beginner', phases: ['build', 'specific'], goals: A,
     example: '10×100, 5×200, 3×300 m @ CSS, 10-20 s Pause', structure: 'Einschwimmen, Technik, Stücke genau im CSS-Tempo mit kurzer Pause, locker ausschwimmen.', stages: ['8×100 m', '10×100 m', '5×200 m', '3×300 m'],
     load: 'hart', zone: 'Z4 (CSS)', swimMin: 400, quality: true },
   { key: 'swim.pyramid', sport: 'swim', name: 'Pyramide', purpose: 'Abwechslung und Tempogefühl über verschiedene Strecken.', level: 'advanced', phases: ['base', 'build', 'specific'], goals: A,

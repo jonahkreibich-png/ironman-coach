@@ -51,7 +51,7 @@ export function reauthHints(): string[] {
 /* Auftrag 13: „Fehler“ ist ein eigener Zustand. Vorher stand bei einem fehlgeschlagenen Abruf „nicht verbunden“ mit Knopf „Verbinden“,
    obwohl die Verbindung bestand – so sah es aus, als ließe sich Dropbox nicht verbinden. */
 const live = (c: any) => c.status === 'connected' || c.status === 'error' || c.status === 'reauth';
-const stateText = (c: any) => c.status === 'connected' ? t('conn.connected') : c.status === 'via' ? t('conn.viaIcu') : c.status === 'reauth' ? t('conn.reauth') : c.status === 'error' ? t('conn.errorState') : t('conn.notConnected');
+const stateText = (c: any) => c.status === 'connected' ? t('conn.connected') : c.status === 'via' ? t('conn.viaIcu') : c.status === 'reauth' ? t('conn.reauth') : c.status === 'error' ? (c.stats && ['token_mismatch', 'scope', 'folder', 'appfolder', 'token_key', 'operator'].includes(c.stats.errorCode) ? 'Fehler' : t('conn.errorState')) : t('conn.notConnected');
 const stateKind = (c: any) => c.status === 'connected' || c.status === 'via' ? 'good' : c.status === 'reauth' || c.status === 'error' ? 'warn' : '';
 function lastLine(c: any) {
   const parts: string[] = [];
@@ -176,6 +176,7 @@ function connSheet(): string {
     const st = c.stats || {};
     h += `<div class="kv" data-conn-state><span class="muted">${esc(t('conn.state'))}</span><b>${esc(stateText(c))}</b></div>`;
     const check = c.lastSyncAt ? t(c.status === 'error' || c.status === 'reauth' ? 'conn.checkFail' : 'conn.checkOk', { ago: ago(c.lastSyncAt) }) : c.lastOkAt ? ago(c.lastOkAt) : '–';
+    if (c.lastOkAt) h += `<div class="kv" data-conn-ok><span class="muted">Letzter erfolgreicher Abruf</span><b>${esc(ago(c.lastOkAt))}</b></div>`;
     h += `<div class="kv" data-conn-check><span class="muted">${esc(t('conn.lastCheck'))}</span><b>${esc(check)}</b></div>`;
     if (c.id === 'dropbox') h += `<div class="kv" data-conn-file><span class="muted">${esc(t('conn.lastFile'))}</span><b style="text-align:right;overflow-wrap:anywhere">${esc(st.lastFile ? st.lastFile.name + (st.lastFile.at ? ' · ' + fmtDate(ymd(new Date(st.lastFile.at))) : '') : t('conn.noFileYet'))}</b></div>`;
     // Auftrag 14: kommt lange nichts, sagen, wo FIT-Dateien liegen und was in HealthFit zu tun ist

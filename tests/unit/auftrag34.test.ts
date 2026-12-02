@@ -9,7 +9,7 @@ import { doneItems, reviewOne, valsOf, autoReview } from '../../shared/coach/rev
 import { valueStory, storyText, STORY_METRICS, shownNewBest } from '../../shared/valuestory';
 import { dataCheck, orphanAdjustmentIds } from '../../shared/datacheck';
 import { ivLimit } from '../../shared/intervals';
-import { planUpkeep, upkeepText } from '../../shared/replan';
+import { planUpkeep, upkeepMessage } from '../../shared/replan';
 import { checkTrainingRules } from '../../shared/trainingrules';
 import { trendCards } from '../../shared/trends';
 import { coachSkill } from '../../shared/coach/freeai';
@@ -212,7 +212,8 @@ describe('Plan-Pflege: ältere Pläne erfüllen die Trainingsregeln (Erholungswo
     up.adjustments.forEach(a => { w.state.adjustments[a.id] = a; });
     const after = checkTrainingRules(C.applyAdjustments(w.plan.weeks, w.state.adjustments), w.profile, { from: T0, today: T0, goals, goalType: goals[0].type }).filter(x => x.rule === 'recoveryDepth');
     expect(after).toEqual([]);
-    expect(upkeepText(up)).toMatch(/rückgängig/);
+    // Auftrag 46: kurze Nachricht nur über nahe bzw. deutliche Änderungen (Rückgängig ist ein Knopf an der Nachricht)
+    const um = upkeepMessage(up, [], '2026-01-01'); expect(um === null || (um.text.length < 260 && um.ids.length > 0)).toBe(true);
     // Rückgängig gemacht → die Pflege fasst diese Einheiten nicht wieder an
     up.adjustments.forEach(a => { w.state.adjustments[a.id] = { ...a, undone: true }; });
     const again = planUpkeep(w.plan.weeks, w.state, w.profile, goals, C.addDays(T0, 1), 2000, w.plan.meta);

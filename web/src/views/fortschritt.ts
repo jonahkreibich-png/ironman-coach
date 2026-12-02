@@ -116,7 +116,7 @@ export function progCard(goal: Goal, p: Prognosis, compact: boolean, placeholder
       <div class="list">${wc.rows.filter(r => r.sport !== 'trans' || wc.rows.length > 1).filter(r => r.sport !== 'trans').map(r => `<div class="li${r.lever ? ' lever' : ''}" data-wish-row="${r.sport}"><span class="grow small"><b>${esc(r.label)}</b>: ${esc(t('prog.wishRow', { n: hm(r.need), p: hm(r.pred) }))}${r.lever ? ` <b class="lever-t">→ ${esc(t('prog.lever'))}</b>` : ''}</span><span class="pill ${r.verdict === 'realistisch' ? 'good' : r.verdict === 'ambitioniert' ? 'warn' : 'bad'} xs">${esc(r.verdict)}</span></div>`).join('')}</div>
       ${p.improve && wc.verdict !== 'realistisch' ? `<div class="small">${esc(p.improve)}</div>` : ''}
       ${wp && wp.warnings.length ? `<div class="banner warn small" data-wish-warn>${wp.warnings.map(w => esc(w)).join('<br>')}</div>` : ''}
-      ${compact || !wp ? '' : more(t('prog.wishPacing'), `<div class="list">${wp.segments.map(x => `<div class="li"><span class="grow small"><b>${esc(x.leg)} · ${esc(x.part)}</b><br><span class="muted">${esc(x.hint)}</span></span><span class="v small">${esc(x.target)}</span></div>`).join('')}</div>`)}
+      ${compact || !wp ? '' : more(t('prog.wishPacing'), `<div class="list">${wp.segments.map(x => `<div class="li"><span class="grow small"><b>${esc(x.leg)} · ${esc(x.part)}</b><br>${esc(x.target)}<br><span class="muted">${esc(x.hint)}</span></span></div>`).join('')}</div>`)}
       ${compact || !HAS_PLAN || !tri || wc.verdict === 'realistisch' && !goal.alignWish ? '' : goal.alignWish
         ? `<div class="row"><span class="xs muted grow">${esc(t('prog.aligned'))}</span><button class="btn ghost sm" data-act="wish-unalign" data-id="${esc(goal.id)}">${esc(t('prog.unalign'))}</button></div>`
         : `<button class="btn ghost sm" data-act="wish-align" data-id="${esc(goal.id)}">${esc(t('prog.align'))}</button><div class="xs muted">${esc(t('prog.alignHint'))}</div>`}
@@ -139,7 +139,7 @@ export function progCard(goal: Goal, p: Prognosis, compact: boolean, placeholder
     ${p.sources && p.sources.text ? `<div class="banner ${p.sources.uncertain ? 'warn' : 'info'} small" data-sources>${esc(p.sources.text)}</div>` : ''}
     ${(p.missing || []).length ? `<div class="small" data-missing>${(p.missing || []).map(m => esc(m)).join('<br>')}</div>` : ''}
     ${why}
-    ${compact ? '' : more(t('race.pacing'), `<div class="list">${pace.map(x => `<div class="li"><span class="grow small"><b>${esc(x.leg)} · ${esc(x.part)}</b><br><span class="muted">${esc(x.hint)}</span></span><span class="v small">${esc(x.target)}</span></div>`).join('')}</div>`)}
+    ${compact ? '' : more(t('race.pacing'), `<div class="list">${pace.map(x => `<div class="li"><span class="grow small"><b>${esc(x.leg)} · ${esc(x.part)}</b><br>${esc(x.target)}<br><span class="muted">${esc(x.hint)}</span></span></div>`).join('')}</div>`)}
     ${others}</div>`;
 }
 

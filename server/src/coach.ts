@@ -12,7 +12,7 @@ import { refreshFuture, trendThresholds, refreshAdjustments } from '../../shared
 import { hrZoneSuggest } from '../../shared/hrzones';
 import { mainGoal } from '../../shared/goals';
 import { analyze, swimReviewMessages, type Trigger } from '../../shared/coach/analysis';
-import { extendPlan, planUpkeep, upkeepText } from '../../shared/replan';
+import { extendPlan, planUpkeep, upkeepMessage } from '../../shared/replan';
 import { evidenceSignature } from '../../shared/results';
 import { dedupeIncoming } from '../../shared/coach/feed';
 
@@ -167,7 +167,7 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
     const day = opts.date || berlinParts().date;
     let hs: any = null; try { hs = hrZoneSuggest(L.state, L.baseWeeks, L.profile, day); } catch (e) { hs = null; }
     const hid = hs ? 'msg-hrzones-' + hs.signature.replace(/[^\w-]/g, '_') : '';
-    if (hs && !L.state.coachMsgs[hid]) changes.push({ kind: 'coachMsg', key: hid, data: { id: hid, at: t, date: day, kind: 'info', from: 'coach', title: 'Neue Puls-Zonen vorgeschlagen', important: true,
+    if (hs && !L.state.coachMsgs[hid]) changes.push({ kind: 'coachMsg', key: hid, data: { id: hid, at: t, date: day, kind: 'info', from: 'coach', title: 'Neue Zonen vorgeschlagen', important: true,
       text: hs.text + ' Gründe, vorher/nachher und „Übernehmen“ findest du unter Mehr → Zonen und Tests. Ohne dein Okay ändert sich nichts.', options: [{ label: 'Zonen ansehen', say: '', go: 'zonen' }] }, updatedAt: t + 3 });
   }
   // Schwimmen: neue Bestwerte → Können eintragen und alle kommenden Schwimmeinheiten neu stufen
@@ -215,7 +215,8 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
       if (up.adjustments.length) {
         up.adjustments.forEach((a, i) => { L.state.adjustments[a.id] = a; changes.push({ kind: 'adjust', key: a.id, data: a, updatedAt: t + 300 + i }); });
         const mid = 'msg-plancheck-' + day;
-        if (!L.state.coachMsgs[mid]) changes.push({ kind: 'coachMsg', key: mid, data: { id: mid, at: t + 5, date: day, kind: 'adjust', from: 'coach', title: 'Plan an die Trainingsregeln angepasst', text: upkeepText(up), refs: { adjustmentIds: up.adjustments.map(a => a.id) } }, updatedAt: t + 299 });
+        const um = upkeepMessage(up, L.baseWeeks, day);
+        if (um && !L.state.coachMsgs[mid]) changes.push({ kind: 'coachMsg', key: mid, data: { id: mid, at: t + 5, date: day, kind: 'adjust', from: 'coach', title: um.title, text: um.text, refs: { adjustmentIds: um.ids } }, updatedAt: t + 299 });
       }
     } catch (e) { /* die Pflege darf die Analyse nie stören */ }
   }

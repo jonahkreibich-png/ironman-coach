@@ -53,7 +53,8 @@ test('Analyse auf Abruf (/api/coach/analysis) und sonntags in der Wochenplanung'
   expect((await call(env, 'POST', '/api/coach/analysis', null, T)).data.top.length).toBeGreaterThan(0);
   const r = await call(env, 'POST', '/api/coach/weekly', { date: today }, T);
   expect(r.status).toBe(200);
-  expect((await records(env, T)).some((x: any) => x.kind === 'coachMsg' && x.data.title === 'Was der Coach gerade sieht')).toBe(true);
+  // Auftrag 46: die Punkte stehen als Karte, nicht noch einmal als Nachricht; der Wochenrückblick bleibt
+  const ms = (await records(env, T)).filter((x: any) => x.kind === 'coachMsg'); expect(ms.some((x: any) => x.data.title === 'Was der Coach gerade sieht')).toBe(false); expect(ms.some((x: any) => x.data.kind === 'week')).toBe(true);
 });
 test('Lauftest erledigt (Werte von Uhr oder Hand) → Server übernimmt die Zonen ins Profil, mit Mitteilung', async () => {
   const env: any = makeEnv({ SETUP_CODE: 'code-1234-abcd-xyz' });

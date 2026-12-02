@@ -3,6 +3,7 @@
    und schreibt jede Änderung mit Grund als Nachricht in den Coach-Chat. Funktioniert ohne KI und ohne Einwilligung. */
 import { claimFacts, stripUnsupported, fixCoachText, checkValueClaims, valueFacts, HR_DELTA, HEAT_C } from './claims';
 import * as C from '../core';
+import { shortTitle } from '../texttidy';
 import { readinessInputs, readinessSnapshot, withheldReadiness } from '../readiness';
 import { intervalsOf } from '../activity/structure';
 import { withTerms } from '../glossary';
@@ -43,6 +44,7 @@ export interface EngineCtx {
   planMeta: any;
   profile: Profile;
   goals: Goal[];
+  /** Auftrag 46 (Vorschlag O): Vorhersage für heute und morgen, falls ein Ort hinterlegt ist */ weather?: any[];
 }
 export type EngineEvent = { type: 'activity'; activityIds?: string[]; sessionIds?: string[] } | { type: 'trend'; dates: string[] } | { type: 'illness' } | { type: 'nutrition' } | { type: 'daily' } | { type: 'weekly' };
 export interface EngineOut { adjustments: any[]; messages: CoachMsg[] }
@@ -142,6 +144,14 @@ export function sessionComment(ctx: EngineCtx, act: any, s: any): string {
   return [head, ...(lines.length ? lines.slice(0, 2) : [tone])].join(' ');
 }
 
+/* Auftrag 46: „Ausfahrt 55 min, davon 15 min Sweet Spot (Puls 152-157)“ – jede Zahl einmal, der Puls nur bei dem Teil, für den er gilt */
+export function briefLabel(ctx: EngineCtx, s: any): string {
+  const bpm = String(C.zoneBpm(s, ctx.profile.thresholds, null) || '').replace(/\s*bpm$/, '');
+  const m = /^(.+? \d+ min) mit (\d+ min .+?)(?:\s*\([^)]*\))?$/.exec(String(s.title || ''));
+  if (m) return `${m[1]}, davon ${m[2]}${bpm ? ` (Puls ${bpm})` : ''}`;
+  const t = shortTitle(s.title); const min = s.plannedMinutes && !/\d\s*min/.test(t) ? `${s.plannedMinutes} min` : '';
+  const in_ = [min, bpm ? `Puls ${bpm}` : ''].filter(Boolean).join(', '); return in_ ? `${t} (${in_})` : t;
+}
 export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]): CoachMsg {
   const R = readinessOf(ctx, date);
   const weeks = effWeeks(ctx, adjustments);
@@ -160,9 +170,7 @@ export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]
     if (R.level === 0) lines.push(`${T.green(seed)} Ampel grün (${R.score}/100): normal trainieren.`);
     else lines.push(`Ampel ${R.level === 1 ? 'gelb' : 'rot'} (${R.score}/100): ${R.level === 1 ? 'lockerer trainieren, Intensität raus' : 'Ruhe oder nur ganz locker'}. ${facts.length ? joinDe(facts).replace(/^d/, 'D') + '.' : (R.reasons.join(', ') + '.')}`);
   }
-  if (!ill) lines.push(list.length ? `Heute: ${joinDe(list.map(sessLabel))}.` : 'Heute ist kein Training geplant. Genieß den Ruhetag.');
-  const zoneTip = list.find((s: any) => C.zoneBpm(s, ctx.profile.thresholds, null));
-  if (zoneTip && !ill) lines.push(`Puls für ${zoneTip.title}: ${C.zoneBpm(zoneTip, ctx.profile.thresholds, null)}.`);
+  if (!ill) lines.push(list.length ? `Heute: ${joinDe(list.map((s: any) => briefLabel(ctx, s)))}.` : 'Heute ist kein Training geplant. Genieß den Ruhetag.');
   return msg(ctx, { id: 'msg-brief-' + date, date, kind: 'briefing', title: R.level === 3 ? 'Guten Morgen' : `Ampel ${['🟢', '🟡', '🔴'][R.level] || ''}`, text: lines.join(' '), important: R.level === 2, aiExcluded: R.sources?.includes('oura'), readiness: { level: R.level, score: R.score } });
 }
 
@@ -171,7 +179,7 @@ export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], s
   const weeks = effWeeks(ctx, adjustments);
   const next = C.planDays(weeks).filter((d: any) => d.date > date && d.date <= C.addDays(date, 7)).flatMap((d: any) => live(d).map((s: any) => ({ ...s, date: d.date })));
   const hours = Math.round(next.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0) / 6) / 10;
-  const key = next.filter((s: any) => C.isKey(s)).map((s: any) => `${dowName(s.date).slice(0, 2)} ${s.title}`);
+  const key = next.filter((s: any) => C.isKey(s)).map((s: any) => `${dowName(s.date).slice(0, 2)} ${shortTitle(s.title)}`);
   const note = adjustments.find(a => a.type === 'note');
   const lines = [
     `Deine Woche: ${S.nDone} von ${S.nPlanned} Einheiten${S.nExtra ? ` und ${S.nExtra} extra` : ''}${S.ratio != null ? `, ${Math.round(S.ratio * 100)} % der geplanten Belastung` : ''}.`,
@@ -199,8 +207,8 @@ export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
       const how = reviewChange(old, m.text, sig);
       if (how === 'same') return;
       // Auftrag 21: nur geänderte Werte sind eine Korrektur; neue Formulierung nach einem Update ersetzt den Text still
-      if (how === 'quiet') out.messages.push({ ...old, resultText: m.text, text: /^Korrigiert:/.test(old.text || '') ? 'Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\n' + m.text : m.text, inputSig: sig });
-      else out.messages.push({ ...m, at: old.at || m.at, inputSig: sig, title: 'Bewertung aktualisiert: ' + (m.title || '').replace(/^Bewertung: /, ''), resultText: m.text, text: 'Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\n' + m.text });
+      if (how === 'quiet') out.messages.push({ ...old, resultText: m.text, text: /^(Korrigiert|Neu bewertet):/.test(old.text || '') ? 'Neu bewertet: ' + m.text : m.text, inputSig: sig });
+      else out.messages.push({ ...m, at: old.at || m.at, inputSig: sig, title: m.title, resultText: m.text, text: 'Neu bewertet: ' + m.text });
     } else if (!has(ctx, m.id)) out.messages.push(m.text ? { ...m, text: withTerms(m.text), ...(sig ? { inputSig: sig } : {}) } : m);
     // Auftrag 17: behauptete Leistungen gegen die echten Daten prüfen
     const last = out.messages[out.messages.length - 1];

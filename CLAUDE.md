@@ -17,6 +17,16 @@
 - **Jedes neue Feld bzw. jeder neue Bildschirm bekommt sofort Eingabe-, Anzeige- und Überlauf-Tests, sonst gilt die Aufgabe als nicht fertig** (Auftrag 29). Felder: Eintrag in `tests/e2e/auftrag29-felder.spec.ts` (VALUES; eintippen wie ein Mensch, neu laden, gleiche Zahl in Liste und Coach-Kontext), Zahlen nur über `parseInput`/`checkField` (`shared/validate.ts`) mit Einheit und Grenzen. Bildschirme laufen automatisch in `layout.spec.ts` und `auftrag29-ueberlauf.spec.ts` mit. Coach-Texte mit Zahlen laufen durch `verifyCoachText`/`checkValueClaims`, Plan-Änderungen über `applyAdjustments` (Dauer aus den Bausteinen).
 - Pflicht vor jedem Release (Rot = kein Release, steckt in `node scripts/veroeffentlichen.mjs`): alle Tests inkl. Felder, Coach-Prüfer (300 Fälle), Überlauf, Abgleich; Plan-Check und Start-Test mit Kopien der echten Daten aller Nutzer.
 
+## Text-Regeln (Auftrag 46)
+- Nur das Wichtigste. **Nicht kürzen, sondern umschreiben.** Eine Stelle: `shared/texttidy.ts` (`shortTitle`, `plainText`, `splitMsg`, Prüfer `textIssues`).
+- Titel höchstens etwa 40 Zeichen. Der Titel steht nicht noch einmal im Text, jede Zahl nur einmal pro Karte.
+- Keine internen Wörter: „Nachweis“, „Kraulnachweis“, „Stufe 5“ im Fließtext, „Reiz“, „Plan-Pflege“, „Upkeep“, „Trainingsregeln abgeglichen“.
+- Coach-Nachricht: eine Kernaussage + höchstens 2 kurze Sätze, Details erst beim Antippen. Anleitung: pro Teil ein Fokus.
+- Texte nach Geschlecht (kein „Frauen“ bei Männern). Keine Widersprüche („wird länger“ und „so gut wie dein Bestwert“).
+- Hintergrund-Änderungen leise: im Coach nur die nächsten 14 Tage oder Deutliches, sonst nur unter Plan → Änderungen.
+- Mitteilungen: nur mit echter Trainingszeit eine Uhrzeit nennen, kein gleicher Text innerhalb von 7 Tagen, nichts doppelt.
+- Neue Texte kommen in den Text-Prüfer-Test (`tests/unit/auftrag46-texte.test.ts`); Rot = nicht fertig.
+
 ## Bestehende Implementierung zuerst pruefen
 
 - Jede Entwicklungsphase beginnt mit einer gruendlichen Untersuchung der zugehoerigen bestehenden Implementierung, bevor neue Funktionen, Berechnungen, Datenstrukturen, Tabellen, APIs oder Algorithmen entstehen.

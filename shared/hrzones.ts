@@ -12,14 +12,47 @@
    Herkunft je Wert: thresholds.origin[key] = { src, at } (Test, Trend, Uhrdaten, von Hand), Anzeige auf der Zonen-Seite. */
 import * as C from './core';
 import { hrZonesFor } from './sports';
-import { estMaxHr, estimateThresholds, type Profile } from './profile';
+import { estMaxHr, estimateThresholds, cssFor, type Profile } from './profile';
 import { mainPart } from './sections';
+import { evaluateIntervals, ivThresholds, secToPace } from './intervals';
 
-export type HrKey = 'maxHr' | 'lthrRun' | 'lthrBike';
+export type HrKey = 'maxHr' | 'lthrRun' | 'lthrBike' | 'thresholdPaceRunSec' | 'cssSec' | 'ftp';
 export interface HrChange { key: HrKey; from: number | null; to: number; n: number; dates: string[]; why: string }
 export interface HrSuggestion { changes: HrChange[]; signature: string; text: string;
   zones: { sport: 'run' | 'bike'; before: ReturnType<typeof hrZonesFor>; after: ReturnType<typeof hrZonesFor> }[] }
-export const HR_LABEL: Record<HrKey, string> = { maxHr: 'Maximalpuls', lthrRun: 'Schwellenpuls Laufen', lthrBike: 'Schwellenpuls Rad' };
+export const HR_LABEL: Record<HrKey, string> = { maxHr: 'Maximalpuls', lthrRun: 'Schwellenpuls Laufen', lthrBike: 'Schwellenpuls Rad', thresholdPaceRunSec: 'Schwellen-Pace Laufen', cssSec: 'CSS (Schwimmen)', ftp: 'FTP' };
+/** Wert mit Einheit („2:39/100 m“, „250 W“, „170“) */
+export const suggestVal = (key: HrKey, v: number | null): string => v == null ? '–' : key === 'cssSec' ? `${secToPace(v)}/100 m` : key === 'thresholdPaceRunSec' ? `${secToPace(v)}/km` : key === 'ftp' ? `${v} W` : String(v);
+/* Auftrag 46: Intervalle mehrmals schneller als das Ziel und dabei locker (Puls bzw. Gefühl, shared/intervals easy) → Tempo-Schwelle
+   vorschlagen statt immer wieder „zu hart“. Mindestens 2 Einheiten in 6 Wochen mit mindestens der Hälfte solcher Intervalle, übernommen wird
+   der Median, höchstens 6 % auf einmal, unter 2 % kein Vorschlag. */
+export function paceSuggest(state: any, weeks: any[], profile: Profile, today: string): HrChange[] {
+  const th: any = profile.thresholds || {}; const thr = ivThresholds(profile, today); const out: HrChange[] = [];
+  const cur: Record<string, [HrKey, number | null]> = { run: ['thresholdPaceRunSec', th.thresholdPaceRunSec || null], swim: ['cssSec', cssFor(profile)], bike: ['ftp', thr.ftp || null] };
+  const hits: Record<string, { f: number; date: string }[]> = { run: [], swim: [], bike: [] };
+  C.planDays(C.applyAdjustments(weeks || [], state.adjustments || {})).forEach((d: any) => {
+    if (d.date > today || d.date <= C.addDays(today, -42)) return;
+    (d.sessions || []).forEach((s: any) => {
+      const x = cur[s.sport]; const st = (state.sessions || {})[s.id]; if (!x || !x[1] || !st || !st.completed || (th.origin && th.origin[x[0]] && th.origin[x[0]].at >= d.date)) return;
+      const e = evaluateIntervals(s, st, st.activityId ? (state.activities || {})[st.activityId] : null, thr, s.sport);
+      if (!e || e.fasterEasy < 2 || e.fasterEasy < e.judged / 2) return;
+      const f = e.lines.filter(l => l.easy && l.target && l.row).map(l => {
+        const t = l.target!, r: any = l.row; const m = (a: [number, number]) => (a[0] + a[1]) / 2;
+        const paceOf = (txt: string) => { const q = /^(\d+):(\d\d)/.exec(txt); return q ? +q[1] * 60 + +q[2] : null; };
+        if (s.sport === 'bike') return t.power && r.power ? r.power / m(t.power) : null;
+        const p = paceOf(l.why), z = s.sport === 'run' ? t.pace : t.pace100; return p && z ? p / m(z) : null;
+      }).filter((v): v is number => v != null);
+      if (f.length) hits[s.sport].push({ f: median(f), date: d.date });
+    });
+  });
+  for (const sp of ['run', 'swim', 'bike']) {
+    const [key, v] = cur[sp]; const h = hits[sp]; if (!v || h.length < 2) continue;
+    const f = median(h.map(x => x.f)); const lim = Math.max(0.94, Math.min(1.06, f)); const to = Math.round(v * lim);
+    if (Math.abs(to / v - 1) < 0.02) continue;
+    out.push({ key, from: v, to, n: h.length, dates: h.map(x => x.date).slice(-3), why: `${h.length} Einheiten schneller als geplant und dabei locker (${h.slice(-3).map(x => fmtD(x.date)).join(', ')})` });
+  }
+  return out;
+}
 const fmtD = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
 const median = (a: number[]) => { const v = [...a].sort((x, y) => x - y); return v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2; };
 
@@ -79,6 +112,7 @@ export function hrZoneSuggest(state: any, weeks: any[], profile: Profile, today:
       if (to > cur + 2) changes.push({ key, from: cur, to, n: 0, dates: [], why: `bisher geschätzt; neu geschätzt aus dem gemessenen Maximalpuls (${Math.round(f * 100)} %)` });
     }
   }
+  changes.push(...paceSuggest(state, weeks, profile, today));
   if (!changes.length) return null;
   const signature = changes.map(c => `${c.key}:${c.to}`).join(',');
   if (th.hrSuggestDismissed === signature) return null;
@@ -86,7 +120,7 @@ export function hrZoneSuggest(state: any, weeks: any[], profile: Profile, today:
     const k = sp === 'run' ? 'lthrRun' : 'lthrBike'; const c = changes.find(x => x.key === k);
     return c ? { sport: sp, before: hrZonesFor(c.from || 0), after: hrZonesFor(c.to) } : null;
   }).filter((x): x is NonNullable<typeof x> => !!x);
-  const text = `Deine Uhrdaten zeigen andere Pulswerte als hinterlegt: ${changes.map(c => `${HR_LABEL[c.key]} ${c.from ?? '–'} → ${c.to}`).join(', ')}.`;
+  const text = `Deine Einheiten passen nicht mehr zu deinen Zonen: ${changes.map(c => `${HR_LABEL[c.key]} ${suggestVal(c.key, c.from)} → ${suggestVal(c.key, c.to)}`).join(', ')}.`;
   return { changes, signature, text, zones };
 }
 /** Vorschlag übernehmen: Werte mit Herkunft „Uhrdaten“ und Datum */

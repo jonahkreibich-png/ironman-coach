@@ -9,6 +9,7 @@ import { personalResponse } from './response';
 import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCapOn, enforceRecovery, abilityCap, type GenResult } from './plangen';
 import { checkTrainingRules, repairTrainingRules, capLongSessions, TRULE_LABEL } from './trainingrules';
 import * as C from './core';
+import { shortTitle } from './texttidy';
 import * as W from './workouts';
 import type { Profile } from './profile';
 import type { Goal } from './goals';
@@ -240,12 +241,17 @@ export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals
 }
 
 /* Auftrag 34: Mitteilung zur Plan-Pflege – kurz, mit Beispielen und Grund */
-export function upkeepText(up: Upkeep): string {
-  const n = up.adjustments.length; const ex = up.texts.slice(0, 3);
-  const reasons = [...new Set(up.adjustments.map(a => String(a.reason || '').replace(/^Trainingsregel: /, '')).filter(Boolean))].slice(0, 3);
-  const gap = up.gaps.find(g => g.rule === 'goalQuality');
-  return `Ich habe deinen Plan mit den Trainingsregeln abgeglichen und ${n === 1 ? 'eine Einheit' : n + ' Einheiten'} angepasst${ex.length ? ', zum Beispiel: ' + ex.join('; ') : ''}.`
-    + (reasons.length ? ` Grund: ${reasons.join(', ')}.` : '')
-    + (gap ? ` Hinweis: ${gap.why}` : '')
-    + ' Du kannst das rückgängig machen.';
+/** Auftrag 46: Nachtpflege leise – im Coach nur Änderungen der nächsten 14 Tage oder deutliche (andere Art, Ausfall, ab 20 % und 15 min); der Rest
+    steht nur unter Plan → Änderungen. null = keine Nachricht. */
+export function upkeepMessage(up: Upkeep, weeks: any[], today: string): { title: string; text: string; ids: string[] } | null {
+  const by = new Map<string, any>(); C.planDays(weeks || []).forEach((d: any) => (d.sessions || []).forEach((s: any) => by.set(s.id, { s, date: d.date })));
+  const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']; const lim = C.addDays(today, 14);
+  const show = up.adjustments.map(a => ({ a, x: by.get(a.sessionId) })).filter(({ a, x }) => {
+    const date = (x && x.date) || a.toDate || a.to; if (date && date >= today && date <= lim) return true;
+    const m0 = x && x.s.plannedMinutes, m1 = a.set && a.set.plannedMinutes; return a.type === 'cancel' || !!(a.set && a.set.sport && x && a.set.sport !== x.s.sport) || !!(m0 && m1 && Math.abs(m1 - m0) >= 15 && Math.abs(m1 - m0) / m0 >= 0.2);
+  });
+  if (!show.length) return null;
+  const line = ({ a, x }: any) => { const d = (x && x.date) || ''; const day = d ? `${DOW[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)}.${+d.slice(5, 7)}.: ` : ''; const t0 = x ? shortTitle(x.s.title) : ''; if (a.type === 'cancel') return `${day}${t0} entfällt`; const t1 = a.set && a.set.title ? shortTitle(a.set.title) : ''; return t1 && t1 !== t0 ? `${day}${t0} → ${t1}` : `${day}${t0} angepasst`; };
+  const why = [...new Set(show.map(({ a }) => String(a.reason || '').replace(/^Trainingsregel: /, '')).filter(x => x && !/Trainingsregeln/.test(x)))][0];
+  return { title: 'Plan angepasst', text: `${show.slice(0, 2).map(line).join('; ')}${show.length > 2 ? ` und ${show.length - 2} weitere` : ''}.${why ? ` Grund: ${why}.` : ''}`, ids: show.map(({ a }) => a.id) };
 }

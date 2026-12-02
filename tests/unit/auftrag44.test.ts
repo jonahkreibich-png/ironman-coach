@@ -170,7 +170,9 @@ describe('Trainingszeit für Mitteilungen', () => {
     const sat = '2027-01-09';
     expect(sessionStart(s, {}, L({ timeOfDay: 'evening' }), sat, { '6:run': 9 * 60 }, {})).toEqual({ min: 540, src: 'gelernt' });
     expect(sessionStart(s, {}, L({ timeOfDay: 'evening', trainTimes: { 6: 'morning' } }), sat, {}, {})).toEqual({ min: 420, src: 'angegeben' });
-    expect(sessionStart(s, {}, L({ timeOfDay: 'evening' }), sat, {}, {})).toEqual({ min: 1110, src: 'angegeben' });
+    expect(sessionStart(s, {}, L({ timeOfDay: 'evening', timeOfDayAt: '2027-01-01' }), sat, {}, {})).toEqual({ min: 1110, src: 'angegeben' });
+    // Auftrag 46: alte Antwort ohne Datum („Mitteilungen eher …“) zählt nicht als Trainingszeit
+    expect(sessionStart(s, {}, L({ timeOfDay: 'evening' }), sat, {}, {})).toBeNull();
     expect(sessionStart(s, {}, L({ timeOfDay: '' }), sat, {}, {})).toBeNull();
   });
 });

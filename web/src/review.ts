@@ -5,6 +5,7 @@ import { STATE, saveSoon } from './store';
 import { D, invalidate } from './data';
 import { doneItems, autoReview, reviewInputSig, reviewChange, reviewMsgId } from '../../shared/coach/review';
 import * as C from '../../shared/core';
+import { shortTitle } from '../../shared/texttidy';
 
 export function reviewMode(): 'full' | 'short' | 'off' { const m = (STATE.settings || {}).coachReview; return m === 'short' || m === 'off' ? m : 'full'; }
 let timer: any = null;
@@ -27,8 +28,8 @@ export function reviewNow(key: string, date: string): boolean {
   const how = reviewChange(old, text, sig);
   if (how === 'same') return false;
   // Auftrag 21: „Korrigiert“ nur bei geänderten Werten; neue Formulierung (App-Update) still übernehmen
-  if (how === 'quiet') { STATE.coachMsgs[id] = { ...old, resultText: text, text: /^Korrigiert:/.test(old.text || '') ? 'Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\n' + text : text, inputSig: sig }; saveSoon(); return true; }
-  STATE.coachMsgs[id] = { ...(old || {}), id, at: old ? old.at : rid.old ? rid.old.at : Date.now(), date, kind: 'session', from: 'coach', title: (old ? 'Bewertung aktualisiert: ' : 'Bewertung: ') + d.title, resultText: text, text: old ? 'Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\n' + text : text, unread: true, inputSig: sig, refs: { ...(d.custom ? {} : { sessionId: key }), ...(d.act ? { activityId: d.act.id } : {}) } };
+  if (how === 'quiet') { STATE.coachMsgs[id] = { ...old, resultText: text, text: /^(Korrigiert|Neu bewertet):/.test(old.text || '') ? 'Neu bewertet: ' + text : text, inputSig: sig }; saveSoon(); return true; }
+  STATE.coachMsgs[id] = { ...(old || {}), id, at: old ? old.at : rid.old ? rid.old.at : Date.now(), date, kind: 'session', from: 'coach', title: 'Bewertung: ' + shortTitle(d.title), resultText: text, text: old ? 'Neu bewertet: ' + text : text, unread: true, inputSig: sig, refs: { ...(d.custom ? {} : { sessionId: key }), ...(d.act ? { activityId: d.act.id } : {}) } };
   saveSoon();
   return true;
 }

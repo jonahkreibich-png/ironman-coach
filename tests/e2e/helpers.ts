@@ -82,6 +82,25 @@ export async function narrowText(page: Page): Promise<string[]> {
     return [...new Set(out)].slice(0, 10);
   });
 }
+/* Auftrag 46: Der Größen-Test aus dem Heute-Fix für alle Karten und Fenster in jedem Zustand: bricht ein Textblock auf 3 oder mehr Zeilen um,
+   muss sein Bereich mindestens 60 % der Karte (bzw. des Fensters) breit sein – sonst nimmt ihm ein Nachbar (Abzeichen, Knopf) den Platz weg.
+   Nicht gemeint: Spalten in Tabellen und Rastern, Chat-Blasen und kurze Beschriftungen. */
+export async function squeezedText(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = []; const vis = (el: Element) => { const b = el.getBoundingClientRect(); const c = getComputedStyle(el); return b.width > 0 && b.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
+    const root = (Array.from(document.querySelectorAll('#subPanel, #sheetPanel')) as HTMLElement[]).find(p => vis(p) && !p.closest('[hidden]')) || document.querySelector('main')!;
+    const leaf = Array.from(root.querySelectorAll('div, span, p, b')).filter(el => vis(el) && Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.textContent || '').trim().length >= 25) && !el.closest('table, svg, .grid, .fgrid, .cols, button, .pill, .chip, [aria-hidden="true"]'));
+    for (const el of leaf) {
+      const card = el.closest('[data-kopf], .card, .li, .banner, .session-hero') as HTMLElement | null; if (!card || !vis(card)) continue;
+      const rg = document.createRange(); rg.selectNodeContents(el); const rects = Array.from(rg.getClientRects()).filter(b => b.width > 0);
+      const lines = new Set(rects.map(b => Math.round(b.top / 6))).size; if (lines < 3) continue;
+      const block = (getComputedStyle(el).display === 'inline' ? el.parentElement! : el).getBoundingClientRect(); const cs = getComputedStyle(card);
+      const inner = card.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (block.width / inner < 0.6) out.push(`${(el.textContent || '').trim().slice(0, 50)} – ${Math.round(block.width / inner * 100)} % von ${card.className || card.tagName}, ${lines} Zeilen`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
 /* Fix 3.23.0: offene Radeinheit mit Aufbau (spec) und einem der längsten Titel aus echten Plänen – nur mit spec erscheint der Umschalter
    „Minuten | km“. Die Demo-Daten haben keine Lauf-/Radeinheit mit spec, darum sahen die Überlauf-Tests den Umschalter nie. */
 export function longBikeSession(id = 'long-bike') {

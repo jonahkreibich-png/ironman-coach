@@ -9,9 +9,11 @@
    - Auswertung: je Intervall im Ziel / zu hart / zu locker, Ø der Intervalle (nur harte Teile), Ø der Pausen, Abfall erstes → letztes,
      Pulsanstieg, Erholung in den Pausen. Gesamtwerte der Einheit bleiben unverändert (fieldsOf). */
 import * as W from './workouts';
-import { HR_ZONES, POWER_ZONES } from './sports';
+import { HR_ZONES } from './sports';
 import type { LapOut, IntervalOut } from './activity/analyze';
 import { isAutoLaps, lapKinds } from './activity/structure';
+import { swimBase, type Profile } from './profile';
+import { localDate } from './tz';
 
 export type IvSport = 'run' | 'bike' | 'swim';
 /** Ein eingetragenes bzw. gemessenes Intervall (mit der Pause danach). Alle Werte optional. */
@@ -31,6 +33,8 @@ export interface IvRow {
      set: Satz-Kennung (zusammengehörende Wiederholungen); ti: Index des Soll-Intervalls (null = zusätzlich). Fehlt ti, gilt die Reihenfolge. */
   title?: string | null; stroke?: IvStroke | null; gear?: string[] | null; zone?: number | null; type?: string | null; terrain?: string | null;
   set?: number | null; ti?: number | null;
+  /** Auftrag 46: Herkunft von Strecke, Zeit und Tempo (shared/triple) und „Widerspruch so lassen“ */ by?: Record<string, 'u' | 'c' | 'p'>; tok?: boolean;
+  /** Auftrag 46: vom Nutzer als „ausgelassen“ markiert (leer ohne skip heißt „nicht eingetragen“) */ skip?: boolean;
   /** Auftrag 37: mit „Wie geplant gemacht“ aus dem Soll gefüllt (nicht gemessen) – zählt als gemacht, aber nie als Messwert für Tempo/Scores */
   plan?: boolean;
   /** Auftrag 38: lockerer Teil (aus einem lockeren Hauptteil-Schritt, kein Intervall); full = Liste enthält die ganze Einheit (ab 3.26, auch die lockeren Teile);
@@ -66,14 +70,15 @@ export interface IvTarget {
 }
 export type IvVerdict = 'ok' | 'hard' | 'easy' | 'short' | 'missing' | 'plan' | null;
 export interface IvLine { target: IvTarget | null; row: IvRow | null; verdict: IvVerdict; why: string; extra: boolean; done: boolean;
-  /** Tempo/Watt außerhalb des Ziels, Puls aber im Ziel: eher stimmen die Zonen nicht (faster = schneller als geplant) */ zone?: 'faster' | 'slower';
+  /** Tempo/Watt außerhalb des Ziels, Puls aber im Ziel: eher stimmen die Zonen nicht (faster = schneller als geplant) */ zone?: 'faster' | 'slower'; /** Auftrag 46: schneller als geplant und dabei locker (Puls unter der Zielzone bzw. leichtes Gefühl) */ easy?: boolean;
   /** Auftrag 36: tatsächlich gemacht (Lage, Hilfsmittel, Zone, Art, Titel) und was davon vom Plan abweicht */ attrs?: IvAttrs; diff?: string[] }
 export type IvSource = 'manual' | 'plan' | 'watch' | 'laps' | 'stream' | 'icu' | 'none';
 export interface IvEval {
   sport: IvSport; source: IvSource; planned: number; done: number; extra: number; missing: number; short: number;
+  /** Auftrag 46: davon nur nicht eingetragen (weder gemacht noch ausgelassen) */ open: number;
   inTarget: number; tooHard: number; tooEasy: number; judged: number;
   /** Auftrag 37: „wie geplant“ eingetragen (ohne Messwerte) */ asPlanned: number;
-  /** Intervalle mit Tempo/Watt neben dem Ziel bei passendem Puls */ zoneFaster: number; zoneSlower: number;
+  /** Intervalle mit Tempo/Watt neben dem Ziel bei passendem Puls */ zoneFaster: number; zoneSlower: number; /** davon locker */ fasterEasy: number;
   lines: IvLine[];
   /** Ø nur über die harten Teile */ work: { sec: number | null; hr: number | null; maxHr: number | null; paceSec: number | null; power: number | null; speed: number | null; pace100: number | null; cad: number | null; rpe: number | null };
   /** Ø der Pausen */ rest: { sec: number | null; hr: number | null };
@@ -93,7 +98,23 @@ const r1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
 const minTxt = (sec: number) => sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')} min` : `${sec / 60} min`;
 
 /* ---------- Soll aus dem Plan ---------- */
-export interface IvThresholds { lthrRun?: number | null; lthrBike?: number | null; ftp?: number | null; runThrSec?: number | null; css?: number | null; powerMeter?: boolean }
+export interface IvThresholds { lthrRun?: number | null; lthrBike?: number | null; ftp?: number | null; runThrSec?: number | null; css?: number | null; powerMeter?: boolean;
+  /** Auftrag 46: Schwimm-Tempo der Person, dieselbe Quelle wie Plan und Anleitung (shared/profile swimBase) */ swim?: { css: number | null; breast100: number; crawl100: number | null } | null }
+/** Auftrag 46: Schwellen für Ablauf, Bewertung, Scores und Coach an einer Stelle (vorher drei Kopien, die auch eine nur grob geschätzte CSS
+    nahmen, während die Anleitung mit dem eigenen Kraul-Tempo rechnete: 2:54–3:02 statt 2:39). */
+export function ivThresholds(p: Profile | any, today: string = localDate()): IvThresholds {
+  const th: any = (p && p.thresholds) || {}; const swim = p && p.thresholds ? swimBase(p, today) : null;
+  return { lthrRun: th.lthrRun, lthrBike: th.lthrBike, ftp: p && (p.powerMeter || p.trainerType === 'smart') ? th.ftp : null, runThrSec: th.thresholdPaceRunSec, css: swim ? swim.css : null, swim };
+}
+function liveCtx(spec: W.Spec, thr: IvThresholds): W.PaceCtx {
+  const ctx: W.PaceCtx = { ...(spec.ctx || {}) };
+  if (thr.runThrSec) ctx.runThrSec = thr.runThrSec;
+  if (thr.ftp) ctx.ftp = thr.ftp;
+  if (thr.lthrRun) ctx.lthrRun = thr.lthrRun;
+  if (thr.lthrBike) ctx.lthrBike = thr.lthrBike;
+  if (thr.swim) Object.assign(ctx, thr.swim); else if (thr.css) ctx.css = thr.css;
+  return ctx;
+}
 const SWIM_SET_MODES = new Set(['crawl', 'pull', 'breast', 'mixed']);
 /** Ist ein Schritt ein Intervall? Laufen/Rad: Hauptteil ab Zone 3. Schwimmen: Hauptteil-Serien (Kraul, Pull, Brust) mit Wiederholungen oder ab Zone 3. */
 function isIvStep(spec: W.Spec, s: W.Step): boolean {
@@ -128,11 +149,8 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
   const spec: W.Spec | null = session && session.spec;
   if (!spec || !Array.isArray(spec.steps) || !(spec.sport === 'run' || spec.sport === 'bike' || spec.sport === 'swim')) return [];
   if (spec.kind === 'runwalk' || spec.kind === 'race') return [];
-  const ctx: W.PaceCtx = { ...(spec.ctx || {}) };
-  const lthr = spec.sport === 'bike' ? thr.lthrBike || ctx.lthrBike : thr.lthrRun || ctx.lthrRun;
-  const ftp = thr.ftp || ctx.ftp;
-  if (thr.runThrSec) ctx.runThrSec = thr.runThrSec;
-  if (thr.css) ctx.css = thr.css;
+  const ctx = liveCtx(spec, thr);
+  const lthr = spec.sport === 'bike' ? ctx.lthrBike : ctx.lthrRun;
   const out: IvTarget[] = [];
   // Hauptteil aus mehreren Schritten (ohne Schwimm-Technik): dann gehören auch die lockeren Schritte in den Ablauf
   const withSteady = spec.steps.filter(s => isIvStep(spec, s) || isSteadyStep(spec, s)).length >= 2;
@@ -147,10 +165,7 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
     let pace: [number, number] | null = null, power: [number, number] | null = null, speed: [number, number] | null = null, pace100: [number, number] | null = null;
     if (spec.sport === 'run' && ctx.runThrSec && !hill) pace = W.runPaceRange(ctx, zone);
     if (spec.sport === 'bike') {
-      if (ftp) {
-        if (spec.kind === 'sweetspot' && zone === 3) power = [Math.round(ftp * 0.88), Math.round(ftp * 0.94)];
-        else { const pz = POWER_ZONES[zone - 1]; power = [Math.round(ftp * pz.low / 100), Math.round(ftp * (pz.high >= 999 ? 130 : pz.high) / 100)]; }
-      }
+      power = W.powerRange({ kind: spec.kind, ctx }, zone);
       if (ctx.bikeKmh && !ctx.indoor && !hill) { const v = W.bikeKmh(ctx, zone); speed = [Math.round(v * 0.95 * 10) / 10, Math.round(v * 1.05 * 10) / 10]; }
     }
     if (spec.sport === 'swim') { const p = W.swimPace(ctx, zone, (s.mode === 'easy' ? 'crawl' : s.mode || 'crawl') as W.StrokeMode, s.gear || []); pace100 = [p - 4, p + 4]; }
@@ -227,10 +242,9 @@ function retarget(t: IvTarget, a: IvAttrs, sport: string, ctx: W.PaceCtx | null)
     if (ctx && (zoneChanged || gearChanged || (a.stroke && a.stroke !== t.stroke))) { const z = a.zone || t.zone; const p = W.swimPace(ctx, z, strokeToMode(a.stroke, a.gear), a.gear); out = { ...out, zone: z, pace100: [p - 4, p + 4], rpe: RPE_ZONE[z] }; }
   } else if (zoneChanged) {
     const z = a.zone!; const hrZ = HR_ZONES[z - 1]; const lthr = ctx ? (sport === 'bike' ? ctx.lthrBike : ctx.lthrRun) : null;
-    const pz = POWER_ZONES[z - 1];
     out = { ...out, zone: z, rpe: RPE_ZONE[z], hr: lthr ? [Math.round(lthr * hrZ.low / 100), hrZ.high >= 999 ? null : Math.round(lthr * hrZ.high / 100)] : out.hr,
       pace: sport === 'run' && ctx && ctx.runThrSec ? W.runPaceRange(ctx, z) : out.pace,
-      power: sport === 'bike' && ctx && ctx.ftp ? [Math.round(ctx.ftp * pz.low / 100), Math.round(ctx.ftp * (pz.high >= 999 ? 130 : pz.high) / 100)] : out.power };
+      power: (sport === 'bike' && ctx && W.powerRange({ kind: 'intervals', ctx }, z)) || out.power };
   }
   // bergauf, Gelände, Steigerungen: das Tempo sagt nichts (Hügel, Untergrund), bewertet werden Puls, Watt und Gefühl
   if ((sport === 'run' && (a.type === 'hill' || a.type === 'strides' || a.terrain === 'trail')) || (sport === 'bike' && (a.type === 'hill' || a.terrain === 'hilly'))) out = { ...out, pace: null, speed: null };
@@ -239,13 +253,7 @@ function retarget(t: IvTarget, a: IvAttrs, sport: string, ctx: W.PaceCtx | null)
 /** Tempo-Rahmen der Einheit (wie plannedIntervals), für das Neu-Rechnen bei anderer Lage oder Zone */
 export function ivPaceCtx(session: any, thr: IvThresholds = {}): W.PaceCtx | null {
   const spec: W.Spec | null = session && session.spec; if (!spec) return null;
-  const ctx: W.PaceCtx = { ...(spec.ctx || {}) };
-  if (thr.runThrSec) ctx.runThrSec = thr.runThrSec;
-  if (thr.css) ctx.css = thr.css;
-  if (thr.ftp) ctx.ftp = thr.ftp;
-  if (thr.lthrRun) ctx.lthrRun = thr.lthrRun;
-  if (thr.lthrBike) ctx.lthrBike = thr.lthrBike;
-  return ctx;
+  return liveCtx(spec, thr);
 }
 /** Soll-Intervall einer Zeile: über ti, sonst (ältere Listen ohne ti) über die Reihenfolge */
 export function targetOfRow(rows: IvRow[], targets: IvTarget[], i: number): IvTarget | null {
@@ -271,7 +279,7 @@ export function ivGroups(rows: IvRow[], targets: IvTarget[], sport: string): IvG
     const a = ivAttrs(r, null, sport); return 'x' + [sizeOf(r, sport === 'swim'), a.stroke, a.gear.join('+'), a.type, r.zone, r.title || ''].join('|');
   };
   const out: IvGroup[] = [];
-  rows.forEach((r0, i) => { const k = keyOf(r0 || {}, i); const last = out[out.length - 1]; if (last && last.key === k) last.idx.push(i); else out.push({ key: k, idx: [i], label: '', attrs: null as any, reps: 0, target: null }); });
+  rows.forEach((r0, i) => { const k = keyOf(r0 || {}, i); const last = out[out.length - 1]; const same = last && last.key === k ? last : /^[sp]\d+$/.test(k) && targets.some(t => t.set === +k.slice(1)) ? out.find(g => g.key === k) : null; /* Auftrag 46: ein geplanter Satz bleibt ein Satz */ if (same) same.idx.push(i); else out.push({ key: k, idx: [i], label: '', attrs: null as any, reps: 0, target: null }); });
   // Satz-Angaben: die häufigste Lage/Hilfsmittel/Zone im Satz (eine abweichende Wiederholung ändert den Satz-Namen nicht)
   out.forEach(g => {
     const sig = (i: number) => { const x = ivAttrs(rows[i], targetOfRow(rows, targets, i), sport); return [x.stroke, x.gear.slice().sort().join('+'), x.zone, x.type, x.terrain, x.ownTitle ? x.title : ''].join('|'); };
@@ -357,8 +365,8 @@ export function stampRows(rows: IvRow[], targets: IvTarget[], sport: string): Iv
     if (t && t.steady) r.steady = true; else if (t) delete r.steady;
     r.full = true;
     if (hasIst(r) && t) {
-      if (sport === 'swim') { if (r.m == null && t.m) r.m = t.m; if (!r.stroke && t.stroke) r.stroke = t.stroke; if (!Array.isArray(r.gear)) r.gear = [...(t.gear || [])]; }
-      else if (r.sec == null && r.m == null && t.sec) r.sec = t.sec;
+      if (sport === 'swim') { if (r.m == null && t.m) { r.m = t.m; r.by = { ...(r.by || {}), m: 'p' }; } if (!r.stroke && t.stroke) r.stroke = t.stroke; if (!Array.isArray(r.gear)) r.gear = [...(t.gear || [])]; }
+      else if (r.sec == null && r.m == null && t.sec) { r.sec = t.sec; r.by = { ...(r.by || {}), sec: 'p' }; }
     }
     return r;
   });
@@ -413,9 +421,21 @@ export function rowsFromSegments(segs: Seg[], sport: string): IvRow[] {
 }
 
 /* ---------- Zuordnung Ist → Soll ---------- */
-const sizeOf = (x: { sec?: number | null; m?: number | null }, swim: boolean) => (swim ? x.m || null : x.sec || null);
+const sizeOf = (x: { sec?: number | null; m?: number | null }, swim: boolean) => { const n = num(swim ? x.m : x.sec); return n && n > 0 ? n : null; };
 /** Ausrichtung in Reihenfolge: jedes Soll höchstens ein Ist; Ist ohne Soll vorne/hinten = Ein-/Auslaufen, dazwischen = zusätzlich. */
 export function alignRows(targets: IvTarget[], rows: IvRow[], sport: string): { pairs: (number | null)[]; extra: number[] } {
+  const a = alignInOrder(targets, rows, sport);
+  // Auftrag 46: passt der Inhalt in anderer Reihenfolge klar besser (z. B. Sätze getauscht), gilt die Zuordnung nach Inhalt
+  if (targets.length < 2 || rows.length < targets.length || new Set(targets.map(t => sizeOf(t, sport === 'swim'))).size < 2) return a;
+  const swim = sport === 'swim'; const c = (t: IvTarget, r: IvRow) => { const x = sizeOf(t, swim), y = sizeOf(r, swim); return x && y ? Math.min(1.5, Math.abs(Math.log(y / x))) : 0.3; };
+  const cost = targets.map((t, i) => rows.map((r, j) => c(t, r) + Math.abs(i - j) * 0.002));
+  const col = assign(cost);
+  const sum = (p: (number | null)[]) => p.reduce<number>((s, j, i) => s + (j == null ? 0.75 : c(targets[i], rows[j])), 0);
+  if (sum(col) > sum(a.pairs) - 0.8 || col.some((j, i) => c(targets[i], rows[j]) > 0.25)) return a;
+  const used = new Set(col); const lo = Math.min(...col), hi = Math.max(...col);
+  return { pairs: col, extra: a.extra.filter(j => !used.has(j) && j > lo && j < hi) };
+}
+function alignInOrder(targets: IvTarget[], rows: IvRow[], sport: string): { pairs: (number | null)[]; extra: number[] } {
   const swim = sport === 'swim';
   const n = targets.length, m = rows.length;
   if (!n) return { pairs: [], extra: rows.map((_, j) => j) };
@@ -445,6 +465,93 @@ export function alignRows(targets: IvTarget[], rows: IvRow[], sport: string): { 
   const med = sizes.length ? sizes[Math.floor(sizes.length / 2)] : null;
   const extra = rows.map((_, k) => k).filter(k => !used.has(k) && (() => { const b = sizeOf(rows[k], swim); return !med || !b ? false : b >= med * 0.5 && b <= med * 1.5; })());
   return { pairs, extra };
+}
+
+/* ---------- Auftrag 46: Zuordnung nach Inhalt ----------
+   Vorher zählte die Position (ti beim Anlegen der Liste): getauschte Sätze wurden „zu hart“, „kürzer“ oder „zusätzlich“. Jetzt entscheidet, was
+   gemacht wurde (Lage, Hilfsmittel, Strecke bzw. Dauer, Zone, Art): beste Gesamt-Zuordnung aller eingetragenen Zeilen, Reihenfolge egal.
+   - Die eigene Zeile hat einen Vorsprung, damit eine nur etwas andere Wiederholung nicht springt.
+   - „wie geplant“, „ausgelassen“ und „abgebrochen“ bleiben an ihrer Stelle; leere Zeilen bekommen die übrigen Ziele.
+   - Selbst hinzugefügte Zeilen (ti null) füllen ein freies Ziel nur bei passendem Inhalt, sonst sind sie zusätzlich.
+   Ergebnis ist stabil (zweiter Lauf ändert nichts); unveränderte Zeilen bleiben dieselben Objekte. */
+function contentCost(r: IvRow, t: IvTarget, own: IvTarget | null, sport: string): number {
+  const swim = sport === 'swim'; let c = 0;
+  const a = sizeOf(t, swim), b = num(swim ? r.m : r.sec);
+  c += a && b ? Math.min(1.5, Math.abs(Math.log(b / a))) : t === own ? 0.1 : 0.5;
+  if (swim) {
+    const st = r.stroke || (own && own.stroke) || null; const g = (Array.isArray(r.gear) ? r.gear : (own && own.gear) || []).slice().sort().join();
+    if (st && t.stroke && st !== t.stroke) c += 1;
+    if (g !== [...(t.gear || [])].sort().join()) c += 0.5;
+  } else if (r.type && (r.type === 'hill') !== !!t.hill) c += 0.5;
+  if (r.zone != null) c += Math.min(0.8, Math.abs(r.zone - t.zone) * 0.3);
+  return c;
+}
+/** kleinste Gesamtkosten (Ungarische Methode), Zeilen ≤ Spalten; liefert je Zeile die Spalte */
+function assign(cost0: number[][]): number[] {
+  // ein ungültiger Wert (NaN) würde die Schleife unten nie enden lassen
+  const cost = cost0.map(l => l.map(x => (Number.isFinite(x) ? x : FAR)));
+  const n = cost.length, m = n ? cost[0].length : 0;
+  const u = new Array(n + 1).fill(0), v = new Array(m + 1).fill(0), p = new Array(m + 1).fill(0), way = new Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i; let j0 = 0; const min = new Array(m + 1).fill(Infinity), used = new Array(m + 1).fill(false);
+    do {
+      used[j0] = true; const i0 = p[j0]; let d = Infinity, j1 = 0;
+      for (let j = 1; j <= m; j++) if (!used[j]) { const c = cost[i0 - 1][j - 1] - u[i0] - v[j]; if (c < min[j]) { min[j] = c; way[j] = j0; } if (min[j] < d) { d = min[j]; j1 = j; } }
+      for (let j = 0; j <= m; j++) if (used[j]) { u[p[j]] += d; v[j] -= d; } else min[j] -= d;
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const out = new Array(n).fill(-1); for (let j = 1; j <= m; j++) if (p[j]) out[p[j] - 1] = j - 1; return out;
+}
+const FAR = 99;
+export function matchRows(rows0: IvRow[], targets: IvTarget[], sport: string): IvRow[] {
+  if (!targets.length || !rows0.length) return rows0;
+  // ältere Listen ohne Zuordnung: erst nach Reihenfolge (wie bisher), dann nach Inhalt
+  const owned = rows0.some(r => r && r.ti != null);
+  const tiOf = (r: IvRow, i: number) => { const k = r && r.ti != null ? r.ti : owned ? null : i; return k != null && targets[k] ? k : null; };
+  const own = rows0.map((r, i) => tiOf(r || {}, i));
+  const ti: (number | null)[] = rows0.map(() => null); const taken = new Set<number>();
+  const take = (i: number, t: number) => { ti[i] = t; taken.add(t); };
+  // feste Zeilen zuerst
+  rows0.forEach((r, i) => { if (r && (r.plan || r.skip || r.aborted) && own[i] != null && !taken.has(own[i]!)) take(i, own[i]!); });
+  const free = rows0.map((_, i) => i).filter(i => ti[i] == null && rows0[i] && hasIst(rows0[i]) && !rows0[i].plan);
+  const cols = targets.map((_, k) => k).filter(k => !taken.has(k));
+  const pos = new Map(stepOrder(targets).map((t, k) => [t.i, k]));
+  if (free.length) {
+    const cost = free.map((i, fi) => {
+      const r = rows0[i]; const o = own[i] != null ? targets[own[i]!] : null;
+      const line = cols.map(k => {
+        const t = targets[k]; const raw = contentCost(r, t, o, sport); const tie = Math.abs(i - pos.get(k)!) * 0.001;
+        if (own[i] === k) return Math.min(raw, 1.2) - 0.25 + tie;
+        // lockerer Teil und Intervall tauschen nur, wenn die Zone selbst angegeben ist
+        if (o && !!o.steady !== !!t.steady && r.zone == null) return o ? 4 + raw : FAR;
+        if (raw <= 0.45) return raw + tie;
+        return o ? 1.3 + Math.min(raw, 2) * 0.3 + tie : FAR;
+      });
+      // eigene Spalte „zusätzlich“ je Zeile
+      return [...line, ...free.map((_, fj) => (fi === fj ? (o ? 3 : 0.6) : FAR))];
+    });
+    assign(cost).forEach((c, fi) => { if (c >= 0 && c < cols.length && cost[fi][c] < FAR) take(free[fi], cols[c]); });
+  }
+  // leere Zeilen: eigenes Ziel, sonst ein übriges (zuerst aus demselben Satz)
+  const drop = new Set<number>(); const empty = rows0.map((_, i) => i).filter(i => ti[i] == null && own[i] != null && !free.includes(i));
+  empty.forEach(i => { if (!taken.has(own[i]!)) take(i, own[i]!); });
+  empty.forEach(i => {
+    if (ti[i] != null) return;
+    // nur Ziele, die durch den Tausch frei wurden (nicht vom Nutzer gelöschte)
+    const left = stepOrder(targets).filter(t => !taken.has(t.i) && own.includes(t.i)); const o = targets[own[i]!];
+    const t = left.find(x => x.set === o.set) || left[0];
+    if (t) take(i, t.i); else drop.add(i);
+  });
+  return rows0.map((r0, i) => {
+    const r = r0 || {}; if (r.ti === undefined && !owned && ti[i] == null) return r0;
+    if (ti[i] === (r.ti ?? null)) return r0;
+    if (ti[i] == null) { const o = own[i] != null ? targets[own[i]!] : null; return { ...r, ti: null, ...(o && r.set === o.set ? { set: 1000 + i } : {}) }; }
+    const t = targets[ti[i]!]; const next: IvRow = { ...r, ti: t.i, set: t.set };
+    if (t.steady) next.steady = true; else delete next.steady;
+    return next;
+  }).filter((_, i) => !drop.has(i));
 }
 
 /* ---------- Welche Ist-Werte gelten? ---------- */
@@ -485,13 +592,28 @@ function actualRowsRaw(st: any, act: any): { rows: IvRow[]; source: IvSource; al
 }
 
 /* ---------- Bewertung je Intervall ---------- */
-function judge(t: IvTarget | null, r: IvRow, sport: IvSport): { v: IvVerdict; why: string; zone?: 'faster' | 'slower' } {
+/** Auftrag 46: Anstrengung der ganzen Einheit (Ø Puls, Gefühl, Schwellenpuls), wenn die Wiederholung selbst nichts dazu sagt */
+export interface IvEffort { hr?: number | null; rpe?: number | null; lthr?: number | null }
+/** War es locker? Puls und Gefühl gegen die Zielzone; true nur mit mindestens einem Beleg und ohne Widerspruch */
+function easyEffort(t: IvTarget, r: IvRow, sport: IvSport, ef: IvEffort | null): boolean {
+  const size = sizeOf(r, sport === 'swim') || sizeOf(t, sport === 'swim') || 0;
+  const long = sport === 'swim' ? size >= 50 : size >= 180;
+  // Schwimmen: Schwellenpuls etwa 10 Schläge unter dem Lauf-Wert
+  const hi = t.hr ? t.hr[1] ?? 999 : sport === 'swim' && ef && ef.lthr ? Math.round((ef.lthr - 10) * Math.min(120, HR_ZONES[t.zone - 1].high) / 100) : null;
+  const hr = long && num(r.hr) != null ? num(r.hr) : sport === 'swim' ? (ef && num(ef.hr)) ?? null : null;
+  const rpe = num(r.rpe) ?? (sport === 'swim' && ef ? num(ef.rpe) : null);
+  const hrE = hi != null && hr != null ? hr <= hi + 3 : null, rpeE = rpe != null ? rpe <= (t.zone >= 4 ? t.rpe[0] : t.rpe[1]) : null;
+  return (hrE === true || rpeE === true) && hrE !== false && rpeE !== false;
+}
+function judge(t: IvTarget | null, r: IvRow, sport: IvSport, ef: IvEffort | null = null): { v: IvVerdict; why: string; zone?: 'faster' | 'slower'; easy?: boolean } {
   const j = judge0(t, r, sport);
   // Leistung neben dem Ziel, aber Puls (ab 3 min aussagekräftig) im Zielbereich: nicht zu hart/zu locker, sondern Zonen-Hinweis
   if (t && t.hr && r.hr && (j.v === 'hard' || j.v === 'easy') && (sizeOf(r, sport === 'swim') || sizeOf(t, sport === 'swim') || 0) >= 180 && sport !== 'swim') {
     const hi = t.hr[1] ?? 999;
     if (r.hr >= t.hr[0] - 3 && r.hr <= hi + 3) return { v: 'ok', why: `${j.why}, Puls ${Math.round(r.hr)} im Ziel`, zone: j.v === 'hard' ? 'faster' : 'slower' };
   }
+  // Auftrag 46: schneller als das Ziel, aber lockerer Puls bzw. leichte Anstrengung ist nicht „zu hart“ – eher stimmen die Zonen nicht mehr
+  if (t && j.v === 'hard' && /[/]km|[/]100 m| W /.test(j.why) && easyEffort(t, r, sport, ef)) return { v: 'ok', why: `${j.why}, dabei locker`, zone: 'faster', easy: true };
   return j;
 }
 function judge0(t: IvTarget | null, r: IvRow, sport: IvSport): { v: IvVerdict; why: string } {
@@ -545,20 +667,26 @@ export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresh
   const lines: IvLine[] = [];
   // Auftrag 36: bewertet wird, was wirklich gemacht wurde (andere Lage, Hilfsmittel, Zone, bergauf → passendes Ziel); die Abweichung bleibt sichtbar
   const pctx = ivPaceCtx(session, thr);
+  const sm = (st && st.metrics) || {};
+  const ef: IvEffort = { hr: num(sm.hr) ?? num(act && act.avgHr), rpe: num(st && st.rpe), lthr: sport === 'bike' ? thr.lthrBike : thr.lthrRun };
   const doneLine = (t: IvTarget | null, r: IvRow): IvLine => {
     const a = ivAttrs(r, t, sport); const diff = ivDiff(a, t, sport);
     // Auftrag 37: „wie geplant“ eingetragen – kein Messwert, also kein Urteil über Tempo oder Puls
-    const j: { v: IvVerdict; why: string; zone?: 'faster' | 'slower' } = r.plan ? { v: t ? 'plan' : null, why: 'wie geplant eingetragen (nicht gemessen)' } : judge(t ? retarget(t, a, sport, pctx) : null, r, sport);
-    return { target: t, row: r, verdict: j.v, why: j.why, extra: !t, done: true, ...(j.zone ? { zone: j.zone } : {}), attrs: a, ...(diff.length ? { diff } : {}) };
+    const j: { v: IvVerdict; why: string; zone?: 'faster' | 'slower'; easy?: boolean } = r.plan ? { v: t ? 'plan' : null, why: 'wie geplant eingetragen (nicht gemessen)' } : judge(t ? retarget(t, a, sport, pctx) : null, r, sport, ef);
+    return { target: t, row: r, verdict: j.v, why: j.why, extra: !t, done: true, ...(j.zone ? { zone: j.zone } : {}), ...(j.easy ? { easy: true } : {}), attrs: a, ...(diff.length ? { diff } : {}) };
   };
   // Auftrag 38: Reihenfolge der Einheit (lockere Teile stehen in targets hinten, im Ablauf an ihrer Stelle)
   const ord = stepOrder(targets); const posOf = new Map(ord.map((t, k) => [t.i, k]));
-  if (ar.aligned && ar.rows.some(r => r && r.ti != null)) {
+  // Auftrag 46: von Hand gilt der Inhalt, nicht die Position; leere Zeilen sind „nicht eingetragen“, nur fehlende bzw. ausgelassene nicht gemacht
+  const MR = ar.aligned ? matchRows(ar.rows, targets, sport) : ar.rows;
+  if (ar.aligned && MR.some(r => r && r.ti != null)) {
     // von Hand mit Zuordnung (ti): Reihenfolge der Liste, nicht eingetragene Soll-Intervalle an ihrer Stelle
-    const used = new Set(ar.rows.filter(r => r && hasIst(r) && r.ti != null).map(r => r.ti!));
+    const used = new Set(MR.filter(r => r && hasIst(r) && r.ti != null).map(r => r.ti!));
+    const left = (t: IvTarget) => { const r = MR.find(x => x && x.ti === t.i); return r ? (r.skip ? 'ausgelassen' : 'nicht eingetragen') : 'nicht gemacht'; };
+    const put = new Set<number>();
     let next = 0;
-    const flush = (upto: number) => { for (; next < upto; next++) { const t = ord[next]; if (!used.has(t.i)) lines.push({ target: t, row: null, verdict: 'missing', why: 'nicht eingetragen', extra: false, done: false }); } };
-    ar.rows.forEach(r => {
+    const flush = (upto: number) => { for (; next < upto; next++) { const t = ord[next]; if (!used.has(t.i) && !put.has(t.i)) { put.add(t.i); lines.push({ target: t, row: null, verdict: 'missing', why: left(t), extra: false, done: false }); } } };
+    MR.forEach(r => {
       if (!r || !hasIst(r)) return;
       const t = r.ti != null ? targets[r.ti] || null : null;
       if (t) { const p = posOf.get(t.i)!; flush(p); if (next <= p) next = p + 1; }
@@ -584,7 +712,7 @@ export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresh
     ord.forEach(t => {
       if (t.steady) { lastAt += 0.001; items.push({ at: lastAt, line: { target: t, row: null, verdict: null, why: '', extra: false, done: false } }); return; }
       const j = pairOf.get(t.i); const r = j == null ? null : ar.rows[j];
-      if (r && hasIst(r)) { const v = judge(t, r, sport); lastAt = j!; items.push({ at: j!, line: { target: t, row: r, verdict: v.v, why: v.why, extra: false, done: true, ...(v.zone ? { zone: v.zone } : {}) } }); }
+      if (r && hasIst(r)) { const v = judge(t, r, sport, ef); lastAt = j!; items.push({ at: j!, line: { target: t, row: r, verdict: v.v, why: v.why, extra: false, done: true, ...(v.zone ? { zone: v.zone } : {}), ...(v.easy ? { easy: true } : {}) } }); }
       else { lastAt += 0.001; items.push({ at: lastAt, line: { target: t, row: null, verdict: 'missing', why: 'nicht gefunden', extra: false, done: false } }); }
     });
     extra.forEach(j => items.push({ at: j, line: { target: null, row: ar.rows[j], verdict: null, why: '', extra: true, done: true } }));
@@ -607,10 +735,10 @@ export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresh
   const restRows = work.filter(r => num(r.restSec));
   return {
     sport, source: ar.source, planned: hardTargets(targets).length, done: doneLines.filter(l => !l.extra).length, extra: IL.filter(l => l.extra).length,
-    missing: IL.filter(l => l.verdict === 'missing').length, short: IL.filter(l => l.verdict === 'short').length,
+    missing: IL.filter(l => l.verdict === 'missing').length, open: IL.filter(l => l.verdict === 'missing' && l.why === 'nicht eingetragen').length, short: IL.filter(l => l.verdict === 'short').length,
     inTarget: IL.filter(l => l.verdict === 'ok').length, tooHard: IL.filter(l => l.verdict === 'hard').length, tooEasy: IL.filter(l => l.verdict === 'easy').length,
     judged: IL.filter(l => l.verdict === 'ok' || l.verdict === 'hard' || l.verdict === 'easy').length, asPlanned: IL.filter(l => l.verdict === 'plan').length,
-    zoneFaster: IL.filter(l => l.zone === 'faster').length, zoneSlower: IL.filter(l => l.zone === 'slower').length,
+    zoneFaster: IL.filter(l => l.zone === 'faster').length, zoneSlower: IL.filter(l => l.zone === 'slower').length, fasterEasy: IL.filter(l => l.easy).length,
     lines,
     work: { sec: r0(avg(work.map(r => num(r.sec)))), hr: r0(w('hr')), maxHr: r0(avg(work.map(r => num(r.maxHr)))), paceSec: r0(wavg(paces)), power: r0(w('power')), speed: w('speed'), pace100: r0(wavg(p100)), cad: r0(w('cad')), rpe: r1(avg(work.map(r => num(r.rpe)))) },
     rest: { sec: r0(avg(restRows.map(r => num(r.restSec)))), hr: r0(avg(restRows.map(r => num(r.restHr)))) },

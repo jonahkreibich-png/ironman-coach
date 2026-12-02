@@ -47,14 +47,14 @@ export interface Conn { user_id: number; provider: string; status: string; token
 export async function getConn(env: Env, uid: number, p: string): Promise<Conn | null> {
   return await env.DB.prepare('SELECT * FROM connections WHERE user_id = ? AND provider = ?').bind(uid, p).first();
 }
+/* Auftrag 46: nur die genannten Felder schreiben. Vorher ging jedes Mal die ganze Zeile zurück in die Datenbank – ein gleichzeitiger Abruf, der nur
+   seinen Stand speicherte, konnte so ein gerade erneuertes Token mit dem alten überschreiben. */
+const CONN_COLS = ['status', 'expires_at', 'scope', 'account', 'cursor', 'last_sync_at', 'last_ok_at', 'last_error', 'stats'] as const;
 async function saveConn(env: Env, uid: number, p: string, fields: Partial<Conn> & { token?: any }) {
-  const cur = await getConn(env, uid, p);
-  const token_enc = fields.token !== undefined ? (fields.token ? await encryptJson(env, fields.token) : null) : (cur ? cur.token_enc : null);
-  const row = { status: 'connected', expires_at: null, account: null, cursor: null, last_sync_at: null, last_ok_at: null, last_error: null, stats: null, scope: null, ...(cur || {}), ...fields, token_enc };
-  await env.DB.prepare(`INSERT INTO connections (user_id, provider, status, token_enc, expires_at, scope, account, cursor, last_sync_at, last_ok_at, last_error, stats, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, provider) DO UPDATE SET status = excluded.status, token_enc = excluded.token_enc, expires_at = excluded.expires_at,
-    scope = excluded.scope, account = excluded.account, cursor = excluded.cursor, last_sync_at = excluded.last_sync_at, last_ok_at = excluded.last_ok_at, last_error = excluded.last_error, stats = excluded.stats`)
-    .bind(uid, p, row.status, row.token_enc, row.expires_at, row.scope, row.account, row.cursor, row.last_sync_at, row.last_ok_at, row.last_error, row.stats, (cur && cur.created_at) || Date.now()).run();
+  const set: [string, any][] = CONN_COLS.filter(k => (fields as any)[k] !== undefined).map(k => [k, (fields as any)[k]]);
+  if (fields.token !== undefined) set.push(['token_enc', fields.token ? await encryptJson(env, fields.token) : null]);
+  await env.DB.prepare("INSERT OR IGNORE INTO connections (user_id, provider, status, created_at) VALUES (?, ?, 'connected', ?)").bind(uid, p, Date.now()).run();
+  if (set.length) await env.DB.prepare(`UPDATE connections SET ${set.map(([k]) => k + ' = ?').join(', ')} WHERE user_id = ? AND provider = ?`).bind(...set.map(x => x[1]), uid, p).run();
 }
 
 /* Zeitpunkt des Verbindens: was davor war, ändert diese Quelle nicht (siehe ingest) */
@@ -93,13 +93,20 @@ async function tokenRequest(env: Env, p: ProviderId, params: Record<string, stri
   if (p === 'withings') { body.set('action', 'requesttoken'); body.set('client_id', id); body.set('client_secret', secret); }
   else if (def.tokenAuth === 'basic') headers.Authorization = 'Basic ' + btoa(`${id}:${secret}`);
   else { body.set('client_id', id); body.set('client_secret', secret); }
-  const res = await fetch(base(env, p + '_token', def.tokenUrl), { method: 'POST', headers, body: body.toString() });
+  let res: Response;
+  try { res = await fetch(base(env, p + '_token', def.tokenUrl), { method: 'POST', headers, body: body.toString(), signal: AbortSignal.timeout(15000) }); }
+  catch (e) { throw new TokenError(`${def.label} ist gerade nicht erreichbar.`, false); }
   const data: any = await res.json().catch(() => null);
-  if (!res.ok || !data) throw new HttpError(502, `${def.label} hat die Anmeldung abgelehnt (${res.status}).`);
+  const why = String((data && (data.error || data.error_description)) || '');
+  // Withings antwortet immer mit 200 und einem Status im Text
+  const wBad = p === 'withings' && data && data.status !== 0 && !(data.body && data.body.access_token);
+  if (!res.ok || !data || wBad) throw new TokenError(`${def.label}: Anmeldung gerade nicht möglich (${wBad ? data.status : res.status}).`, wBad ? data.status !== 601 && /refresh_?token|invalid_grant/i.test(why) : res.status < 500 && /invalid_grant|invalid_token|token.*(revoked|expired)/i.test(why));
   const tok = p === 'withings' ? data.body : data;
-  if (!tok || !tok.access_token) throw new HttpError(502, `${def.label} hat kein Zugangs-Token geliefert.`);
+  if (!tok || !tok.access_token) throw new TokenError(`${def.label} hat kein Zugangs-Token geliefert.`, false);
   return tok;
 }
+/* Auftrag 46: rejected = der Anbieter hat die Anmeldung wirklich abgelehnt (nur dann „neu verbinden“); sonst vorübergehend gestört */
+export class TokenError extends HttpError { constructor(msg: string, public rejected: boolean) { super(502, msg); } }
 
 /* Rückkehr vom Erlaubnis-Bildschirm des Dienstes */
 export async function oauthCallback(env: Env, p: ProviderId, url: URL): Promise<Response> {
@@ -129,26 +136,80 @@ export async function oauthCallback(env: Env, p: ProviderId, url: URL): Promise<
   } catch (e) { return back('fehler=' + encodeURIComponent((e as Error).message)); }
 }
 
-/* Gültiges Token holen, abgelaufene erneuern. Bei Ablehnung: Status „neu verbinden“. */
+/* Gültiges Token holen, abgelaufene erneuern. Auftrag 46: „neu verbinden“ nur bei echter Ablehnung; sonst mehrere Versuche mit Abstand, danach
+   Status „vorübergehend gestört“ (der nächste geplante Abruf versucht es wieder). Je Verbindung erneuert immer nur einer (viele Anbieter geben
+   jedes Refresh-Token nur einmal aus); hat ein anderer Lauf inzwischen erneuert, gilt dessen Token. */
+const REAUTH = 'Anmeldung abgelaufen. Bitte neu verbinden.';
+const REFRESHING = new Map<string, Promise<string>>();
+const WAIT_MS = [300, 1200];
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+async function refreshToken(env: Env, uid: number, p: ProviderId, used: string): Promise<string> {
+  const key = uid + ':' + p + ':' + used.slice(-12); const run = REFRESHING.get(key); if (run) return run;
+  const job = (async () => {
+    for (let i = 0; ; i++) {
+      const c = await getConn(env, uid, p); const tok = c && c.status !== 'disconnected' ? await decryptJson(env, c.token_enc) : null;
+      if (!tok) throw new HttpError(409, 'Nicht verbunden.');
+      if (tok.access_token !== used) return tok.access_token as string;        // ein anderer Lauf war schneller
+      if (!tok.refresh_token) { await saveConn(env, uid, p, { status: 'reauth', last_error: REAUTH }); throw new HttpError(401, REAUTH); }
+      try {
+        const n = await tokenRequest(env, p, { grant_type: 'refresh_token', refresh_token: tok.refresh_token });
+        const merged = { ...tok, ...n, refresh_token: n.refresh_token || tok.refresh_token };
+        // neues Token sicher speichern, bevor es benutzt wird (das alte gilt bei manchen Anbietern schon nicht mehr)
+        for (let k = 0; ; k++) { try { await saveConn(env, uid, p, { token: merged, expires_at: n.expires_in ? Date.now() + n.expires_in * 1000 : null, status: 'connected', last_error: null }); break; } catch (e) { if (k >= 3) throw e; await sleep(200 * (k + 1)); } }
+        return merged.access_token as string;
+      } catch (e) {
+        if (e instanceof TokenError && e.rejected) {
+          await sleep(150);
+          const c2 = await getConn(env, uid, p); const t2 = c2 ? await decryptJson(env, c2.token_enc) : null;
+          if (t2 && t2.access_token !== used) return t2.access_token as string;  // abgelehnt, weil ein anderer Lauf es gerade erneuert hat
+          await saveConn(env, uid, p, { status: 'reauth', last_error: REAUTH }); throw new HttpError(401, REAUTH);
+        }
+        if (!(e instanceof TokenError) || i >= WAIT_MS.length) throw e;
+        await sleep(WAIT_MS[i]);
+      }
+    }
+  })();
+  REFRESHING.set(key, job); try { return await job; } finally { REFRESHING.delete(key); }
+}
 async function accessToken(env: Env, uid: number, p: ProviderId): Promise<string> {
   const c = await getConn(env, uid, p);
   if (!c || c.status === 'disconnected') throw new HttpError(409, 'Nicht verbunden.');
   const tok = await decryptJson(env, c.token_enc);
   if (!tok) throw new HttpError(409, 'Nicht verbunden.');
   if (p === 'intervals') return tok;
-  if (c.expires_at && c.expires_at < Date.now() + 60000 && tok.refresh_token) {
+  return c.expires_at && c.expires_at < Date.now() + 60000 && tok.refresh_token ? refreshToken(env, uid, p, tok.access_token) : tok.access_token;
+}
+/* Abruf mit Anmeldung; bei 401 einmal erneuern und wiederholen */
+async function authFetch(env: Env, uid: number, p: ProviderId, url: string, init: RequestInit): Promise<Response> {
+  const go = (t: string) => fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: 'Bearer ' + t } });
+  const t = await accessToken(env, uid, p); const res = await go(t);
+  if (res.status !== 401) return res;
+  const c = await getConn(env, uid, p); const tok = c ? await decryptJson(env, c.token_enc) : null;
+  if (!tok || !tok.refresh_token || (p === 'dropbox' && /missing_scope/.test(await res.clone().text().catch(() => '')))) return res;
+  return go(await refreshToken(env, uid, p, t));
+}
+/* Auftrag 46: täglich im Hintergrund alle Verbindungen vor Ablauf erneuern, auch wenn gerade nichts abgerufen wird */
+export async function refreshConnections(env: Env, withinMs = 3 * 86400000): Promise<{ renewed: number; failed: number }> {
+  const rows: any = await env.DB.prepare("SELECT user_id, provider, expires_at FROM connections WHERE status IN ('connected', 'error') AND token_enc IS NOT NULL AND expires_at IS NOT NULL AND expires_at < ? AND provider <> 'intervals'").bind(Date.now() + withinMs).all();
+  const out = { renewed: 0, failed: 0 };
+  for (const r of (rows.results || []) as any[]) {
     try {
-      const n = await tokenRequest(env, p, { grant_type: 'refresh_token', refresh_token: tok.refresh_token });
-      const merged = { ...tok, ...n, refresh_token: n.refresh_token || tok.refresh_token };
-      await saveConn(env, uid, p, { token: merged, expires_at: n.expires_in ? Date.now() + n.expires_in * 1000 : null, status: 'connected' });
-      return merged.access_token;
-    } catch (e) { await saveConn(env, uid, p, { status: 'reauth', last_error: 'Anmeldung abgelaufen. Bitte neu verbinden.' }); throw new HttpError(401, 'Anmeldung abgelaufen. Bitte neu verbinden.'); }
+      const c = await getConn(env, r.user_id, r.provider); const tok = c ? await decryptJson(env, c.token_enc) : null; if (!tok || !tok.refresh_token) continue;
+      await refreshToken(env, r.user_id, r.provider, tok.access_token); out.renewed++;
+    } catch (e) { out.failed++; await logError(env, 'server', `${r.provider}: ${String((e as Error).message || e).slice(0, 120)}`, 'refresh-' + r.provider, { uid: r.user_id }).catch(() => {}); }
   }
-  return tok.access_token;
+  return out;
+}
+/** Auftrag 46: „neu verbinden“ als Mitteilung an den Nutzer – am ersten Tag, nach 3, 7 und 14 Tagen, nie mehr als eine pro Tag (Heute-Karte bleibt) */
+export async function reauthReminders(env: Env, b: { date: string; hour: number; minute: number }): Promise<number> {
+  if (b.hour !== 17 || b.minute >= 5) return 0;
+  const rows: any = await env.DB.prepare("SELECT user_id, provider, stats, last_sync_at FROM connections WHERE status = 'reauth'").all(); const by = new Map<number, string[]>();
+  for (const r of (rows.results || []) as any[]) { const at = (r.stats && JSON.parse(r.stats).reauthAt) || r.last_sync_at || Date.now(); if ([0, 3, 7, 14].includes(Math.floor((Date.now() - at) / 86400000))) by.set(r.user_id, [...(by.get(r.user_id) || []), OAUTH[r.provider as ProviderId]?.label || 'intervals.icu']); }
+  for (const [uid, l] of by) await env.DB.prepare('INSERT OR IGNORE INTO push_queue (user_id, key, type, payload, created_at) VALUES (?, ?, ?, ?, ?)').bind(uid, 'warn-conn-' + b.date, 'warnings', JSON.stringify({ title: l.length === 1 ? l[0] + ' neu verbinden' : 'Verbindungen erneuern', body: `${l.join(' und ')}: Anmeldung abgelaufen, es kommen keine neuen Daten.`, url: './?go=mehr&open=verbindungen' }), Date.now()).run();
+  return by.size;
 }
 async function api(env: Env, uid: number, p: ProviderId, url: string, init: RequestInit = {}): Promise<Response> {
-  const t = await accessToken(env, uid, p);
-  const res = await fetch(url, { ...init, headers: { Accept: 'application/json', ...(init.headers || {}), Authorization: 'Bearer ' + t } });
+  const res = await authFetch(env, uid, p, url, { ...init, headers: { Accept: 'application/json', ...(init.headers || {}) } });
   if (res.status === 401) { await saveConn(env, uid, p, { status: 'reauth', last_error: 'Zugriff abgelehnt. Bitte neu verbinden.' }); throw new HttpError(401, 'Zugriff abgelehnt. Bitte neu verbinden.'); }
   return res;
 }
@@ -282,8 +343,7 @@ async function syncWithings(env: Env, uid: number, days: number): Promise<Ingest
 export const DROPBOX_FOLDERS = ['/Apps/HealthFit', '/HealthFit', '/Apps/Health Fit'];
 export class DbxError extends HttpError { constructor(status: number, msg: string, public code: string) { super(status, msg); } }
 async function dbxFetch(env: Env, uid: number, url: string, init: RequestInit): Promise<Response> {
-  const t = await accessToken(env, uid, 'dropbox');
-  const res = await fetch(url, { ...init, headers: { ...(init.headers || {}), Authorization: 'Bearer ' + t } });
+  const res = await authFetch(env, uid, 'dropbox', url, init);
   if (res.status === 401) {
     const txt = await res.text().catch(() => '');
     // Fehlende Berechtigung ist kein abgelaufenes Login: neu verbinden hilft erst, wenn die Berechtigung in der Dropbox-App angehakt ist
@@ -445,6 +505,8 @@ export async function syncProvider(env: Env, uid: number, p: ProviderId, opts: {
   const days = opts.initial ? 28 : 3;
   let stats: IngestStats;
   try {
+    // Auftrag 46: Anmeldung zuerst prüfen, damit einzelne Abfragen eine Störung nicht still verschlucken
+    await accessToken(env, uid, p);
     if (p === 'oura') stats = await syncOura(env, uid, days);
     else if (p === 'whoop') stats = await syncWhoop(env, uid, opts.initial ? 28 : 4);
     else if (p === 'polar') stats = await syncPolar(env, uid);
@@ -454,14 +516,14 @@ export async function syncProvider(env: Env, uid: number, p: ProviderId, opts: {
     const c = await getConn(env, uid, p);
     const old = c && c.stats ? JSON.parse(c.stats) : {};
     // Auftrag 14: nach einem Erfolg keinen alten Fehlercode und keine alte Fehler-Diagnose mehr mitschleppen
-    delete old.errorCode; if (old.diag) delete old.diag;
+    delete old.errorCode; delete old.reauthAt; if (old.diag) delete old.diag;
     await saveConn(env, uid, p, { last_sync_at: Date.now(), last_ok_at: Date.now(), last_error: null, status: 'connected', stats: JSON.stringify({ ...old, last: stats }) });
     return stats;
   } catch (e) {
     const c = await getConn(env, uid, p);
     const f = friendlyError(e);
     const old = c && c.stats ? JSON.parse(c.stats) : {};
-    await saveConn(env, uid, p, { last_sync_at: Date.now(), last_error: f.text.slice(0, 300), status: f.reauth || (c && c.status === 'reauth') ? 'reauth' : 'error', stats: JSON.stringify({ ...old, errorCode: f.code }) }).catch(() => {});
+    await saveConn(env, uid, p, { last_sync_at: Date.now(), last_error: f.text.slice(0, 300), status: f.reauth ? 'reauth' : 'error', stats: JSON.stringify({ ...old, errorCode: f.code, ...(f.reauth && !old.reauthAt ? { reauthAt: Date.now() } : {}) }) }).catch(() => {});
     // Protokoll für den Betreiber (ohne Werte): echte Meldung, Code und ob TOKEN_KEY an dieser Stelle vorhanden war
     await logError(env, 'server', `${p}: ${String((e as Error).message || e).slice(0, 160)} [${f.code}, TOKEN_KEY ${env.TOKEN_KEY ? (String(env.TOKEN_KEY).trim().length >= 16 ? 'ok' : 'zu kurz') : 'fehlt'}]`, 'sync-' + p, { uid }).catch(() => {});
     throw f.reauth && !(e instanceof HttpError) ? new HttpError(401, f.text) : e;
@@ -470,6 +532,8 @@ export async function syncProvider(env: Env, uid: number, p: ProviderId, opts: {
 /* Fehler in einen Satz für die App übersetzen (Code für passende Hilfe in der App) */
 export function friendlyError(e: any): { text: string; code: string; reauth?: boolean } {
   const m = String((e && e.message) || e || '');
+  // Auftrag 46: vorübergehende Störung beim Erneuern ist kein „neu verbinden“
+  if (e instanceof TokenError) return { text: m + ' Wir versuchen es von selbst wieder.', code: 'down', reauth: e.rejected };
   if (e instanceof DbxError) return { text: m, code: e.code, reauth: e.code === 'reauth' };
   if (/TOKEN_KEY fehlt/.test(m)) return { text: 'Der Server ist nicht vollständig eingerichtet (Schlüssel TOKEN_KEY fehlt). Das kann nur der Betreiber beheben, danach einmal neu verbinden.', code: 'token_key' };
   if (/operation-specific|OperationError|decrypt/i.test(m)) return { text: 'Die gespeicherte Anmeldung passt nicht mehr zum Server (Schlüssel geändert). Bitte einmal neu verbinden.', code: 'token_mismatch', reauth: true };

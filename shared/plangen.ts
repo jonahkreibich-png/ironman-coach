@@ -10,7 +10,8 @@ import {effectiveCustomBuckets} from './custom-state26';
 import type { Profile, SportKey, TeamSport, Region } from './profile';
 import { teamActive as teamActiveTS, teamDay, teamWeek, teamsOf, isTeamGame } from './teamseason';
 import { ownHoliday } from './holidays';
-import { isMinor, DAYLOAD_MIN, ageOf, progressionOf } from './profile';
+import { isMinor, DAYLOAD_MIN, ageOf, progressionOf, cssFor, swimBase } from './profile';
+export { cssFor };
 import type { Goal, GoalType } from './goals';
 import { GOALS, legsOf, mainGoal } from './goals';
 import { addDays } from './core';
@@ -220,23 +221,13 @@ export function freqOf(p: Profile, sport: SportKey): [number, number] {
 /* empfindliche Schulter: keine Paddles, auch wenn die Person welche hat */
 const shoulderOf = (p: Profile, today: string) => !!effectsOf(rulesOf(p, parseFor(today))).strengthShoulder;
 export function paceCtx(p: Profile, indoor: boolean, bikeName: string | null, today: string): W.PaceCtx {
-  const th = p.thresholds; const age = ageOf(p, today) ?? 35;
+  const th = p.thresholds;
   const pos = (v: any) => (typeof v === 'number' && v > 0 ? v : null);
   return { runThrSec: pos(th.thresholdPaceRunSec), lthrRun: pos(th.lthrRun), lthrBike: pos(th.lthrBike), // Auftrag 21: drinnen kein Tempo (auf der einfachen Rolle nur geschätzt, beim Smart-Trainer zählen die Watt): Puls, Watt, Gefühl
-    bikeKmh: pos(th.thresholdSpeedBikeKmh) && !indoor ? speedFor(p, kindFromName(bikeName, indoor)) : null, ftp: p.powerMeter || (indoor && p.trainerType === 'smart') ? pos(th.ftp) : null, css: cssFor(p), breast100: pos(th.breast100Sec) || pos((p.skills || {}).swimPaceBreast) || (pos((p.skills || {}).swimPace100) ? Math.max(120, Math.round(pos((p.skills || {}).swimPace100)! + 5)) : 165 + (age >= 50 ? 15 : 0) + (p.sex === 'f' ? 5 : 0)), indoor, bikeName,
+    bikeKmh: pos(th.thresholdSpeedBikeKmh) && !indoor ? speedFor(p, kindFromName(bikeName, indoor)) : null, ftp: p.powerMeter || (indoor && p.trainerType === 'smart') ? pos(th.ftp) : null, ...swimBase(p, today), indoor, bikeName,
     pool: (p.skills || {}).poolM === 50 ? 50 : 25, gear: Array.isArray((p.skills || {}).swimGear) ? ((p.skills || {}).swimGear as string[]).filter(g => g !== 'paddles' || !shoulderOf(p, today)) : [],
     swimMPerMin: pos((p.skills || {}).swimMPerMin),
-    // ohne CSS: Kraul-Tempo aus dem Kraul-Check (25 m auf Zeit, auf 100 m hochgerechnet mit Wenden und Ermüdung)
-    // Auftrag 20: sonst das eigene gemessene Tempo (Uhr oder eingetragen), damit Meter und Zeit realistisch sind
-    crawl100: !cssFor(p) && pos(th.crawl25Sec) ? Math.round(pos(th.crawl25Sec)! * 4 * 1.1) : !cssFor(p) && pos((p.skills || {}).swimPaceCrawl) ? Math.round(pos((p.skills || {}).swimPaceCrawl)!) : !cssFor(p) && pos((p.skills || {}).swimPace100) ? Math.round(pos((p.skills || {}).swimPace100)!) : null };
-}
-/* Schwimm-Schwelle für die Planung (Auftrag 14): geschätzte CSS nur ab 400 m Kraul am Stück; sonst rechnet die App Kraul etwa wie Brust,
-   damit Meter und Zeit für alle zusammenpassen, die erst kurze Strecken kraulen. */
-export function cssFor(p: Profile): number | null {
-  const th = p.thresholds; const v = typeof th.cssSec === 'number' && th.cssSec > 0 ? th.cssSec : null;
-  if (!v) return null;
-  const est = (th.estimated || []).includes('cssSec');
-  return est && ((p.skills || {}).swimCrawlM || 0) < 400 ? null : v;
+  };
 }
 const BIKE_LABEL: Record<string, string> = { road: 'Rennrad', gravel: 'Gravelbike', mtb: 'Mountainbike', tt: 'Zeitfahrrad', trekking: 'Trekkingrad', ebike: 'E-Bike', trainer: 'Rolle', spin: 'Indoor-Bike' };
 function bikeChoice(p: Profile, hard: boolean, month: number, eff: Effects): { indoor: boolean; name: string | null } {
@@ -1280,6 +1271,8 @@ export function enforceVolume(weeks: any[], maxInc: number, budgetMin = Infinity
           for (const cand of cands) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb, { plannedKm: rb.plannedKm ?? undefined }); did = true; break; } }
           // zuletzt: kurze lockere Einheiten (ab 20 min) um 5 min, sonst den Koppellauf weglassen (er ist freiwillig)
           if (!did) for (const cand of all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !x.fixed && !x.race && !x.hard && (!sport || x.sport === sport) && ['run', 'bike', 'swim'].includes(x.sport) && x.plannedMinutes >= 20 && !/^(Koppellauf|Wechsel-Lauf)/.test(x.title || ''))) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb, { plannedKm: rb.plannedKm ?? undefined }); did = true; break; } }
+          // Auftrag 46: lässt sich sonst nichts kürzen, Kraft (nicht aus dem festen Aufbau) um 5 min – vorher blieb die Woche über der Grenze
+          if (!did && !sport) for (const cand of all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => x.sport === 'strength' && !keepIds.has(x.id) && x.spec && !x.pattern && !x.fixed && x.plannedMinutes >= 20)) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb); did = true; break; } }
           if (!did) for (const d of all[i].days) { const b = (d.sessions || []).find((x: any) => /^(Koppellauf|Wechsel-Lauf)/.test(x.title || '') && !keepIds.has(x.id) && !x.fixed && !x.frozen && (!sport || x.sport === sport)); if (b) { d.sessions = d.sessions.filter((x: any) => x !== b); did = true; break; } }
           // ganz zuletzt: die kürzeste lockere Einheit dieser Sportart fällt weg (lockere Einheiten verfallen eher als die Steigerung zu brechen)
           if (!did) { const pool = all[i].days.flatMap((d: any) => (d.sessions || []).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !keepIds.has(x.id) && !x.fixed && !x.frozen && !x.race && !x.hard && !x.long && !/test/i.test(x.title || '') && (!sport || x.sport === sport) && ['run', 'bike', 'swim'].includes(x.sport)).map((x: any) => ({ d, x }))).sort((a: any, b: any) => a.x.plannedMinutes - b.x.plannedMinutes);

@@ -175,7 +175,7 @@ export function swimSkillUpdate(profile: any, weeks: any[], adjustments: any, to
       const wk = eff.find((w: any) => (w.days || []).some((x: any) => x.date === d.date));
       if (wk && wk.isRecoveryWeek && s.plannedMinutes && b.plannedMinutes > s.plannedMinutes + 2) { const sc = W.rebuildScaled({ ...s, ...b }, s.plannedMinutes / b.plannedMinutes); if (sc && sc.plannedMinutes < b.plannedMinutes) b = { ...b, ...sc, stage: b.stage, zone: b.zone }; }
       adj.push({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec, stage: b.stage || null, zone: b.zone },
-        what: `${s.title} → ${b.title}`, reason: `${best.authoritative ? 'Aktualisierte Schwimmnachweise' : 'Neue Bestwerte'} (${source}): ${crawl} m Kraul am Stück${pull ? `, ${pull} m mit Pull Buoy` : ''}` });
+        what: `${s.title} → ${b.title}`, reason: 'Stufe an deine Werte angepasst' });
     }
   }
   // Auftrag 41: Einheiten, an denen sich nichts Sichtbares ändert (gleicher Titel, gleiche Dauer, gleicher Inhalt), nicht anpassen
@@ -196,7 +196,7 @@ export function swimSkillUpdate(profile: any, weeks: any[], adjustments: any, to
     text = fix ? [fix, ...lines.slice(crawl < old ? 1 : 0, crawl < old ? 2 : 1)].join('. ') : lines.join('. ');
   }
   return { skills: { swimCrawlM: crawlValue, swimPullM: pullValue, swimCrawl: mode, swimEvidence: evidence }, adjustments: adj, stage, key,
-    text: `${text}. Deine Schwimm-Stufe: ${label}.${adj.length ? ` ${adj.length} kommende Schwimmeinheiten sind angepasst (rückgängig machbar).` : ''}${crawl >= 400 ? ' Ab jetzt gibt es CSS-Tests und Zonen nach Pace pro 100 m.' : ''}` };
+    text: `${text}. Deine Schwimm-Stufe: ${label}.${adj.length ? ` ${adj.length} Schwimmeinheiten angepasst.` : ''}${crawl >= 400 ? ' Ab jetzt gibt es CSS-Tests und Zonen nach Pace pro 100 m.' : ''}` };
 }
 
 /* Alte Profilwerte haben keine sichere Herkunft. Niedrigere echte Ergebnisse sind deshalb nur ein Pruefvorschlag.

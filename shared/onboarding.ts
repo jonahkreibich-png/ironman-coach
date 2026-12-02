@@ -250,7 +250,7 @@ export function profileFromAnswers(a: Answers, today: string, base?: Profile): {
   if (a.windows && typeof a.windows === 'object') p.availability = a.windows as Record<number, DayWindow[]>;
   if (Array.isArray(a.fixed)) p.fixed = a.fixed;
   // Auftrag 44: übliche Trainingszeit (allgemein und je Wochentag); gelernte Zeiten aus Aufzeichnungen haben im Server Vorrang
-  if (a.timeOfDay !== undefined) p.timeOfDay = ['morning', 'noon', 'evening'].includes(a.timeOfDay) ? a.timeOfDay : '';
+  if (a.timeOfDay !== undefined) { p.timeOfDay = ['morning', 'noon', 'evening'].includes(a.timeOfDay) ? a.timeOfDay : ''; if (a.timeOfDayAt) p.timeOfDayAt = a.timeOfDayAt; }
   if (a.trainTimes && typeof a.trainTimes === 'object') { const tt: any = {}; Object.entries(a.trainTimes).forEach(([k, v]) => { if (['morning', 'noon', 'evening'].includes(v as any) && +k >= 0 && +k <= 6) tt[+k] = v; }); p.trainTimes = tt; }
   // Auftrag 44: Ort, Feiertage, Kraft, Ernährungsziel
   if (a.region && typeof a.region === 'object') { const r = a.region; p.region = { country: ['DE', 'AT', 'CH'].includes(r.country) ? r.country : null, state: r.country === 'DE' && typeof r.state === 'string' && r.state ? r.state : null, place: typeof r.place === 'string' && r.place.trim() ? r.place.trim().slice(0, 60) : null, lat: typeof r.lat === 'number' ? Math.round(r.lat * 10) / 10 : null, lon: typeof r.lon === 'number' ? Math.round(r.lon * 10) / 10 : null }; }

@@ -34,6 +34,19 @@ export function weatherHints(w: DayWeather | null | undefined, sports: string[])
   if (w.gust != null && w.gust >= 60) out.push({ kind: 'storm', text: `Sturmböen bis ${Math.round(w.gust)} km/h: ${bike ? 'Rad lieber drinnen, ' : ''}Wald und Bäume meiden.` });
   return out;
 }
+/* Auftrag 46 (Vorschlag O): Antwort des Coachs auf Wetter-Fragen („Soll ich heute bei 33 °C laufen?“). Die Temperatur aus der Frage gilt vor der
+   Vorhersage; ohne beides nur die allgemeine Regel (null). Dieselben Schwellen wie auf Heute. */
+export const WEATHER_Q = /\b(wetter|hitze|heiss|heiß|gewitter|glatt|glätte|glaette|glatteis|schnee|sturm|regen|regnet|frost)\w*|-?\d{1,2}\s*(°|grad)/i;
+export function weatherAnswer(q: string, days: DayWeather[] | null | undefined, today: string, sports: string[]): string | null {
+  const text = String(q || ''); if (!WEATHER_Q.test(text)) return null;
+  const tomorrow = /\bmorgen\b/i.test(text) && !/heute/i.test(text); const i = new Date(today + 'T12:00:00Z'); if (tomorrow) i.setUTCDate(i.getUTCDate() + 1); const date = i.toISOString().slice(0, 10);
+  const m = /(-?\d{1,2})\s*(?:°|grad)/i.exec(text); const deg = m ? +m[1] : null; const f = (days || []).find(d => d.date === date) || null;
+  const asked = /lauf|jogg/i.test(text) ? ['run'] : /rad|fahr/i.test(text) ? ['bike'] : /schwimm|see/i.test(text) ? ['swim'] : sports.length ? sports : ['run'];
+  const w: DayWeather | null = deg != null ? { date, code: f ? f.code : null, tMax: deg, tMin: deg <= 5 ? deg : f ? f.tMin : null, feelMax: null, precip: f ? f.precip : null, gust: f ? f.gust : null } : f;
+  if (!w) return null; const day = tomorrow ? 'Morgen' : 'Heute'; const hs = weatherHints(w, asked);
+  if (hs.length) return `${day}: ${hs.map(h => h.text).join(' ')}`;
+  return `${day}${w.tMax != null ? ` bis ${Math.round(w.tMax)} °C` : ''}: Das Wetter spricht nicht gegen dein Training.`;
+}
 /* Open-Meteo-Antwort (daily) → Tage */
 export function parseForecast(j: any): DayWeather[] {
   const d = j && j.daily; if (!d || !Array.isArray(d.time)) return [];

@@ -59,8 +59,8 @@ export function storyText(s: Story, o: StoryText): string {
   else if (s.day.v === s.best.v) out.push(`${word} ${val} ${o.what} – so gut wie dein Bestwert (${dm(s.best.date)}).`);
   else out.push(`${word} ${val} ${o.what}, dein Bestwert ${verb} ${o.fmt(s.best.v)} (${dm(s.best.date)}).`);
   // Auftrag 34: „geht nach oben“ nur, wenn die letzte Einheit auf Bestwert-Niveau liegt; neben einem neuen Bestwert kein „schwächer“
-  if (s.trend === 'up' && !s.isNewBest && s.day.v === s.best.v) out.push('Über die letzten Einheiten geht es nach oben.');
-  else if (s.trend === 'down' && !s.isNewBest) out.push('Die letzten Einheiten waren etwas schwächer – einzelne Tage schwanken, das ist kein Rückschritt.');
+  // Auftrag 46: gleich gut wie der alte Bestwert ist nicht „nach oben“ (Widerspruch)
+  if (s.trend === 'down' && !s.isNewBest) out.push('Die letzten Einheiten waren etwas schwächer – einzelne Tage schwanken, das ist kein Rückschritt.');
   return out.join(' ');
 }
 // 12,5-m-Becken: halbe Meter bleiben stehen (nicht auf 13 m runden)

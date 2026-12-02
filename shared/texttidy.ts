@@ -1,0 +1,56 @@
+/* Auftrag 46, Punkt 5: kurze, einfache Texte an einer Stelle.
+   - shortTitle: Einheiten-Titel für die Anzeige (höchstens etwa 40 Zeichen; gespeicherter Plan-Titel bleibt, daran hängen Stufen und Vergleiche)
+   - plainText: interne Wörter und alte Formulierungen (auch in schon gespeicherten Nachrichten) in einfache Sprache
+   - splitMsg: Kernaussage + höchstens 2 kurze Sätze, der Rest erst beim Antippen
+   - textIssues: Text-Prüfer (Titel, Wiederholung des Titels, doppelte Zahlen, interne Wörter, Geschlecht, Widersprüche) für Tests über
+     alle Bildschirme, Coach-Nachrichten und Mitteilungen. In sich geschlossen wie repeatcheck.ts (läuft per toString() auch im Browser). */
+export const TITLE_MAX = 40;
+export function shortTitle(title: any): string {
+  let t = String(title == null ? '' : title).trim();
+  t = t.replace(/^Schwimmen: (?:Kraul|Schwimmen|Brust) lernen, Stufe \d+: ([^·(→;]+?)(?:\s*·[^(→;]*)?\s*(?:\(([\d.]+ m)\))?$/, (_m, a, m) => `Schwimmen: ${String(a).trim()}${m ? ', ' + m : ''}`);
+  if (t.length <= TITLE_MAX) return t;
+  t = t.replace(/\s*\((?:Gravelbike|Rennrad|Mountainbike|Zeitfahrrad|Trekkingrad|E-Bike)\)/g, '').replace(/ mit (\d+ min )/, ', $1').replace(/, mit /g, ', ').trim();
+  while (t.length > TITLE_MAX) { const i = Math.max(t.lastIndexOf(' · '), t.lastIndexOf(', '), t.lastIndexOf(' (')); if (i < 12) break; t = t.slice(0, i).trim(); }
+  return t;
+}
+const SWAP: [RegExp, string | ((...a: any[]) => string)][] = [
+  [/Schwimmen: (?:Kraul|Schwimmen|Brust) lernen, Stufe \d+: ([^·(→;.]+?)(?:\s*·[^(→;.]*)?\s*\(([\d.]+ m)\)/g, 'Schwimmen: $1, $2'],
+  [/Korrigiert: neu bewertet mit deinen geänderten Werten\. Die alte Bewertung gilt nicht mehr\.\s*/g, 'Neu bewertet: '],
+  [/(\d+) m mit Pull Buoy am Stück \(eigener Nachweis, kein Kraulnachweis ohne Hilfsmittel\)/g, 'Neu: $1 m am Stück mit Pull Buoy'],
+  [/Im Ziel bringt es denselben Reiz bei weniger Müdigkeit\./g, 'Im Ziel bringt es genauso viel und macht weniger müde.'],
+  [/Ich habe deinen Plan mit den Trainingsregeln abgeglichen und (eine Einheit|\d+ Einheiten) angepasst(?:, zum Beispiel)?/g, 'Angepasst: $1'],
+  [/Aktualisierte Schwimmnachweise[^;.]*/g, 'Stufe an deine Werte angepasst'],
+  [/ ?\((\d+) m Kraul am Stück nachgewiesen\)/g, ' ($1 m Kraul am Stück geschafft)'], [/nachgewiesen sind/g, 'geschafft hast du'], [/am Stück nachgewiesen/g, 'am Stück geschafft'],
+  [/ Puls für [^:]{3,120}: (\d+-\d+) bpm\./g, '']
+];
+export function plainText(text: any, sex?: string | null): string {
+  let t = String(text == null ? '' : text); for (const [re, to] of SWAP) t = t.replace(re, to as any);
+  if (sex === 'm') t = t.replace(/\s*Bei Frauen auch auf Zyklus-Veränderungen achten\./g, '').replace(/Ausdauersport, Frauen, /g, 'Ausdauersport, ').replace(/bei Frauen, /g, 'bei ');
+  // älterer Widerspruch: „wird länger“ bzw. „nach oben“ neben „so gut wie dein Bestwert“
+  if (/so gut wie dein Bestwert/.test(t)) t = t.replace(/\s*Über die letzten Einheiten geht es nach oben\./g, '').replace(/ am Stück wird länger/g, ' am Stück');
+  return t.trim();
+}
+/** Kernaussage und höchstens 2 kurze Sätze; Rest = Details */
+export function splitMsg(text: string, max = 200): { lead: string; more: string } {
+  const t = String(text || '').trim(); if (t.length <= max) return { lead: t, more: '' };
+  // Satzende: nicht nach Datum („1.12.“), Abkürzung („z. B.“) oder Nummerierung
+  const cuts: number[] = []; const re = /[.!?](?=\s+[A-ZÄÖÜ„👍🔧➡]|\n)/gu; let m: RegExpExecArray | null;
+  while ((m = re.exec(t))) { const before = t.slice(0, m.index + 1); if (/(?:\b\d{1,2}|\b[a-zA-Z]|\bbzw|\bca|\betwa|\bmind|\binkl)\.$/.test(before)) continue; cuts.push(m.index + 1); }
+  let at = 0; for (const [i, c] of cuts.entries()) { if (i > 2 || (i > 0 && c > max)) break; at = c; }
+  if (!at || t.length - at < 25) return { lead: t, more: '' };
+  return { lead: t.slice(0, at).trim(), more: t.slice(at).trim() };
+}
+/** Befunde eines Textes; title = Überschrift dazu; kind: 'title' prüft nur die Länge */
+export function textIssues(text: string, o: { title?: string; sex?: string | null; card?: boolean; maxTitle?: number } = {}): string[] {
+  const out: string[] = []; const t = String(text || ''); const title = String(o.title || '').trim(); const max = o.maxTitle || 45;
+  const bad = /Kraulnachweis|Schwimmnachweis|\bNachweis|nachgewiesen|denselben Reiz|\bReize?\b|Plan-Pflege|Upkeep|Trainingsregeln? (?:abgeglichen|angepasst)|mit den Trainingsregeln|Kraul lernen, Stufe \d|\b(?:Daten-Check|plancheck|ladder|undefined|NaN)\b/;
+  const hit = bad.exec(t) || bad.exec(title); if (hit) out.push(`internes Wort „${hit[0]}“`);
+  if (title.length > max) out.push(`Titel ${title.length} Zeichen: ${title}`);
+  const n = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (title && n(title).length >= 12 && n(t).includes(n(title))) out.push(`Titel im Text wiederholt: ${title}`);
+  if (o.sex === 'm' && /\bFrauen\b|\bZyklus\b(?! des Plans)|\bPeriode\b|Wechseljahre/.test(t)) out.push('Hinweis für Frauen bei Männern');
+  if (o.sex === 'f' && /\bals Mann\b/.test(t)) out.push('Hinweis für Männer bei Frauen');
+  if (/(wird|werden) länger|geht es nach oben/.test(t + ' ' + title) && /so gut wie dein Bestwert/.test(t)) out.push('widersprüchlich: „länger“ und „so gut wie dein Bestwert“');
+  if (o.card) { const seen = new Map<string, number>(); for (const m of t.matchAll(/(?<![\d.,:])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu)) { const k = m[0].replace(/[.\s]/g, ''); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
+  return out;
+}

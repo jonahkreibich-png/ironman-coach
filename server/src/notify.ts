@@ -8,6 +8,8 @@ import { sleepNeed } from '../../shared/profile';
 import { isTestS } from '../../shared/trainingrules';
 import { raceModeGoal, daysUntil, briefing } from '../../shared/race';
 import { normText } from '../../shared/repeatcheck';
+import { slotContradicted, statedSlot } from '../../shared/traintime';
+import { shortTitle as tidyTitle } from '../../shared/texttidy';
 import { type Env, berlinParts, addDaysStr, getMeta, setMeta } from './store';
 import { loadState } from './coach';
 import { sendPush } from './webpush';
@@ -72,6 +74,8 @@ async function claim(env: Env, uid: number, day: string, key: string, type: stri
   return !!(r && r.meta && r.meta.changes === 1);
 }
 export async function queueWarning(env: Env, uid: number, key: string, msg: any) {
+  // Auftrag 46: schon verschickt → nicht noch einmal einreihen (kam sonst nach der Ruhezeit am nächsten Morgen ein zweites Mal)
+  if (await env.DB.prepare('SELECT 1 AS x FROM push_log WHERE user_id = ? AND key = ?').bind(uid, key).first()) return;
   await env.DB.prepare('INSERT OR IGNORE INTO push_queue (user_id, key, type, payload, created_at) VALUES (?, ?, ?, ?, ?)').bind(uid, key, 'warnings', JSON.stringify(msg), Date.now()).run();
 }
 
@@ -159,6 +163,20 @@ export function deliveryOpts(job: any, min: number, isWarning: boolean): { urgen
   return { urgency: HIGH.has(type) ? 'high' : 'normal', ttl: Math.max(600, Math.min(86400, Math.round(ttl))) };
 }
 
+/* ---------- Auftrag 46: persönliche Textbausteine aus echten Daten (letzte Einheit, Woche, Ziel) ---------- */
+const shortTitle = (s: any): string => tidyTitle(s && s.title);
+export function personalFacts(L: any, weeks: any[], date: string): string[] {
+  const out: string[] = []; const days = C.planDays(weeks); const st = (s: any) => (L.state.sessions || {})[s.id] || {};
+  const past = days.filter((d: any) => d.date < date && d.date >= addDaysStr(date, -6)).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && st(s).completed).map((s: any) => ({ s, d: d.date })));
+  const last = past[past.length - 1]; const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  if (last) out.push(`Zuletzt am ${DOW[dowOf(last.d)]}: ${shortTitle(last.s)}.`);
+  const [mon, sun] = C.weekRange(date); const wk = days.filter((d: any) => d.date >= mon && d.date <= sun).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled));
+  const done = wk.filter((s: any) => st(s).completed).length; if (done) out.push(`Diese Woche schon ${done} von ${wk.length} geschafft.`);
+  const g = raceModeGoal(L.goals || [], date) || (L.goals || []).filter((x: any) => x && x.date && x.date > date).sort((a: any, b: any) => a.date.localeCompare(b.date))[0];
+  if (g && g.date) { const n = daysUntil(date, g.date); if (n > 1 && n <= 365) out.push(`Noch ${n} Tage bis ${g.name || 'zum Ziel'}.`); }
+  return out;
+}
+
 /* ---------- Inhalte ---------- */
 function todaySessions(L, date) {
   const weeks = C.applyAdjustments(L.baseWeeks, L.state.adjustments);
@@ -171,8 +189,9 @@ function openCount(L, date) {
 }
 function sessLine(s, L) {
   const st = L.state.sessions[s.id] || {};
-  const t = C.sessionTime(s, st);
-  return `${t ? t + ' ' : ''}${s.title}${s.plannedMinutes ? ' (' + s.plannedMinutes + ' min)' : ''}`;
+  const t = s.slot === 'am' && !(st && st.time) && slotContradicted(L.state, addDaysStr(berlinParts().date, 0), 'morning') ? null : C.sessionTime(s, st);
+  // Auftrag 46: Dauer nur, wenn sie nicht schon im Titel steht
+  return `${t ? t + ' ' : ''}${shortTitle(s)}${s.plannedMinutes && !new RegExp(`\\b${s.plannedMinutes} min`).test(s.title) ? ' (' + s.plannedMinutes + ' min)' : ''}`;
 }
 const hhmm = (m: number) => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 const dowOf = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay();
@@ -201,17 +220,19 @@ export function learnedStarts(state: any, date: string): Record<string, number> 
 /* Wann beginnt die Einheit? Eingetragen (Einheit, Plan, Text) > vor der Schule (Morgen-Zeitfenster aus dem Profil + Schulbeginn) >
    gelernt aus den Aufzeichnungen dieses Wochentags. Ohne bekannte Zeit: null – dann keine zeitgebundene Erinnerung. */
 export function sessionStart(s: any, st: any, L: any, date: string, learned: Record<string, number>, prefs: any): { min: number; src: 'eingetragen' | 'schule' | 'gelernt' | 'angegeben' } | null {
-  const t = C.sessionTime(s, st); if (t) return { min: toMin(t)!, src: 'eingetragen' };
+  // Auftrag 46: die feste Uhrzeit eines Morgen-Platzes (06:30) und „vor der Schule“ gelten nicht, wenn laut Aufzeichnungen nie morgens trainiert wird
+  const noMorning = slotContradicted(L.state, date, 'morning');
+  const own = st && st.time; const t = noMorning && !own && s && s.slot === 'am' ? null : C.sessionTime(s, st); if (t) return { min: toMin(t)!, src: 'eingetragen' };
   const txt = ((s && s.title) || '') + ' ' + ((s && s.description) || '');
   const mo = L.profile && L.profile.morning;
-  if ((/vor der schule/i.test(txt) || (mo && (mo.days || []).includes(dowOf(date)) && /morgens|früh/i.test(txt))) && toMin(prefs.schoolStart) != null) {
+  if (!noMorning && (/vor der schule/i.test(txt) || (mo && (mo.days || []).includes(dowOf(date)) && /morgens|früh/i.test(txt))) && toMin(prefs.schoolStart) != null) {
     return { min: Math.round((toMin(prefs.schoolStart)! - 20 - (s.plannedMinutes || 40)) / 5) * 5, src: 'schule' };
   }
   const dw = dowOf(date); const m = learned[dw + ':' + s.sport] ?? learned[dw + ':*'];
   if (m != null) return { min: m, src: 'gelernt' };
   // Auftrag 44: sonst die angegebene übliche Trainingszeit (Fragebogen „Wann trainierst du meistens?“, je Wochentag oder allgemein)
-  const p = L.profile || {}; const tt = (p.trainTimes || {})[dw] || p.timeOfDay;
-  const at = TRAIN_TIME_MIN[tt as string];
+  // Auftrag 46: nur ausdrücklich beantwortet (timeOfDayAt) und nicht, wenn die Aufzeichnungen widersprechen
+  const tt = statedSlot(L.profile, dw); const at = tt && !slotContradicted(L.state, date, tt, dw) ? TRAIN_TIME_MIN[tt] : null;
   return at != null ? { min: at, src: 'angegeben' } : null;
 }
 /* Auftrag 44: grobe Uhrzeit zur angegebenen Trainingszeit (morgens 7:00, mittags 12:15, abends 18:30) */
@@ -310,10 +331,19 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
   const weekend = b.dow === 0 || b.dow === 6 || prefs.holidays;
   if (T.morning && due(weekend ? X.morningWeekend : X.morningSchool)) {
     const sess = list.length ? list.map(s => sessLine(s, L)).join(', ') : 'Kein Training geplant.';
-    if (!C.hasRecovery(todayPoint)) jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', body: 'Noch keine Morgenwerte, kurz eintragen? Heute: ' + sess, alt: [list.length ? `Heute: ${sess}. Die Morgenwerte fehlen noch.` : 'Heute ist frei. Die Morgenwerte fehlen noch.'], url: './?go=heute&open=checkin', until: 12 * 60 });
-    else if (ill) jobs.push({ type: 'morning', key: 'morning', title: 'Gute Besserung', body: 'Heute kein Training. Schlafen, trinken, genug essen.', alt: ['Heute weiter Pause. Viel trinken und schlafen hilft am meisten.'], health: true, safe: { title: 'Guten Morgen', body: 'Heute kein Training geplant. Mehr in der App.', alt: ['Heute weiter ohne Training. Mehr in der App.'] }, url: './?go=heute', until: 12 * 60 });
-    else jobs.push({ type: 'morning', key: 'morning', title: `Deine Ampel heute: ${LEVEL[R.level] || '⚪'} ${LEVEL_TXT[R.level] || ''}`, body: 'Heute: ' + sess, alt: [list.length ? `Auf dem Plan: ${sess}` : 'Heute frei – gute Erholung.'], health: true,
-      safe: { title: 'Guten Morgen', body: list.length ? `Heute: ${sess}. Deine Ampel steht in der App.` : 'Heute frei. Deine Ampel steht in der App.', alt: [list.length ? `Auf dem Plan: ${sess}. Ampel und Werte in der App.` : 'Kein Training heute – Ampel und Werte in der App.'] }, url: './?go=heute', until: 12 * 60 });
+    // Auftrag 46: nur, wenn es etwas Neues gibt (Einheit heute, Ampel anders als gestern, krank) – und jeden Tag anders formuliert, mit echten Daten
+    const yR = C.readinessFor(L.state.trend, L.state.illnessPeriods, addDaysStr(date, -1), L.state.settings.readiness);
+    const has = C.hasRecovery(todayPoint); const changed = has && C.hasRecovery(L.state.trend.find(p => p.date === addDaysStr(date, -1))) && yR.level !== R.level;
+    const facts = personalFacts(L, weeks, date); const k = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
+    const f = (i: number) => (facts.length ? ' ' + facts[(k + i) % facts.length] : '');
+    const vary = (l: string[]) => { const r = l.map((_, i) => l[(k + i) % l.length]); return { body: r[0], alt: [...r.slice(1), ...(facts.length ? l.map((x, i) => x.replace(f(i), '') + f(i + 1)) : [])] }; };
+    if (ill) jobs.push({ type: 'morning', key: 'morning', title: 'Gute Besserung', ...vary(['Heute kein Training. Schlafen, trinken, genug essen.', 'Heute weiter Pause. Viel trinken und schlafen hilft am meisten.', 'Ruhetag zum Gesundwerden. Das Training wartet.']), health: true, safe: { title: 'Guten Morgen', body: 'Heute kein Training geplant. Mehr in der App.', alt: ['Heute weiter ohne Training. Mehr in der App.', 'Kein Training heute, Details in der App.'] }, url: './?go=heute', until: 12 * 60 });
+    else if (!has && list.length) jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', ...vary([`Heute: ${sess}. Die Morgenwerte fehlen noch.${f(0)}`, `${sess} steht an. Kurz die Morgenwerte eintragen?${f(1)}`, `Auf dem Plan: ${sess}.${f(2)} Morgenwerte noch offen.`]), url: './?go=heute&open=checkin', until: 12 * 60 });
+    else if (has && (list.length || changed)) {
+      const ch = changed ? ` (gestern ${LEVEL[yR.level] || '⚪'})` : '';
+      jobs.push({ type: 'morning', key: 'morning', title: `${LEVEL[R.level] || '⚪'} ${(LEVEL_TXT[R.level] || 'Guten Morgen').replace(/^./, c => c.toUpperCase())}${ch}`, ...vary(list.length ? [`Heute: ${sess}.${f(0)}`, `Auf dem Plan: ${sess}.${f(1)}`, `${sess} steht an.${f(2)}`] : [`Heute frei.${f(0)}`, `Ruhetag, gute Erholung.${f(1)}`]), health: true,
+        safe: { title: 'Guten Morgen', ...vary(list.length ? [`Heute: ${sess}. Deine Ampel steht in der App.`, `Auf dem Plan: ${sess}. Ampel und Werte in der App.`, `${sess} steht an. Mehr in der App.`] : ['Heute frei. Deine Ampel steht in der App.', 'Kein Training heute – Ampel und Werte in der App.']) }, url: './?go=heute', until: 12 * 60 });
+    }
   }
   // Vor der Einheit: nur mit bekannter Zeit und nicht für frühe Einheiten (die bekommen den Vorabend); Hinweis passend zur Einheit
   if (T.preSession && !ill) list.forEach(s => {
@@ -323,7 +353,7 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
     const at = start.min - (prefs.preSessionMinutes || 60);
     if (!due(at)) return;
     const bpm = C.zoneBpm(s, L.profile.thresholds, L.plan && L.plan.zonePercents);
-    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${start.src === 'gelernt' || start.src === 'angegeben' ? 'Bald' : hhmm(start.min)}: ${s.title}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
+    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${start.src === 'gelernt' || start.src === 'angegeben' ? 'Bald' : hhmm(start.min)}: ${shortTitle(s)}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
   });
   // Vorabend: nur, wenn eine Einheit morgen bekannt früh ist (vor 9 Uhr), mit Inhalt passend zur Einheit und Bettzeit nach Schlafbedarf
   let eveSessId: string | null = null;
@@ -340,10 +370,15 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
       if (due(at)) {
         const test = isTestS(s) ? ` Ablauf: ${testSteps(s)}.` : '';
         const bedTxt = bt.bed >= at ? `gegen ${hhmm(bt.bed)} ins Bett` : 'möglichst bald ins Bett';
-        jobs.push({ type: 'eveEarly', key: 'eve-' + s.id, title: `Morgen ${hhmm(start!.min)}: ${s.title}`,
+        jobs.push({ type: 'eveEarly', key: 'eve-' + s.id, title: `Morgen ${hhmm(start!.min)}: ${shortTitle(s)}`,
           body: `${prepFor(s, L.profile)}.${test} Aufstehen etwa ${hhmm(bt.wake)}, deshalb ${bedTxt} (etwa ${fmtH(bt.need)} h Schlaf).`, url: './?go=plan', until: bed });
       }
     }
+  }
+  // Auftrag 46: ohne bekannte Zeit keine Uhrzeit und kein „bereitlegen“ – nur für lange Einheiten eine kurze Vorschau, sonntags nicht (steht im Wochenrückblick)
+  if (T.eveEarly && !illTomorrow && !ill && !eveSessId && b.dow !== 0 && due(X.eveEarly)) {
+    const s = tList.find(x => kindOf(x) === 'long' && !x.fixed && !stOf(x).skipped && !stOf(x).completed);
+    if (s) { const fx = personalFacts(L, weeks, date); jobs.push({ type: 'eveEarly', key: 'look-' + s.id, title: `Morgen: ${shortTitle(s)}`, body: fx[0] || 'Heute gut essen und schlafen.', alt: [...fx.slice(1), 'Heute gut essen und schlafen.', 'Nimm dir morgen genug Zeit dafür.'], url: './?go=plan', until: bed }); }
   }
   // Auftrag 43: am Vortag eines Tests mit Ablauf (ist der Test früh, steht der Ablauf schon in der Vorabend-Erinnerung)
   if (T.testEve !== false && !illTomorrow && !ill) {
@@ -368,8 +403,8 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
     if (open.length) {
       const ends = open.map(s => { const s0 = sessionStart(s, stOf(s), L, date, learned, prefs); return s0 ? s0.min + (s.plannedMinutes || 45) + 45 : null; });
       const at = ends.every(e => e != null) ? Math.min(Math.max(...(ends as number[])), (qs ?? 22 * 60 + 30) - 15) : toMin(X.evening);
-      const names = open.map(s => s.title).join(', ');
-      if (due(at)) jobs.push({ type: 'evening', key: 'evening', title: 'Wie war\'s?', body: `${names}: kurz abhaken und Gefühl eintragen.`, alt: [`Noch offen: ${names}. Gemacht, anders oder ausgefallen?`], url: './?go=heute&open=export', until: bed });
+      const names = open.map(s => shortTitle(s)).join(', ');
+      if (due(at)) jobs.push({ type: 'evening', key: 'evening', title: 'Wie war\'s?', body: `${names}: kurz abhaken und Gefühl eintragen.`, alt: [`Noch offen: ${names}. Gemacht, anders oder ausgefallen?`, `Wie lief ${names}? Ein Tipp genügt.`, `${names}: gemacht oder ausgefallen?`], url: './?go=heute&open=export', until: bed });
     }
   }
   // Routinen
@@ -394,11 +429,12 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
 /* Auftrag 43: keine gleiche Botschaft an Folgetagen. Gleicher Text wie gestern → zweite Fassung (alt), sonst entfällt die Mitteilung. */
 export function noRepeat(jobs: any[], hist: Record<string, { day: string; body: string }>, date: string): any[] {
   const yest = addDaysStr(date, -1);
-  const out: any[] = [];
+  const out: any[] = []; const from = addDaysStr(date, -7); void yest;
   for (const j of jobs) {
-    const h = hist[j.type];
-    if (!h || h.day !== yest || normText(h.body) !== normText(j.body)) { out.push(j); continue; }
-    const alt = (j.alt || []).find((a: string) => normText(a) !== normText(h.body));
+    // Auftrag 46: derselbe Text frühestens nach 7 Tagen wieder (vorher nur nicht am Folgetag)
+    const h: any = hist[j.type]; const used = new Set(((h && (h.past || [h])) || []).filter((x: any) => x && x.day >= from && x.day < date).map((x: any) => normText(x.body)));
+    if (!used.has(normText(j.body))) { out.push(j); continue; }
+    const alt = (j.alt || []).find((a: string) => !used.has(normText(a)));
     if (alt) out.push({ ...j, body: alt });
   }
   return out;
@@ -511,7 +547,7 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
     const shown = lockScreenSafe(job, prefs, !!isWarning);
     const payload = { title: shown.title, body: shown.body, url: job.url || './', tag: job.key, badge: openCount(L, b.date), urgent: !!isWarning };
     // Auftrag 43: Text merken (keine gleiche Botschaft am nächsten Tag)
-    if (!isWarning) { hist[job.type] = { day: b.date, body: job.body }; await setMeta(env, uid, 'notify_last', hist); }
+    if (!isWarning) { const h0: any = hist[job.type]; const past = ((h0 && (h0.past || [{ day: h0.day, body: h0.body }])) || []).filter((x: any) => x.day >= addDaysStr(b.date, -7)); hist[job.type] = { day: b.date, body: shown.body, past: [...past, { day: b.date, body: shown.body }] }; await setMeta(env, uid, 'notify_last', hist); }
     const n = await deliver(env, uid, payload, { mid, day: b.date, type, ...deliveryOpts(job, min, !!isWarning) });
     await env.DB.prepare('UPDATE push_log SET delivered = ? WHERE user_id = ? AND day = ? AND key = ?').bind(n, uid, b.date, job.key).run();
     out.push(job.key);
@@ -521,7 +557,19 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
   // 1) Warteschlange (Warnungen, Erfolge) – außerhalb der Ruhezeit
   if (!quiet) {
     const q = await env.DB.prepare('SELECT key, type, payload, created_at FROM push_queue WHERE user_id = ? ORDER BY created_at').bind(uid).all();
-    for (const row of q.results || []) {
+    /* Auftrag 46: Gesundheits-Warnung von gestern nicht am nächsten Morgen nachholen; stehen mehrere Warnungen gleichzeitig an (rote Ampel und
+       deshalb angepasster Plan), kommt eine statt zwei. */
+    let list = (q.results || []) as any[]; const del = (key: string) => env.DB.prepare('DELETE FROM push_queue WHERE user_id = ? AND key = ?').bind(uid, key).run();
+    for (const r of list) { const m = /^warn-(?:temp|red)-(\d{4}-\d{2}-\d{2})$/.exec(r.key); if (m && m[1] !== b.date) { await del(r.key); r.gone = true; } }
+    list = list.filter(r => !r.gone);
+    const warn = list.filter(r => r.type === 'warnings' && !sentKeys.has(r.key) && Date.now() - r.created_at <= 24 * 3600 * 1000);
+    if (warn.length > 1 && prefs.types.warnings) {
+      warn.sort((x, y) => (isExemptKey(x.key) ? 0 : 1) - (isExemptKey(y.key) ? 0 : 1)); const ps = warn.map(r => JSON.parse(r.payload));
+      const body = [String(ps[0].body), ...ps.slice(1).map(p => `${p.title}: ${p.body}`)].map(x => x.trim().replace(/[.\s]*$/, '.')).join(' ').slice(0, 300);
+      if (await trySend({ ...ps[0], body, key: warn[0].key, type: 'warnings' }, true)) for (const r of warn) { if (r !== warn[0]) { await claim(env, uid, b.date, r.key, 'warnings', b.date + '|' + warn[0].key, 'zusammen'); sentKeys.add(r.key); } await del(r.key); r.gone = true; }
+      list = list.filter(r => !r.gone);
+    }
+    for (const row of list) {
       if (Date.now() - row.created_at > 24 * 3600 * 1000) { await env.DB.prepare('DELETE FROM push_queue WHERE user_id = ? AND key = ?').bind(uid, row.key).run(); continue; }
       const job = Object.assign(JSON.parse(row.payload), { key: row.key, type: row.type });
       const isWarn = row.type === 'warnings';

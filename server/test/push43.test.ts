@@ -64,7 +64,7 @@ describe('zeitgebundene Erinnerungen nur mit bekannter Zeit', () => {
   });
   // Auftrag 44: „Wann trainierst du meistens?“ wirkt – morgens = früh (Vorabend-Hinweis), aber keine Erinnerung mit falscher Uhrzeit
   test('angegebene Trainingszeit „morgens“: Vorabend-Hinweis, keine Uhrzeit-Erinnerung', () => {
-    const L = L0({ profile: { timeOfDay: 'morning' }, days: [dayOf(MON, []), dayOf(add(MON, 1), [{ id: 't', sport: 'swim', title: 'Kraul-Technik', plannedMinutes: 45 }])] });
+    const L = L0({ profile: { timeOfDay: 'morning', timeOfDayAt: MON /* Auftrag 46: nur ausdrücklich beantwortet */ }, days: [dayOf(MON, []), dayOf(add(MON, 1), [{ id: 't', sport: 'swim', title: 'Kraul-Technik', plannedMinutes: 45 }])] });
     const j = dayJobs(L, MON);
     expect(j.filter(x => x.type === 'preSession')).toEqual([]);
     expect(j.filter(x => x.type === 'eveEarly').length).toBe(1);
@@ -169,7 +169,7 @@ describe('keine Wiederholung, Sperrbildschirm, Wiederholungs-Prüfer', () => {
     expect(lockScreenSafe({ type: 'morning', title: 'Deine Ampel heute: 🔴', body: 'HFV 31', health: true }, P).body).not.toMatch(/HFV/);
     // im Tageslauf: Ampel ausgeblendet, Plan sichtbar
     const mj = dayJobs(L0({ state: { trend: [{ date: MON, hrv: 60, restingHR: 50, sleepHours: 8 }], settings: { readiness: {}, notify: { hideContent: true } } } }), MON, P).find(x => x.type === 'morning');
-    expect(mj.title).toBe('Guten Morgen'); expect(mj.body).toMatch(/^Heute: Lockerer Lauf/); expect(mj.title + mj.body).not.toMatch(/🔴|🟡|🟢/);
+    expect(mj.title).toBe('Guten Morgen'); expect(mj.body).toMatch(/Lockerer Lauf/); expect(mj.title + mj.body).not.toMatch(/🔴|🟡|🟢/);
     expect(lockScreenSafe({ type: 'x', title: 'Temperatur erhöht', body: '+0,6 °C' }, P, true).body).not.toMatch(/°C/);
     expect(lockScreenSafe({ type: 'eveEarly', title: 'Morgen 06:30', body: 'Tasche' }, P).body).toBe('Tasche');
     expect(lockScreenSafe({ type: 'morning', title: 'Ampel', body: 'HFV', health: true }, prefsOf({})).body).toBe('HFV');

@@ -12,6 +12,7 @@ import { manyUsers, MANY_TODAY } from '../../fixtures/manyusers';
 import { simulate } from '../helpers/many-sim';
 import { seed, TODAY } from './helpers';
 import { lineRepeats, nearText } from '../../shared/repeatcheck';
+import { textIssues } from '../../shared/texttidy';
 
 const PICK = ['n06-fitness', 'n22-run-half', 'n25-tri-sprint', 'n28-tri-long', 'n31-bike-event', 'n32-swim-goal', 'n57-mama', 'n60-team-tri'];
 const USERS = manyUsers().filter(u => PICK.includes(u.id));
@@ -50,7 +51,8 @@ const closeAll = async (page: Page) => { for (let i = 0; i < 3; i++) { if (await
 async function openBoxes(page: Page) { await page.evaluate(() => { document.querySelectorAll('#sheetPanel details.adj-info, #sheetPanel details.sess-guide').forEach(d => { (d as HTMLDetailsElement).open = true; }); }); }
 
 async function tour(page: Page, found: string[]) {
-  const check = async (w: string) => { await page.waitForTimeout(60); found.push(...await repeats(page, w)); };
+  // Auftrag 46: dazu der Text-Prüfer (interne Wörter, Widersprüche) über alle Bildschirme
+  const check = async (w: string) => { await page.waitForTimeout(60); found.push(...await repeats(page, w)); found.push(...textIssues(await page.locator('body').innerText()).map(x => `${w}: ${x}`)); };
   await page.goto('/?go=heute'); await expect(page.locator('#app')).toHaveAttribute('data-app-state', 'ready', { timeout: 15000 });
   await check('Heute');
   await page.goto('/?go=plan'); await check('Plan');

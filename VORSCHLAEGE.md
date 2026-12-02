@@ -1,3 +1,11 @@
+# Neue Vorschläge (Auftrag 46, 2.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| R | **Pull-Buoy-Tempo einzeln messen** und daraus ein eigenes Ziel rechnen | Das Ziel ist jetzt gleich wie ohne Hilfsmittel; viele schwimmen mit Pull Buoy schneller | klein | ja |
+| S | **Strecke einer Rad-Wiederholung in km statt m** | Das neue Feld „Strecke“ erwartet Meter, am Rad denkt man in km | klein | ja |
+| T | **Plan-Titel ganz umbauen** (kurz gespeichert statt nur kurz angezeigt) | Heute kürzt die Anzeige; die langen Namen bleiben gespeichert, weil Stufen daran hängen | mittel | später |
+
 # Neue Vorschläge (Auftrag 44, 30.11.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |
@@ -5,6 +13,8 @@
 | O | **Wetter auch im Coach** („Soll ich heute bei 33 °C laufen?“) | Die Wetter-Hinweise stehen nur auf Heute; der Coach kennt sie noch nicht | klein | ja |
 | P | **Feiertage auch für die Schweiz je Kanton** | Heute nur die landesweit üblichen Tage | klein | wenn es Schweizer Nutzer gibt |
 | Q | **Saison als mehrere Zeiträume im Formular** (z. B. Hallen- und Feldsaison) | Gespeichert werden kann es schon, das Formular zeigt einen Zeitraum | klein | später |
+
+**Stand Vorschläge O–Q (Auftrag 46):** **O und Q eingebaut** (Version 3.32.0, Entscheidungen 714 und 715). **P später** (Feiertage je Kanton, sobald es Schweizer Nutzer gibt).
 
 **Stand Vorschläge I–N (Auftrag 44):** I, J, K, L eingebaut (Version 3.31.0, Entscheidungen 696–699). **M später** (Anfrage-Grenze in der Datenbank). **N nicht** (iOS-Web-Push kann keine Aktions-Knöpfe).
 

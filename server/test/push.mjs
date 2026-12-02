@@ -40,7 +40,7 @@ await reset();
 await tick(6, 40);
 r = await tick(6, 45);
 m = await msgs();
-ok(m.length === 1 && /Ampel heute/.test(m[0].title) && /17:30 Sweet-Spot/.test(m[0].body) && m[0].url.includes('go=heute'), 'Morgens 6:45 (Schultag): Ampel und Einheit des Tages' + JSON.stringify(m[0] || {}));
+ok(m.length === 1 && /^(🟢|🟡|🔴) /u.test(m[0].title) /* Auftrag 46: kurzer Titel */ && /17:30 Sweet-Spot/.test(m[0].body) && m[0].url.includes('go=heute'), 'Morgens 6:45 (Schultag): Ampel und Einheit des Tages' + JSON.stringify(m[0] || {}));
 ok(m[0] && m[0].badge === 1, 'App-Icon-Badge: 1 offene Einheit');
 await tick(16, 25);
 r = await tick(16, 35);

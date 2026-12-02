@@ -22,6 +22,8 @@ export type Trigger = 'morning' | 'activity' | 'weekly' | 'view';
 export interface Insight { id: string; kind: 'load' | 'recovery' | 'trend' | 'technique' | 'consistency' | 'illness'; tone: 'good' | 'info' | 'warn' | 'bad'; score: number; title: string; why: string; tip: string;
   /** Auftrag 34: Kern der Erkenntnis (gerundete Werte). Gleicher Kern wie die letzte Mitteilung dazu → keine neue Mitteilung. */ sig?: string }
 /* Auftrag 34: Text nach Geschlecht im Profil (Zyklus nur bei Frauen; ohne Angabe/divers neutral) */
+/** Auftrag 46: Eisen-Hinweis nach Geschlecht und Ernährung (vorher „Frauen“ auch bei Männern) */
+export const ironWho = (p: any): string => ['Ausdauersport', p && p.sex === 'f' ? 'Frauen' : '', p && (p.vegetarian || /veg/.test(String(p.diet || ''))) ? 'vegetarischer Ernährung' : ''].filter(Boolean).join(', ') + ' und im Winter';
 export const cycleHint = (sex: any): string => sex === 'f' ? ' Achte auch auf Veränderungen deines Zyklus.' : sex === 'm' ? '' : ' Falls du einen Zyklus hast: auch auf Veränderungen achten.';
 /* Auftrag 34: dieselbe Erkenntnis nicht immer wieder melden. Eine Mitteilung kommt nur, wenn die Erkenntnis neu ist oder sich ihr Kern
    geändert hat (z. B. Effizienz deutlich weiter gesunken, neuer Bestwert). Spätestens nach 28 Tagen darf sie wiederkommen. */
@@ -198,9 +200,10 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
     // Auftrag 34: „wird länger“ nur, wenn die letzte Einheit den Bestwert erreicht hat (vorher bei 75 m trotz Bestwert 100 m). Ein Tag unter
     // dem Bestwert ist keine neue Erkenntnis: keine Meldung.
     const atBest = sv.day.v >= sv.best.v;
-    if (!sv.isNewBest && !atBest) continue;
-    const up = sv.isNewBest || sv.trend === 'up';
-    add({ id: k === 'crawl' ? 'swim-crawl' : 'swim-pull', kind: 'technique', tone: up ? 'good' : 'info', score: up ? 45 : 30, title: sv.isNewBest ? `Neuer Bestwert: ${title}` : sv.trend === 'up' ? `${title} wird länger` : title, why: storyLine(k, sv, today), tip: 'Weiter kurze Strecken sauber schwimmen, die Länge kommt mit der Atmung.', sig: 'best|' + sv.best.v });
+    // Auftrag 46: nur ein neuer Bestwert ist eine Erkenntnis („wird länger“ und „so gut wie dein Bestwert“ widersprachen sich)
+    void atBest; if (!sv.isNewBest) continue;
+    const up = true;
+    add({ id: k === 'crawl' ? 'swim-crawl' : 'swim-pull', kind: 'technique', tone: up ? 'good' : 'info', score: up ? 45 : 30, title: `Neuer Bestwert: ${title}`, why: storyLine(k, sv, today), tip: 'Weiter kurze Strecken sauber schwimmen, die Länge kommt mit der Atmung.', sig: 'best|' + sv.best.v });
   }
   for (const [k, sport] of [['run5k', 'Laufen'], ['bike20', 'Rad'], ['swim400', 'Schwimmen']] as const) {
     const sv = stories[k]; if (!sv || !shownNewBest(sv, STORY_METRICS[k].fmt) || !sv.day || sv.day.date < C.addDays(today, -14)) continue;
@@ -222,7 +225,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   // Auftrag 43: anhaltende Müdigkeit (mindestens 10 von 14 Tagen gelb oder rot) → Hinweis auf Eisen und Vitamin D (ärztlich prüfen lassen)
   if (!ill) {
     const hist = C.readinessHistory(st.trend, st.illnessPeriods, today, 14, (st.settings || {}).readiness).filter((h: any) => h.level != null && h.level !== 3);
-    if (hist.length >= 10 && hist.filter((h: any) => h.level >= 1).length >= 10) add({ id: 'fatigue-long', kind: 'recovery', tone: 'warn', score: 62, title: 'Seit zwei Wochen oft müde', why: `An ${hist.filter((h: any) => h.level >= 1).length} von ${hist.length} Tagen war deine Ampel gelb oder rot.`, tip: (isMinor(prof, today) ? 'Sprich mit deinen Eltern und lass beim Arzt' : 'Hält das trotz Erholung an, lass beim Arzt') + ' Eisen (Ferritin) und Vitamin D prüfen – häufig bei Ausdauersport, Frauen, vegetarischer Ernährung und im Winter. Nichts auf eigene Faust einnehmen.' });
+    if (hist.length >= 10 && hist.filter((h: any) => h.level >= 1).length >= 10) add({ id: 'fatigue-long', kind: 'recovery', tone: 'warn', score: 62, title: 'Seit zwei Wochen oft müde', why: `An ${hist.filter((h: any) => h.level >= 1).length} von ${hist.length} Tagen war deine Ampel gelb oder rot.`, tip: (isMinor(prof, today) ? 'Sprich mit deinen Eltern und lass beim Arzt' : 'Hält das trotz Erholung an, lass beim Arzt') + ' Eisen (Ferritin) und Vitamin D prüfen – häufig bei ' + ironWho(prof) + '. Nichts auf eigene Faust einnehmen.' });
   }
   const fatigueSignals = ins.filter(i => ['acwr-high', 'fatigue', 'feel', 'tsb-low', 'eff-down', 'monotony'].includes(i.id)).length;
   if (fatigueSignals >= 2 && !ill && (trigger === 'weekly' || trigger === 'morning' || trigger === 'view')) {
@@ -361,7 +364,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   const autoOther = autoNew.filter(a => !/^test-moved-/.test(a.id));
   if (autoOther.length) { const id = `msg-ana-adj-${today}`; if (!has(id)) messages.push({ id, at: ctx.now + 2, date: today, kind: 'adjust', from: 'coach', title: 'Plan angepasst', text: `${autoOther.map(a => a.what).join('. ')}. Grund: ${autoOther[0].reason}. Du kannst das rückgängig machen.`, refs: { adjustmentIds: autoOther.map(a => a.id) } }); }
   for (const p of proposals) { const id = `msg-ana-prop-${p.id}`; if (!has(id)) messages.push({ id, at: ctx.now + 3, date: today, kind: 'proposal', from: 'coach', title: p.title, text: p.text, proposal: { changes: p.changes, status: 'open' } }); }
-  if (trigger === 'weekly') { const id = `msg-ana-week-${today}`; if (!has(id) && top.length) messages.push({ id, at: ctx.now + 4, date: today, kind: 'week', from: 'coach', title: 'Was der Coach gerade sieht', text: top.map((i, n) => `${n + 1}. ${i.title}: ${i.why}`).join(' ') }); }
+  // Auftrag 46: keine eigene Nachricht „Was der Coach gerade sieht“ mehr – dieselben Punkte stehen als Karte darüber und einzeln als Nachricht
 
   // harte Regeln gelten auch hier: automatische Änderungen verschieben nichts und machen nichts härter
   void rulesOf; void parseFor;

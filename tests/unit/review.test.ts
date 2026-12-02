@@ -144,7 +144,7 @@ describe('Synthetische SOLL-/IST-Regressionen', () => {
     W.plan.weeks = [{ days: [{ date: W.today, sessions: [{ id: 'swim-proof', sport: 'swim', title: 'Schwimmen', plannedMinutes: 40 }] }] }] as any;
     W.state.sessions['swim-proof'] = { completed: true, metrics: { min: '40', meters: '600', longestCrawl: '100', longestPull: '100', spl: '20' }, rpe: 4 };
     const answer = reviewAnswer(W.ctx(), 'Wie war mein Schwimmen heute?')!;
-    expect(answer.text).toContain('100 m Kraul am Stück'); expect(answer.text).toContain('100 m mit Pull Buoy am Stück');
+    expect(answer.text).toContain('100 m Kraul am Stück'); expect(answer.text).toContain('100 m am Stück mit Pull Buoy');
   });
   test('ohne tatsächlichen Kraftbereich wird der geplante Unterkörper nicht als Erfolg bestätigt', () => {
     const W = world('einsteiger-sprint');

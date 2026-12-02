@@ -18,7 +18,6 @@
 [data-design="glas"] .crit, [data-design="glas"] .session-hero { background: var(--surface-2); border: 1px solid var(--line); }
 /* Kopf: Glas, damit gescrollter Inhalt den Titel nicht überdeckt */
 [data-design="glas"] .top { background: color-mix(in srgb, var(--grad-top) 72%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
-[data-design="glas"] .composer { bottom: calc(var(--nav-h) + 26px + env(safe-area-inset-bottom, 0px)); }
 [data-design="glas"] .top-title { text-transform: none; letter-spacing: -.01em; font: 700 30px/1.1 var(--f-body); }
 [data-design="glas"] .sec-h h2 { text-transform: none; letter-spacing: 0; font: 700 var(--t-lg)/1.2 var(--f-body); color: var(--ink); }
 [data-design="glas"] .lbl { text-transform: none; letter-spacing: 0; font-size: var(--t-sm); }
@@ -27,7 +26,7 @@
 [data-design="glas"] .ring .rv b { font-size: min(2rem, 68px); letter-spacing: -.04em; }
 /* Blatt (Einheit, Details): mattes Glas, Kopf in derselben Farbe */
 [data-design="glas"] .sheet { background: color-mix(in srgb, var(--bg) 95%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-radius: 30px 30px 0 0; }
-[data-design="glas"] .sheet-h { background: color-mix(in srgb, var(--bg) 95%, transparent); margin: 0 calc(-1 * var(--s4)); padding-left: var(--s4); padding-right: var(--s4); }
+[data-design="glas"] .sheet-h { background: var(--bg); /* Auftrag 46: deckend, sonst schimmern Pfeile durch */ margin: 0 calc(-1 * var(--s4)); padding-left: var(--s4); padding-right: var(--s4); }
 [data-design="glas"] .score .val { font-size: min(2rem, 68px); }
 /* Zahl und Veränderung: bei wenig Platz rutscht die Veränderung als Ganzes unter die Zahl */
 [data-design="glas"] .score .spread { flex-wrap: wrap; row-gap: 2px; }
@@ -44,7 +43,7 @@
 [data-design="glas"] .tab svg { width: 26px; height: 26px; }
 /* Auftrag 24: Markierung des aktiven Tabs ist die Linse (tablens.ts), kein eigener Hintergrund mehr – sonst zwei Linsen beim Ziehen */
 [data-design="glas"] .tab.on { color: var(--accent); }
-[data-design="glas"] main { padding-bottom: calc(var(--nav-h) + 56px + env(safe-area-inset-bottom, 0px)); }
+[data-design="glas"] main { --main-pb: calc(var(--nav-h) + 56px + env(safe-area-inset-bottom, 0px)); }
 /* Knöpfe: „Liquid“ mit Glanzkante und federndem Druck */
 [data-design="glas"] .btn { border-radius: 999px; background: linear-gradient(180deg, color-mix(in srgb, var(--btn) 90%, #fff), var(--btn)); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px color-mix(in srgb, var(--btn) 30%, transparent); transition: transform .28s cubic-bezier(.34,1.56,.64,1), filter .15s; }
 [data-design="glas"] .btn:active { transform: scale(.94); filter: brightness(1.08); }

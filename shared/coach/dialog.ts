@@ -7,6 +7,7 @@ import { localParts } from '../tz';
    Versteht der Coach etwas nicht, fragt er gezielt nach und zeigt Knöpfe, statt mit einer Floskel zu antworten. */
 import { claimFacts, stripUnsupported, fixCoachText, type ClaimFacts } from './claims';
 import * as C from '../core';
+import { WEATHER_Q, weatherAnswer, isOutdoor } from '../weather';
 import { withTerms } from '../glossary';
 import * as W from '../workouts';
 import { readinessOf, readinessFacts, type EngineCtx } from './engine';
@@ -205,6 +206,13 @@ export function converse(ctx: EngineCtx, dialog: DialogState, input: string, ext
   let facts: ClaimFacts | null = null; try { facts = claimFacts(ctx); } catch (e) { facts = null; }
   // eigene Angabe im Chat („ich schaffe jetzt 100 m“) ist der Nachweis selbst und bleibt stehen
   reply = { ...reply, text: withTerms(fixCoachText(facts && reply.intent !== 'swim-skill' ? stripUnsupported(reply.text, facts) || reply.text : reply.text, ctx) || reply.text) };
+  // Auftrag 46 (Vorschlag O): Wetter-Frage – erst das Wetter, dann (falls es eine Trainings-Entscheidung ist) die bisherige Antwort
+  if (WEATHER_Q.test(String(input || '')) && !dialog.pending) {
+    const d0 = C.planDays(C.applyAdjustments(ctx.baseWeeks || [], (ctx.state && ctx.state.adjustments) || {})).find((x: any) => x.date === ctx.today);
+    const sp = d0 ? [...new Set(d0.sessions.filter((s: any) => isOutdoor(s) && !s.cancelled).map((s: any) => String(s.sport)))] as string[] : [];
+    const wa = weatherAnswer(input, ctx.weather, ctx.today, sp);
+    if (wa) reply = ['heat', 'rain', 'unknown', 'clarify', 'fallback'].includes(String(reply.intent)) ? { ...reply, text: wa + ' Möchtest du etwas ändern, schreib „mach sie kürzer“ oder „verschiebe auf morgen“.', pending: null, options: [] } : { ...reply, text: wa + '\n' + reply.text };
+  }
   reply = noRepeat(ctx, reply, input);
   next.pending = reply.pending === undefined ? null : reply.pending;
   return { reply, dialog: next };

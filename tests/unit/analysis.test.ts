@@ -76,7 +76,7 @@ describe.skipIf(!hasRealData())('Analyse mit echten Daten (30 Fälle)', () => {
     ctx.state.sessions[s.id] = { completed: true, metrics: { meters: '900', min: '35', longestCrawl: '25' } };
     const i = analyze(ctx).insights.find(x => x.id === 'swim-crawl')!; expect(i.why).toMatch(/25 m Kraul am Stück – neuer Bestwert \(vorher 12,5 m am /); expect(i.title).toBe("Neuer Bestwert: Kraul am Stück");
   });
-  test('Wochen-Auslöser schreibt „Was der Coach gerade sieht“ als Nachricht', () => { expect(analyze(realCtx('2026-10-11'), 'weekly').messages.some(m => m.title === 'Was der Coach gerade sieht')).toBe(true); });
+  test('Auftrag 46: keine eigene Nachricht „Was der Coach gerade sieht“ (steht als Karte über dem Verlauf), die Punkte selbst bleiben', () => { const r = analyze(realCtx('2026-10-11'), 'weekly'); expect(r.messages.some(m => m.title === 'Was der Coach gerade sieht')).toBe(false); expect(r.top.length).toBeGreaterThan(0); });
   test('Ansicht in der App: keine Lob-Nachrichten, nur Warnungen', () => { expect(analyze(realCtx('2026-10-06'), 'view').messages.every(m => m.kind !== 'info')).toBe(true); });
   test('Top 3: höchstens 2 Erkenntnisse derselben Art', () => { for (const d of ['2026-09-30', '2026-10-06', '2026-10-13']) { const r = analyze(realCtx(d)); const kinds = r.top.map(i => i.kind); kinds.forEach(k => expect(kinds.filter(x => x === k).length).toBeLessThanOrEqual(2)); } });
   test('automatische Änderungen verschieben, streichen oder verschärfen nie etwas', () => {

@@ -12,10 +12,10 @@ import { mainPart } from './sections';
    Bedingungen werden herausgerechnet: Hitze über 22 °C, Höhenmeter, Rollentrainer. Werte unter Krankheit zählen weniger. */
 import type { Activity } from './activity/analyze';
 import { intervalsOf, statsOf } from './activity/structure';
-import { rowsToLaps, swimIvFacts, manualIntervals } from './intervals';
+import { rowsToLaps, swimIvFacts, manualIntervals, ivThresholds } from './intervals';
 import { doneTitle } from './ablauf';
 /* Auftrag 38: Schwellen für den Ablauf (Titel des Gemachten) */
-const scoreThr = (state: any) => { const p = (state && state.profile) || {}; const th = p.thresholds || {}; return { lthrRun: th.lthrRun, lthrBike: th.lthrBike, ftp: p.powerMeter || p.trainerType === 'smart' ? th.ftp : null, runThrSec: th.thresholdPaceRunSec, css: th.cssSec }; };
+const scoreThr = (state: any) => ivThresholds((state && state.profile) || {});
 import { exerciseLoad, exerciseKey, STRENGTH_CATS, type StrengthCat, type ExerciseLoad } from './strength';
 import type { Profile } from './profile';
 import { ageOf, ageExact } from './profile';

@@ -254,7 +254,7 @@ function intensityCard(I: TrendInput, from: string): TrendCard {
   const pe = Math.round(easy / tot * 100), ph = Math.round(hard / tot * 100), pm = 100 - pe - ph;
   return { id: 'intensity', group: 'intensity', title: 'Locker / mittel / hart', value: `${pe}/${pm}/${ph}`, unit: '%', delta: 'Ziel etwa 80/0-10/20',
     rows: [{ label: 'locker (Zone 1-2)', value: `${pe} %` }, { label: 'mittel (Zone 3)', value: `${pm} %` }, { label: 'hart (Zone 4-5)', value: `${ph} %` }],
-    text: pe >= 75 && pm <= 15 ? `Gut verteilt: viel locker, wenig hart – so wächst die Ausdauer am besten.` : pm > 15 ? `Viel Zeit im mittleren Bereich: zu hart für Erholung, zu locker für echten Reiz. Lockeres lockerer, Hartes härter.` : `Zu wenig locker: mehr ruhige Einheiten (Zone 2) schützen vor Übermüdung.`,
+    text: pe >= 75 && pm <= 15 ? `Gut verteilt: viel locker, wenig hart – so wächst die Ausdauer am besten.` : pm > 15 ? `Viel Zeit im mittleren Bereich: zu hart für Erholung, zu locker für Fortschritt. Lockeres lockerer, Hartes härter.` : `Zu wenig locker: mehr ruhige Einheiten (Zone 2) schützen vor Übermüdung.`,
     tone: pe >= 75 && pm <= 15 ? 'good' : 'warn', spark: [pe, pm, ph] };
 }
 

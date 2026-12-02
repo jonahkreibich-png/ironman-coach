@@ -109,7 +109,8 @@ export function swimPace(ctx: PaceCtx, zone: number, mode: StrokeMode = 'crawl',
   if (mode === 'kick') return gear.includes('fins') ? crawl2 + 10 : Math.max(crawl2 + 60, 180);
   if (mode === 'drill') return Math.max(crawl2 + 25, 130) - (gear.includes('fins') ? 15 : 0);
   if (mode === 'easy' || mode === 'mixed') return ctx.css ? ctx.css + 15 : breast;
-  if (mode === 'pull') return (ctx.css ? ctx.css + (SWIM_PLUS[zone] ?? 8) + 3 : noCss + 3) - (gear.includes('paddles') ? 4 : 0);
+  // Auftrag 46: mit Pull Buoy dasselbe Ziel wie ohne (vorher 3 s langsamer, obwohl der Auftrieb eher hilft)
+  if (mode === 'pull') return (ctx.css ? ctx.css + (SWIM_PLUS[zone] ?? 8) : noCss) - (gear.includes('paddles') ? 4 : 0);
   return ctx.css ? ctx.css + (SWIM_PLUS[zone] ?? 8) : noCss;
 }
 /* Technikübungen (Auftrag 14): Name und ein Satz, was man macht und warum */
@@ -202,8 +203,14 @@ function hrRange(lthr: number, zone: number): string {
   if (z.high >= 999) return `Puls über ${Math.round(lthr * z.low / 100)}`;
   return `Puls ${Math.round(lthr * z.low / 100)}–${Math.round(lthr * z.high / 100)}`;
 }
+/** Auftrag 46: Watt-Ziel einer Zone – eine Quelle für Anleitung und Bewertung (Sweet Spot 88–94 % FTP) */
+export function powerRange(spec: Pick<Spec, 'kind' | 'ctx'>, zone: number): [number, number] | null {
+  const ftp = spec.ctx && spec.ctx.ftp; if (!ftp) return null;
+  if (spec.kind === 'sweetspot' && zone === 3) return [Math.round(ftp * 0.88), Math.round(ftp * 0.94)];
+  const z = POWER_ZONES[zone - 1]; return [Math.round(ftp * z.low / 100), Math.round(ftp * (z.high >= 999 ? 130 : z.high) / 100)];
+}
 /** Auftrag 38: o.noHr = kurze Wiederholung (unter 1 min, der Puls reagiert nicht so schnell), o.noPace = bergauf (Tempo sagt nichts) */
-export function intensityParts(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean } = {}): string[] {
+export function intensityParts(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean; gear?: string[] } = {}): string[] {
   const c = spec.ctx || {};
   const parts: string[] = [];
   if (spec.sport === 'run') {
@@ -211,18 +218,18 @@ export function intensityParts(spec: Spec, zone: number, mode?: StrokeMode, o: {
     if (!o.noPace) parts.push(`${mmss(thr * f[0])}–${mmss(thr * f[1])}/km`);
     if (c.lthrRun && !o.noHr) parts.push(hrRange(c.lthrRun, zone));
   } else if (spec.sport === 'bike') {
-    if (c.ftp) { const z = POWER_ZONES[zone - 1]; parts.push(`${Math.round(c.ftp * z.low / 100)}–${z.high >= 999 ? Math.round(c.ftp * 1.2) : Math.round(c.ftp * z.high / 100)} W`); }
+    const pw = powerRange(spec, zone); if (pw) parts.push(`${pw[0]}–${pw[1]} W`);
     if (c.lthrBike && !o.noHr) parts.push(hrRange(c.lthrBike, zone));
     // Auftrag 12: Tempo als Anhalt (flach, ohne Wind), drinnen die virtuelle Geschwindigkeit; Puls und Watt bleiben die Vorgabe
     if (c.bikeKmh && c.speedZones !== false && !c.indoor && !o.noPace) parts.push(`ca. ${speedRange(c.bikeKmh, zone)} flach`);
     // Auftrag 21: drinnen ohne Watt (einfache Rolle): nur Puls und Gefühl (RPE 1-10)
     if (c.indoor && !c.ftp && !o.noHr) parts.push(`Gefühl ${RPE_OF[zone] || '3-4'}/10`);
   } else if (spec.sport === 'swim') {
-    parts.push(`etwa ${mmss(swimPace(c, zone, mode))}/100 m`);
+    parts.push(`etwa ${mmss(swimPace(c, zone, mode, o.gear || []))}/100 m`);
   }
   return parts;
 }
-export function intensity(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean } = {}): string {
+export function intensity(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean; gear?: string[] } = {}): string {
   const parts = intensityParts(spec, zone, mode, o);
   return `Z${zone}${parts.length ? ': ' + parts.join(', ') : ''}`;
 }
@@ -300,9 +307,10 @@ export function stepText(spec: Spec, s: Step): string {
     const gear = (s.gear || []).filter(g => !(s.mode === 'pull' && g === 'buoy'));
     const drill = s.mode === 'drill' ? DRILLS[drillOf(s)].name : s.mode === 'kick' && !(s.gear || []).includes('board') && !(s.gear || []).includes('fins') ? 'in Seitlage, unterer Arm vorn' : '';
     const lage = s.mode === 'drill' ? `Kraul-Technik: ${drill}` : `${STROKE[s.mode || 'crawl']}${drill ? ' ' + drill : ''}`;
-    const pace = s.mode === 'crawl' || s.mode === 'breast' || s.mode === 'pull' ? ` (${intensity(spec, z, s.mode)})` : '';
+    const pace = s.mode === 'crawl' || s.mode === 'breast' || s.mode === 'pull' ? ` (${intensity(spec, z, s.mode, { gear: s.gear || [] })})` : '';
     const rest = reps > 1 && s.restSec ? `, ${s.restSec} s Pause${spec.kind === 'openwater' ? ' (locker Brust oder auf der Stelle)' : ''}` : '';
-    const extra = s.note && !(s.mode === 'drill' || s.mode === 'kick') ? ` (${s.note})` : '';
+    // Auftrag 46: pro Teil ein Fokus, nicht noch einmal in Klammern (Notiz nur, wenn sie etwas anderes sagt: Freiwasser, Test)
+    const extra = s.note && !(s.mode === 'drill' || s.mode === 'kick') && (spec.kind === 'openwater' || spec.kind === 'test' || spec.kind === 'race') ? ` (${s.note})` : '';
     return `${reps > 1 ? `${reps}×${s.m} m` : `${s.m} m`} ${lage}${gear.length ? ' mit ' + gear.map(g => GEAR_TXT[g] || g).join(' und ') : ''}${pace}${rest}${extra} – Fokus: ${swimFocus(spec, s)}`;
   }
   if (s.walkOnly) return `${s.min} min ${s.note || 'zügig gehen'}`;
@@ -327,7 +335,7 @@ export function swimParts(spec: Spec): { part: 'warm' | 'tech' | 'main' | 'cool'
   return out.filter(p => p.steps.length);
 }
 export function swimDrillNotes(spec: Spec): string[] {
-  const keys = [...new Set(spec.steps.filter(s => s.mode === 'drill' || s.mode === 'kick').map(s => drillOf(s)))];
+  const keys = [...new Set(spec.steps.filter(s => (s.mode === 'drill' || s.mode === 'kick') && !(s.focus && s.focus.length > 35) /* Auftrag 46: steht schon beim Teil */).map(s => drillOf(s)))];
   return keys.map(k => `${DRILLS[k].name}: ${DRILLS[k].what}`);
 }
 export function swimSumLine(spec: Spec): string {

@@ -9,7 +9,7 @@ import { dataCheck, summarize } from '../../shared/datacheck';
 import { segmentsFromStreams } from '../../shared/activity/structure';
 import { plannedIntervals } from '../../shared/intervals';
 import * as C from '../../shared/core';
-import { planUpkeep, upkeepText } from '../../shared/replan';
+import { planUpkeep, upkeepMessage } from '../../shared/replan';
 
 export async function runDataCheck(env: Env, uid: number, today = berlinDate()): Promise<any> {
   const revision = await recordsRevision(env, uid);
@@ -26,7 +26,8 @@ export async function runDataCheck(env: Env, uid: number, today = berlinDate()):
       if (up.adjustments.length) {
         up.adjustments.forEach((a: any, i: number) => { L.state.adjustments[a.id] = a; changes.push({ kind: 'adjust', key: a.id, data: a, updatedAt: now + 300 + i }); });
         const mid = 'msg-plancheck-' + today;
-        if (!L.state.coachMsgs[mid]) changes.push({ kind: 'coachMsg', key: mid, data: { id: mid, at: now + 5, date: today, kind: 'adjust', from: 'coach', title: 'Plan an die Trainingsregeln angepasst', text: upkeepText(up), refs: { adjustmentIds: up.adjustments.map((a: any) => a.id) } }, updatedAt: now + 299 });
+        const um = upkeepMessage(up, L.baseWeeks, today);
+        if (um && !L.state.coachMsgs[mid]) changes.push({ kind: 'coachMsg', key: mid, data: { id: mid, at: now + 5, date: today, kind: 'adjust', from: 'coach', title: um.title, text: um.text, refs: { adjustmentIds: um.ids } }, updatedAt: now + 299 });
         const fixedKeys = new Set(r.fixes.map(f => f.key));
         r = dataCheck({ state: L.state, baseWeeks: L.baseWeeks, profile: L.profile, goals: L.goals, today });
         r = { ...r, fixes: r.fixes.filter(f => fixedKeys.has(f.key)) };

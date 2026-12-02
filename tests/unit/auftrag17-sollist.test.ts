@@ -138,7 +138,7 @@ describe('Korrektur 100 → 50 m: alles Abhängige neu, „Korrigiert: …“', 
     state.coachMsgs[first.id] = first;
     state.sessions.di20 = manual50('w20');
     const again = runEngine(ctx, { type: 'activity', activityIds: ['w20'], sessionIds: ['di20'] } as any).messages.find(m => m.id === 'msg-review-di20')!;
-    expect(again.text).toMatch(/^Korrigiert:/);
+    expect(again.text).toMatch(/^Neu bewertet:/); // Auftrag 46: kurz
     expect(again.text).not.toMatch(NO_100);
   });
 });

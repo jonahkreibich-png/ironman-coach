@@ -1,5 +1,10 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.32.0', items: [
+    'Ablauf versteht, was du gemacht hast: getauschte Sätze zählen wie geplant, leere heißen „nicht eingetragen“ (ein Tipp auf „gemacht“ oder „ausgelassen“). Zwei Werte eingeben, den dritten rechnet die App (Strecke, Zeit, Pace).',
+    'Weniger Text: kurze Titel, Coach-Nachrichten mit Details zum Aufklappen. Mitteilungen nur mit echter Trainingszeit, abwechslungsreich und nichts doppelt.',
+    'Verbindungen (z. B. Oura) bleiben verbunden, auch wenn der Anbieter kurz gestört ist. Neu: Frag den Coach nach dem Wetter; Teamsport mit mehreren Saison-Zeiträumen.'
+  ] },
   { version: '3.31.0', items: [
     'Teamsport mit Saison und Pausen, die jedes Jahr gelten (z. B. Winterpause 15.12.–31.1.), „endet am …“, mehrere Teams oder Gruppentermine (z. B. Fußball und Lauftreff). An Feiertagen keine Termine. Ändern unter Mehr → Berücksichtigungen, der Plan passt sich an.',
     'Fragebogen kürzer: am Anfang nur das Nötigste mit kurzem Gesundheits-Check, der Rest später als kleine „Ergänzen“-Karte. Jeden Teil einzeln ändern unter Profil → Deine Angaben. Neu: Trainingszeit (für Erinnerungen), Ort (Feiertage, Wetter-Hinweise bei Hitze, Gewitter, Glätte, Sturm), Kraft nach Ort und Erfahrung, Ernährungsziel.',

@@ -114,7 +114,7 @@ describe('Erholung und Ampel', () => {
   test('13 Morgen-Briefing bei grün: Ampel, Einheit und Pulsbereich', () => {
     const out = runEngine(ctx(), { type: 'trend', dates: [TODAY] });
     const b = out.messages.find(m => m.kind === 'briefing')!;
-    expect(b.text).toMatch(/Alex/); expect(b.text).toMatch(/Sweet-Spot 3×8 \(60 min\)/); expect(b.text).toMatch(/\d+-\d+ bpm/);
+    expect(b.text).toMatch(/Alex/); expect(b.text).toMatch(/Sweet-Spot 3×8 \(60 min, Puls \d+-\d+\)/); // Auftrag 46: Puls direkt beim Teil
     clean(b.text);
   });
   test('14 Keine Morgenwerte → Briefing bittet darum, keine Anpassung', () => {

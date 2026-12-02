@@ -18,13 +18,14 @@ import { applyTotals } from '../../../shared/sections';
 import { ivRowsFor, buildAblauf, repSoll, type AbSet, type AbRep } from '../../../shared/ablauf';
 import { setSessionMetricManual } from '../../../shared/activity/merge';
 import { parseInput, readTimeInput, type TimeKind } from '../../../shared/validate';
+import { IV_T, tripleSet, tripleConflict, tripleResolve } from '../../../shared/triple';
 import { HOST, tgOf, plannedIv, actOf, SUB, setSubKey, UIH, type Tg } from './ablaufstate';
 
 type F = { k: keyof IvRow; label: string; unit?: string; kind: 'clock' | 'num' | 'pace' | 'text'; mode?: string };
 const COMMON_END: F[] = [{ k: 'rpe', label: 'RPE', kind: 'num' }, { k: 'note', label: 'Notiz', kind: 'text' }];
 export const IV_FIELDS: Record<string, F[]> = {
   run: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'pace', label: 'Pace', unit: '/km', kind: 'pace' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Schrittfrequenz', unit: 'spm', kind: 'num' }, ...COMMON_END],
-  bike: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'power', label: 'Ø Watt', unit: 'W', kind: 'num' }, { k: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Trittfrequenz', unit: 'rpm', kind: 'num' }, ...COMMON_END],
+  bike: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'power', label: 'Ø Watt', unit: 'W', kind: 'num' }, { k: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Trittfrequenz', unit: 'rpm', kind: 'num' }, ...COMMON_END],
   swim: [{ k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'pace100', label: 'Pace', unit: '/100 m', kind: 'pace' }, { k: 'spl', label: 'Züge pro Bahn', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, ...COMMON_END]
 };
 /* „ganzer Satz gleich“: die wichtigsten Werte je Sportart */
@@ -115,12 +116,14 @@ export function repSheet(tg: Tg, i: number, attrs: string): string {
   const sport = tg.sport; const fields = IV_FIELDS[sport]; const n = rows.length;
   const inp = (f: F) => {
     const id = `iv-${i}-${String(f.k)}`;
-    return `<label class="fld ${f.kind === 'text' ? 'wide' : ''}" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}</span><input class="inp" id="${id}" data-ch="iv" data-iv-in data-i="${i}" data-f="${String(f.k)}" data-kind="${f.kind}" ${ivTf(f, sport)} ${attrs} type="text" inputmode="${f.kind === 'text' ? 'text' : 'decimal'}" enterkeyhint="next" autocomplete="off" aria-label="Wiederholung ${rep ? rep.n : i + 1}: ${esc(f.label)}" value="${esc(valOf(f, r))}" placeholder="${esc(ph(f, t, sport))}">${f.kind === 'clock' || f.kind === 'pace' ? tfHint() : ''}</label>`;
+    return `<label class="fld ${f.kind === 'text' ? 'wide' : ''}" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(r, String(f.k))}</span><input class="inp${calcTag(r, String(f.k)) ? ' calc' : ''}" id="${id}" data-ch="iv" data-iv-in data-i="${i}" data-f="${String(f.k)}" data-kind="${f.kind}" ${ivTf(f, sport)} ${attrs} type="text" inputmode="${f.kind === 'text' ? 'text' : 'decimal'}" enterkeyhint="next" autocomplete="off" aria-label="Wiederholung ${rep ? rep.n : i + 1}: ${esc(f.label)}" value="${esc(valOf(f, r))}" placeholder="${esc(ph(f, t, sport))}">${f.kind === 'clock' || f.kind === 'pace' ? tfHint() : ''}</label>`;
   };
   return `<div class="stack ab-sheet" data-ab-sheet="rep" data-iv-row="${i}">
     <div class="spread ab-sheet-head"><span class="small muted">Soll: ${esc(repSoll(t, sport))}</span>${rep ? verdictPill(rep.verdict) : ''}</div>
     ${r.plan ? '<div class="hint" data-plan-hint>Wie geplant eingetragen (nicht gemessen). Trag ein, was anders war – nur diese Werte zählen dann als gemessen.</div>' : ''}
     ${l && l.why && !r.plan ? `<div class="xs muted iv-why">${esc(l.why)}</div>` : ''}${l && l.diff && l.diff.length ? `<div class="xs">${esc('Anders als geplant: ' + l.diff.join(', '))}</div>` : ''}
+    ${conflictAsk(r, IV_T[sport], 'iv-conf', `data-i="${i}"`, attrs)}
+    ${!rowHasValues(r) && t && ab.done ? `<div class="row ab-btns" data-mark>${r.skip ? `<button type="button" class="btn ghost sm" data-act="iv-mark" data-how="open" data-idx="${i}" ${attrs}>doch nicht ausgelassen</button>` : `<button type="button" class="btn ghost sm" data-act="iv-mark" data-how="done" data-idx="${i}" ${attrs}>gemacht</button><button type="button" class="btn ghost sm" data-act="iv-mark" data-how="skip" data-idx="${i}" ${attrs}>ausgelassen</button>`}</div>` : ''}
     <div class="fgrid">${fields.map(inp).join('')}</div>
     <div class="fgrid">${REST.map(inp).join('')}</div>
     ${attrControls(sport, [i], ivAttrs(r, t, sport), attrs, 'row')}
@@ -176,6 +179,32 @@ export function setSheet(tg: Tg, gi: number, attrs: string): string {
 }
 
 
+/* ---------- Auftrag 46: Strecke, Zeit, Pace – zwei eingeben, das dritte rechnet die App ---------- */
+export const poolOf = () => (HOST ? HOST.pool() : 25);
+export const calcTag = (r: any, k: string) => (r && r.by && r.by[k] === 'c' ? ' <span class="calc-tag" data-calc>berechnet</span>' : '');
+/** Rückfrage bei Widerspruch (z. B. 100 m in 3:12 bei 2:46/100 m); blockiert nie */
+export function conflictAsk(r: any, f: any, act: string, data: string, attrs: string, rest = true): string {
+  const c = tripleConflict(r, f); if (!c) return '';
+  const b = (how: string, l: string) => `<button type="button" class="btn ghost sm" data-act="${act}" data-how="${how}" ${data} ${attrs}>${esc(l)}</button>`;
+  return `<div class="banner" role="status" data-conflict><div>${esc(`Passt nicht zusammen: ${secToPace(c.sec)} eingetragen, mit diesem Tempo wären es ${secToPace(c.expected)}.${rest && c.longer ? ' Zeit inklusive Pause?' : ''}`)}</div><div class="row ab-btns">${rest && c.longer ? b('rest', 'Ja, mit Pause') : ''}${b('time', 'Zeit stimmt')}${b('pace', 'Tempo stimmt')}${b('keep', 'So lassen')}</div></div>`;
+}
+on('iv-conf', el => {
+  if (!HOST) return; const tg = tgOf(el); const rows = rowsFor(tg); const i = +el.dataset.i!; if (!rows[i]) return;
+  rows[i] = tripleResolve(rows[i], IV_T[tg.sport], el.dataset.how as any, poolOf()); save(tg, rows); done(tg);
+});
+/* Auftrag 46: nicht eingetragene Wiederholungen: „gemacht“ (wie geplant, nicht gemessen) bzw. „ausgelassen“ */
+on('iv-mark', el => {
+  if (!HOST) return; const tg = tgOf(el); const rows = rowsFor(tg); const how = el.dataset.how;
+  const targets = plannedIntervals(plannedIv(tg), HOST.thresholds());
+  idxOf(el).forEach(i => {
+    const r = rows[i]; if (!r || (rowHasValues(r) && !r.plan)) return; const t = targetOfRow(rows, targets, i); if (!t) return;
+    if (how === 'skip') rows[i] = { ti: t.i, set: r.set ?? t.set, skip: true, full: true };
+    else if (how === 'open') rows[i] = { ti: t.i, set: r.set ?? t.set, full: true };
+    else rows[i] = { ti: t.i, set: r.set ?? t.set, plan: true, full: true, ...(tg.sport === 'swim' ? { m: t.m, stroke: t.stroke || null, gear: [...(t.gear || [])] } : { sec: t.sec }), ...(t.restSec ? { restSec: t.restSec } : {}) };
+  });
+  save(tg, rows); done(tg);
+});
+
 /* ---------- Ändern ---------- */
 function save(tg: Tg, rows: IvRow[]) {
   if (!HOST) return; const st = HOST.rec(tg); if (!st) return;
@@ -224,10 +253,17 @@ export function readIvAttr(f: string, raw: string, sport: string): { ok: true; v
   const list: [string, string][] = f === 'stroke' ? IV_STROKES : f === 'type' ? (IV_TYPES as any)[sport] || [] : f === 'terrain' ? (IV_TERRAIN as any)[sport] || [] : [];
   return list.some(x => x[0] === v) ? { ok: true, v } : { ok: false, msg: 'Bitte aus der Liste wählen.' };
 }
-function setVal(r: IvRow, f: string, v: any) {
+function setVal(r: IvRow, f: string, v: any, sp?: string, t?: IvTarget | null) {
   (r as any)[f] = v; if (v == null) delete (r as any)[f];
+  if (v != null && VALUE_KEYS.has(f)) delete r.skip;
   // Auftrag 37: ein eigener Messwert ersetzt „wie geplant“ in dieser Wiederholung
-  if (VALUE_KEYS.has(f) && r.plan) delete r.plan;
+  if (VALUE_KEYS.has(f) && r.plan) { delete r.plan; const k = sp === 'swim' ? 'm' : 'sec'; if (f !== k && (r as any)[k] != null) r.by = { ...(r.by || {}), [k]: 'p' }; }
+  // Auftrag 46: das dritte Feld nachziehen (Strecke des Solls gilt beim Schwimmen, Dauer des Solls beim Laufen/Rad, solange nichts anderes da ist)
+  if (!sp || !IV_T[sp]) return;
+  const tk = IV_T[sp];
+  if (v != null && t && [tk.t, tk.v].includes(f) && sp === 'swim' && r.m == null && t.m) { r.m = t.m; r.by = { ...(r.by || {}), m: 'p' }; }
+  if (v != null && t && sp !== 'swim' && r.sec == null && t.sec && f === tk.v && r.m == null) { r.sec = t.sec; r.by = { ...(r.by || {}), sec: 'p' }; }
+  const n = tripleSet(r, tk, f, poolOf()); for (const k of Object.keys(r)) if (!(k in n)) delete (r as any)[k]; Object.assign(r, n);
 }
 onChange('iv', el => {
   if (!HOST || tfAsking(el)) return; const tg = tgOf(el); const i = +el.dataset.i!; const f = el.dataset.f!;
@@ -235,7 +271,7 @@ onChange('iv', el => {
   if (res.ok === false) { el.setAttribute('aria-invalid', 'true'); toast(res.msg); return; }
   el.removeAttribute('aria-invalid');
   const rows = rowsFor(tg); while (rows.length <= i) rows.push({ ti: null });
-  setVal(rows[i], f, res.v);
+  setVal(rows[i], f, res.v, tg.sport, targetOfRow(rows, plannedIntervals(plannedIv(tg), HOST.thresholds()), i));
   // Rückfrage bei widersprüchlichen Werten (max. Puls unter Ø Puls)
   const r = rows[i]; if (r.hr != null && r.maxHr != null && r.maxHr < r.hr) toast(`Max. Puls ${r.maxHr} liegt unter dem Ø Puls ${r.hr}. Bitte prüfen.`);
   save(tg, rows); done(tg);
@@ -247,7 +283,8 @@ onChange('iv-same', el => {
   if (res.ok === false) { el.setAttribute('aria-invalid', 'true'); toast(res.msg); return; }
   el.removeAttribute('aria-invalid');
   const rows = rowsFor(tg); const idx = idxOf(el);
-  idx.forEach(i => { if (rows[i]) setVal(rows[i], f, res.v); });
+  const tgts = plannedIntervals(plannedIv(tg), HOST.thresholds());
+  idx.forEach(i => { if (rows[i]) setVal(rows[i], f, res.v, tg.sport, targetOfRow(rows, tgts, i)); });
   save(tg, rows); done(tg);
 });
 onChange('iv-attr', el => {

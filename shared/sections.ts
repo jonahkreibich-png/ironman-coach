@@ -16,6 +16,7 @@ export type SecPart = 'warm' | 'tech' | 'main' | 'cool';
 export type SecSport = 'run' | 'bike' | 'swim';
 /** Ein Abschnitt; Werte wie die Felder der Einheit (Strings von Hand, Zahlen aus der Uhr) */
 export interface SecRow { part: SecPart; min?: any; km?: any; meters?: any; hr?: any; maxHr?: any; pace?: any; power?: any; speed?: any; pace100?: any;
+  /** Auftrag 46: Herkunft von Strecke, Zeit, Tempo (shared/triple), Widerspruch so lassen */ by?: Record<string, 'u' | 'c' | 'p'>; tok?: boolean;
   /** Auftrag 37: aus dem Soll gefüllt („Wie geplant gemacht“, nicht gemessen) bzw. vom Nutzer gelöscht (nicht gemacht) */ plan?: boolean; off?: boolean; /** von Hand hinzugefügt (noch ohne Werte) */ added?: boolean }
 export interface Unit { sec: number; m: number | null; hr: number | null; hx: number | null; w: number | null }
 export interface MinuteSeries { step: number; hr: (number | null)[]; hx: (number | null)[]; m: (number | null)[]; w?: (number | null)[] }
@@ -171,7 +172,7 @@ export function plannedShape(planned: any): { zone: number | null; warm: number 
 export function sectionsOf(planned: any, st: any, act: any, thr: { lthrRun?: number | null; lthrBike?: number | null } = {}, sport?: string): SecResult {
   const sp = sport || (planned && planned.sport) || (act && act.sport) || 'run';
   const m = (st && st.metrics) || {};
-  const own = Array.isArray(m.sections) && m.sections.some((r: any) => r && Object.keys(r).some(k => k !== 'part' && r[k] != null && r[k] !== ''));
+  const own = Array.isArray(m.sections) && m.sections.some((r: any) => r && Object.keys(r).some(k => k !== 'part' && k !== 'by' && k !== 'tok' && r[k] != null && r[k] !== ''));
   // Auftrag 37: „wie geplant“ gilt nur, solange die Uhr keine Abschnitte liefert (Uhrdaten haben Vorrang)
   const planOnly = own && ((st && st.metricsSrc) || {}).sections === 'plan';
   const planRows = (): SecResult => ({ rows: m.sections.map((r: any) => ({ ...r })), source: 'plan' });
@@ -228,7 +229,7 @@ export function mainText(mp: MainPart | null, lthr: number | null | undefined, s
 }
 
 /** Kennzeichen eines Abschnitts (keine Werte) */
-const META = new Set(['part', 'plan', 'off', 'added']);
+const META = new Set(['part', 'plan', 'off', 'added', 'by', 'tok']);
 /** geplante Minuten (Schwimmen: Meter) eines Abschnitts (vorher in shared/ablauf bzw. web/src/views/sectionsui.ts) */
 export function plannedPart(planned: any, part: SecPart): number | null {
   const steps: any[] = (planned && planned.spec && planned.spec.steps) || [];

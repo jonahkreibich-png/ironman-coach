@@ -4,6 +4,7 @@ import { test, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { webcrypto } from 'node:crypto';
 import path from 'node:path';
+import net from 'node:net';
 
 const ROOT = path.resolve(__dirname, '../..');
 const procs: ChildProcess[] = [];
@@ -43,14 +44,22 @@ async function serverFor(): Promise<string> {
   return `http://localhost:${pt}`;
 }
 
+/* Auftrag 46: Die Testserver haben feste Ports. Lief zugleich ein zweiter Testlauf, teilten sich beide einen Server und der erste beendete ihn
+   für beide („other side closed“, sporadisch rot). Jetzt warten, bis die Ports frei sind. */
+const busy = (pt: number) => new Promise<boolean>(res => { const s = net.connect(pt, '127.0.0.1'); s.once('connect', () => { s.destroy(); res(true); }); s.once('error', () => res(false)); });
+async function portsFree() {
+  for (let i = 0; i < 180; i++) { if (!(await busy(8798)) && !(await busy(8799))) return; await new Promise(r => setTimeout(r, 500)); }
+  throw new Error('Port 8798/8799 belegt: Es läuft noch ein anderer Testlauf (oder ein liegen gebliebener Testserver).');
+}
 beforeAll(async () => {
+  await portsFree();
   const k = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
   vapid = JSON.stringify(await webcrypto.subtle.exportKey('jwk', k.privateKey));
   start('server/test/mock-intervals.mjs');
   start('server/test/mock-push.mjs');
   await waitFor('http://127.0.0.1:8799/');
   await waitFor('http://127.0.0.1:8798/sub');
-}, 30000);
+}, 120000);
 afterAll(() => { procs.forEach(p => p.kill()); });
 
 for (const file of ['run.mjs', 'intervals.mjs', 'coach-server.mjs', 'push.mjs', 'push31.mjs', 'push33.mjs']) {

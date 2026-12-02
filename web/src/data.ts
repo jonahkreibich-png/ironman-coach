@@ -1,4 +1,5 @@
 import {effectiveCustomWorkouts} from './store';
+import { plainText } from '../../shared/texttidy';
 /* Abgeleitete Daten für die Bildschirme, pro Zeichnen einmal berechnet. */
 import * as C from '../../shared/core';
 import { readinessInputs, readinessSnapshot } from '../../shared/readiness';
@@ -180,7 +181,7 @@ export function coachText(m: any): string {
       const ctx = checked.ctx;
       if (!checked.stories) checked.stories = valueStories(ctx, ctx.today);
       let claims = checked.claims.get(ref); if (!claims) { claims = claimFacts(ctx, ref); checked.claims.set(ref, claims); }
-      v = verifyCoachText(text, ctx, ref, { values: checked.values, claims, stories: checked.stories }); checked.out.set(key, v);
+      v = plainText(verifyCoachText(text, ctx, ref, { values: checked.values, claims, stories: checked.stories }), (ctx.profile as any).sex); checked.out.set(key, v);
     }
     return v;
   } catch (e) { return text; }

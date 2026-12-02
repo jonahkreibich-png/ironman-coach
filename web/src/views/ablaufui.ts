@@ -32,12 +32,14 @@ function ablaufOf(tg: Tg, st: any) {
 function secRow(it: AbSec, attrs: string, editable: boolean): string {
   const inner = `<span class="ab-n ab-n-part" aria-hidden="true"></span><span class="ab-txt"><span class="ab-lab">${esc(it.label)}</span>${it.ist ? `<b class="ab-ist">${esc(it.ist)}</b>` : ''}<span class="ab-soll">${esc(it.soll ? (it.ist ? it.soll : 'Soll ' + it.soll) : it.ist ? '' : 'noch nichts eingetragen')}</span></span>${verdictPill(it.verdict)}`;
   const label = `${it.label}: ${it.ist || (it.soll ? 'Soll ' + it.soll : 'noch nichts eingetragen')}${it.verdict ? ', ' + it.verdict.word : ''}`;
-  return `<li class="ab-item ab-sec" data-sec-part="${it.part}">${editable ? `<button type="button" class="ab-row" data-act="ab-open" data-key="${it.key}" ${attrs} aria-label="${esc(label)}">${inner}</button>` : `<div class="ab-row">${inner}</div>`}</li>`;
+  return `<li class="ab-item ab-sec" data-sec-part="${it.part}">${editable ? `<button type="button" class="ab-row" data-act="ab-open" data-key="${it.key}" ${attrs} aria-label="${esc(label)}">${inner}</button>${it.verdict && it.verdict.word === 'nicht eingetragen' ? markBtns('sec-mark', `data-p="${it.part}"`, attrs) : ''}` : `<div class="ab-row">${inner}</div>`}</li>`;
 }
+/* Auftrag 46: leer heißt „nicht eingetragen“ – mit einem Tipp gemacht bzw. ausgelassen */
+const markBtns = (act: string, data: string, attrs: string) => `<div class="row ab-mark" data-mark><button type="button" class="btn ghost sm" data-act="${act}" data-how="done" ${data} ${attrs}>gemacht</button><button type="button" class="btn ghost sm" data-act="${act}" data-how="skip" ${data} ${attrs}>ausgelassen</button></div>`;
 function setRow(it: AbSet, attrs: string, editable: boolean): string {
   const head = `<span class="ab-set-t iv-set-t">${esc(it.label)}</span>${it.count ? `<span class="xs muted ab-count">${esc(it.count)}</span>` : ''}`;
   return `<li class="ab-item ab-set iv-set" data-iv-set="${it.gi}">${editable ? `<button type="button" class="ab-set-h" data-act="ab-open" data-key="${it.key}" ${attrs} aria-label="Satz ${esc(it.label)}${it.count ? ', ' + esc(it.count) : ''} bearbeiten">${head}</button>` : `<div class="ab-set-h">${head}</div>`}
-    <ol class="ab-reps iv-rows" aria-label="${esc(it.label)}">${it.reps.map(r => `<li>${repLine(r, attrs, editable)}</li>`).join('')}</ol></li>`;
+    <ol class="ab-reps iv-rows" aria-label="${esc(it.label)}">${it.reps.map(r => `<li>${repLine(r, attrs, editable)}</li>`).join('')}</ol>${(() => { const open = it.reps.filter(r => r.verdict && r.verdict.word === 'nicht eingetragen').map(r => r.i); return editable && open.length ? markBtns('iv-mark', `data-idx="${open.join(',')}"`, attrs) : ''; })()}</li>`;
 }
 function exRow(it: AbEx, attrs: string, editable: boolean): string {
   const inner = `<span class="ab-n">${it.i + 1}</span><span class="ab-txt"><span class="ab-lab">${esc(it.label)}</span>${it.ist ? `<b class="ab-ist">${esc(it.ist)}</b>` : ''}${it.soll && it.soll !== it.ist ? `<span class="ab-soll">${esc(it.ist ? 'Soll ' + it.soll : 'Soll ' + it.soll)}</span>` : ''}</span>${verdictPill(it.verdict)}`;
@@ -81,7 +83,7 @@ export function ablaufBlock(tg: Tg, o: AbOpts): string {
     const avg = [perf, w.hr ? `Puls ${w.hr}` : '', w.rpe ? `RPE ${String(w.rpe).replace('.', ',')}` : ''].filter(Boolean).join(' · ');
     if (avg) sum.push(`Ø Intervalle: ${avg}`);
     if (e.rest.sec || e.rest.hr) sum.push(`Ø Pausen: ${[e.rest.sec ? secToPace(e.rest.sec) + ' min' : '', e.rest.hr ? `Puls ${e.rest.hr} am Ende` : ''].filter(Boolean).join(' · ')}`);
-    sum.push([`${e.done} von ${e.planned || e.done} gemacht`, e.extra ? `${e.extra} zusätzlich` : '', e.inTarget ? `${e.inTarget} im Ziel` : '', e.tooHard ? `${e.tooHard} zu hart` : '', e.tooEasy ? `${e.tooEasy} zu locker` : '', e.short ? `${e.short} kürzer` : '', e.asPlanned ? `${e.asPlanned} wie geplant` : ''].filter(Boolean).join(', '));
+    sum.push([`${e.done} von ${e.planned || e.done} ${e.open ? 'eingetragen' : 'gemacht'}`, e.extra ? `${e.extra} zusätzlich` : '', e.inTarget - e.fasterEasy > 0 ? `${e.inTarget - e.fasterEasy} im Ziel` : '', e.fasterEasy ? `${e.fasterEasy} schneller, locker` : '', e.tooHard ? `${e.tooHard} zu hart` : '', e.tooEasy ? `${e.tooEasy} zu locker` : '', e.short ? `${e.short} kürzer` : '', e.asPlanned ? `${e.asPlanned} wie geplant` : ''].filter(Boolean).join(', '));
   }
   const srcIv = ab.ivSource !== 'none' && hasSets ? SRC[ab.ivSource] : null, srcSec = ab.secSource !== 'none' ? SRC[ab.secSource] : null;
   const autoAvail = !!act && ab.ivSource === 'manual' && hasSets;

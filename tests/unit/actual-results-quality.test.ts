@@ -118,7 +118,7 @@ describe('SOLL und IST bleiben getrennt', () => {
     state.coachMsgs = { 'msg-review-swim-1': { id: 'msg-review-swim-1', text: '100 m geschafft', kind: 'session', date: today, at: 1 } };
     const r = runEngine(ctx, { type: 'activity', activityIds: ['a'] });
     const m = r.messages.find(x => x.id === 'msg-review-swim-1');
-    expect(m).toBeTruthy(); expect(m!.text).toContain('50 m'); expect(m!.title).toMatch(/aktualisiert/i);
+    expect(m).toBeTruthy(); expect(m!.text).toContain('50 m'); expect(m!.text).toMatch(/^Neu bewertet:/);
   });
   test('Bahnen mit Brust und unbekanntem Stil werden nicht als Kraul summiert', () => {
     const raw: any = { poolLengthM: 25, totals: {}, lengths: [
@@ -176,7 +176,7 @@ describe('Kraft IST und getrennte Pull-Buoy-Nachweise', () => {
   test('100 m Pull Buoy bleibt eine eigene Leistung in Bewertung und Kontext', () => {
     const { ctx, d, st } = setup(); (st.metrics as any).longestPull = '100';
     expect(valsOf(d)).toMatchObject({ longest: 50, longestPull: 100 });
-    expect(reviewOne(ctx, d).good.join(' ')).toContain('100 m mit Pull Buoy am Stück');
+    expect(reviewOne(ctx, d).good.join(' ')).toContain('100 m am Stück mit Pull Buoy');
     const record = buildContext(ctx).split('\n').filter(x => x.startsWith('{')).map(x => JSON.parse(x)).find(x => x.IST);
     expect(record.IST).toMatchObject({ longestCrawlM: 50, longestPullM: 100 });
   });

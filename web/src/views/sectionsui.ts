@@ -11,6 +11,8 @@ import { checkField, inputDisplay, timeSpecOf } from '../../../shared/validate';
 import { sectionsOf, applySections, setBounds, SEC_PARTS, SEC_FIELDS, partLabel, type SecRow, type SecPart } from '../../../shared/sections';
 import { plannedPart, buildAblauf, type AbSec } from '../../../shared/ablauf';
 import { plannedIntervals } from '../../../shared/intervals';
+import { SEC_T, tripleSet, tripleResolve } from '../../../shared/triple';
+import { poolOf, calcTag, conflictAsk } from './intervalsui';
 import { HOST, tgOf, actOf, plannedIv, setSubKey, UIH, type Tg } from './ablaufstate';
 
 const SRC: Record<string, string> = { manual: 'manual', watch: 'file', series: 'file', splits: 'file' };
@@ -34,7 +36,7 @@ export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
     const id = `sec-${p}-${String(f.key)}`;
     const own = row && !row.plan ? (row as any)[f.key] : row && row.plan ? (row as any)[f.key] : '';
     const ph = au && (au as any)[f.key] != null ? show(tg.sport, String(f.key), (au as any)[f.key]) : f.key === 'min' && pm && tg.sport !== 'swim' ? String(pm) : f.key === 'meters' && pm && tg.sport === 'swim' ? String(pm) : f.pace ? (tg.sport === 'swim' ? '2:10' : '5:30') : '';
-    return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}</span><input class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key))} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
+    return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(row, String(f.key))}</span><input class="inp${calcTag(row, String(f.key)) ? ' calc' : ''}" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key))} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
   }).join('');
   // Werte der Uhr: wo die Grenzen erkannt wurden, korrigierbar (Aufwärmen bis Minute X, Ausklang ab Minute Y)
   const auto = !manual && r.rows.length && r.source !== 'none';
@@ -45,6 +47,8 @@ export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
     <div class="spread ab-sheet-head"><span class="small muted">${item.soll ? `Geplant: ${esc(item.soll)}` : 'Nicht geplant'} ${r.source !== 'none' ? srcBadge(SRC[r.source] || null) : ''}</span>${verdictPill(item.verdict)}</div>
     ${row && row.plan ? '<div class="hint" data-plan-hint>Wie geplant eingetragen (nicht gemessen). Trag ein, was anders war.</div>' : ''}
     ${bounds}
+    ${row ? conflictAsk(row, SEC_T[tg.sport], 'sec-conf', `data-p="${p}"`, attrs) : ''}
+    ${!item.ist && ab.done && pm ? `<div class="row ab-btns" data-mark><button type="button" class="btn ghost sm" data-act="sec-mark" data-how="done" data-p="${p}" ${attrs}>gemacht</button><button type="button" class="btn ghost sm" data-act="sec-mark" data-how="skip" data-p="${p}" ${attrs}>ausgelassen</button></div>` : ''}
     <div class="fgrid">${inputs}</div>
     <div class="xs muted">${esc(p === 'warm' ? 'Beim Aufwärmen ist der Puls noch nicht in der Zielzone – der Coach bewertet die Zone am Hauptteil.' : 'Die Gesamtwerte der Einheit werden aus dem Ablauf berechnet, solange du sie nicht selbst einträgst.')}</div>
     <div class="row ab-btns"><button class="btn ghost sm danger" data-act="sec-del" data-p="${p}" ${attrs}>${esc(item.label)} löschen</button></div>
@@ -78,9 +82,22 @@ onChange('sec', el => {
   delete row.added;
   if (row.plan) { delete row.plan; if (el.dataset.f !== 'min') delete row.min; if (el.dataset.f !== 'meters') delete row.meters; }
   if (res.v == null) delete row[el.dataset.f!]; else row[el.dataset.f!] = res.v;
+  { const n = tripleSet(row, SEC_T[tg.sport], el.dataset.f!, poolOf()); for (const k of Object.keys(row)) if (!(k in n)) delete row[k]; Object.assign(row, n); }
   if (row.hr != null && row.maxHr != null && +row.maxHr < +row.hr) toast(`Max. Puls ${row.maxHr} liegt unter dem Ø Puls ${row.hr}. Bitte prüfen.`);
   HOST.put(tg, applySections(st, asText(rows), tg.sport, undefined, 'manual', tgTargets(tg), plannedIv(tg)));
   finish(tg);
+});
+on('sec-conf', el => {
+  if (!HOST) return; const tg = tgOf(el); const st = HOST.rec(tg); if (!st) return; const p = el.dataset.p!;
+  const rows = rowsFor(tg, st, p).map(r => (r.part === p ? tripleResolve(r, SEC_T[tg.sport], el.dataset.how as any, poolOf()) : r));
+  HOST.put(tg, applySections(st, asText(rows), tg.sport, undefined, 'manual', tgTargets(tg), plannedIv(tg))); finish(tg);
+});
+/* Auftrag 46: nicht eingetragener Abschnitt: gemacht (wie geplant, nicht gemessen) bzw. ausgelassen */
+on('sec-mark', el => {
+  if (!HOST) return; const tg = tgOf(el); const st = HOST.rec(tg); if (!st) return; const p = el.dataset.p as SecPart; const pm = plannedPart(tg.planned, p);
+  const rows = rowsFor(tg, st, p).map(r => (r.part !== p ? r : el.dataset.how === 'skip' ? { part: p, off: true } : { part: p, plan: true, ...(tg.sport === 'swim' ? { meters: pm } : { min: pm }) } as SecRow));
+  if (el.dataset.how === 'skip') setSubKey('');
+  HOST.put(tg, applySections(st, asText(rows), tg.sport, undefined, 'manual', tgTargets(tg), plannedIv(tg))); finish(tg);
 });
 /* Abschnitt löschen (nicht gemacht) bzw. wieder hinzufügen */
 on('sec-del', el => {

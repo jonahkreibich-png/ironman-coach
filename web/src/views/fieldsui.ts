@@ -16,6 +16,7 @@ import * as C from '../../../shared/core';
 import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../../shared/strength';
 import { editStrengthTemplate } from './strength';
 import './intervalsui';
+import { ivThresholds } from '../../../shared/intervals';
 import './sectionsui';
 import { ablaufBlock } from './ablaufui';
 import { registerAbHost, UIH, SUB, setSubKey } from './ablaufstate';
@@ -168,8 +169,9 @@ on('fd-doubt', el => {
 });
 /* Auftrag 22/35/37: Ablauf (Abschnitte, Sätze, Wiederholungen, Übungen) nutzt denselben Datensatz, dieselbe Speicherung und dieselbe
    Neubewertung wie die übrigen Werte – ein Host statt vorher drei (Intervalle, Abschnitte, Plan-Suche). */
-const ivThr = () => { const p = profile(); const th: any = p.thresholds || {}; return { lthrRun: th.lthrRun, lthrBike: th.lthrBike, ftp: p.powerMeter || p.trainerType === 'smart' ? th.ftp : null, runThrSec: th.thresholdPaceRunSec, css: th.cssSec }; };
+const ivThr = () => ivThresholds(profile());
 registerAbHost({ rec, put, redraw, rev: (tg: Target) => rev(tg), activities: () => STATE.activities || {}, thresholds: ivThr,
+  pool: () => (((profile().skills || {}) as any).poolM === 50 ? 50 : 25),
   planned: (tg: Target) => (tg.kind === 'session' ? plannedFor(tg) : null),
   mode: (tg: Target) => (tg.kind === 'session' ? intervalsMode(rec(tg)) : 'planned') });
 /* Auftrag 37: Rückgängig – Stand der Einheit zurückschreiben, speichern, neu bewerten */

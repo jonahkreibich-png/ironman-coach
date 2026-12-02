@@ -29,6 +29,7 @@ import { BLOCKS, OPTIONAL_BLOCKS, blockAnswered } from '../../../shared/onboardi
 import { startSingle } from './onboarding';
 import { saveProfile } from '../store';
 import { invalidate } from '../data';
+import { timeQuestion, removeMorning } from '../../../shared/traintime';
 import { replanFuture } from '../replan';
 
 const STATUS_KEY = ['heute.st.ready', 'heute.st.easy', 'heute.st.rest', 'heute.st.novalues'];
@@ -201,7 +202,7 @@ function careHints(): string {
 /* Auftrag 41: abgelaufene bzw. fehlerhafte Verbindung deutlich im Heute-Tab (vorher nur unter Mehr bzw. im Fehlerprotokoll) */
 function connBanner(): string {
   const list = connIssues(); if (!list.length) return '';
-  return `<div class="banner warn stack" data-conn-issue style="margin-top:var(--s3)">${list.map(c => `<div class="spread" style="gap:8px;flex-wrap:wrap"><span class="small"><b>${esc(c.label)}:</b> ${esc(c.status === 'reauth' ? 'Anmeldung abgelaufen' : 'Abruf klappt gerade nicht')}${c.since ? ` – keine neuen Daten seit ${esc(dowShort(ymd(new Date(c.since))))} ${esc(fmtDate(ymd(new Date(c.since))))}` : ''}.</span><button class="btn sm" data-act="conn-open" data-id="${esc(c.id)}">${esc(t('conn.reconnect'))}</button></div>`).join('')}</div>`;
+  return `<div class="banner warn stack" data-conn-issue style="margin-top:var(--s3)">${list.map(c => `<div class="spread" style="gap:8px;flex-wrap:wrap"><span class="small"><b>${esc(c.label)}:</b> ${esc(c.status === 'reauth' ? 'Anmeldung abgelaufen' : 'vorübergehend gestört, wir versuchen es weiter')}${c.since ? ` – keine neuen Daten seit ${esc(dowShort(ymd(new Date(c.since))))} ${esc(fmtDate(ymd(new Date(c.since))))}` : ''}.</span><button class="btn sm" data-act="conn-open" data-id="${esc(c.id)}">${esc(c.status === 'reauth' ? t('conn.reconnect') : 'Ansehen')}</button></div>`).join('')}</div>`;
 }
 /* Auftrag 41: einmal pro Woche kurz fragen, was mit offenen Einheiten der letzten 7 Tage ist (schnell abhaken bzw. „nicht gemacht“).
    Nach 3 Wochen ohne Eintrag gelten Einheiten als „ohne Eintrag“ (unbekannt) und tauchen hier nicht mehr auf. */
@@ -259,6 +260,17 @@ function breakAskCard(): string {
   return `<div class="card stack" data-break-ask style="margin-top:var(--s3)"><b>${esc(t(q.kind === 'winter' ? 'tm.askWinter' : 'tm.askSummer', { n: q.name }))}</b><div class="hint">${esc(t('tm.askHint'))}</div>
     <div class="row wrap"><button class="btn sm" data-act="ba-yes" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askYes', { r: rng }))}</button><button class="btn ghost sm" data-act="ba-other" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askOther'))}</button><button class="btn ghost sm" data-act="ba-no" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askNo'))}</button></div></div>`;
 }
+/* Auftrag 46: einmal nachfragen, wenn Trainingszeit bzw. Morgen-Zeitfenster nicht zu den Aufzeichnungen passen */
+function timeAskCard(): string {
+  const d = D(); const q = timeQuestion(profile(), STATE, d.today); if (!q) return '';
+  return `<div class="card stack" data-time-ask="${q.kind}" style="margin-top:var(--s3)"><div>${esc(q.text)}</div><div class="row wrap"><button class="btn sm" data-act="ta-yes" data-k="${q.kind}">${q.kind === 'morning' ? 'Entfernen' : 'Ändern'}</button><button class="btn ghost sm" data-act="ta-no" data-k="${q.kind}">Behalten</button></div></div>`;
+}
+on('ta-no', el => { const p: any = { ...profile() }; p.timeAsked = { ...(p.timeAsked || {}), [el.dataset.k!]: true }; saveProfile(p); invalidate(); nav.rerender(); });
+on('ta-yes', el => {
+  const p: any = profile();
+  if (el.dataset.k === 'morning') { saveProfile(removeMorning(p)); const r = replanFuture('Morgen-Zeitfenster entfernt', 'Plan angepasst.'); invalidate(); toast(r.ok ? 'Morgen-Zeitfenster entfernt, Plan angepasst.' : r.msg); nav.rerender(); return; }
+  saveProfile({ ...p, timeOfDay: '', timeOfDayAt: null, timeAsked: { ...(p.timeAsked || {}), slot: true } }); invalidate(); nav.go('mehr:profil');
+});
 function markAsked(p: any, i: number, kind: string, year: number, addBreak?: any): void {
   const list = teamsOf(p).map(normTeam);
   if (!list[i]) return;
@@ -300,12 +312,12 @@ export function renderHeute(): string {
   // Auftrag 43 (Vorschlag C): höchstens 2 Hinweis-Karten gleichzeitig (Reihenfolge: Verbindung, offene Einheiten, Mitteilungen, Pflege-Hinweise),
   // der Rest eingeklappt unter „Weitere Hinweise“ – die Einheit des Tages rutscht nicht nach unten
   // Auftrag 44: Wetter (Sicherheit) direkt nach der Verbindung, Pausen-Frage und „Ergänzen“ zuletzt (höchstens eine pro Tag)
-  const hints: [string, () => string][] = [['conn', connBanner], ['weather', weatherCard], ['weekask', weekAskCard], ['breakask', breakAskCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
+  const hints: [string, () => string][] = [['conn', connBanner], ['weather', weatherCard], ['weekask', weekAskCard], ['breakask', breakAskCard], ['timeask', timeAskCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
   const shown = hints.map(([k, fn]) => [k, b(k, fn)] as [string, string]).filter(([, h]) => h && h.trim());
   const top = new Map(shown.slice(0, 2)); const rest = shown.slice(2);
   const hint = (k: string) => top.get(k) || '';
   const more = () => rest.length ? `<details class="more" data-more-hints style="margin-top:var(--s3)"><summary>${esc(t('heute.moreHints', { n: rest.length }))}<span class="chev">${ic('down')}</span></summary><div class="body stack">${rest.map(([, h]) => h).join('')}</div></details>` : '';
-  return head + hint('conn') + hint('weather') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('breakask') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
+  return head + hint('conn') + hint('weather') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('breakask') + hint('timeask') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
 }
 
 on('plan-day', el => { UI.planDate = el.dataset.date; nav.go('plan'); });

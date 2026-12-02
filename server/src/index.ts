@@ -14,7 +14,8 @@ import { extraRoutes, publicRoutes, scheduledExtras, onRecordsChanged } from './
 import { runDataCheck } from './datacheck';
 import { withTz, userTz } from './tz';
 import { mergeVersions, MERGE_KINDS } from '../../shared/merge3';
-import { connectionsStatus, publicCatalog } from './connect';
+import { connectionsStatus, publicCatalog, refreshConnections, reauthReminders } from './connect';
+import { beat, operatorTick } from './operator';
 import { BRAND } from '../../shared/brand';
 import { feedbackRoutes } from './feedback';
 import { accountRoutes, makeRecovery, recover, purgeDeleted } from './account';
@@ -93,6 +94,8 @@ export async function dailyBackup(env: Env, uid: number) {
   return { day, count: records.length };
 }
 export async function nightly(env: Env) {
+  // Auftrag 46: alle Verbindungen vor Ablauf erneuern (auch von Nutzern, bei denen gerade nichts abgerufen wird)
+  try { await refreshConnections(env); } catch (e) { await logError(env, 'server', (e as Error).message, 'refresh'); }
   for (const uid of await activeUsers(env)) await withTz(await userTz(env, uid), async () => { try { await dailyBackup(env, uid); } catch (e) { await logError(env, 'server', (e as Error).message, 'backup', { uid }); } });
   // Auftrag 22: täglicher Daten-Check (nach der Sicherung, damit ein sicherer Fix immer eine Sicherung davor hat)
   for (const uid of await activeUsers(env)) await withTz(await userTz(env, uid), async () => { try { await runDataCheck(env, uid); } catch (e) { await logError(env, 'server', (e as Error).message, 'datacheck', { uid }); } });
@@ -106,6 +109,7 @@ export async function nightly(env: Env) {
   await env.DB.prepare('DELETE FROM push_deliveries WHERE sent_at < ?').bind(Date.now() - 14 * 86400000).run();
   await env.DB.prepare('DELETE FROM oauth_states WHERE created_at < ?').bind(Date.now() - 3600000).run();
   await purgeDeleted(env);
+  await beat(env, 'nightly');
 }
 
 /* ---------- Routen ---------- */
@@ -460,6 +464,8 @@ export async function everyFive(env: Env, b0?: any, onlyUsers?: number[]) {
     try { out[uid] = await notifyTick(env, uid, { berlin: b, state: L }); } catch (e) { out[uid] = { error: (e as Error).message }; }
   });
   try { await scheduledExtras(env, b0 || berlinParts(), users); } catch (e) { await logError(env, 'server', (e as Error).message, 'extras'); }
+  // Auftrag 46: Hinweis an Nutzer mit abgelaufener Verbindung (höchstens einmal am Tag) und Nachricht an den Betreiber
+  if (!onlyUsers) { try { const ob = b0 || berlinParts(); await reauthReminders(env, ob); await operatorTick(env, ob); } catch (e) { await logError(env, 'server', (e as Error).message, 'operator'); } }
   // Tests mit einem Nutzer erwarten das Ergebnis direkt
   return users.length === 1 ? out[users[0]] : out;
 }
