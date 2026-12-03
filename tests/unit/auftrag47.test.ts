@@ -15,6 +15,7 @@ import { weeklyReview } from '../../shared/coach/engine';
 import { weekReport } from '../../shared/coach/weekly';
 import { loadLines, change } from '../../shared/meaning';
 import { unsupportedClaims } from '../../shared/coach/claims';
+import { doneItems, autoReview } from '../../shared/coach/review';
 
 const CTX: W.PaceCtx = { css: null, crawl100: 159, breast100: 169, pool: 25, gear: ['buoy', 'board'], runThrSec: 320, lthrRun: 170, lthrBike: 169, bikeKmh: 30, ftp: 250 } as any;
 const THR: any = { runThrSec: 320, lthrRun: 170, lthrBike: 169, ftp: 250 };
@@ -152,6 +153,17 @@ describe('Punkt 6 R: Pull-Buoy-Tempo aus eigenen Werten, eigenes Ziel', () => {
     const tgt = plannedIntervals(SW('p1'), { swim: base }).find(t => (t.gear || []).includes('buoy'))!; const want = W.swimPace(paceCtx(q, false, null, T), 3, 'pull', ['buoy']);
     expect(tgt.pace100).toEqual([want - 4, want + 4]);
     const txt = swimRateText(22, null, 152); expect(txt).toContain('Mit Pull Buoy schwimmst du etwa 2:32 min pro 100 m'); expect(textIssues(txt)).toEqual([]);
+  });
+});
+describe('Bewertung: Kernaussage über die Einheit, getrennte Bestwerte (Release-Fund)', () => {
+  it('Abhaken ohne Werte: nicht „Gut geschlafen“ als Kernaussage, Gut/Besser/Nächste Tage bleiben', () => {
+    const D0 = '2026-12-02'; const prof: any = { ...defaultProfile(), birthYear: 1990, sports: ['swim'] };
+    const c: any = { today: D0, now: Date.parse(D0 + 'T18:00:00Z'), planMeta: {}, profile: prof, goals: [],
+      baseWeeks: [{ weekNumber: 1, startDate: '2026-11-30', days: [{ date: D0, sessions: [{ id: 'sw', sport: 'swim', title: 'Schwimmen: Technik', plannedMinutes: 30, zone: 'Zone 2' }] }] }],
+      state: { sessions: { sw: { completed: true } }, customWorkouts: {}, activities: {}, adjustments: {}, coachMsgs: {}, trend: [{ date: D0, sleepHours: 7.6 }], illnessPeriods: [], settings: {}, nutrition: {}, weekNotes: {}, profile: prof } };
+    const d = doneItems(c, D0, D0)[0]; expect(d).toBeTruthy();
+    const t = autoReview(c, d, 'full'); const [lead, more] = t.split('\n\n');
+    expect(lead).not.toMatch(/geschlafen|Ampel/); expect(more).toMatch(/Gut:[\s\S]*Besser:[\s\S]*Nächste Tage:/);
   });
 });
 describe('Behauptungs-Prüfer: Tempo ist keine Strecke', () => {

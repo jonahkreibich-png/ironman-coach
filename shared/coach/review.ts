@@ -618,8 +618,12 @@ export function autoReview(ctx: EngineCtx, d: Done, mode: 'full' | 'short'): str
   const tidy = (l: string[]) => [...new Set(l.map(x => String(x || '').trim()).filter(Boolean))];
   const news = sessionNews(ctx, d);
   // Bestwert-Zeilen nicht doppelt (stehen in der Kernaussage)
-  const good = tidy(r.good).filter(x => !(news && /neuer Bestwert|^Neu: /.test(x))), better = tidy(r.better);
-  const verdict = r.verdict || good[0] || better[0] || 'Einheit gemacht, das zählt am meisten.';
+  // nur die Zeile zum selben Wert fällt weg (Kraul und Pull Buoy sind getrennte Bestwerte)
+  const sameAsNews = (x: string) => !!news && /neuer Bestwert|^Neu: /i.test(x) && /pull buoy/i.test(x) === /pull buoy/i.test(news);
+  const good = tidy(r.good).filter(x => !sameAsNews(x)), better = tidy(r.better);
+  // Kernaussage über die Einheit selbst, nie nur über Schlaf oder Ampel (Abhaken ohne Werte)
+  const aboutDay = (x: string) => /geschlafen|Schlaf|Ampel|erholt|Ruhepuls|HFV/i.test(x);
+  const verdict = r.verdict || good.find(x => !aboutDay(x)) || better[0] || 'Einheit gemacht, das zählt am meisten.';
   const rest = (l: string[], n: number) => l.filter(x => x !== verdict).slice(0, n);
   const g = rest(good, 3), b = rest(better, 2);
   const head = r.head.replace(/^[\s\S]*?\(((?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.)\)(?:: |\.$)/, '$1: ').trim();
