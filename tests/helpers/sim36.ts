@@ -250,7 +250,9 @@ export async function simulate36(user: SimUser, seed = 3601): Promise<SimResult>
         // „vorläufig“ (wenige Einheiten, für die Person so markiert) bzw. die ersten Krafteinheiten: Bewegung ist erklärt
         const early = x.provisional || (x.sport === 'strength' && acts.filter(a => a.sport === 'strength' && a.date <= date).length <= 6);
         if (p != null && !tested && !raced && !thrChanged && !early) fail(Math.abs(x.score - p) <= (newK ? 20 : 12), `${date}: Score ${x.sport} springt ${p} → ${x.score} in einer Woche` + (process.env.SIM36_DEBUG ? ` WHY ${x.why.slice(0, 3).join(' / ')} PARTS ${x.parts.map(q => q.key + ':' + q.value + '@' + q.weight).join(', ')}` : ''));
-        if (p != null && (ill || pauseDays >= 14) && x.sport !== 'strength') fail(x.score <= p + 3, `${date}: Score ${x.sport} steigt in der Pause (${p} → ${x.score})`);
+        // Auftrag 47: nur ohne Training in dieser Sportart – wer Dienstag fährt und am Freitag krank wird, darf für Dienstag Punkte bekommen
+        const trained7 = acts.some(a => a.sport === x.sport && a.date > C.addDays(date, -8) && a.date <= date);
+        if (p != null && (ill || pauseDays >= 14) && !trained7 && x.sport !== 'strength') fail(x.score <= p + 3, `${date}: Score ${x.sport} steigt in der Pause (${p} → ${x.score})`);
         if (x.measured != null) prevScores[x.sport] = x.score; else delete prevScores[x.sport];
         if (x.sport === 'strength' && acts.some(a => a.sport === 'strength' && a.exercises && a.exercises.length && a.date > C.addDays(date, -28))) fail(x.parts.length > 1, `${date}: Kraft-Score trotz Übungen nur Regelmäßigkeit`);
       }

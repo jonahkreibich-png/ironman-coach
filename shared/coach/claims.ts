@@ -161,7 +161,8 @@ export function unsupportedClaims(text: string, f: ClaimFacts): string[] {
   const sentences = String(text || '').replace(/\n+/g, '. ').split(/(?<=[.!])\s+/);
   for (const s0 of sentences) {
     const full = s0.trim(); if (!full || CONDITIONAL.test(full)) continue;
-    const s = full.replace(PLAN_PART, ' ');
+    // Auftrag 47: „3:15/100 m“ bzw. „min pro 100 m“ ist ein Tempo, keine geschwommene Strecke
+    const s = full.replace(PLAN_PART, ' ').replace(/(?:\/\s?|\bpro )100\s?m\b/gi, ' ');
     if (!ACHIEVED.test(s)) continue;
     // Schwimmen: Meter Kraul (am Stück), Stufen mit Stück-Länge
     if (/kraul|pull|buoy|am stück|schwimm|stufe|-m-stücke|bahn/i.test(s)) {

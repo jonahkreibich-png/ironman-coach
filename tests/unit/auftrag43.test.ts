@@ -45,7 +45,7 @@ describe('Extra-Einheiten zählen überall', () => {
   test('Coach-Wochenrückblick nennt sie und hat keine Wiederholung', () => {
     const c = ctx(state, days, add(MON, 6));
     const m = weeklyReview(c, add(MON, 6), [], null);
-    expect(m.text).toMatch(/1 von 1 Einheiten und 2 extra/);
+    expect(m.text).toMatch(/1 von 1 Einheiten geschafft und 2 extra/);
     expect(textRepeats(m.text)).toEqual([]);
   });
   test('Bestwerte (Mitteilung „Neuer Bestwert“) auch aus Aufzeichnungen ohne Eintrag', () => {

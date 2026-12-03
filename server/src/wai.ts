@@ -1,4 +1,5 @@
 import { guardReadinessAnswer } from '../../shared/readiness';
+import { plainText } from '../../shared/texttidy';
 /* Auftrag 16: kostenloser KI-Coach mit Cloudflare Workers AI (Binding „AI“, kein API-Schlüssel, Gratis-Plan: 10.000 Neurons pro Tag
    für das ganze Konto, Neustart 00:00 UTC). Reihenfolge im Chat: Claude (nur wenn Schlüssel hinterlegt und eingeschaltet) → Workers AI →
    Regel-Coach (in der App). Ist das Kontingent leer oder gibt es einen Fehler, antwortet die App selbst mit dem Regel-Coach.
@@ -105,7 +106,7 @@ export async function readStream(body: ReadableStream | any, onText: (t: string)
 /* Verlauf: nur das Gespräch von heute (höchstens 4 Nachrichten), sonst verwechseln kleine Modelle alte Antworten mit heute */
 function history(msgs: CoachMsg[], today: string): any[] {
   return msgs.filter(m => m && m.text && m.date === today && (m.kind === 'user' || m.kind === 'answer')).sort((a, b) => a.at - b.at).slice(-4)
-    .map(m => ({ role: m.from === 'user' ? 'user' : 'assistant', content: String(m.text).slice(0, 300) }));
+    .map(m => ({ role: m.from === 'user' ? 'user' : 'assistant', content: (m.from === 'user' ? String(m.text) : plainText(m.text)).slice(0, 300) }));
 }
 /* Auftrag 25: Hat die KI bei einem Änderungswunsch nur nachgefragt („Auf welchen Tag?“), ist die nächste Nachricht die Antwort darauf */
 export function pendingChange(msgs: CoachMsg[], today: string): boolean {

@@ -15,7 +15,7 @@ export function shortTitle(title: any): string {
 }
 const SWAP: [RegExp, string | ((...a: any[]) => string)][] = [
   [/Schwimmen: (?:Kraul|Schwimmen|Brust) lernen, Stufe \d+: ([^·(→;.]+?)(?:\s*·[^(→;.]*)?\s*\(([\d.]+ m)\)/g, 'Schwimmen: $1, $2'],
-  [/Korrigiert: neu bewertet mit deinen geänderten Werten\. Die alte Bewertung gilt nicht mehr\.\s*/g, 'Neu bewertet: '],
+  [/Korrigiert: neu bewertet mit deinen geänderten Werten\. Die alte Bewertung gilt nicht mehr\.\s*/g, ''], [/^Neu bewertet: /, ''],
   [/(\d+) m mit Pull Buoy am Stück \(eigener Nachweis, kein Kraulnachweis ohne Hilfsmittel\)/g, 'Neu: $1 m am Stück mit Pull Buoy'],
   [/Im Ziel bringt es denselben Reiz bei weniger Müdigkeit\./g, 'Im Ziel bringt es genauso viel und macht weniger müde.'],
   [/Ich habe deinen Plan mit den Trainingsregeln abgeglichen und (eine Einheit|\d+ Einheiten) angepasst(?:, zum Beispiel)?/g, 'Angepasst: $1'],
@@ -30,9 +30,24 @@ export function plainText(text: any, sex?: string | null): string {
   if (/so gut wie dein Bestwert/.test(t)) t = t.replace(/\s*Über die letzten Einheiten geht es nach oben\./g, '').replace(/ am Stück wird länger/g, ' am Stück');
   return t.trim();
 }
+/* Auftrag 47, Punkt 5: schon beim Erzeugen sauber speichern (nicht erst bei der Anzeige) – Nachrichten des Coachs und Anpassungen */
+export function cleanMsg<T extends any>(m0: T, sex?: string | null): T {
+  const m: any = m0; if (!m || m.from === 'user' || m.deleted) return m0;
+  const out: any = { ...m }; let ch = false;
+  for (const k of ['title', 'text', 'resultText']) if (typeof m[k] === 'string' && m[k]) { const t = plainText(m[k], sex); if (t !== m[k]) { out[k] = t; ch = true; } }
+  return ch ? out : m0;
+}
+export function cleanAdj<T extends any>(a0: T): T {
+  const a: any = a0; if (!a) return a0; const out: any = { ...a }; let ch = false;
+  for (const k of ['what', 'reason']) if (typeof a[k] === 'string' && a[k]) { const t = plainText(a[k]); if (t && t !== a[k]) { out[k] = t; ch = true; } }
+  return ch ? out : a0;
+}
 /** Kernaussage und höchstens 2 kurze Sätze; Rest = Details */
 export function splitMsg(text: string, max = 200): { lead: string; more: string } {
-  const t = String(text || '').trim(); if (t.length <= max) return { lead: t, more: '' };
+  const t = String(text || '').trim();
+  // Auftrag 47: der erste Absatz ist schon die Kernaussage (Bewertung, Wochenrückblick) → Rest beim Antippen
+  const p = t.indexOf('\n\n'); if (p > 0 && p <= 300 && t.length - p > 25) return { lead: t.slice(0, p).trim(), more: t.slice(p).trim() };
+  if (t.length <= max) return { lead: t, more: '' };
   // Satzende: nicht nach Datum („1.12.“), Abkürzung („z. B.“) oder Nummerierung
   const cuts: number[] = []; const re = /[.!?](?=\s+[A-ZÄÖÜ„👍🔧➡]|\n)/gu; let m: RegExpExecArray | null;
   while ((m = re.exec(t))) { const before = t.slice(0, m.index + 1); if (/(?:\b\d{1,2}|\b[a-zA-Z]|\bbzw|\bca|\betwa|\bmind|\binkl)\.$/.test(before)) continue; cuts.push(m.index + 1); }

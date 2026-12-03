@@ -80,12 +80,14 @@ export function trendThresholds(state: any, weeks: any[], profile: any, goal: an
   try { est = estimatesAt({ today, activities: acts, trend: state.trend || [], illness: state.illnessPeriods || [], profile, goal }, today); } catch (e) { return null; }
   const ok = (cur: number, nu: number, lowerIsBetter: boolean) => { const d = lowerIsBetter ? (cur - nu) / cur : (nu - cur) / cur; return (d >= 0.03 && d <= 0.10) || (d <= -0.05 && d >= -0.10); };
   const t: Record<string, any> = {}, s: Record<string, any> = {}; const parts: string[] = [];
+  // Auftrag 47: Zahl, Bedeutung und Vergleich
+  const gain = (cur: number, nu: number, lowerIsBetter: boolean) => { const p = Math.round((lowerIsBetter ? cur / nu - 1 : nu / cur - 1) * 100); return p ? ` (${Math.abs(p)} % ${p > 0 ? (lowerIsBetter ? 'schneller' : 'mehr') : (lowerIsBetter ? 'langsamer' : 'weniger')})` : ''; };
   if (est.nRun >= 4 && est.runThrSpeed && th.thresholdPaceRunSec) {
     const pace = Math.round(1000 / est.runThrSpeed);
-    if (ok(th.thresholdPaceRunSec, pace, true)) { t.thresholdPaceRunSec = pace; s.thresholdPaceRunSec = pace; parts.push(`Schwellen-Pace ${mmss(th.thresholdPaceRunSec)} → ${mmss(pace)}/km`); }
+    if (ok(th.thresholdPaceRunSec, pace, true)) { t.thresholdPaceRunSec = pace; s.thresholdPaceRunSec = pace; parts.push(`Schwellen-Pace ${mmss(th.thresholdPaceRunSec)} → ${mmss(pace)}/km${gain(th.thresholdPaceRunSec, pace, true)}`); }
   }
-  if (profile.powerMeter && est.nBike >= 4 && est.ftp && th.ftp && ok(th.ftp, est.ftp, false)) { t.ftp = Math.round(est.ftp); parts.push(`FTP ${th.ftp} → ${t.ftp} W`); }
-  if (est.nSwim >= 4 && est.swimCss && th.cssSec && ok(th.cssSec, est.swimCss, true)) { t.cssSec = Math.round(est.swimCss); parts.push(`CSS ${mmss(th.cssSec)} → ${mmss(t.cssSec)}/100 m`); }
+  if (profile.powerMeter && est.nBike >= 4 && est.ftp && th.ftp && ok(th.ftp, est.ftp, false)) { t.ftp = Math.round(est.ftp); parts.push(`FTP (Rad-Schwelle) ${th.ftp} → ${t.ftp} W${gain(th.ftp, t.ftp, false)}`); }
+  if (est.nSwim >= 4 && est.swimCss && th.cssSec && ok(th.cssSec, est.swimCss, true)) { t.cssSec = Math.round(est.swimCss); parts.push(`Schwimm-Schwelle (CSS) ${mmss(th.cssSec)} → ${mmss(t.cssSec)}/100 m${gain(th.cssSec, t.cssSec, true)}`); }
   // Auftrag 12: Schwellen-Geschwindigkeit je Rad aus lockeren, flachen Fahrten (mindestens 3 je Rad)
   if (th.lthrBike > 0 && (profile.sports || []).includes('bike')) {
     const cur = bikeSpeedsOf(profile); const tr = speedTrend(acts, th.lthrBike, profile, today, C.addDays);

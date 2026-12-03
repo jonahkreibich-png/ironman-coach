@@ -204,14 +204,14 @@ describe('Einheiten-Kommentare und Wochenrückblick', () => {
     const out = runEngine(ctx({ state: { activities: { x1: a } } }), { type: 'activity', activityIds: ['x1'] });
     const m = out.messages.find(x => x.kind === 'session')!;
     // Auftrag 12: Bewertung in 3 Teilen statt kurzem Kommentar
-    expect(m.title).toBe('Bewertung: Sweet-Spot 3×8'); clean(m.text); expect(m.text).toMatch(/Gut:[\s\S]*Besser:[\s\S]*Nächste Tage:/);
+    expect(m.title).toBe('Bewertung: Sweet-Spot 3×8'); clean(m.text); expect(m.text).toMatch(/^\w\w \d\d\.\d\d\.: [^\n]+\n\n[\s\S]*Besser:[\s\S]*Nächste Tage:/); // Auftrag 47: Kernaussage, dann Details
   });
   test('30 Wochenrückblick am Sonntag: Umsetzung, Ampel, nächste Woche mit Stunden', () => {
     const c = ctx({ today: '2026-10-18' });
     c.state.trend = trend(null, 34).map((p: any) => ({ ...p }));
     const out = runEngine(c, { type: 'weekly' });
     const w = out.messages.find(m => m.kind === 'week')!;
-    expect(w.text).toMatch(/Deine Woche: \d+ von \d+ Einheiten/); expect(w.text).toMatch(/Nächste Woche: \d+ Einheiten, [\d,]+ h/);
+    expect(w.text).toMatch(/^\d+ von \d+ Einheiten geschafft/); expect(w.text).toMatch(/Nächste Woche: \d+ Einheiten, [\d,]+ h/);
     clean(w.text);
   });
   test('31 Wie war meine Woche? → Zahlen der Woche', () => {

@@ -13,6 +13,7 @@ import { raceModeGoal, recentRace } from '../../shared/race';
 import type { EngineCtx } from '../../shared/coach/engine';
 import type { Activity } from '../../shared/activity/analyze';
 import { duplicateMsgIds, compactDecided } from '../../shared/coach/feed';
+import { foldNews } from '../../shared/coach/onemsg';
 import { verifyCoachText, valueFacts, claimFacts, type ClaimFacts } from '../../shared/coach/claims';
 import { valueStories } from '../../shared/coach/analysis';
 import { withWeeks } from '../../shared/coach/review';
@@ -102,6 +103,8 @@ function afterCompute(d: Derived) {
     // Auftrag 21: doppelte Coach-Meldungen (gleicher Anlass) aufräumen; die Löschung geht per Abgleich auch an den Server
     const dups = duplicateMsgIds(Object.values(STATE.coachMsgs || {}));
     if (dups.length) { dups.forEach(id => { delete STATE.coachMsgs[id]; }); changed = true; }
+    // Auftrag 47: eine Nachricht pro Einheit (ein zweiter Lauf ändert nichts, sonst speicherte die App endlos – Auftrag 28)
+    for (const m of foldNews(STATE.coachMsgs || {}, Date.now())) { STATE.coachMsgs[m.id] = m; changed = true; }
     for (const m of Object.values(STATE.coachMsgs || {}) as any[]) { if (!m || !m.id) continue; const c = compactDecided(m, Date.now()); if (c && JSON.stringify(c) !== JSON.stringify(m)) { STATE.coachMsgs[m.id] = c; changed = true; } }
     if (changed) saveSoon();
   } catch (e) { /* Anzeige geht vor */ }

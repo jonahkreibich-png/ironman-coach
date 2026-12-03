@@ -14,6 +14,7 @@ import { parseFor } from '../ruleparse';
 import { doneItems, valsOf, isReviewQuestion, norm2, ivEvalOf } from './review';
 import { ivDiffNotes } from '../intervals';
 import { mmss } from './texts';
+import { plainText } from '../texttidy';
 import { TOOL_DEFS } from './tools';
 import { rulesForAi, KNOWLEDGE } from '../trainingknowledge';
 import { dayFactsLine, ruleLinesForAi } from './decide';
@@ -92,7 +93,7 @@ export function contextParts(ctx: EngineCtx): ContextParts {
         const vals=pr.map(x=>x[key]).filter(Boolean) as number[];
         L.push(label+': Bestwert '+(vals.length?Math.max(...vals)+' m':'unbekannt')+', bestätigt '+(C.confirmedOf(vals)?C.confirmedOf(vals)+' m':'unbekannt')+' (zwei Einheiten).');
       }
-      L.push('Profilangabe (eigene oder abgeleitete Angabe, kein zusätzlicher Ergebnisnachweis): Kraul '+(sk.swimCrawlM??'unbekannt')+' m; Pull Buoy '+(sk.swimPullM??'unbekannt')+' m. Neue Trainingsstufe erst nach zwei Ergebnisnachweisen.');
+      L.push('Profilangabe (eigene oder abgeleitete Angabe, nicht gemessen): Kraul '+(sk.swimCrawlM??'unbekannt')+' m; Pull Buoy '+(sk.swimPullM??'unbekannt')+' m. Neue Trainingsstufe erst nach zwei geschafften Einheiten.');
     } catch (e) { /* ohne Nachweise */ }
   }
   cut('swim');
@@ -325,7 +326,7 @@ export function focusedPrompt(ctx: EngineCtx, text: string, appName: string, pre
   if (topic === 'health' || /\b(knie|schmerz\w*|beschwerd\w*)\b/.test(j)) D.push(S.injuries);
   if (/\b(zone\w*|puls|pace|tempo|ftp|watt|css|schwelle\w*)\b/.test(j)) D.push(S.thresholds);
   if (swimQ) D.push(S.swim);
-  const system = L.join('\n') + '\n\nDATEN DES ATHLETEN:\n' + [...new Set(D.filter(Boolean))].join('\n');
+  const system = L.join('\n') + '\n\nDATEN DES ATHLETEN:\n' + plainText([...new Set(D.filter(Boolean))].join('\n')); // Auftrag 47: einfache Sprache auch im KI-Kontext
   const all = shortTools(); const pick = (names: string[]) => all.filter(x => names.includes(x.function.name));
   const tools = pre ? [] : topic === 'change' ? pick(['move_session', 'modify_session', 'cancel_session', 'add_rule', 'get_data'])
     : topic === 'knowledge' || topic === 'nutrition' ? [] : pick(['get_data', 'review_training', 'explain_day', 'get_analysis']);

@@ -19,7 +19,8 @@ export function summaryOf(thread: any[]): string {
 }
 export function arrangeFeed(all: any[], now: number, seenAt: number, keepDays = 7): { feed: FeedItem[]; archived: any[] } {
   const dups = new Set(duplicateMsgIds(all || []));
-  const msgs = (all || []).filter(m => m && !m.deleted && !dups.has(m.id)).sort((a, b) => a.at - b.at);
+  // Auftrag 47: an eine Bewertung gehängte Nachrichten (folded) stehen nur noch dort
+  const msgs = (all || []).filter(m => m && !m.deleted && !m.folded && !dups.has(m.id)).sort((a, b) => a.at - b.at);
   const keep = (m: any) => m.pinned || isOpen(m, now) || (m.from !== 'user' && (m.at || 0) > seenAt && !m.read);
   // Gespräche: eine Nutzer-Nachricht mit den Antworten des Coachs bis zur nächsten Nutzer-Nachricht
   const groups: any[][] = [];
@@ -45,7 +46,7 @@ export function arrangeFeed(all: any[], now: number, seenAt: number, keepDays = 
 export function searchMsgs(all: any[], q: string): any[] {
   const n = String(q || '').toLowerCase().trim();
   const dups = new Set(duplicateMsgIds(all || []));
-  const list = (all || []).filter(m => m && !m.deleted && !dups.has(m.id)).sort((a, b) => b.at - a.at);
+  const list = (all || []).filter(m => m && !m.deleted && !m.folded && !dups.has(m.id)).sort((a, b) => b.at - a.at);
   return n ? list.filter(m => `${m.title || ''} ${m.text || ''}`.toLowerCase().includes(n)) : list;
 }
 

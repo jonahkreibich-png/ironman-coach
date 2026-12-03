@@ -34,7 +34,7 @@ export interface Exercise { name: string; sets: number; reps: string; note?: str
 /** Alles, was zum Neuberechnen nötig ist (ohne Profil) */
 export interface PaceCtx {
   runThrSec?: number | null; lthrRun?: number | null; lthrBike?: number | null;
-  bikeKmh?: number | null; ftp?: number | null; css?: number | null; breast100?: number | null;
+  bikeKmh?: number | null; ftp?: number | null; css?: number | null; breast100?: number | null; /** Auftrag 47: eigenes Tempo mit Pull Buoy (s/100 m, Zone 2) */ pull100?: number | null;
   indoor?: boolean; bikeName?: string | null;
   /** Tempo-Zonen Rad anzeigen (Auftrag 12, Standard ja) */
   speedZones?: boolean;
@@ -81,7 +81,7 @@ export interface Spec {
 /* ---------- Tempo je Zone ---------- */
 const RUN_F: Record<number, [number, number]> = { 1: [1.30, 1.40], 2: [1.15, 1.26], 3: [1.06, 1.12], 4: [0.99, 1.04], 5: [0.92, 0.97] };
 const BIKE_F: Record<number, number> = { 1: 0.70, 2: 0.80, 3: 0.89, 4: 0.97, 5: 1.03 };
-const SWIM_PLUS: Record<number, number> = { 1: 15, 2: 8, 3: 4, 4: 0, 5: -3 };
+export const SWIM_PLUS: Record<number, number> = { 1: 15, 2: 8, 3: 4, 4: 0, 5: -3 };
 const WALK_SEC_KM = 600; // 10 min/km
 export const FEEL: Record<number, string> = {
   1: 'ganz locker, du könntest dich die ganze Zeit unterhalten',
@@ -110,7 +110,8 @@ export function swimPace(ctx: PaceCtx, zone: number, mode: StrokeMode = 'crawl',
   if (mode === 'drill') return Math.max(crawl2 + 25, 130) - (gear.includes('fins') ? 15 : 0);
   if (mode === 'easy' || mode === 'mixed') return ctx.css ? ctx.css + 15 : breast;
   // Auftrag 46: mit Pull Buoy dasselbe Ziel wie ohne (vorher 3 s langsamer, obwohl der Auftrieb eher hilft)
-  if (mode === 'pull') return (ctx.css ? ctx.css + (SWIM_PLUS[zone] ?? 8) : noCss) - (gear.includes('paddles') ? 4 : 0);
+  // Auftrag 47: eigenes Pull-Buoy-Tempo aus den eigenen Werten (auf Zone 2 umgerechnet), höchstens 15 s neben dem Ziel ohne Hilfsmittel
+  if (mode === 'pull') { const z = SWIM_PLUS[zone] ?? 8, t = ctx.css ? ctx.css + z : noCss; return (ctx.pull100 ? Math.max(t - 15, Math.min(t + 15, ctx.pull100 + z - 8)) : t) - (gear.includes('paddles') ? 4 : 0); }
   return ctx.css ? ctx.css + (SWIM_PLUS[zone] ?? 8) : noCss;
 }
 /* Technikübungen (Auftrag 14): Name und ein Satz, was man macht und warum */

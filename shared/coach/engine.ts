@@ -3,7 +3,7 @@
    und schreibt jede Änderung mit Grund als Nachricht in den Coach-Chat. Funktioniert ohne KI und ohne Einwilligung. */
 import { claimFacts, stripUnsupported, fixCoachText, checkValueClaims, valueFacts, HR_DELTA, HEAT_C } from './claims';
 import * as C from '../core';
-import { shortTitle } from '../texttidy';
+import { shortTitle, cleanMsg, cleanAdj } from '../texttidy';
 import { readinessInputs, readinessSnapshot, withheldReadiness } from '../readiness';
 import { intervalsOf } from '../activity/structure';
 import { withTerms } from '../glossary';
@@ -15,6 +15,8 @@ import { T, pick, de, mmss, joinDe, dowName } from './texts';
 import { checkData, type SafetyHit } from './safety';
 import { underEatingCheck } from '../nutrition';
 import { doneItems, autoReview, type Done , reviewInputSig, reviewChange, reviewMsgId } from './review';
+import { updateReview } from './onemsg';
+import { weekReport } from './weekly';
 import { extraChecks } from './extra';
 import { easyAfterDays } from '../periodize';
 
@@ -29,6 +31,8 @@ export interface CoachMsg {
   refs?: { sessionId?: string; activityId?: string; adjustmentIds?: string[] };
   proposal?: { changes: any[]; status: 'open' | 'accepted' | 'rejected' | 'superseded'; evidenceSignature?: string; skillsOnly?: boolean } | null;
   evidenceKey?: string;
+  /** Auftrag 47: Sportart der bewerteten Einheit; aktualisiert (ms); Neuigkeiten in der Bewertung; hängt an dieser Bewertung (nicht mehr einzeln zeigen) */
+  sport?: string; updated?: number; news?: { id: string; t: string; lead?: string }[]; folded?: string;
   /** Auftrag 34: Kern der Analyse-Erkenntnis (keine Wiederholung bei gleichem Kern) */ anaSig?: string;
   details?: string[];
   aiExcluded?: boolean;
@@ -64,7 +68,7 @@ function effWeeks(ctx: EngineCtx, extra?: any[]) { return C.applyAdjustments(ctx
 function dayOf(weeks: any[], date: string) { return C.planDays(weeks).find((d: any) => d.date === date) || null; }
 function live(day: any) { return day ? day.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled) : []; }
 /* Auftrag 34: Dauer nur, wenn sie nicht schon im Titel steht (vorher „Langer Lauf 60 min (60 min)“) */
-export const sessLabel = (s: any) => `${s.title}${s.plannedMinutes && !new RegExp(`(^|\\D)${s.plannedMinutes}\\s*min\\b`).test(s.title || '') ? ` (${s.plannedMinutes} min)` : ''}`;
+export const sessLabel = (s: any) => `${shortTitle(s.title)}${s.plannedMinutes && !new RegExp(`(^|\\D)${s.plannedMinutes}\\s*min\\b`).test(shortTitle(s.title)) ? ` (${s.plannedMinutes} min)` : ''}`;
 
 /* Gründe der Ampel als Sätze mit echten Zahlen */
 export function readinessFacts(ctx: EngineCtx, date: string): string[] {
@@ -175,21 +179,14 @@ export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]
 }
 
 export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], summary: any): CoachMsg {
-  const S = summary || C.weekSummary(ctx.state, ctx.baseWeeks, date);
+  // Auftrag 47: jede Zahl mit kurzer Bedeutung und Vergleich; Kernaussage zuerst, Rest beim Antippen (shared/coach/weekly.ts)
+  const R = weekReport(ctx, date, adjustments, summary);
   const weeks = effWeeks(ctx, adjustments);
   const next = C.planDays(weeks).filter((d: any) => d.date > date && d.date <= C.addDays(date, 7)).flatMap((d: any) => live(d).map((s: any) => ({ ...s, date: d.date })));
-  const hours = Math.round(next.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0) / 6) / 10;
   const key = next.filter((s: any) => C.isKey(s)).map((s: any) => `${dowName(s.date).slice(0, 2)} ${shortTitle(s.title)}`);
-  const note = adjustments.find(a => a.type === 'note');
-  const lines = [
-    `Deine Woche: ${S.nDone} von ${S.nPlanned} Einheiten${S.nExtra ? ` und ${S.nExtra} extra` : ''}${S.ratio != null ? `, ${Math.round(S.ratio * 100)} % der geplanten Belastung` : ''}.`,
-    S.withValues ? `${S.green} grüne, ${S.yellow} gelbe und ${S.red} rote Tage.` : '',
-    S.sleepAvg != null ? `Schlaf im Schnitt ${de(S.sleepAvg)} h${S.sleepAvg < sleepNeed(ctx.profile, ctx.today)[0] ? ', da geht noch was' : ''}.` : '',
-    note ? [note.what, note.reason].filter(Boolean).map((t: string) => t.replace(/\.$/, '')).join('. ') + '.' : '',
-    next.length ? `Nächste Woche: ${next.length} Einheiten, ${de(hours)} h${key.length ? `, wichtig sind ${joinDe(key.slice(0, 3))}` : ''}.` : 'Für nächste Woche steht noch kein Plan.',
-    pick(['Gute Erholung am Sonntagabend!', 'Starte gut in die neue Woche.', 'Weiter so!'], 'week-' + date)
-  ].filter(Boolean);
-  return msg(ctx, { id: 'msg-week-' + date, date, kind: 'week', title: 'Wochenrückblick', text: lines.join(' '), important: true });
+  const more = [...R.lines, ...R.nextMore, key.length ? `Wichtig nächste Woche: ${joinDe(key.slice(0, 3))}.` : ''].filter(Boolean).map(x => '• ' + x);
+  return msg(ctx, { id: 'msg-week-' + date, date, kind: 'week', title: 'Wochenrückblick', important: true,
+    text: [`${R.lead} ${R.next}`, [...more, pick(['Gute Erholung am Sonntagabend!', 'Starte gut in die neue Woche.', 'Weiter so!'], 'week-' + date)].join('\n')].join('\n\n') });
 }
 
 /* ---------- Hauptfunktion ---------- */
@@ -207,8 +204,8 @@ export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
       const how = reviewChange(old, m.text, sig);
       if (how === 'same') return;
       // Auftrag 21: nur geänderte Werte sind eine Korrektur; neue Formulierung nach einem Update ersetzt den Text still
-      if (how === 'quiet') out.messages.push({ ...old, resultText: m.text, text: /^(Korrigiert|Neu bewertet):/.test(old.text || '') ? 'Neu bewertet: ' + m.text : m.text, inputSig: sig });
-      else out.messages.push({ ...m, at: old.at || m.at, inputSig: sig, title: m.title, resultText: m.text, text: 'Neu bewertet: ' + m.text });
+      // Auftrag 47: dieselbe Nachricht, kleines „aktualisiert“ statt „Neu bewertet: …“ im Text
+      out.messages.push(updateReview(old, how === 'quiet' ? { inputSig: sig } : { ...m, inputSig: sig }, m.text, how, ctx.now));
     } else if (!has(ctx, m.id)) out.messages.push(m.text ? { ...m, text: withTerms(m.text), ...(sig ? { inputSig: sig } : {}) } : m);
     // Auftrag 17: behauptete Leistungen gegen die echten Daten prüfen
     const last = out.messages[out.messages.length - 1];
@@ -237,14 +234,14 @@ export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
       seen.add(d.key);
       const rid = reviewMsgId(ctx.state, d);
       if (rid.old && !out.messages.some(x => x.id === rid.old.id)) out.messages.push({ ...rid.old, deleted: true } as any);
-      push(msg(ctx, { id: rid.id, date: a.date, kind: 'session', title: 'Bewertung: ' + d.title, text, refs: { activityId: a.id, sessionId: a.sessionId || undefined }, ...(rid.old ? { at: rid.old.at } : {}) } as any));
+      push(msg(ctx, { id: rid.id, date: a.date, kind: 'session', title: 'Bewertung: ' + shortTitle(d.title), sport: d.sport, text, refs: { activityId: a.id, sessionId: a.sessionId || undefined }, ...(rid.old ? { at: rid.old.at } : {}) } as any));
     }
     // von Hand abgehakte Einheiten ohne Aufzeichnung (heute und gestern)
     if (mode !== 'off') for (const d of doneItems(ctx, ev.sessionIds?.length ? '1900-01-01' : C.addDays(today, -1), today)) {
       if (ev.sessionIds?.length && !ev.sessionIds.includes(d.key)) continue;
       if (d.act || seen.has(d.key)) continue;
       let text: string; try { text = autoReview(ctx, d, mode); } catch (e) { continue; }
-      push(msg(ctx, { id: 'msg-review-' + d.key, date: d.date, kind: 'session', title: 'Bewertung: ' + d.title, text, refs: { sessionId: d.custom ? undefined : d.key } }));
+      push(msg(ctx, { id: 'msg-review-' + d.key, date: d.date, kind: 'session', title: 'Bewertung: ' + shortTitle(d.title), sport: d.sport, text, refs: { sessionId: d.custom ? undefined : d.key } } as any));
     }
     const touched = new Set([...(ev.sessionIds || []), ...(ev.activityIds || [])]);
     const current = doneItems(ctx, '1900-01-01', today);
@@ -253,7 +250,7 @@ export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
       const key = old.id.slice('msg-review-'.length);
       if (!touched.has(key) && !touched.has(old.refs?.activityId || '')) continue;
       if (current.some(d => d.key === key || d.act?.id === old.refs?.activityId)) continue;
-      push(msg(ctx, { ...old, kind: 'info', title: 'Bewertung veraltet', text: 'Die zugehörige Einheit wurde gelöscht oder ist nicht mehr abgeschlossen. Die frühere Bewertung ist kein aktueller Leistungsnachweis.' }));
+      push(msg(ctx, { ...old, kind: 'info', title: 'Bewertung veraltet', text: 'Die Einheit wurde gelöscht oder ist nicht mehr erledigt. Die frühere Bewertung gilt nicht mehr.' }));
     }
     // Auftrag 13: Extra-Einheiten zählen für den Plan (harte Extra-Einheit → nächster harter Tag, volle Woche → Entlastung)
     try { for (const m of extraChecks(ctx)) push(m); } catch (e) { /* Prüfung darf die Bewertung nicht verhindern */ }
@@ -324,6 +321,8 @@ export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
       } catch (e) { /* der Morgen darf daran nie scheitern */ }
     }
   }
+  // Auftrag 47: sauber speichern, nicht erst bei der Anzeige bereinigen (der KI-Kontext liest dieselben Texte)
+  out.adjustments = out.adjustments.map(cleanAdj); out.messages = out.messages.map(m => cleanMsg(m, ctx.profile?.sex));
   return out;
 }
 

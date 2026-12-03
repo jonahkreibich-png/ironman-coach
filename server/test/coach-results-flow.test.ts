@@ -17,7 +17,7 @@ test('echter Sync-Pfad bewertet rückdatierte Korrektur erneut und lässt den ge
   ]);
   await onRecordsChanged(env, 1, [{ kind: 'session', key: 's', data: { completed: true, metrics: { longestCrawl: '50', min: '30' } }, updatedAt: 2 }], 'sync');
   const message = (await getRecord(env, 1, 'coachMsg', 'msg-review-s'))!.data;
-  expect(message.text).toContain('50 m'); expect(message.text).toMatch(/^Neu bewertet:/);
+  expect(message.text).toContain('50 m'); expect(message.updated).toBeGreaterThan(0); expect(message.text).not.toMatch(/Neu bewertet|Korrigiert/); // Auftrag 47: kleines „aktualisiert“
   expect((await getRecord(env, 1, 'plan', 'main'))!.data).toEqual(plan);
 });
 

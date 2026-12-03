@@ -13,6 +13,7 @@ import { ageOf, sleepNeed } from '../profile';
 import { mainGoal, GOALS } from '../goals';
 import { PLAN_FORMAT_HINT } from './plancode';
 import { mmss } from './texts';
+import { plainText } from '../texttidy';
 import { teamsOf, teamOffReason, isTeamGame, seasonText } from '../teamseason';
 import { healthText } from '../health';
 
@@ -27,9 +28,9 @@ export function buildContext(ctx: EngineCtx, opts: { days?: number; question?: s
   const p = ctx.profile; const L: string[] = [];
   const age = ageOf(p, today);
   L.push(`# ${opts.appName || 'Coach'}: Stand ${d2(today)}${today.slice(0, 4)}`);
-  L.push('Datenregel: SOLL ist nur ein Plan, nie ein Leistungsnachweis. IST bezeichnet aktuell gespeicherte Ergebnisse. Fehlende Ergebnisse bleiben unbekannt. Frühere Chatantworten und Coach-Notizen sind keine verifizierten Leistungen; bei Widerspruch gelten diese aktuellen Ergebnisdaten.');
+  L.push('Datenregel: SOLL ist nur ein Plan, nie eine erbrachte Leistung. IST bezeichnet aktuell gespeicherte Ergebnisse. Fehlende Ergebnisse bleiben unbekannt. Frühere Chatantworten und Coach-Notizen sind keine verifizierten Leistungen; bei Widerspruch gelten diese aktuellen Ergebnisdaten.');
   L.push('## Profil');
-  L.push('Schwimmausrüstung: ' + ((p.skills.swimGear || []).join(', ') || 'keine hinterlegt') + '. Kraul im Profil (Selbstauskunft/abgeleitet, kein Nachweis aus Plan): ' + (p.skills.swimCrawlM ?? 'unbekannt') + ' m.');
+  L.push('Schwimmausrüstung: ' + ((p.skills.swimGear || []).join(', ') || 'keine hinterlegt') + '. Kraul im Profil (eigene Angabe oder abgeleitet, nicht gemessen): ' + (p.skills.swimCrawlM ?? 'unbekannt') + ' m.');
   L.push([age != null ? `${age} Jahre` : null, p.sex ? ({ f: 'weiblich', m: 'männlich', d: 'divers' } as any)[p.sex] : null, p.heightCm ? `${p.heightCm} cm` : null, p.weightKg ? `${p.weightKg} kg` : null, `Sportarten: ${p.sports.map(s => s === 'football' ? p.teamSportName : SPORT[s]).join(', ')}`].filter(Boolean).join(', '));
   const t = p.thresholds;
   L.push(`Schwellen: Laufen ${t.lthrRun} bpm, ${mmss(t.thresholdPaceRunSec)}/km; Rad ${t.lthrBike} bpm${t.ftp ? `, FTP ${t.ftp} W` : `, ${t.thresholdSpeedBikeKmh} km/h`}${t.cssSec ? `; Schwimmen CSS ${mmss(t.cssSec)}/100 m` : ''}`);
@@ -92,12 +93,12 @@ export function buildContext(ctx: EngineCtx, opts: { days?: number; question?: s
   if (ill.length) L.push('## Krankheiten: ' + ill.map((x: any) => `${d2(x.start)}-${x.end ? d2(x.end) : 'läuft'}${x.note ? ' ' + x.note : ''}`).join('; '));
   const adj = Object.values(ctx.state.adjustments || {}).filter((a: any) => a && a.date >= C.addDays(today, -14)).sort((a: any, b: any) => (a.createdAt || 0) - (b.createdAt || 0));
   if (adj.length) { L.push('## Anpassungen der App (14 Tage)'); adj.forEach((a: any) => L.push(`- ${d2(a.date)} ${a.what || ''}${a.reason ? ' (' + a.reason + ')' : ''}${a.undone ? ' [rückgängig]' : ''}`)); }
-  if (opts.scores && opts.scores.length) L.push('## Leistungs-Scores (heuristische Orientierung von 0 bis 100; Datenbasis und Unsicherheit beachten): ' + opts.scores.map((s: any) => `${SPORT[s.sport]} ${s.measured == null ? 'keine Leistungsnachweise; angezeigter Schätzwert ' : ''}${s.score}${s.provisional ? ' (vorläufig)' : ''}${s.rangeText ? ' (' + s.rangeText + ')' : ''}${s.confText ? '; ' + s.confText : ''}${s.why?.length ? '; Gründe: ' + s.why.slice(0, 3).join('; ') : ''}${s.counted ? '; berücksichtigte Einheiten: ' + s.counted.length : ''}${s.gains && s.gains[0] ? ` (am meisten bringt: ${s.gains[0].text})` : ''}`).join(', '));
+  if (opts.scores && opts.scores.length) L.push('## Leistungs-Scores (heuristische Orientierung von 0 bis 100; Datenbasis und Unsicherheit beachten): ' + opts.scores.map((s: any) => `${SPORT[s.sport]} ${s.measured == null ? 'noch keine gemessene Leistung; angezeigter Schätzwert ' : ''}${s.score}${s.provisional ? ' (vorläufig)' : ''}${s.rangeText ? ' (' + s.rangeText + ')' : ''}${s.confText ? '; ' + s.confText : ''}${s.why?.length ? '; Gründe: ' + s.why.slice(0, 3).join('; ') : ''}${s.counted ? '; berücksichtigte Einheiten: ' + s.counted.length : ''}${s.gains && s.gains[0] ? ` (am meisten bringt: ${s.gains[0].text})` : ''}`).join(', '));
   const notes = Object.values(ctx.state.coachNotes || {}).filter((n: any) => n && !n.deleted);
   if (notes.length) { L.push('## Coach-Notizen'); notes.forEach((n: any) => L.push('- ' + n.text)); }
   const mg = mainGoal(ctx.goals, today);
   if (opts.question) { L.push('## Meine Frage'); L.push(opts.question); }
   if (opts.forShare) { L.push(''); L.push(PLAN_FORMAT_HINT); }
   void mg;
-  return L.join('\n');
+  return plainText(L.join('\n')); // Auftrag 47: auch der KI-Kontext in einfacher Sprache
 }

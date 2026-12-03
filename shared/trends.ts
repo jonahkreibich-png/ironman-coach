@@ -7,6 +7,7 @@ import { intervalsOf } from './activity/structure';
 import { zoneSeconds, type Activity } from './activity/analyze';
 import { sleepNeed, type Profile } from './profile';
 import { wattsTrusted, withMain } from './scores';
+import { change, ratioWord } from './meaning';
 
 export type Period = '4w' | '3m' | '1y';
 export const PERIOD_DAYS: Record<Period, number> = { '4w': 28, '3m': 91, '1y': 365 };
@@ -127,7 +128,7 @@ function loadRatioCard(I: TrendInput, from: string): TrendCard {
   const last = pts.at(-1);
   if (!last || last.loadRatio == null) return lock('loadratio', 'fitness', 'ATL/CTL', 1, 0, 'Tagen mit CTL über null');
   return { id: 'loadratio', group: 'fitness', title: 'ATL/CTL', value: de(last.loadRatio, 2), tone: last.inconsistent ? 'warn' : 'info',
-    text: last.inconsistent ? 'Separater Handwert widerspricht CTL und ATL. Korrektur unter Mehr → Werte prüfen.' : 'Akute im Verhältnis zur längerfristigen erfassten Belastung. Kein direkter Leistungs- oder Verletzungsnachweis.',
+    text: last.inconsistent ? 'Separater Handwert widerspricht CTL und ATL. Korrektur unter Mehr → Werte prüfen.' : `Die letzten 7 Tage gegen die letzten 6 Wochen: ${ratioWord(last.loadRatio)}. Gut sind 0,8–1,3; eine Verletzung sagt der Wert nicht voraus.`,
     chart: { pts: pts.map(p => ({ date: p.date, v: p.loadRatio })), series: [{ key: 'v', name: 'ATL/CTL', color: 'var(--info)' }], fmt: 'num' } };
 }
 function loadCard(I: TrendInput, from: string): TrendCard {
@@ -138,7 +139,7 @@ function loadCard(I: TrendInput, from: string): TrendCard {
   const tsb = last.tsb;
   const text = tsb > 10 ? `Form (TSB) +${de(tsb, 0)}: du bist frisch, gut vor einem Wettkampf – auf Dauer verliert man so Fitness.` : tsb >= -10 ? `Form (TSB) ${de(tsb, 0)}: ausgeglichen, Fitness wächst, ohne dich zu überlasten.` : tsb >= -25 ? `Form (TSB) ${de(tsb, 0)}: du trainierst produktiv hart, plane bald lockere Tage ein.` : `Form (TSB) ${de(tsb, 0)}: sehr müde. Jetzt Erholung, sonst steigt das Risiko für Krankheit und Verletzung.`;
   const pts = inP.filter((_, i) => inP.length <= 120 || i % Math.ceil(inP.length / 120) === 0 || i === inP.length - 1);
-  return { id: 'load', group: 'fitness', title: 'Fitness, Müdigkeit, Form', value: de(last.ctl, 0), unit: 'CTL', delta: `${last.ctl - first.ctl >= 0 ? '▲ +' : '▼ '}${de(Math.abs(last.ctl - first.ctl), 0)} im Zeitraum`,
+  return { id: 'load', group: 'fitness', title: 'Fitness, Müdigkeit, Form', value: de(last.ctl, 0), unit: 'CTL', delta: `${last.ctl >= first.ctl ? '▲' : '▼'} ${change(first.ctl, last.ctl, '', 0)}`,
     text, tone: tsb < -25 ? 'warn' : tsb > 25 ? 'info' : 'good', spark: inP.map(p => p.ctl),
     chart: { pts: pts.map(p => ({ date: p.date, ctl: p.ctl, atl: p.atl, tsb: p.tsb })), series: [{ key: 'ctl', name: 'Fitness (CTL)', color: 'var(--accent)' }, { key: 'atl', name: 'Müdigkeit (ATL)', color: 'var(--warn)' }, { key: 'tsb', name: 'Form (TSB)', color: 'var(--good)', dashed: true }] } };
 }

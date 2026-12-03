@@ -54,7 +54,7 @@ describe.skipIf(!hasRealData())('Analyse mit echten Daten (30 Fälle)', () => {
     expect(analyze(ctx).insights.map(i => i.id)).not.toContain('run-hr-high');
   });
   const tiredCtx = () => { const ctx = realCtx('2026-10-28'); const tr = ctx.state.trend; for (let d = '2026-10-14'; d <= '2026-10-28'; d = C.addDays(d, 1)) tr.push({ date: d, ctl: 30, atl: 50, tsb: -20, restingHR: 55, hrv: 62, sleepHours: 8.6 }); const done = own(ctx, '2026-10-21', '2026-10-27').flatMap((d: any) => d.sessions.filter((s: any) => ['run', 'bike', 'swim'].includes(s.sport))); done.slice(0, 3).forEach((s: any) => { ctx.state.sessions[s.id] = { completed: true, feel: '5', rpe: '8', metrics: { min: '40' } }; }); return ctx; };
-  test('ACWR über 1,5 → „Belastung steigt zu schnell“ ganz oben', () => { const r = analyze(tiredCtx()); expect(r.top[0].id).toBe('acwr-high'); expect(r.top[0].why).toMatch(/ACWR 1,67/); });
+  test('ACWR über 1,5 → „Belastung steigt zu schnell“ ganz oben', () => { const r = analyze(tiredCtx()); expect(r.top[0].id).toBe('acwr-high'); expect(r.top[0].why).toMatch(/Belastungs-Verhältnis 1,67, gut sind 0,8–1,3/); });
   test('Gefühl „sehr müde“ und hohe RPE bei lockeren Einheiten → „Einheiten fühlen sich schwer an“', () => { expect(analyze(tiredCtx()).insights.map(i => i.id)).toContain('feel'); });
   test('mehrere Müdigkeitszeichen → Vorschlag: nächste Woche 15 % leichter (nicht automatisch)', () => {
     const r = analyze(tiredCtx(), 'weekly'); const p = r.proposals[0];

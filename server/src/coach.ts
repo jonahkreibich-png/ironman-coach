@@ -13,17 +13,25 @@ import { hrZoneSuggest } from '../../shared/hrzones';
 import { mainGoal } from '../../shared/goals';
 import { analyze, swimReviewMessages, type Trigger } from '../../shared/coach/analysis';
 import { extendPlan, planUpkeep, upkeepMessage } from '../../shared/replan';
+import { cleanMsg, cleanAdj } from '../../shared/texttidy';
 import { evidenceSignature } from '../../shared/results';
 import { dedupeIncoming } from '../../shared/coach/feed';
+import { foldNews } from '../../shared/coach/onemsg';
 
 /* Auftrag 21: jede Coach-Meldung höchstens einmal je Anlass (alle Meldungsarten). Vor dem Speichern: Duplikate unter anderer Id
    fallen weg, alte Duplikate im Verlauf werden gelöscht. */
-export function dedupeMsgChanges(existing: Record<string, any>, changes: Change[], t: number): Change[] {
+export function dedupeMsgChanges(existing: Record<string, any>, changes0: Change[], t: number, sex?: string | null): Change[] {
+  // Auftrag 47: alles, was neu gespeichert wird, ist schon in einfacher Sprache
+  const changes = changes0.map(c => c.deleted || !c.data ? c : c.kind === 'coachMsg' ? { ...c, data: cleanMsg(c.data, sex) } : c.kind === 'adjust' ? { ...c, data: cleanAdj(c.data) } : c);
   const incoming = changes.filter(c => c.kind === 'coachMsg' && !c.deleted && c.data).map(c => c.data);
   const { keep, drop } = dedupeIncoming(existing || {}, incoming);
   const ids = new Set(keep.map((m: any) => m.id));
   const out = changes.filter(c => c.kind !== 'coachMsg' || c.deleted || ids.has(c.key));
   drop.forEach((id, i) => out.push({ kind: 'coachMsg', key: id, deleted: true, updatedAt: t + 400 + i }));
+  // Auftrag 47: eine Nachricht pro Einheit – Neuigkeiten zur selben Einheit hängen an der Bewertung
+  const all: Record<string, any> = { ...(existing || {}) }; drop.forEach(id => { delete all[id]; });
+  out.forEach(c => { if (c.kind === 'coachMsg') { if (c.deleted) delete all[c.key]; else if (c.data) all[c.key] = c.data; } });
+  foldNews(all, t).forEach((m, i) => { const c = out.find(x => x.kind === 'coachMsg' && !x.deleted && x.key === m.id); if (c) c.data = m; else out.push({ kind: 'coachMsg', key: m.id, data: m, updatedAt: t + 450 + i }); });
   return out;
 }
 
@@ -77,7 +85,7 @@ export async function runEngineFor(env: Env, uid: number, ev: EngineEvent, opts:
   // Bewertungen (Auftrag 12) behalten ihre 3 Teile, die KI formuliert sie nicht um
   for (const m of out.messages) msgs.push(opts.rephrase && (m.kind === 'briefing' || m.kind === 'session' || m.kind === 'week') && !m.id.startsWith('msg-review-') ? await opts.rephrase(m) : m);
   msgs.forEach((m, i) => changes.push({ kind: 'coachMsg', key: m.id, data: m, updatedAt: t + 100 + i }));
-  const final = dedupeMsgChanges(L.state.coachMsgs, changes, t);
+  const final = dedupeMsgChanges(L.state.coachMsgs, changes, t, L.profile?.sex);
   try { await putRecords(env, uid, final, revision); }
   catch (e) { if (e instanceof RecordsChangedError) return {created:0,adjustments:[],messages:[],skipped:'Daten inzwischen geaendert'}; throw e; }
   // Im Speicher nachziehen, falls weitere Schritte denselben Stand nutzen
@@ -159,7 +167,8 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
       const rf = refreshFuture(L.plan.weeks || [], L.profile, day, L.state);
       if (rf.changed) { L.plan = { ...L.plan, weeks: rf.weeks }; L.baseWeeks = rf.weeks; changes.push({ kind: 'plan', key: 'main', data: L.plan, updatedAt: t + 6 }); }
       changes.push({ kind: 'coachMsg', key: 'msg-trend-' + day, data: { id: 'msg-trend-' + day, at: t, date: day, kind: 'info', from: 'coach', title: 'Zonen aus deinen Uhrdaten aktualisiert', important: true,
-        text: tr.text + (rf.changed ? ` ${rf.changed} kommende Einheiten rechnen ab jetzt damit.${rf.example ? ' Zum Beispiel ' + rf.example + '.' : ''}` : '') + ' Ändern kannst du die Werte unter Mehr → Zonen und Tests.' }, updatedAt: t + 2 });
+        // Auftrag 47: ohne Beispiel-Einheit (ihr alter Wert stammte oft aus einer noch älteren Zone und widersprach der Richtung)
+        text: tr.text + (rf.changed ? ` ${rf.changed} kommende Einheiten rechnen ab jetzt damit.` : '') + ' Ändern kannst du die Werte unter Mehr → Zonen und Tests.' }, updatedAt: t + 2 });
     }
   }
   // Auftrag 35: Puls-Zonen aus den Uhrdaten prüfen – nur ein Vorschlag (vorher/nachher, „Übernehmen“ auf der Zonen-Seite), je Vorschlag eine Mitteilung
@@ -183,7 +192,7 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
       changes.push({ kind: 'profile', key: 'main', data: { ...L.profile, updatedAt: t + 2 }, updatedAt: t + 2 });
       const rf = L.plan ? refreshFuture(L.plan.weeks || [], L.profile, day, L.state) : { weeks: [], changed: 0, example: null };
       if (rf.changed) { L.plan = { ...L.plan, weeks: rf.weeks }; L.baseWeeks = rf.weeks; changes.push({ kind: 'plan', key: 'main', data: L.plan, updatedAt: t + 6 });
-        if (!L.state.coachMsgs['msg-swimrate-' + day]) changes.push({ kind: 'coachMsg', key: 'msg-swimrate-' + day, data: { id: 'msg-swimrate-' + day, at: t, date: day, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text: swimRateText(rate ?? (L.profile.skills || {}).swimMPerMin ?? null, pace ?? null) }, updatedAt: t + 7 }); }
+        if (!L.state.coachMsgs['msg-swimrate-' + day]) changes.push({ kind: 'coachMsg', key: 'msg-swimrate-' + day, data: { id: 'msg-swimrate-' + day, at: t, date: day, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text: swimRateText(rate ?? (L.profile.skills || {}).swimMPerMin ?? null, pace ?? null, strokes?.swimPacePull ?? null) }, updatedAt: t + 7 }); }
     }
     // Auftrag 21: kommende Einheiten mit dem aktuellen Profil (z. B. Rolle ohne Watt: kein virtuelles Tempo) – nur wenn sich etwas ändert
     if (L.plan) { const rf0 = refreshFuture(L.plan.weeks || [], L.profile, day, L.state); if (rf0.changed) { L.plan = { ...L.plan, weeks: rf0.weeks }; L.baseWeeks = rf0.weeks; changes.push({ kind: 'plan', key: 'main', data: L.plan, updatedAt: t + 6 }); } }
@@ -202,7 +211,7 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
       } else {
         // Auftrag 17: Korrekturen und bestätigte Fortschritte gelten sofort für die kommenden Schwimmeinheiten (rückgängig machbar)
         su.adjustments.forEach((a, i) => { const x = { ...a, createdAt: t + i, date: day }; L.state.adjustments[a.id] = x; changes.push({ kind: 'adjust', key: a.id, data: x, updatedAt: t + 6 + i }); });
-        if (!su.silent && !L.state.coachMsgs[swimMsgId]) changes.push({ kind: 'coachMsg', key: swimMsgId, data: { id: swimMsgId, at: t, date: day, kind: 'adjust', from: 'coach', title: /^Korrigiert/.test(su.text) ? 'Schwimmen korrigiert' : 'Schwimm-Stufe', text: su.text, important: true }, updatedAt: t + 5 });
+        if (!su.silent && !L.state.coachMsgs[swimMsgId]) changes.push({ kind: 'coachMsg', key: swimMsgId, data: { id: swimMsgId, at: t, date: day, kind: 'adjust', from: 'coach', title: 'Schwimm-Stufe', text: su.text, important: true }, updatedAt: t + 5 });
       }
     }
   }
@@ -227,7 +236,7 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
   for (const m of r.messages) msgs.push(opts.rephrase && m.kind !== 'proposal' && m.kind !== 'adjust' ? await opts.rephrase(m) : m);
   msgs.forEach((m, i) => changes.push({ kind: 'coachMsg', key: m.id, data: m, updatedAt: t + 100 + i }));
   changes.push({ kind: 'analysis', key: 'latest', data: { date: r.date, trigger, at: r.at, inputVersion:r.inputVersion, modelVersion:r.modelVersion, load: r.load, top: r.top, insights: r.insights.slice(0, 10) }, updatedAt: t + 200 });
-  try { await putRecords(env, uid, dedupeMsgChanges(L.state.coachMsgs, changes, t), revision); }
+  try { await putRecords(env, uid, dedupeMsgChanges(L.state.coachMsgs, changes, t, L.profile?.sex), revision); }
   catch (e) { if (e instanceof RecordsChangedError) return {skipped:'Daten inzwischen geaendert'}; throw e; }
   r.auto.forEach(a => { L.state.adjustments[a.id] = a; });
   msgs.forEach(m => { L.state.coachMsgs[m.id] = m; });

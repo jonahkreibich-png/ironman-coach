@@ -19,11 +19,15 @@ describe('Text-Prüfer', () => {
     const u = all.find(x => x.id === id)!; const r: any = simulate(u, MANY_TODAY); const st = r.state; const T = C.addDays(MANY_TODAY, 21); const sex = u.answers.sex; const bad: string[] = []; let n = 0;
     for (const m of Object.values(st.coachMsgs || {}) as any[]) {
       if (!m || m.from === 'user' || m.kind === 'answer') continue;
-      n++; const t = plainText(m.text); const lead = splitMsg(t);
+      // Auftrag 47: erzeugte, noch nicht bereinigte Texte – die Quelle selbst muss sauber sein (plainText darf nichts mehr ändern)
+      if (plainText(m.text, sex) !== String(m.text || '').trim() || plainText(m.title, sex) !== String(m.title || '').trim()) bad.push(`Quelle ${m.id}: ${String(m.title)} | ${String(m.text).slice(0, 200)}`);
+      n++; const t = String(m.text || ''); const lead = splitMsg(t);
       const ti = String(m.title || '').replace(/^(Bewertung: )(.+)$/, (_x: string, a: string, b: string) => a + shortTitle(b));
       bad.push(...textIssues(t, { title: m.kind === 'session' ? '' : plainText(ti), sex }).map(x => `${m.id}: ${x} | ${t.slice(0, 90)}`));
       if (['briefing', 'adjust', 'warning', 'info'].includes(m.kind) && lead.lead.length > 330) bad.push(`${m.id}: Kernaussage ${lead.lead.length} Zeichen: ${lead.lead.slice(0, 120)}`);
     }
+    // Anpassungen (Plan → Änderungen, Coach-Kontext): was und warum ohne interne Wörter
+    for (const a of Object.values(st.adjustments || {}) as any[]) if (a) { const t = [a.what, a.reason].filter(Boolean).join('. '); n++; bad.push(...textIssues(t, { sex }).map(x => `Anpassung ${a.rule || a.type}: ${x} | ${t.slice(0, 160)}`)); if (plainText(t, sex) !== t.trim()) bad.push(`Quelle Anpassung ${a.rule || a.type}: ${t.slice(0, 160)}`); }
     const weeks = C.applyAdjustments(r.plan.weeks, st.adjustments || {});
     for (const d of C.planDays(weeks)) for (const s of d.sessions) if (s.sport !== 'rest') { const t = shortTitle(s.title); if (t.length > TITLE_MAX + 8) bad.push(`Titel ${t.length}: ${t}`); if (/Stufe \d/.test(t)) bad.push('Stufe im Titel: ' + t); }
     const L: any = { plan: {}, profile: r.profile, goals: r.goals || [], baseWeeks: weeks, state: { ...st, adjustments: {} } };
@@ -37,7 +41,7 @@ describe('Beispiele aus dem Auftrag', () => {
     expect(shortTitle('Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · Beinschlag (1.250 m)')).toBe('Schwimmen: 100-m-Stücke Kraul, 1.250 m');
     expect(shortTitle('Lockerer Lauf 40 min')).toBe('Lockerer Lauf 40 min');
     const old = plainText('Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\nSchwimmen (Di 01.12.): 42 min. 👍 150 m mit Pull Buoy am Stück (eigener Nachweis, kein Kraulnachweis ohne Hilfsmittel). 🔧 2 von 2 Intervallen zu hart. Im Ziel bringt es denselben Reiz bei weniger Müdigkeit.');
-    expect(old).toMatch(/^Neu bewertet: Schwimmen/); expect(old).toContain('Neu: 150 m am Stück mit Pull Buoy.'); expect(textIssues(old)).toEqual([]);
+    expect(old).toMatch(/^Schwimmen/); expect(old).toContain('Neu: 150 m am Stück mit Pull Buoy.'); expect(textIssues(old)).toEqual([]);
   });
   test('Briefing: Sweet Spot einmal, Puls nur für den Teil, für den er gilt', () => {
     const ctx: any = { profile: { thresholds: { lthrRun: 170, lthrBike: 169 } } };

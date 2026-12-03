@@ -20,7 +20,7 @@ export function renderFortschritt(): string {
   const d = D();
   const f = d.form;
   let h = `<div class="card"><div class="spread"><div><div class="lbl">${termLink('Gesamt-Form', t('prog.form'))}</div><div class="hero-num">${f.score}<small class="xs muted"> / 100</small></div></div>${d.goal ? `<div style="text-align:right" class="small muted">${esc(t('prog.formOf', { name: d.goal.name }))}<br>${termLink('CTL')} ${num(f.ctl ?? 0, 0)} / ${f.target}</div>` : ''}</div>
-    ${bar(f.score, 'var(--accent)')}${f.why && f.why.length ? `<details class="more" data-form-why><summary>Warum?</summary><div class="body xs">${f.why.map((x: string) => `<p>${esc(x)}</p>`).join('')}</div></details>` : ''}</div>`;
+    ${bar(f.score, 'var(--accent)')}${d.goal && f.ctl != null && f.target ? `<div class="xs muted" data-form-mean>${esc(f.ctl >= f.target ? t('prog.formReached') : t('prog.formShare', { p: Math.round(f.ctl / f.target * 100) }))}</div>` : ''}${f.why && f.why.length ? `<details class="more" data-form-why><summary>Warum?</summary><div class="body xs">${f.why.map((x: string) => `<p>${esc(x)}</p>`).join('')}</div></details>` : ''}</div>`;
   h += fold('scores', t('prog.scores'), d.scores.map(s => `${sportLabel(s.sport)} ${s.score}`).join(' · '), `<div class="score-grid">${d.scores.map(s => {
     const first = s.trend[0].score, last = s.score; const delta = last - first;
     return `<button class="score" data-act="score-open" data-sport="${s.sport}" style="--c:${SPORT_COLOR[s.sport]}"><div class="top-l"><span style="color:var(--c);width:20px;height:20px;display:inline-block">${sportIcon(s.sport)}</span><span class="nm">${esc(sportLabel(s.sport))}</span></div>

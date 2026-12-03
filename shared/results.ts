@@ -75,12 +75,12 @@ export function actualMetrics(st: any = {}, a: any = null): Record<string, any> 
   m._issues = [];
   const longest = resultNumber(m.longestCrawl), meters = resultNumber(m.meters);
   if (longest != null && meters != null && longest > meters) {
-    m._issues.push(`Widerspruch: ${longest} m Kraul am Stück bei nur ${meters} m Gesamtdistanz. Kein Kraulrekord ableitbar.`);
+    m._issues.push(`Widerspruch: ${longest} m Kraul am Stück bei nur ${meters} m Gesamtdistanz. Bitte prüfen, so zählt es nicht.`);
     m.longestCrawl = null;
   }
   const pull = resultNumber(m.longestPull);
   if (pull != null && meters != null && pull > meters) {
-    m._issues.push(`Widerspruch: ${pull} m mit Pull Buoy am Stück bei nur ${meters} m Gesamtdistanz. Kein Pull-Buoy-Nachweis ableitbar.`);
+    m._issues.push(`Widerspruch: ${pull} m mit Pull Buoy am Stück bei nur ${meters} m Gesamtdistanz. Bitte prüfen, so zählt es nicht.`);
     m.longestPull = null;
   }
   return m;

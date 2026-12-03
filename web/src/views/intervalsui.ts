@@ -25,7 +25,7 @@ type F = { k: keyof IvRow; label: string; unit?: string; kind: 'clock' | 'num' |
 const COMMON_END: F[] = [{ k: 'rpe', label: 'RPE', kind: 'num' }, { k: 'note', label: 'Notiz', kind: 'text' }];
 export const IV_FIELDS: Record<string, F[]> = {
   run: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'pace', label: 'Pace', unit: '/km', kind: 'pace' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Schrittfrequenz', unit: 'spm', kind: 'num' }, ...COMMON_END],
-  bike: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'power', label: 'Ø Watt', unit: 'W', kind: 'num' }, { k: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num' }, { k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Trittfrequenz', unit: 'rpm', kind: 'num' }, ...COMMON_END],
+  bike: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'power', label: 'Ø Watt', unit: 'W', kind: 'num' }, { k: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num' }, { k: 'm', label: 'Strecke', unit: 'km', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Trittfrequenz', unit: 'rpm', kind: 'num' }, ...COMMON_END],
   swim: [{ k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'pace100', label: 'Pace', unit: '/100 m', kind: 'pace' }, { k: 'spl', label: 'Züge pro Bahn', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, ...COMMON_END]
 };
 /* „ganzer Satz gleich“: die wichtigsten Werte je Sportart */
@@ -52,7 +52,7 @@ function ph(f: { k: keyof IvRow }, t: IvTarget | null, sport: string): string {
   if (!t) return '';
   switch (f.k) {
     case 'sec': return t.sec ? fmtClock(t.sec) : '';
-    case 'm': return t.m ? String(t.m) : '';
+    case 'm': return t.m ? (sport === 'bike' ? kmVal(t.m) : String(t.m)) : '';
     case 'pace': return t.pace ? `${secToPace(t.pace[0])}-${secToPace(t.pace[1])}` : '';
     case 'pace100': return t.pace100 ? `${secToPace(t.pace100[0])}-${secToPace(t.pace100[1])}` : '';
     case 'power': return t.power ? `${t.power[0]}-${t.power[1]}` : '';
@@ -64,7 +64,9 @@ function ph(f: { k: keyof IvRow }, t: IvTarget | null, sport: string): string {
     default: return '';
   }
 }
-const valOf = (f: F, r: IvRow | null) => { const v = r ? (r as any)[f.k] : null; if (v == null || v === '' || (r && r.plan && VALUE_KEYS.has(String(f.k)) && f.k !== 'm' && f.k !== 'sec')) return ''; return f.kind === 'clock' ? fmtClock(v) : String(v).replace(/^(\d+)\.(\d)$/, '$1,$2'); };
+/* Auftrag 47: Rad-Strecke in km eintippen und anzeigen; gespeichert bleibt sie in Metern (Berechnung, Uhr, ältere Einträge) */
+const kmVal = (m: any) => String(Math.round(+m) / 1000).replace('.', ',');
+const valOf = (f: F, r: IvRow | null) => { if (f.k === 'm' && f.unit === 'km') return r && r.m ? kmVal(r.m) : ''; const v = r ? (r as any)[f.k] : null; if (v == null || v === '' || (r && r.plan && VALUE_KEYS.has(String(f.k)) && f.k !== 'm' && f.k !== 'sec')) return ''; return f.kind === 'clock' ? fmtClock(v) : String(v).replace(/^(\d+)\.(\d)$/, '$1,$2'); };
 
 /* Auswahl für Lage/Zone/Art/Untergrund und Hilfsmittel (für eine Wiederholung oder den ganzen Satz) – im Fenster immer sichtbar */
 function attrControls(sport: string, idx: number[], a: { stroke: string | null; gear: string[]; zone: number | null; type: string | null; terrain: string | null; title: string; ownTitle: boolean }, attrs: string, scope: 'row' | 'set', mixed: Record<string, boolean> = {}): string {
@@ -240,6 +242,7 @@ export function readIvValue(f: string, kind: string, raw: string, sport: string)
   const lim = ivLimit(f, sport) || [-1e9, 1e9];
   const IV: Record<string, [string, string?, Record<string, number>?]> = { m: ['Strecke', 'm', { km: 1000 }], hr: ['Ø Puls', 'bpm'], maxHr: ['max. Puls', 'bpm'], restHr: ['Puls in der Pause', 'bpm'], power: ['Leistung', 'W'], speed: ['Tempo', 'km/h'], cad: ['Kadenz', '/min', { spm: 1, rpm: 1 }], spl: ['Züge pro Bahn'], rpe: ['RPE'] };
   const d = IV[f] || ['Wert'];
+  if (f === 'm' && sport === 'bike') { const k = parseInput({ label: 'Strecke', unit: 'km', units: { m: 0.001 }, min: lim[0] / 1000, max: lim[1] / 1000 }, v); return k.ok ? { ok: true, v: Math.round(k.value! * 1000) } : { ok: false, msg: k.msg! }; }
   const r = parseInput({ label: d[0], unit: d[1], units: d[2], min: lim[0], max: lim[1], int: f === 'rpe' || f === 'm' }, v);
   if (!r.ok) return { ok: false, msg: r.msg! };
   return { ok: true, v: r.value };

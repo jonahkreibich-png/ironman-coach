@@ -9,7 +9,7 @@ import { personalResponse } from './response';
 import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCapOn, enforceRecovery, abilityCap, type GenResult } from './plangen';
 import { checkTrainingRules, repairTrainingRules, capLongSessions, TRULE_LABEL } from './trainingrules';
 import * as C from './core';
-import { shortTitle } from './texttidy';
+import { shortTitle, cleanAdj } from './texttidy';
 import * as W from './workouts';
 import type { Profile } from './profile';
 import type { Goal } from './goals';
@@ -237,7 +237,7 @@ export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals
   const trial = { ...adjs }; out.forEach((a, i) => { trial[a.id] = { ...a, createdAt: now + i, date: today }; });
   const after = checkTrainingRules(C.applyAdjustments(baseWeeks || [], trial), profile, tOpts as any).length;
   if (after >= issues0.length) return { ...none, before: issues0.length, after: issues0.length, gaps };
-  return { adjustments: out.map((a, i) => ({ ...a, createdAt: now + i, date: today, from_upkeep: true })), before: issues0.length, after, texts: out.map(a => a.what), gaps };
+  return { adjustments: out.map((a, i) => cleanAdj({ ...a, createdAt: now + i, date: today, from_upkeep: true })), before: issues0.length, after, texts: out.map(a => a.what), gaps };
 }
 
 /* Auftrag 34: Mitteilung zur Plan-Pflege – kurz, mit Beispielen und Grund */

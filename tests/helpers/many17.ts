@@ -151,7 +151,7 @@ export function simulate17(u: ManyUser, T0: string, o: { skipper?: boolean; corr
       const old = state.coachMsgs['msg-review-' + id];
       const msgs = runEv(date, now + 60000, { type: 'activity', sessionIds: [id] });
       const re = msgs.find((x: any) => x.id === 'msg-review-' + id);
-      if (old && re && !/^(Korrigiert|Neu bewertet):/.test(re.text || '')) add('correction', `${date}: neue Bewertung von ${id} ohne „Korrigiert“.`);
+      if (old && re && !re.updated) add("correction", `${date}: neue Bewertung von ${id} ohne „aktualisiert“.`);
       correctedOnce = true; stats.corrections++;
     }
     runEv(date, now + 120000, { type: 'daily' });

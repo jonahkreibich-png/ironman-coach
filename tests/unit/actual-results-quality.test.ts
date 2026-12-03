@@ -118,7 +118,7 @@ describe('SOLL und IST bleiben getrennt', () => {
     state.coachMsgs = { 'msg-review-swim-1': { id: 'msg-review-swim-1', text: '100 m geschafft', kind: 'session', date: today, at: 1 } };
     const r = runEngine(ctx, { type: 'activity', activityIds: ['a'] });
     const m = r.messages.find(x => x.id === 'msg-review-swim-1');
-    expect(m).toBeTruthy(); expect(m!.text).toContain('50 m'); expect(m!.text).toMatch(/^Neu bewertet:/);
+    expect(m).toBeTruthy(); expect(m!.text).toContain('50 m'); expect(m!.updated).toBeGreaterThan(0); expect(m!.text).not.toMatch(/Neu bewertet|Korrigiert/);
   });
   test('Bahnen mit Brust und unbekanntem Stil werden nicht als Kraul summiert', () => {
     const raw: any = { poolLengthM: 25, totals: {}, lengths: [
@@ -187,6 +187,6 @@ describe('Kraft IST und getrennte Pull-Buoy-Nachweise', () => {
   test('Coachkontext macht vorläufige Scores und fehlende Leistungsnachweise sichtbar', () => {
     const { ctx } = setup();
     const text = buildContext(ctx, { scores: [{ sport: 'swim', score: 42, measured: null, provisional: true, confidence: .2, rangeText: '± 10, vorläufig', why: ['Nur Profilwerte'], counted: [] }] });
-    expect(text).toContain('vorläufig'); expect(text).toContain('keine Leistungsnachweise'); expect(text).toContain('Nur Profilwerte');
+    expect(text).toContain('vorläufig'); expect(text).toContain('noch keine gemessene Leistung'); expect(text).toContain('Nur Profilwerte');
   });
 });

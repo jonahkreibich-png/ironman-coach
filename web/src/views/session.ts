@@ -6,6 +6,7 @@ import {describeTrainingBlocks} from '../../../shared/training-templates26';
 import * as C from '../../../shared/core';
 import { intervalsOf } from '../../../shared/activity/structure';
 import { reviewSoon } from '../review';
+import { coachText } from '../data';
 import { STATE, SESS_BY_ID, saveState, saveSoon, profile } from '../store';
 import { esc, fmtDate, dowShort, todayStr } from '../util';
 import { t } from '../../../shared/i18n';
@@ -233,7 +234,7 @@ function strengthStepsHtml(s: any): string {
 function coachReview(id: string): string {
   const m: any = Object.values(STATE.coachMsgs || {}).filter((x: any) => x && !x.deleted && x.kind === 'session' && x.refs && x.refs.sessionId === id).sort((p: any, q: any) => (q.at || 0) - (p.at || 0))[0];
   if (!m) return '';
-  const txt = String(m.resultText || m.text || '').trim(); if (!txt) return '';
+  const txt = coachText(m).trim(); if (!txt) return '';
   return `<details class="card flat tight coach-review" data-coach-review data-key="coach-review" open><summary class="spread"><span class="lbl">Coach-Bewertung</span><span class="chev">${ic('down')}</span></summary><div class="small" style="white-space:pre-line">${esc(txt)}</div></details>`;
 }
 /* Ablauf der Einheit in Schritten (Auftrag 7): Ein-/Aufwärmen, Hauptteil mit Wiederholungen, Pausen und Zonen, Ausklang */

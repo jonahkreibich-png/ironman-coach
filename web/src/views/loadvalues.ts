@@ -2,7 +2,8 @@ import * as C from '../../../shared/core';
 import { LOAD_FIELDS, validDate, recordLoadEdit, undoLoadEdit, loadConstants } from '../../../shared/load';
 import { setManual, resetToOriginal } from '../../../shared/activity/merge';
 import { STATE, PLAN, saveState } from '../store';
-import { esc, todayStr, fmtDate } from '../util';
+import { esc, todayStr, fmtDate, addDays } from '../util';
+import { loadLines } from '../../../shared/meaning';
 import { on, onChange, openSheet, refreshSheet, sec, termLink } from '../kit';
 import { nav } from '../nav';
 import { toast } from '../toast';
@@ -18,7 +19,7 @@ function put(p: any) {
 }
 export function renderLoadValues(): string {
   const value = current(todayStr());
-  return sec('Trainingsbelastung', `<div class="card stack" data-load-values><div class="crit-grid">${LOAD_FIELDS.map(k => `<div><div class="lbl">${termLink(label(k))}</div><div class="big">${show(value?.[k])}</div></div>`).join('')}</div><div class="hint">${value ? esc(value.source) + ' · ' + fmtDate(value.date) : 'Noch keine Belastungsdaten'}</div>${value?.inconsistent ? '<div class="banner warn">Manuelle Werte widersprechen CTL und ATL.</div>' : ''}<button class="btn ghost" data-act="load-edit">Belastungswerte bearbeiten</button></div>`);
+  return sec('Trainingsbelastung', `<div class="card stack" data-load-values><div class="crit-grid">${LOAD_FIELDS.map(k => `<div><div class="lbl">${termLink(label(k))}</div><div class="big">${show(value?.[k])}</div></div>`).join('')}</div>${value ? `<ul class="load-lines small" data-load-lines>${loadLines({ ctl: value.ctl, atl: value.atl, tsb: value.tsb, acwr: value.loadRatio, before: current(addDays(todayStr(), -28))?.ctl, span: 'in 4 Wochen' }).map(x => `<li><b>${esc(x.name)}</b> – ${esc(x.text)}</li>`).join('')}</ul>` : ''}<div class="hint">${value ? esc(value.source) + ' · ' + fmtDate(value.date) : 'Noch keine Belastungsdaten'}</div>${value?.inconsistent ? '<div class="banner warn">Manuelle Werte widersprechen CTL und ATL.</div>' : ''}<button class="btn ghost" data-act="load-edit">Belastungswerte bearbeiten</button></div>`);
 }
 function sheet(): string {
   const p = point(), value = current(), constants = loadConstants(STATE.settings);

@@ -95,7 +95,7 @@ test('Coach unten: feste, deckende Leiste; letzte Nachricht ganz lesbar, Zähler
   await seed(page, { extra: (d: any) => { d.coachMsgs = d.coachMsgs || {}; for (let i = 0; i < 14; i++) d.coachMsgs['m' + i] = { id: 'm' + i, at: Date.now() - (14 - i) * 60000, date: TODAY, kind: 'info', from: 'coach', text: `Nachricht ${i}: kurzer Text zum Lesen.` }; } });
   await open(page, '/?go=coach');
   const read = () => page.evaluate(() => { const r = (s: string) => { const l = document.querySelectorAll(s); return l[l.length - 1]?.getBoundingClientRect(); }; const dock = r('[data-coach-dock]')!, tab = r('.tabbar')!, msg = r('.feed .msg')!, note = r('.dock-note')!, inp = r('.composer')!, q = r('[data-quick]')!;
-    return { dockBottom: dock.bottom, vh: innerHeight, msgOk: msg.bottom <= dock.top + 1, noteOk: note.bottom <= tab.top + 1, order: q.bottom <= inp.top + 1, bg: getComputedStyle(document.querySelector('[data-coach-dock]')!).backgroundColor }; });
+    return { dockBottom: dock.bottom, vh: innerHeight, msgOk: msg.bottom <= dock.top + 1, noteOk: note.bottom <= tab.top + 1, order: q.bottom <= inp.top + 1, bg: getComputedStyle(document.querySelector('[data-coach-dock]')!, '::before').backgroundColor }; });
   await page.evaluate(() => scrollTo(0, 300)); await page.waitForTimeout(200); const mid = await read();
   expect(mid.dockBottom).toBeGreaterThanOrEqual(mid.vh - 1); expect(mid.noteOk).toBe(true); expect(mid.order).toBe(true); expect(mid.bg).toMatch(/^rgb\(/);
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight)); await page.waitForTimeout(200); const end = await read();
@@ -107,7 +107,7 @@ test('Coach-Nachricht: Kernaussage, Details erst beim Antippen; alte Texte in ei
   await seed(page, { extra: (d: any) => { d.coachMsgs = { old: { id: 'old', at: Date.now() - 60000, date: TODAY, kind: 'session', from: 'coach', title: 'Bewertung aktualisiert: Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · Beinschlag (1.250 m)',
     text: 'Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\nSchwimmen: 42 min, Puls 124. Das Wichtigste steht hier. Der Rest gehört in die Details, weil er nur auf Nachfrage gebraucht wird. Noch ein Satz mit mehr Einzelheiten zur Einheit. Und ein letzter Satz, damit der Text lang genug ist.' } }; } });
   await open(page, '/?go=coach'); const m = page.locator('[data-msg="old"]');
-  await expect(m.locator('.h')).toHaveText('Bewertung: Schwimmen: 100-m-Stücke Kraul, 1.250 m'); await expect(m.locator('.mt').first()).toContainText('Neu bewertet:');
+  await expect(m.locator('.h')).toHaveText('Bewertung: Schwimmen: 100-m-Stücke Kraul, 1.250 m'); await expect(m.locator('[data-updated]')).toHaveText('aktualisiert'); await expect(m).not.toContainText('Neu bewertet');
   await expect(m).not.toContainText('Korrigiert'); const more = m.locator('[data-msg-more]'); await expect(more.locator('.mt')).toBeHidden(); await more.locator('summary').click(); await expect(more.locator('.mt')).toContainText('letzter Satz');
 });
 
@@ -139,8 +139,8 @@ test('Rad-Wiederholung: neues Feld Strecke eintippen, Tempo wird berechnet, nach
   await open(page, '/?go=plan'); await openPlanSession(page, 'bi47'); await sheet(page).locator('[data-iv-row="0"]').click();
   await type(sub(page).locator('#iv-0-m'), '5 km'); await type(sub(page).locator('#iv-0-sec'), '1000'); await expect(sub(page).locator('#iv-0-speed')).toHaveValue('30');
   await expect.poll(async () => { const r = await rowOf(page, 'bi47', 0); return [r.m, r.sec, r.speed]; }).toEqual([5000, 600, 30]);
-  await type(sub(page).locator('#iv-0-m'), '3'); await expect(sub(page).locator('#iv-0-m')).toHaveAttribute('aria-invalid', 'true'); expect((await rowOf(page, 'bi47', 0)).m).toBe(5000);
-  await page.reload(); await open(page, '/?go=plan'); await openPlanSession(page, 'bi47'); await sheet(page).locator('[data-iv-row="0"]').click(); await expect(sub(page).locator('#iv-0-m')).toHaveValue('5000'); await expect(sub(page).locator('#iv-0-speed')).toHaveValue('30');
+  await type(sub(page).locator('#iv-0-m'), '500'); await expect(sub(page).locator('#iv-0-m')).toHaveAttribute('aria-invalid', 'true'); expect((await rowOf(page, 'bi47', 0)).m).toBe(5000);
+  await page.reload(); await open(page, '/?go=plan'); await openPlanSession(page, 'bi47'); await sheet(page).locator('[data-iv-row="0"]').click(); await expect(sub(page).locator('#iv-0-m')).toHaveValue('5'); await expect(sub(page).locator('#iv-0-speed')).toHaveValue('30');
 });
 
 test('Heute fragt einmal, ob das nie genutzte Morgen-Zeitfenster weg soll; „Entfernen“ wirkt und bleibt nach dem Neuladen', async ({ page }) => {

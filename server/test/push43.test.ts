@@ -185,7 +185,7 @@ describe('keine Wiederholung, Sperrbildschirm, Wiederholungs-Prüfer', () => {
     const SUN = add(MON, 6);
     const L = L0({ days: [dayOf(MON, [{ id: 's1', sport: 'run', title: 'Lauf', plannedMinutes: 40 }])], state: { sessions: { s1: { completed: true, metrics: { min: 40 } } }, customWorkouts: { [add(MON, 2)]: [{ id: 'c1', sport: 'bike', title: 'Extra Rad', completed: true, metrics: { min: 50 } }] } } });
     const w = weeklyJob(L, at(SUN, 18));
-    expect(w.body).toMatch(/1 von 1 Einheiten erledigt, dazu 1 extra\./);
+    expect(w.body).toMatch(/1 von 1 Einheiten geschafft und 1 extra\./);
     expect(pushRepeats(w)).toEqual([]);
   });
 });

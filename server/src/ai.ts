@@ -4,6 +4,7 @@
    3. der Weitergabe von Gesundheitsdaten zugestimmt hat (Einwilligungs-Bildschirm).
    Ohne das läuft nur die Regel-Engine. Budget: Monatsbudget und Höchstzahl an Nachrichten pro Tag. */
 import { readinessSnapshot, withheldReadiness, guardReadinessAnswer } from '../../shared/readiness';
+import { plainText, cleanAdj } from '../../shared/texttidy';
 import * as C from '../../shared/core';
 import { claimFacts, stripUnsupported, fixCoachText, checkValueClaims, valueFacts } from '../../shared/coach/claims';
 import Anthropic from '@anthropic-ai/sdk';
@@ -42,7 +43,8 @@ export function aiSafeCtx(ctx: EngineCtx): EngineCtx {
   const withheld = !!ctx.readinessWithheld || (ctx.state.trend || []).some((p: any) => NO_AI_SOURCES.some(src => hasSource(p, src))) || Object.values(ctx.state.activities || {}).some((a: any) => a && NO_AI_SOURCES.some(src => a.source === src || a.sources?.includes(src)));
   const snapshot = withheld ? withheldReadiness(ctx.today) : readinessSnapshot(ctx.state, C.applyAdjustments(ctx.baseWeeks || [], ctx.state.adjustments || {}), ctx.profile, ctx.today);
   const coachMsgs = Object.fromEntries(Object.entries(ctx.state.coachMsgs || {}).filter(([, m]: any) => !m?.aiExcluded && !(withheld && m?.from !== 'user')));
-  const adjustments = withoutAdjustmentReasons(ctx.state.adjustments || {});
+  // Auftrag 47: auch alte, schon gespeicherte Anpassungen in einfacher Sprache
+  const adjustments = Object.fromEntries(Object.entries(withoutAdjustmentReasons(ctx.state.adjustments || {})).map(([k, a]) => [k, cleanAdj(a)]));
   const baseWeeks = ctx.baseWeeks, planMeta = ctx.planMeta;
   // Auftrag 25: Profilbild und E-Mail gehen nie an eine KI
   const { photo: _photo, email: _email, ...profile } = (ctx.profile || {}) as any;
@@ -128,11 +130,12 @@ function systemPrompt(ctx: EngineCtx): string {
 
 /* Bisheriger Chat als Gesprächsverlauf (nur Text, höchstens 12 Nachrichten) */
 function history(msgs: CoachMsg[]): any[] {
-  const list = msgs.filter(m => m.kind !== 'proposal' || m.text).sort((a, b) => a.at - b.at).slice(-12);
+  // Auftrag 47: die KI liest denselben sauberen Text wie der Nutzer (und keine eingehängten Einzelnachrichten)
+  const list = msgs.filter(m => !m.folded && (m.kind !== 'proposal' || m.text)).sort((a, b) => a.at - b.at).slice(-12);
   const out: any[] = [];
   for (const m of list) {
     const role = m.from === 'user' ? 'user' : 'assistant';
-    const text = m.title && m.from !== 'user' ? `${m.title}: ${m.text}` : m.text;
+    const text = m.from === 'user' ? m.text : m.title ? `${plainText(m.title)}: ${plainText(m.text)}` : plainText(m.text);
     if (out.length && out[out.length - 1].role === role) out[out.length - 1].content += '\n\n' + text;
     else out.push({ role, content: text });
   }

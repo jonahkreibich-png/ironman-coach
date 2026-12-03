@@ -9,6 +9,7 @@ import * as K from './keysessions';
 import { actualMetrics } from './results';
 import { swimDistancesFromText } from './fields';
 import type { Skills } from './profile';
+import { cleanAdj } from './texttidy';
 import { paceCtx } from './plangen';
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
@@ -46,17 +47,19 @@ export function swimPaceUpdate(profile: any, state: any, weeks: any[], today: st
 }
 
 /* Auftrag 21: Tempo je Lage ins Profil, wenn es sich um mehr als 4 s ändert. Rückgabe: geänderte Felder oder undefined. */
-export function swimStrokeUpdate(profile: any, state: any, weeks: any[], today: string): { swimPaceCrawl?: number; swimPaceBreast?: number } | undefined {
+export function swimStrokeUpdate(profile: any, state: any, weeks: any[], today: string): { swimPaceCrawl?: number; swimPaceBreast?: number; swimPacePull?: number } | undefined {
   const sk = profile.skills || {}; const r = C.swimStrokePaces(state, weeks, today); const out: any = {};
   if (r.crawl && !(num(sk.swimPaceCrawl) && Math.abs(r.crawl - num(sk.swimPaceCrawl)!) <= 4)) out.swimPaceCrawl = r.crawl;
   if (r.breast && !(num(sk.swimPaceBreast) && Math.abs(r.breast - num(sk.swimPaceBreast)!) <= 4)) out.swimPaceBreast = r.breast;
+  if (r.pull && !(num(sk.swimPacePull) && Math.abs(r.pull - num(sk.swimPacePull)!) <= 4)) out.swimPacePull = r.pull; // Auftrag 47
   return Object.keys(out).length ? out : undefined;
 }
 /* Coach-Text zur Anpassung an das eigene Tempo */
-export function swimRateText(rate: number | null, pace: number | null): string {
+export function swimRateText(rate: number | null, pace: number | null, pull: number | null = null): string {
   const mm = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
   const bits = [pace ? `Du schwimmst etwa ${mm(pace)} min pro 100 m (ohne Pausen)` : '', rate ? `${pace ? 'und ' : 'Du schwimmst '}im Schnitt etwa ${String(rate).replace('.', ',')} m pro Minute (mit Pausen)` : ''].filter(Boolean);
-  return `${bits.join(' ')}. Die kommenden Schwimmeinheiten rechnen damit: Meter × dein Tempo je Lage, dazu die Pausen und die Technik.`;
+  const pl = pull ? `Mit Pull Buoy schwimmst du etwa ${mm(pull)} min pro 100 m, dafür gibt es jetzt ein eigenes Ziel` : '';
+  return `${[bits.join(' '), pl].filter(Boolean).join('. ')}. Die kommenden Schwimmeinheiten rechnen damit: Meter × dein Tempo je Lage, dazu die Pausen und die Technik.`;
 }
 
 /* Stufe aus den Strecken (Kraul-Weg; null = normales Schwimmen: ab 200 m am Stück, bei „kann kraulen“ ab 50 m) */
@@ -191,11 +194,11 @@ export function swimSkillUpdate(profile: any, weeks: any[], adjustments: any, to
   } else {
     const lines = [phrase('Kraul am Stück', crawl, ownOf('crawl', crawlValue), best.crawls || (best.crawl ? [best.crawl, best.crawl] : []), bestC, best.bestDate || null, old),
       (pull || bestP || oldPull) ? phrase('Mit Pull Buoy am Stück', pull, ownOf('pull', pullValue), best.pulls || (best.pull ? [best.pull, best.pull] : []), bestP, best.bestPullDate || null, oldPull) : ''].filter(Boolean);
-    const fix = crawl < old ? (crawl ? `Korrigiert: Kraul am Stück jetzt ${crawl} m statt ${old} m (nach deinen geänderten Werten)` : `Korrigiert: keine bestätigte Strecke Kraul am Stück mehr (vorher ${old} m)`)
-      : pull < oldPull ? (pull ? `Korrigiert: mit Pull Buoy am Stück jetzt ${pull} m statt ${oldPull} m (nach deinen geänderten Werten)` : `Korrigiert: keine bestätigte Strecke mit Pull Buoy mehr (vorher ${oldPull} m)`) : '';
+    const fix = crawl < old ? (crawl ? `Kraul am Stück jetzt ${crawl} m statt ${old} m (nach deinen geänderten Werten)` : `Keine bestätigte Strecke Kraul am Stück mehr (vorher ${old} m)`)
+      : pull < oldPull ? (pull ? `Mit Pull Buoy am Stück jetzt ${pull} m statt ${oldPull} m (nach deinen geänderten Werten)` : `Keine bestätigte Strecke mit Pull Buoy mehr (vorher ${oldPull} m)`) : '';
     text = fix ? [fix, ...lines.slice(crawl < old ? 1 : 0, crawl < old ? 2 : 1)].join('. ') : lines.join('. ');
   }
-  return { skills: { swimCrawlM: crawlValue, swimPullM: pullValue, swimCrawl: mode, swimEvidence: evidence }, adjustments: adj, stage, key,
+  return { skills: { swimCrawlM: crawlValue, swimPullM: pullValue, swimCrawl: mode, swimEvidence: evidence }, adjustments: adj.map(cleanAdj), stage, key,
     text: `${text}. Deine Schwimm-Stufe: ${label}.${adj.length ? ` ${adj.length} Schwimmeinheiten angepasst.` : ''}${crawl >= 400 ? ' Ab jetzt gibt es CSS-Tests und Zonen nach Pace pro 100 m.' : ''}` };
 }
 

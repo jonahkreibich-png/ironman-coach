@@ -240,7 +240,7 @@ describe('Fehlersuche 17.10.', () => {
     const state: any = { sessions: { m: { completed: true, rpe: '7', metrics: { min: '70' } } }, customWorkouts: { [day(1)]: [{ id: 'c1', date: day(1), sport: 'run', title: 'Laufen', plannedMinutes: 63, rpe: '7', metrics: { min: '63', km: '11.35', hr: '164', pace: '5:38' } }] }, trend: [], adjustments: {}, coachMsgs: {}, settings: {}, illnessPeriods: [], activities: {} };
     const out = runEngine({ today: T, now: Date.now(), state, baseWeeks: weeks, planMeta: {}, profile: prof, goals: [] }, { type: 'activity' });
     const txt = out.messages.filter(m => m.id.startsWith('msg-review-')).map(m => m.text).join('\n');
-    expect(txt).toMatch(/Fussballspiel/);
+    expect(out.messages.map(m => m.title).join('\n')).toMatch(/Fussballspiel/); // Auftrag 47: Titel nur in der Überschrift
     expect(txt).not.toMatch(/für eine lockere Einheit ist hoch/);
     expect(txt).not.toMatch(/geplant war Zone/);
     expect(txt).toMatch(/harte Einheit, keine lockere/);

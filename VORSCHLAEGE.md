@@ -1,10 +1,20 @@
-# Neue Vorschläge (Auftrag 46, 2.12.) – nicht eingebaut, du entscheidest
+# Neue Vorschläge (Auftrag 47, 3.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| U | **Dein Tempo je Lage anzeigen** (Kraul, Brust, Pull Buoy) unter Zonen und Tests | Die App rechnet damit, zeigt es aber nirgends auf einen Blick | klein | ja |
+| V | **Monatsrückblick** am Monatsende, gebaut wie der neue Wochenrückblick | Fortschritt sieht man über 4 Wochen besser als über eine | klein | ja |
+| W | **Hinweis „Zonen sind wohl veraltet“ höchstens einmal pro Woche und Sportart** | Steht heute in jeder passenden Bewertung | klein | ja |
+
+# Vorschläge (Auftrag 46, 2.12.)
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |
 |---|---|---|---|---|
 | R | **Pull-Buoy-Tempo einzeln messen** und daraus ein eigenes Ziel rechnen | Das Ziel ist jetzt gleich wie ohne Hilfsmittel; viele schwimmen mit Pull Buoy schneller | klein | ja |
 | S | **Strecke einer Rad-Wiederholung in km statt m** | Das neue Feld „Strecke“ erwartet Meter, am Rad denkt man in km | klein | ja |
 | T | **Plan-Titel ganz umbauen** (kurz gespeichert statt nur kurz angezeigt) | Heute kürzt die Anzeige; die langen Namen bleiben gespeichert, weil Stufen daran hängen | mittel | später |
+
+**Stand Vorschläge R–T (Auftrag 47):** **R und S eingebaut** (Version 3.33.0, Entscheidungen 728 und 729). **T später** (Titel sind überall kurz angezeigt; der Umbau würde Stufen und Vergleiche berühren).
 
 # Neue Vorschläge (Auftrag 44, 30.11.) – nicht eingebaut, du entscheidest
 

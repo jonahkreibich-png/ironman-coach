@@ -7,6 +7,7 @@ import { esc, fmtDate, dowShort, todayStr, addDays, ymd } from '../util';
 import { t } from '../../../shared/i18n';
 import { D, invalidate, coachText } from '../data';
 import { shortTitle, plainText, splitMsg } from '../../../shared/texttidy';
+import { loadLines } from '../../../shared/meaning';
 import { WEATHER_Q } from '../../../shared/weather';
 import { weatherFor } from '../weather';
 import { on, onChange, ic, openSheet, refreshSheet, empty, pill } from '../kit';
@@ -28,7 +29,7 @@ import { evidenceSignature } from '../../../shared/results';
 
 const time = (ms: number) => { const d = new Date(ms); return `${dowShort(ymd(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 export const keepDays = () => [3, 7, 14].includes(+((STATE.settings || {}).coachKeepDays)) ? +STATE.settings.coachKeepDays : 7;
-const lastMsgId = () => { const l = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted).sort((a: any, b: any) => a.at - b.at) as any[]; return l.length ? l[l.length - 1].id : null; };
+const lastMsgId = () => { const l = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted && !m.folded).sort((a: any, b: any) => a.at - b.at) as any[]; return l.length ? l[l.length - 1].id : null; };
 
 /* ---------- Schreiben wie im echten Chat (Auftrag 12) ----------
    Erst kurz „Coach schreibt …“ mit drei Punkten, dann baut sich der Text Wort für Wort auf (30-60 Wörter pro Sekunde, lange Antworten
@@ -115,7 +116,9 @@ function msgHtml(m: any, latest: boolean): string {
   const by = m.from === 'ai' && !m.title && m.kind === 'answer' ? `<div class="xs muted" data-by-ai>${esc(t('coach.byAi'))}</div>` : '';
   // Auftrag 46: Nachrichten von selbst (nicht Antworten): Kernaussage und höchstens 2 Sätze, Rest beim Antippen
   const full = coachText(m); const auto = m.from !== 'user' && ['briefing', 'session', 'adjust', 'week', 'warning', 'info'].includes(m.kind); const sp = auto ? splitMsg(full) : { lead: full, more: '' };
-  return `<div class="msg ${cls}${m.pinned ? ' pinned' : ''}" data-msg="${esc(m.id)}">${pin}${head}<span class="mt">${esc(sp.lead)}</span>${sp.more ? `<details class="more msg-more" data-msg-more data-key="mm-${esc(m.id)}"><summary>Details<span class="chev">${ic('down')}</span></summary><span class="mt">${esc(sp.more)}</span></details>` : ''}${by}${prop}${m.details?.length ? '<details class="more"><summary>Details zu den betroffenen Einheiten</summary><div class="body">'+m.details.map((x:string)=>'<p>'+esc(x)+'</p>').join('')+'</div></details>' : ''}${acts}${opts}${undo}${adjUndo}${sugg}<div class="time">${time(m.at)}</div></div>`;
+  // Auftrag 47: Korrektur = dieselbe Nachricht mit kleinem „aktualisiert“ (auch bei älteren Texten mit „Neu bewertet:“)
+  const upd = m.kind === 'session' && (!!m.updated || /^(?:Neu bewertet|Korrigiert):/.test(m.text || ''));
+  return `<div class="msg ${cls}${m.pinned ? ' pinned' : ''}" data-msg="${esc(m.id)}">${pin}${head}<span class="mt">${esc(sp.lead)}</span>${sp.more ? `<details class="more msg-more" data-msg-more data-key="mm-${esc(m.id)}"><summary>Details<span class="chev">${ic('down')}</span></summary><span class="mt">${esc(sp.more)}</span></details>` : ''}${by}${prop}${m.details?.length ? '<details class="more"><summary>Details zu den betroffenen Einheiten</summary><div class="body">'+m.details.map((x:string)=>'<p>'+esc(x)+'</p>').join('')+'</div></details>' : ''}${acts}${opts}${undo}${adjUndo}${sugg}<div class="time">${time(m.at)}${upd ? ' · <span data-updated>aktualisiert</span>' : ''}</div></div>`;
 }
 
 /* Was der Coach gerade sieht (Auftrag 7): die 3 wichtigsten Erkenntnisse der Analyse mit Begründung und Tipp.
@@ -147,7 +150,7 @@ function seesHtml(d: any): string {
   const L = a.load;
   return `<div class="card sees" data-sees style="margin-top:var(--s3)"><div class="lbl">${esc(t('ana.title'))}</div>
     <ol class="sees-list">${a.top.map((i: any) => `<li class="tone-${i.tone}" data-insight="${esc(i.id)}"><b>${esc(i.title)}</b><div class="small">${esc(i.why)}</div><div class="small"><b>${esc(t('ana.tip'))}:</b> ${esc(i.tip)}</div></li>`).join('')}</ol>
-    ${L && L.ctl != null ? `<div class="xs muted">${esc(t('ana.load', { ctl: Math.round(L.ctl), atl: L.atl != null ? Math.round(L.atl) : '–', tsb: L.tsb != null ? Math.round(L.tsb) : '–', acwr: L.acwr != null ? String(L.acwr).replace('.', ',') : '–' }))}</div>` : ''}</div>`;
+    ${L && L.ctl != null ? `<ul class="load-lines xs muted" data-load-lines>${loadLines({ ...L, before: L.ctl28, span: 'in 4 Wochen' }).map(x => `<li><b>${esc(x.name)} ${esc(x.value)}</b> – ${esc(x.text)}</li>`).join('')}</ul>` : ''}</div>`;
 }
 /* Gerade aktuell: heutige Lage und offene Punkte */
 function nowCard(open: any[]): string {
@@ -224,6 +227,25 @@ if (typeof window !== 'undefined') {
     if (document.querySelector('[data-feed-more]')) showOlder();
   }, { passive: true });
 }
+/* Auftrag 47 (6b): Schnellantworten beim Hochscrollen weg (mehr Platz zum Lesen), ganz unten oder beim Antippen des Eingabefelds wieder da.
+   Das Eingabefeld und der Zähler bleiben. Auf sehr niedrigen Bildschirmen steht die Leiste im Text, dort bleibt alles wie es ist. */
+let quickY = 0;
+function showQuick(on: boolean): void {
+  const root = document.documentElement; if (!root.classList || root.classList.contains('quick-off') === !on) return;
+  const q = document.querySelector('[data-quick]') as HTMLElement | null;
+  if (!on) { if (!q) return; root.style.setProperty('--qh', q.offsetHeight + (parseFloat(getComputedStyle(q).marginBottom) || 0) + 'px'); }
+  root.classList.toggle('quick-off', !on);
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY, up = y < quickY - 4, moved = Math.abs(y - quickY) > 4; if (moved) quickY = y;
+    if (UI.tab !== 'coach' || UI.sub) return;
+    const rest = document.documentElement.scrollHeight - y - window.innerHeight;
+    if (rest < 60) showQuick(true); else if (up && rest > 100 && window.innerHeight > 520) showQuick(false);
+  }, { passive: true });
+  document.addEventListener('focusin', e => { if ((e.target as HTMLElement)?.id === 'coach-in') showQuick(true); });
+  document.addEventListener('pointerdown', e => { if ((e.target as HTMLElement)?.id === 'coach-in') showQuick(true); });
+}
 /* Auftrag 31: in einer Leerlaufzeit vorrechnen, was der Coach beim Öffnen braucht (geprüfte Texte der sichtbaren Nachrichten,
    „Was der Coach gerade sieht“). Ändert nichts, füllt nur die Zwischenspeicher. */
 export function warmCoach(): void {
@@ -233,7 +255,7 @@ export function warmCoach(): void {
   const { feed } = arrangeFeed(all, Date.now(), UI.coachSeenPrev || UI.coachSeenAt || 0, keepDays());
   feed.slice(-FEED_PAGE).forEach(f => { if (f.msg) coachText(f.msg); });
 }
-export function scrollCoachBottom() { const f = document.querySelector('.feed'); if (f) window.scrollTo(0, document.body.scrollHeight); }
+export function scrollCoachBottom() { showQuick(true); const f = document.querySelector('.feed'); if (f) window.scrollTo(0, document.body.scrollHeight); }
 
 /* ---------- Ausführen und Rückgängig ---------- */
 function store() { return { state: STATE, profile: profile(), goals: STATE.goals, saveProfile: (p: any) => saveProfile(p) }; }

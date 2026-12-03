@@ -186,7 +186,7 @@ Soll ich das so ändern?`, ops, yes: 'Ja, so machen' };
         const values=proofs.map(p=>p[key]).filter(Boolean) as number[];
         if (values.length) text+='\n'+label+': Bestwert '+Math.max(...values)+' m; bestätigt '+(C.confirmedOf(values)?C.confirmedOf(values)+' m':'noch keine Strecke in zwei Einheiten')+'.';
       }
-      if (ctx.profile.skills?.swimCrawlM != null) text+='\nProfilangabe Kraul: '+ctx.profile.skills.swimCrawlM+' m (kein zusätzlicher Ergebnisnachweis).';
+      if (ctx.profile.skills?.swimCrawlM != null) text+='\nProfilangabe Kraul: '+ctx.profile.skills.swimCrawlM+' m (eigene Angabe, nicht gemessen).';
       text+='\nJede Kraul-Strecke einzeln schwimmen und danach warten, bis der Atem ruhig ist.';
     }
     blocks.push(text);

@@ -449,7 +449,7 @@ function applyAdjustments(weeks, adjustments, noop = null) {
     if (a.type === 'modify') { const prevSpec = s.spec || null; Object.assign(s, a.set || {}); harmonizeModified(s, a.set || {}, prevSpec); if (STATT.test(String(s.title || ''))) s.title = flatStatt(s.title); }
     // Auftrag 21: vom Coach gekürzte Woche (weniger Umfang nach Krankheit/verpassten Einheiten) gilt als reduzierte Woche: die Woche danach
     // darf wieder zum Plan zurück, ohne als zu großer Sprung zu zählen (wie bei geplanten reduzierten Wochen)
-    if (a.type === 'modify' && /-vol-/.test(a.id || '') && /Umfang -/.test(a.reason || '')) { const w = out.find(x => (x.days || []).includes(d)); if (w) { w.reduced = true; w.reducedByCoach = true; } }
+    if (a.type === 'modify' && /-vol-/.test(a.id || '') && /Umfang -|^Kürzer, /.test(a.reason || '')) { const w = out.find(x => (x.days || []).includes(d)); if (w) { w.reduced = true; w.reducedByCoach = true; } }
     // Auftrag 36: Wiedereinstieg nach einer Pause (eine Woche ohne Intensität, kürzer) – keine Pflicht-Qualität, Bezug bleibt der Plan
     if (a.type === 'modify' && /^pause-/.test(a.id || '')) { const w = out.find(x => (x.days || []).includes(d)); if (w) { w.reduced = true; w.reducedByCoach = true; w.returnWeek = true; } }
     else if (a.type === 'cancel') { s.cancelled = true; s.cancelReason = a.reason; if (a.removed) s.removed = true; }
@@ -963,7 +963,7 @@ function stageVerdict(s, st, act): { ok: boolean; why: string } {
     const need = Math.max(...((s.spec && s.spec.steps) || []).filter(x => x.mode === 'crawl').map(x => x.m || 0), 0);
     if (need && longest >= need) return { ok: true, why: longest + ' m am Stück gemessen' };
   }
-  if (s.stage.ladder !== 'runwalk') return { ok: false, why: longest ? `${longest} m Kraul nachgewiesen; Ziel noch nicht erreicht` : 'kein Nachweis der Kraulstrecke' };
+  if (s.stage.ladder !== 'runwalk') return { ok: false, why: longest ? `${longest} m Kraul geschafft; Ziel noch nicht erreicht` : 'keine Strecke Kraul am Stück eingetragen' };
   if (min != null && s.plannedMinutes && min >= s.plannedMinutes * 0.9) return { ok: true, why: Math.round(min) + ' von ' + s.plannedMinutes + ' min geschafft' };
   if (rpe != null && rpe <= 7) return { ok: true, why: 'RPE ' + rpe };
   if (min == null && rpe == null) return { ok: false, why: 'keine Messdaten und keine RPE' };
@@ -1050,25 +1050,36 @@ function swimPace100(state, weeks, date) {
    Brust: „Ø Pace Brust“ oder überwiegend Brust (bis 20 % Kraul). Gemischte Einheiten mit bekanntem Brust-Tempo: Kraul herausgerechnet
    (Gesamt-Pace = Anteil Kraul × Kraul-Pace + Anteil Brust × Brust-Pace). Vorher galt die gemischte Gesamt-Pace als Kraul-Tempo. */
 function swimStrokePaces(state, weeks, date) {
-  const crawl = [], breast = [], mixed = []; const from = addDays(date, -42); const used = new Set();
+  const crawl = [], breast = [], mixed = [], pull = []; const from = addDays(date, -42); const used = new Set();
   const sec = v => (typeof v === 'number' ? v : paceSec(v));
   const ok = p => p && p >= 60 && p <= 260;
-  const look = (st, act) => {
+  // Auftrag 47: Tempo mit Pull Buoy aus den Wiederholungen (von Hand oder Uhr), je Wiederholung auf Zone 2 umgerechnet, je Einheit ein Wert;
+  // ohne Paddles, Flossen und abgebrochene Stücke, nie aus dem Plan
+  const lookPull = (s, st, act) => {
+    if (changedOf(st)) s = null; let e = null; try { e = evaluateIntervals(s, st, act, { swim: swimThr(state, date) }, 'swim'); } catch (x) { e = null; }
+    let sum = 0, w = 0;
+    (e ? e.lines : []).forEach(l => { const r = l.row, a = l.attrs; if (!r || !a || r.plan || r.aborted || a.stroke !== 'crawl' || !a.gear.includes('buoy') || a.gear.some(g => g === 'paddles' || g === 'fins' || g === 'board')) return;
+      const len = toNum(r.m) || (l.target && l.target.m) || null; const p = sec(r.pace100) || (toNum(r.sec) && len ? toNum(r.sec) / (len / 100) : null);
+      if (!len || len < 50 || !ok(p)) return; sum += (p - ((W.SWIM_PLUS[a.zone || 2] ?? 8) - 8)) * len; w += len; });
+    if (w >= 100) pull.push(sum / w);
+  };
+  const look = (st, act, s = null) => {
     if (act && act.id) used.add(act.id);
+    lookPull(s, st || {}, act);
     const m = actualMetrics(st || {}, act); const sw = (act && act.swim) || {};
     const share = toNum(m.crawlShare); const p = sec(m.pace100), b = sec(m.paceBreast);
     if (ok(sw.crawlPace100)) crawl.push(sw.crawlPace100); else if (ok(p) && (share == null || share >= 70)) crawl.push(p); else if (ok(p) && share != null && share > 20) mixed.push({ p, s: share / 100 });
     if (ok(b)) breast.push(b); else if (ok(p) && share != null && share <= 20) breast.push(p);
   };
   planDays(weeks).filter(d => d.date <= date && d.date > from).forEach(d => d.sessions.filter(s => s.sport === 'swim').forEach(s => {
-    const st = (state.sessions || {})[s.id]; if (st && st.completed) look(st, st.activityId ? (state.activities || {})[st.activityId] : null);
+    const st = (state.sessions || {})[s.id]; if (st && st.completed) look(st, st.activityId ? (state.activities || {})[st.activityId] : null, s);
   }));
   Object.entries(effectiveCustomBuckets(state) || {}).forEach(([d, l]) => { if (d <= date && d > from) (l || []).forEach(c => { if (c && c.sport === 'swim' && c.completed !== false) look(c, c.activityId ? (state.activities || {})[c.activityId] : null); }); });
   recordedActivities(state).filter(a => a.sport === 'swim' && !a.sessionId && !used.has(a.id) && a.date <= date && a.date > from).forEach(a => look(null, a));
   const med = v => { if (v.length < 2) return null; const x = [...v].sort((a, b) => a - b); return Math.round(x[Math.floor((x.length - 1) / 2)]); };
   const b = med(breast);
   if (b) mixed.forEach(x => { if (x.s >= 0.4) { const c = (x.p - (1 - x.s) * b) / x.s; if (ok(c)) crawl.push(Math.round(c)); } });
-  return { crawl: med(crawl), breast: b, n: { crawl: crawl.length, breast: breast.length } };
+  return { crawl: med(crawl), breast: b, pull: med(pull), n: { crawl: crawl.length, breast: breast.length, pull: pull.length } };
 }
 /* Bestätigt = in mindestens 2 verschiedenen Einheiten geschafft (der zweitbeste Wert). Ein einzelner Wert ist ein Bestwert, keine neue Stufe. */
 function confirmedOf(values) { const v = (values || []).filter(x => x != null && x > 0).sort((a, b) => b - a); return v.length >= 2 ? v[1] : 0; }
@@ -1106,7 +1117,7 @@ function swimStageVerdict(state, weeks, date, cur) {
   const m = Math.max(conf, base || 0);
   if (!m) return { n: cur, conf, best, why: best ? `${best} m Kraul am Stück eingetragen; für eine neue Stufe braucht es 2 Einheiten mit dieser Strecke` : 'keine Strecke Kraul am Stück eingetragen: Stufe wiederholen' };
   const n = Math.max(Math.min(cur, 1), swimStageOfM(m));
-  const why = n > cur ? `${conf || m} m Kraul am Stück in 2 Einheiten geschafft` : n < cur ? `nachgewiesen sind ${m} m Kraul am Stück: Stufe passend dazu` : best > m ? `${best} m einmal geschafft; die nächste Stufe kommt nach der zweiten Einheit mit dieser Strecke` : `${m} m Kraul am Stück nachgewiesen: Stufe bleibt`;
+  const why = n > cur ? `${conf || m} m Kraul am Stück in 2 Einheiten geschafft` : n < cur ? `geschafft hast du ${m} m Kraul am Stück: Stufe passend dazu` : best > m ? `${best} m einmal geschafft; die nächste Stufe kommt nach der zweiten Einheit mit dieser Strecke` : `${m} m Kraul am Stück geschafft: Stufe bleibt`;
   return { n, conf, best, why };
 }
 
@@ -1249,11 +1260,11 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
   const push = a => { if (existing[a.id] || res.some(x => x.id === a.id)) return; if (a.sessionId && isLocked(weeks, a.sessionId)) return; a.createdAt = now + res.length; a.date = date; a.group = group; res.push(a); };
 
   // Umfang
-  let pct = 0, why;
+  let pct = 0, why, cause = '';
   const ratioTxt = S.ratio == null ? 'keine Planbelastung' : Math.round(S.ratio * 100) + ' % umgesetzt';
   if (S.sick || S.red >= 2 || (S.ratio != null && S.ratio < 0.7)) {
     pct = (S.sick || (S.ratio != null && S.ratio < 0.5)) ? -20 : -10;
-    why = S.sick ? 'Du warst diese Woche krank' : S.red >= 2 ? `${S.red} rote Tage diese Woche` : ratioTxt;
+    why = S.sick ? 'Du warst diese Woche krank' : S.red >= 2 ? `${S.red} rote Tage diese Woche` : ratioTxt; cause = S.sick ? 'sick' : S.red >= 2 ? 'red' : 'ratio';
   } else if (S.ratio != null && S.ratio >= 0.9) {
     pct = 0; why = 'Plan umgesetzt: eine Umfangssteigerung braucht einen geprüften Vorschlag anhand des Trainingsverlaufs';
   } else {
@@ -1280,7 +1291,7 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
     const tracked = S.nPlanned > 0 && S.nDone >= S.nPlanned * 0.6;
     if (!S.sick && !next.isRecoveryWeek && tracked && od.min > 0 && own > od.min * 1.1 + 15) {
       const capPct = Math.round((od.min * 1.1 / own - 1) * 100);
-      if (capPct < pct) { pct = capPct; why = `Diese Woche ${Math.round(od.min / 6) / 10} h eigenes Training erledigt: nächste Woche höchstens etwa 10 % mehr`.replace('.', ','); }
+      if (capPct < pct) { pct = capPct; cause = 'cap10'; why = `Diese Woche ${Math.round(od.min / 6) / 10} h eigenes Training erledigt: nächste Woche höchstens etwa 10 % mehr`.replace('.', ','); }
     }
   }
   // Auftrag 41: Der Plan richtet sich nach dem echten Training der letzten 4 Wochen – auch mit festem Wochenplan und wenigen erledigten
@@ -1301,9 +1312,9 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
     if (own > allow) {
       const capPct = Math.max(-50, Math.round((allow / own - 1) * 100));
       if (capPct < pct) {
-        pct = capPct; capLow = -50;
+        pct = capPct; capLow = -50; cause = 'real';
         const h = (m) => String(Math.round(m / 6) / 10).replace('.', ',');
-        why = capWhy = `In den letzten 4 Wochen hast du höchstens ${h(real.maxWeek)} h pro Woche trainiert (Schnitt ${h(real.avgWeek)} h). Geplant waren ${h(own)} h – das wäre zu viel auf einmal. ${capOnly ? 'Diese' : 'Nächste'} Woche deshalb etwa ${h(allow)} h; sobald du mehr trainierst, steigt der Plan wieder`;
+        why = capWhy = `In den letzten 4 Wochen hast du höchstens ${h(real.maxWeek)} h pro Woche trainiert (Schnitt ${h(real.avgWeek)} h${planDays([next]).some(d => d.sessions.some(s => s.sport === 'football' && !s.cancelled)) ? ', ohne Teamsport' : ''}). Viel mehr auf einmal wäre zu viel; sobald du mehr trainierst, steigt der Plan wieder`;
       }
     }
   }
@@ -1362,6 +1373,8 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
   // Auftrag 22: Umfang erst nach den Stufen-Änderungen und auf die schon geänderte Einheit (vorher überschrieb „Umfang ±x %“,
   // aus der alten Fassung berechnet, die zurückgesetzte Stufe wieder)
   const volStep = () => { if (pct !== 0) {
+    // Auftrag 47: Grund in Worten statt „Umfang -32 %“ – die Woche insgesamt sinkt weniger (Tests, Lernstufen, Teamsport bleiben), das widersprach sich
+    const volWhy = pct > 0 ? 'Etwas länger, weil es zuletzt gut lief' : 'Kürzer, ' + (cause === 'sick' ? 'weil du krank warst' : cause === 'red' ? `weil ${S.red} Tage rot waren` : cause === 'ratio' ? 'weil diese Woche viel ausgefallen ist' : 'passend zu deinem Training der letzten Wochen');
     nextSessions.forEach(s0 => {
       const s = Object.assign({}, s0, ...res.filter(a => a.sessionId === s0.id && a.type === 'modify').map(a => a.set || {}));
       if (!['swim', 'bike', 'run'].includes(s.sport) || s.cancelled || isTestOrRace(s) || !s.plannedMinutes) return;
@@ -1373,7 +1386,7 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
       const rb = res.some(a => a.sessionId === s0.id && a.type === 'modify' && a.set && !a.set.spec) ? null : W.rebuildScaled(s, f);
       push({ id: `${group}-vol-${s.id}`, type: 'modify', sessionId: s.id,
         set: rb || { plannedMinutes: round5(s.plannedMinutes * f), plannedKm: s.plannedKm ? r1(s.plannedKm * f) : s.plannedKm == null ? null : s.plannedKm },
-        what: `${s.title}: ${s.plannedMinutes} → ${round5(s.plannedMinutes * f)} min`, reason: `Umfang ${pct > 0 ? '+' : ''}${pct} %` });
+        what: `${s.title}: ${s.plannedMinutes} → ${round5(s.plannedMinutes * f)} min`, reason: volWhy });
     });
   } };
 
@@ -1447,14 +1460,21 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
     }
   });
 
+  // Auftrag 47: Prozent und Stunden aus derselben Rechnung wie der Plan: alle Einheiten der Woche vorher und nachher (Tests, Lernstufen und
+  // Teamsport werden nicht gekürzt, deshalb war „32 % weniger“ in Stunden oft viel weniger)
+  const totOf = w => planDays([w || next]).flatMap(d => d.sessions).filter(s => s.sport !== 'rest' && !s.cancelled).reduce((a, s) => a + (s.plannedMinutes || 0), 0);
+  const totB = totOf(next), totA = totOf(applyAdjustments(baseWeeks, { ...existing, ...Object.fromEntries(res.map(a => [a.id, a])) }).find(w => w.weekNumber === next.weekNumber));
+  const realPct = totB ? Math.round((totA / totB - 1) * 100) : 0;
+  const hh = (b, a) => { const f = m => String(m >= 600 ? Math.round(m / 30) / 2 : Math.round(m / 6) / 10).replace('.', ','); return `${f(a)} statt ${f(b)}`; };
+  if (next.isRecoveryWeek && pct === 0) cause = 'recovery'; else if (pct === 0) cause = '';
   // Auftrag 34: klare Sätze statt „Woche 9: Umfang 0 %: Erholungswoche …“ und „Lernstufen: Stufe bleibt: … nachgewiesen: Stufe bleibt“
   const volTxt = next.isRecoveryWeek && pct === 0 ? `Woche ${next.weekNumber} ist eine Erholungswoche mit weniger Umfang, wie geplant`
-    : pct === 0 ? `Woche ${next.weekNumber}: Umfang bleibt gleich` : `Woche ${next.weekNumber}: ${Math.abs(pct)} % ${pct > 0 ? 'mehr' : 'weniger'} Umfang`;
+    : pct === 0 ? `Woche ${next.weekNumber}: Umfang bleibt gleich` : `Woche ${next.weekNumber}: ${realPct ? `${Math.abs(realPct)} % ${realPct > 0 ? 'mehr' : 'weniger'} Umfang (ca. ${hh(totB, totA)} h)` : 'fast gleicher Umfang'}`;
   const whyTxt = next.isRecoveryWeek && pct === 0 ? '' : String(why || '').replace(/^Diese Woche ([\d,]+) h eigenes Training erledigt: nächste Woche höchstens etwa 10 % mehr$/, 'Du hast diese Woche $1 h trainiert, mehr als etwa 10 % darüber wäre zu viel auf einmal');
   const sentence = (t: string) => t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
   push({ id: group + '-summary', type: 'note',
     what: volTxt, reason: [whyTxt ? 'Grund: ' + whyTxt : '', longWhy.length ? 'Lange Einheiten nach deinem Training: ' + longWhy.join(', ') + ' – höchstens etwa 10 min mehr' : '', ladderWhy ? 'Rad: ' + ladderWhy : '', ...stageWhy.map(sentence)].filter(Boolean).join('. '),
-    stats: { ratio: S.ratio, red: S.red, green: S.green, withValues: S.withValues, sick: S.sick, loadRatio: S.loadRatio, pct }, v41: true, ...(capOnly && !res.some(x => x.type !== 'note') ? { retired: true } : {}) });
+    stats: { ratio: S.ratio, red: S.red, green: S.green, withValues: S.withValues, sick: S.sick, loadRatio: S.loadRatio, pct, cause, before: totB, after: totA }, parts: { long: longWhy.length ? 'Lange Einheiten nach deinem Training: ' + longWhy.join(', ') + ' – höchstens etwa 10 min mehr' : '', ladder: ladderWhy ? 'Rad: ' + ladderWhy : '', stage: stageWhy.map(sentence) }, v41: true, ...(capOnly && !res.some(x => x.type !== 'note') ? { retired: true } : {}) });
   // Auftrag 41: nur Anpassungen mit sichtbarem Unterschied (z. B. „42 → 40 min“, das die Bausteine wieder auf 42 min bringen)
   return { adjustments: realAdjustments(baseWeeks, existing, res), summary: S };
 }

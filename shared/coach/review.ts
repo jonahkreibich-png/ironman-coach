@@ -12,7 +12,8 @@ import * as W from '../workouts';
 import type { EngineCtx } from './engine';
 import { readinessFacts } from './engine';
 import { fieldsOf } from '../fields';
-import { valueStory, storyText, STORY_METRICS } from '../valuestory';
+import { valueStory, storyText, STORY_METRICS, shownNewBest } from '../valuestory';
+import { storySeries } from './analysis';
 import { actualMetrics, effectiveActivity, crawlOf, actualStrength, STRENGTH_AREA_LABEL, type StrengthArea, changedOf, actualSport, actualTitle, plannedLoadDropped, intervalsMode, changeZone, changeParts, placeLabel, omitLabel } from '../results';
 import { HR_ZONES } from '../sports';
 import { wattsTrusted, runWalkParts, RUNWALK_RE } from '../scores';
@@ -23,6 +24,7 @@ import { patternOf, intervalsOf, type Pattern } from '../activity/structure';
 import { evaluateIntervals, plannedIntervals, evalToIntervalOut, ivDiffNotes, ivThresholds, type IvEval, type IvThresholds } from '../intervals';
 import { mainPart, type MainPart } from '../sections';
 import { doneSummary, doneSentence, type DoneSummary } from '../ablauf';
+import { shortTitle } from '../texttidy';
 
 export interface ReviewOpt { label: string; say: string; go?: string }
 export interface Review { intent: 'review'; text: string; options: ReviewOpt[]; good: string[]; better: string[]; next: string[]; missing: string[]; items: number }
@@ -139,7 +141,7 @@ function similarBefore(ctx: EngineCtx, d: Done, v: Vals): { d: Done; v: Vals } |
 
 /* ---------- Eine Einheit bewerten ---------- */
 const stripTitle = (t: string) => String(t).replace(/^(Rad|Lauf)-Intervalles*/, '').replace(/s*((Gravelbike|Rennrad|Mountainbike|Rolle))/, '') || t;
-export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: string[]; next: string[]; missing: string[]; head: string; fatigue: number } {
+export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: string[]; next: string[]; missing: string[]; head: string; fatigue: number; /** Auftrag 47: der eine Satz, der die Einheit beurteilt */ verdict: string | null } {
   const v = valsOf(d); const p = ctx.profile; const th = p.thresholds;
   const good: string[] = [], better: string[] = [...v.conflicts], missing: string[] = [];
   let fatigue = 0;
@@ -304,7 +306,12 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     }
     if (v.crawlShare != null && v.crawlShare < 70) better.push(`Kraul-Anteil ${Math.round(v.crawlShare)} %: Stück für Stück mehr Kraul, Brust nur zum Erholen.`);
     if (v.technique) better.push(`Technik-Thema „${v.technique}“: ${/bein|sinken|wasserlage|kopf/i.test(v.technique) ? 'Kopf ruhig und Blick nach unten, dann kommen die Beine hoch' : /atm/i.test(v.technique) ? 'unter Wasser lang ausatmen, beim Drehen nur einatmen' : 'eine Sache pro Bahn üben'}.`);
-    if (v.longestPull != null && v.longestPull > 0) good.unshift(`Neu: ${v.longestPull} m am Stück mit Pull Buoy.`);
+    if (v.longestPull != null && v.longestPull > 0) {
+      // Auftrag 47: „Neu“ nur, wenn es wirklich neu ist (vorher stand es bei jeder Einheit mit Pull Buoy)
+      const before = (C.swimProofs(ctx.state, ctx.baseWeeks, C.addDays(d.date, -1), 365) as any[]).filter(x => x.key !== d.key && x.pull).map(x => ({ date: x.date, v: x.pull }));
+      const sv = valueStory([...before, { date: d.date, v: v.longestPull }], true); sv.trend = null;
+      good.unshift(before.length ? storyText(sv, { ...STORY_METRICS.pull, today: ctx.today }) : `Neu: ${v.longestPull} m am Stück mit Pull Buoy.`);
+    }
     if (!v.spl && !v.longest && !v.longestPull) missing.push('Züge pro Bahn oder Kraul am Stück');
     if (!v.min && !v.meters) missing.push('Dauer oder Meter');
   }
@@ -375,7 +382,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   // Müdigkeit und Gefühl zuerst (die Antwort zeigt nur die ersten zwei Punkte), Strecke und Dauer danach
   const pri = (t: string) => /müde gefühlt|Gefühl \d+\/10/.test(t) ? 2 : /^(Strecke|Nur \d+ von)/.test(t) ? -1 : 0;
   better.sort((a, b) => pri(b) - pri(a));
-  return { good, better, next: ivr.next, missing, head, fatigue };
+  return { good, better, next: ivr.next, missing, head, fatigue, verdict: ivr.lead || ivr.better[0] || null };
 }
 
 /* ---------- Plan gegen Messung (Auftrag 16) ----------
@@ -430,13 +437,13 @@ function nextDays(ctx: EngineCtx, _after: string, fatigue: number, sport?: strin
   const hardNext = list.find((x: any) => C.isHard(x.s));
   const first = list[0];
   if (fatigue >= 1.5) {
-    return { text: `Dein Körper zeigt Müdigkeit. ${hardNext ? `${hardNext.s.title} am ${fmtD(hardNext.date)} nur, wenn die Ampel morgens grün ist, sonst locker.` : 'Die nächsten Tage locker bleiben.'} Schlaf und Essen gehen jetzt vor.`,
+    return { text: `Dein Körper zeigt Müdigkeit. ${hardNext ? `${shortTitle(hardNext.s.title)} am ${fmtD(hardNext.date)} nur, wenn die Ampel morgens grün ist, sonst locker.` : 'Die nächsten Tage locker bleiben.'} Schlaf und Essen gehen jetzt vor.`,
       opts: hardNext ? [{ label: 'Nächste harte Einheit lockerer', say: `Mach ${hardNext.date === ctx.today ? 'heute' : hardNext.date === C.addDays(ctx.today, 1) ? 'morgen' : dowName(hardNext.date)} lieber locker` }] : [] };
   }
   if (!first) return { text: 'Die nächsten Tage ist nichts mehr geplant: Erholung nutzen.', opts: [] };
   const same = sport ? list.find((x: any) => x.s.sport === sport) : null;
   const when = (d: string) => d === ctx.today ? 'Heute noch' : d === C.addDays(ctx.today, 1) ? 'Morgen' : `Am ${fmtD(d)}`;
-  return { text: `${when(first.date)}: ${first.s.title}.${hardNext && hardNext !== first ? ` Wichtig ist ${hardNext.s.title} am ${fmtD(hardNext.date)}.` : ''}${same && same !== first ? ` Nächste${sport === 'swim' ? 's Schwimmen' : sport === 'run' ? 'r Lauf' : sport === 'bike' ? ' Radeinheit' : ' Einheit'}: ${fmtD(same.date)}.` : ''}`, opts: [] };
+  return { text: `${when(first.date)}: ${shortTitle(first.s.title)}.${hardNext && hardNext !== first ? ` Wichtig ist ${shortTitle(hardNext.s.title)} am ${fmtD(hardNext.date)}.` : ''}${same && same !== first ? ` Nächste${sport === 'swim' ? 's Schwimmen' : sport === 'run' ? 'r Lauf' : sport === 'bike' ? ' Radeinheit' : ' Einheit'}: ${fmtD(same.date)}.` : ''}`, opts: [] };
 }
 
 /* ---------- Antwort bauen: 3 Teile, nie nur Lob ---------- */
@@ -448,6 +455,7 @@ function compose(head: string, good: string[], better: string[], next: string, m
   const block = (label: string, l: string[]) => l.length > 1 ? `${label}:\n${l.map(x => '• ' + x).join('\n')}` : `${label}: ${l[0] || ''}`;
   return [head, block('👍 Gut', g), block('🔧 Besser', b), `➡️ Nächste Tage: ${next}`, missing.length ? `Es fehlen: ${joinDe([...new Set(missing)].slice(0, 4))}. Trag es nach, dann wird die Bewertung genauer.` : ''].filter(Boolean).join('\n').replace(/\.\.(?=\s|$)/g, '.').replace(/ %/g, '\u00a0%').replace(/\(-(\d)/g, '(−$1');
 }
+const fmtReview = (t: string) => t.replace(/\.\.(?=\s|$)/g, '.').replace(/ %/g, '\u00a0%').replace(/\(-(\d)/g, '(−$1');
 function fallback(sport: string, hard: boolean, indoor = false): string {
   if (sport === 'bike' && indoor) return 'Kleiner Punkt: auf der Rolle schwitzt man viel, Ventilator an und genug trinken; trag die Anstrengung (RPE) ein, dann vergleiche ich besser.';
   if (sport === 'run') return hard ? 'Kleiner Punkt: locker auslaufen und danach gleich etwas essen, dann bist du morgen frischer.' : 'Kleiner Punkt: Schultern locker, Blick nach vorne, kurze Schritte. Locker bleibt locker, auch wenn es sich zu leicht anfühlt.';
@@ -581,11 +589,46 @@ export function reviewAnswer(ctx: EngineCtx, raw: string): Review | null {
   return { intent: 'review', text, options: [...(missing.length ? [{ label: 'Werte eintragen', say: '', go: parts[0].d.custom ? 'plan' : 'session:' + parts[0].d.key }] : []), ...n.opts], good, better, next: [n.text], missing, items: parts.length };
 }
 
-/* Automatisch nach einer erledigten Einheit (Engine und App): kurz oder ausführlich je nach Einstellung */
+/* Auftrag 47: die wichtigste Neuigkeit einer Einheit (neuer Bestwert) in einem Satz. Immer aus den aktuellen Werten: wird ein Wert
+   korrigiert, rechnet die Bewertung neu und ein überholter Bestwert verschwindet. Höchstens einer, der wichtigste zuerst. */
+const NEWS_OF: Record<string, [string, (v: Vals) => number | null | undefined, (x: string) => string][]> = {
+  swim: [['crawl', v => v.longest, x => `${x} Kraul am Stück`], ['pull', v => v.longestPull, x => `${x} am Stück mit Pull Buoy`], ['swim400', v => (v as any).pace100, x => `${x} pro 100 m`]],
+  run: [['run5k', v => v.km && v.km >= 4.9 && v.min ? v.min * 60 / v.km : null, x => `${x} pro km`], ['runLong', v => v.km, x => `längster Lauf mit ${x}`]],
+  bike: [['bike20', v => v.power, x => `${x} im Schnitt`]]
+};
+export function sessionNews(ctx: EngineCtx, d: Done): string | null {
+  const list = NEWS_OF[d.sport]; if (!list) return null;
+  let series: Record<string, { date: string; v: number }[]>; try { series = storySeries(ctx, d.date); } catch (e) { return null; }
+  const v = valsOf(d);
+  for (const [k, of, txt] of list) {
+    const own = of(v); const M = STORY_METRICS[k]; if (own == null || !(own > 0)) continue;
+    const st = valueStory(series[k] || [], M.higher);
+    if (st.n < 2 || !st.day || !st.prevBest || st.day.date !== d.date || !shownNewBest(st, M.fmt) || M.fmt(st.day.v) !== M.fmt(own)) continue;
+    // ein längster Lauf nur, wenn er spürbar länger ist (sonst fast jede Woche)
+    if (k === 'runLong' && (st.n < 4 || st.day.v < st.prevBest.v * 1.05)) continue;
+    return `Neuer Bestwert: ${txt(M.fmt(st.day.v))} (vorher ${M.fmt(st.prevBest.v)}).`;
+  }
+  return null;
+}
+/* Automatisch nach einer erledigten Einheit (Engine und App). Auftrag 47: eine Nachricht – erster Absatz = Werte, ein Satz Bewertung und die
+   wichtigste Neuigkeit; nach der Leerzeile die Details (beim Antippen). Der Titel der Einheit steht nur in der Überschrift.
+   Einstellung „kurz“: nur der erste Absatz und der wichtigste Punkt. */
 export function autoReview(ctx: EngineCtx, d: Done, mode: 'full' | 'short'): string {
-  const r = reviewItem(ctx, d);
-  const o = mode === 'full' ? null : reviewOne(ctx, d);
-  const text = o ? [o.head, o.good[0] ? `👍 ${o.good[0]}` : '', o.better[0] ? `🔧 ${o.better[0]}` : ''].filter(Boolean).join(' ') : r.text;
+  const r = reviewOne(ctx, d);
+  const tidy = (l: string[]) => [...new Set(l.map(x => String(x || '').trim()).filter(Boolean))];
+  const news = sessionNews(ctx, d);
+  // Bestwert-Zeilen nicht doppelt (stehen in der Kernaussage)
+  const good = tidy(r.good).filter(x => !(news && /neuer Bestwert|^Neu: /.test(x))), better = tidy(r.better);
+  const verdict = r.verdict || good[0] || better[0] || 'Einheit gemacht, das zählt am meisten.';
+  const rest = (l: string[], n: number) => l.filter(x => x !== verdict).slice(0, n);
+  const g = rest(good, 3), b = rest(better, 2);
+  const head = r.head.replace(/^[\s\S]*?\(((?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.)\)(?:: |\.$)/, '$1: ').trim();
+  const lead = [head, verdict, news || ''].filter(Boolean).join(' ');
+  const block = (label: string, l: string[]) => !l.length ? '' : l.length > 1 ? `${label}:\n${l.map(x => '• ' + x).join('\n')}` : `${label}: ${l[0]}`;
+  const v = valsOf(d); const n = nextDays(ctx, d.date >= ctx.today ? ctx.today : d.date, r.fatigue, d.sport);
+  const more = mode === 'short' ? (b[0] ? `🔧 ${b[0]}` : '') : [block('👍 Gut', g), block('🔧 Besser', b.length || better.length ? b : [fallback(d.sport, isHardDone(d, v), v.indoor)]), `➡️ Nächste Tage: ${[...r.next, n.text].join(' ')}`,
+    r.missing.length ? `Es fehlen: ${joinDe([...new Set(r.missing)].slice(0, 4))}. Trag es nach, dann wird die Bewertung genauer.` : ''].filter(Boolean).join('\n');
+  const text = fmtReview([lead, more].filter(Boolean).join('\n\n'));
   // Auftrag 17: behauptete Leistungen gegen die echten Daten prüfen (gilt auch für die Bewertung in der App)
   try { return stripUnsupported(text, claimFacts(ctx, d.date)) || text; } catch (e) { return text; }
 }
@@ -606,7 +649,8 @@ export function reviewChange(old: any, text: string, sig: string): 'same' | 'qui
   if (!old) return 'corrected';
   if (old.inputSig === sig) return (old.resultText ?? old.text) === text ? 'same' : 'quiet';
   // alte Bewertung ohne Fingerabdruck: die erste Zeile nennt Einheit, Datum und Werte – gleich = nur neue Formulierung
-  const first = (t: any) => String(t || '').split('\n')[0].trim();
+  // (Auftrag 47: die neue Fassung beginnt ohne Titel, mit denselben Werten)
+  const first = (t: any) => { const l = String(t || '').split('\n')[0].trim().replace(/^.*?\(((?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.)\): /, '$1: '); return (/^(?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.: .*?\.(?=\s|$)/.exec(l) || [l])[0]; };
   if (!old.inputSig) return (old.resultText ?? old.text) === text ? 'same' : first(old.resultText ?? old.text) === first(text) ? 'quiet' : 'corrected';
   return 'corrected';
 }
@@ -640,21 +684,23 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
   if (e.judged) {
     const firstWhy = (v: string) => (e.lines.find(l => l.verdict === v) || { why: '' }).why;
     if (e.fasterEasy >= e.judged / 2 && !e.tooHard) parts.push(`${e.fasterEasy} von ${e.judged} Intervallen schneller als geplant, dabei locker`);
-    else if (e.inTarget === e.judged) parts.push(`${e.judged === 1 ? 'Intervall' : `alle ${e.judged} Intervalle`} im Zielbereich`);
+    else if (e.inTarget === e.judged) parts.push(`${e.judged === 1 ? 'Intervall' : `alle ${e.judged} Intervalle`} im Zielbereich${e.zoneFaster >= 2 && e.zoneFaster >= e.judged / 2 ? ' (Puls), dabei schneller als geplant' : ''}`); // Auftrag 47: kein Widerspruch zum Zonen-Hinweis
     else if (e.tooHard > e.judged / 2) { out.better.push(`${e.tooHard} von ${e.judged} Intervallen zu hart, z. B. ${firstWhy('hard')}. Im Ziel bringt es genauso viel und macht weniger müde.`); out.fatigue += 0.4; }
     else if (e.tooEasy > e.judged / 2) out.better.push(`${e.tooEasy} von ${e.judged} Intervallen unter dem Ziel, z. B. ${firstWhy('easy')}.`);
     else parts.push(`${e.inTarget} von ${e.judged} Intervallen im Zielbereich`);
   }
-  if (e.done >= 2 && e.fadePct != null) {
-    if (e.fadePct > 5) { out.better.push(`Intervall ${e.done} war ${de(e.fadePct)} % schwächer als das erste: zu schnell angefangen. Die ersten bewusst etwas ruhiger.`); out.fatigue += 0.3; }
-    else if (e.hrRise != null && e.hrRise >= 8 && e.done >= 3) { out.better.push(`Leistung gleich, aber der Puls stieg von Intervall 1 bis ${e.done} um ${e.hrRise} Schläge: Ermüdung. Genug trinken und die Pausen ganz locker.`); out.fatigue += 0.3; }
+  // Auftrag 47: Zusatz-Intervalle zählen mit (4 statt 3 gemacht → „von Intervall 1 bis 4“)
+  const all = e.done + e.extra;
+  if (all >= 2 && e.fadePct != null) {
+    if (e.fadePct > 5) { out.better.push(`Intervall ${all} war ${de(e.fadePct)} % schwächer als das erste: zu schnell angefangen. Die ersten bewusst etwas ruhiger.`); out.fatigue += 0.3; }
+    else if (e.hrRise != null && e.hrRise >= 8 && all >= 3) { out.better.push(`Leistung gleich, aber der Puls stieg von Intervall 1 bis ${all} um ${e.hrRise} Schläge: Ermüdung. Genug trinken und die Pausen ganz locker.`); out.fatigue += 0.3; }
     else parts.push(`gleichmäßig (${e.fadePct <= 0 ? 'das letzte sogar etwas stärker' : `Abfall ${de(e.fadePct)} %`}${e.hrRise != null ? `, Puls ${e.hrRise >= 0 ? '+' : ''}${e.hrRise}` : ''})`);
   }
   if (e.recovery != null) {
     if (e.recovery >= 25) parts.push(`gute Erholung in den Pausen (Puls −${e.recovery})`);
     else if (e.recovery < 12) out.better.push(`In den Pausen fiel der Puls nur um ${e.recovery} Schläge. Pause ganz locker (gehen bzw. rollen); bleibt das so, waren die Intervalle zu hart.`);
   }
-  if (parts.length) { const t = parts.join(', '); out.lead = t.charAt(0).toUpperCase() + t.slice(1) + quality + '.'; }
+  if (parts.length) { const t = parts.join(', '); out.lead = t.charAt(0).toUpperCase() + (quality && t.endsWith(')') ? t.slice(1, -1) + ', eingetragen)' : t.slice(1) + quality) + '.'; }
   // Auftrag 36: anders gemacht als geplant (Lage, Hilfsmittel, Zone, bergauf) – so sagen, wie es war
   out.good.unshift(...ivDiffNotes(e));
   // Auftrag 37: „wie geplant“ eingetragen – gemacht, aber ohne Messwerte (kein Urteil über Tempo oder Puls)

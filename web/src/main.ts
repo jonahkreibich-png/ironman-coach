@@ -128,7 +128,7 @@ let autoReady = !isSyncOn();
 
 function coachUnread(): number {
   const seen = UI.coachSeenAt || 0;
-  return Object.values(STATE.coachMsgs || {}).filter((m: any) => m && m.from !== 'user' && (m.at || 0) > seen).length;
+  return Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted && !m.folded && m.from !== 'user' && (m.at || 0) > seen).length;
 }
 
 function renderTop() {

@@ -70,6 +70,7 @@ export interface IvTarget {
 }
 export type IvVerdict = 'ok' | 'hard' | 'easy' | 'short' | 'missing' | 'plan' | null;
 export interface IvLine { target: IvTarget | null; row: IvRow | null; verdict: IvVerdict; why: string; extra: boolean; done: boolean;
+  /** Auftrag 47: zusätzliche Wiederholung, die einem geplanten Satz gleicht (wird gegen dessen Ziel bewertet) */ like?: boolean;
   /** Tempo/Watt außerhalb des Ziels, Puls aber im Ziel: eher stimmen die Zonen nicht (faster = schneller als geplant) */ zone?: 'faster' | 'slower'; /** Auftrag 46: schneller als geplant und dabei locker (Puls unter der Zielzone bzw. leichtes Gefühl) */ easy?: boolean;
   /** Auftrag 36: tatsächlich gemacht (Lage, Hilfsmittel, Zone, Art, Titel) und was davon vom Plan abweicht */ attrs?: IvAttrs; diff?: string[] }
 export type IvSource = 'manual' | 'plan' | 'watch' | 'laps' | 'stream' | 'icu' | 'none';
@@ -99,7 +100,7 @@ const minTxt = (sec: number) => sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? `
 
 /* ---------- Soll aus dem Plan ---------- */
 export interface IvThresholds { lthrRun?: number | null; lthrBike?: number | null; ftp?: number | null; runThrSec?: number | null; css?: number | null; powerMeter?: boolean;
-  /** Auftrag 46: Schwimm-Tempo der Person, dieselbe Quelle wie Plan und Anleitung (shared/profile swimBase) */ swim?: { css: number | null; breast100: number; crawl100: number | null } | null }
+  /** Auftrag 46: Schwimm-Tempo der Person, dieselbe Quelle wie Plan und Anleitung (shared/profile swimBase) */ swim?: { css: number | null; breast100: number; crawl100: number | null; pull100?: number } | null }
 /** Auftrag 46: Schwellen für Ablauf, Bewertung, Scores und Coach an einer Stelle (vorher drei Kopien, die auch eine nur grob geschätzte CSS
     nahmen, während die Anleitung mit dem eigenen Kraul-Tempo rechnete: 2:54–3:02 statt 2:39). */
 export function ivThresholds(p: Profile | any, today: string = localDate()): IvThresholds {
@@ -204,6 +205,35 @@ export function strokeToMode(stroke: IvStroke | null | undefined, gear: string[]
 }
 export interface IvAttrs { title: string; stroke: IvStroke | null; gear: string[]; zone: number | null; type: string | null; terrain: string | null; known: boolean; ownTitle: boolean }
 const sizeTxt = (x: { sec?: number | null; m?: number | null } | null | undefined, swim: boolean) => !x ? '' : swim ? (x.m ? x.m + ' m' : '') : x.sec ? minTxt(x.sec) : x.m ? x.m + ' m' : '';
+/* Auftrag 47: Laufen/Rad nach Strecke – „4 × 600 m“ statt „4 × 3:06 min“, die Zeit ist das Ergebnis. Nach Strecke heißt: selbst eingetragene
+   oder gemessene Strecke (nie eine berechnete bzw. aus dem Plan). Gemessen zählt nur eine glatte Strecke, die gleichmäßiger ist als die Zeit;
+   wer nach Zeit trainiert (3 min, Uhr misst 577 m), behält den Namen nach der Zeit. Schwimmen heißt immer nach der Strecke. */
+export const distTxt = (m: number): string => (m >= 1000 ? `${String(Math.round(m / 10) / 100).replace('.', ',')} km` : `${Math.round(m)} m`);
+export function byDistance(rows: (IvRow | null | undefined)[], t: IvTarget | null | undefined, sport: string): { m: number; txt: string } | null {
+  if (sport === 'swim') return null;
+  const l = rows.filter((r): r is IvRow => !!r && !r.plan && hasIst(r)); if (!l.length) return null;
+  const ms = l.map(r => (r.by && (r.by.m === 'c' || r.by.m === 'p') ? null : num(r.m)));
+  if (ms.some(m => m == null || m < 50)) return null;
+  const secs = l.map(r => num(r.sec)); const typed = l.every(r => r.by && r.by.m === 'u'), noTime = secs.every(x => !x);
+  const snap = (m: number) => { const s = m < 1000 ? 50 : 100; return Math.round(m / s) * s; };
+  const val = ms.map(m => (typed || noTime ? m! : snap(m!)));
+  if (!typed && !noTime) {
+    if (ms.some((m, i) => Math.abs(m! - val[i]) > Math.min(10, m! * 0.012))) return null;
+    const same = new Set(val).size === 1; const S = secs.filter((x): x is number => !!x);
+    const spread = (a: number[]) => (Math.max(...a) - Math.min(...a)) / (a.reduce((x, y) => x + y, 0) / a.length);
+    if (l.length >= 2 && same) { if (S.length >= 2 && spread(S) <= spread(ms as number[])) return null; }
+    else if (S.every(x => (t && t.sec && Math.abs(x - t.sec) <= Math.max(3, t.sec * 0.02)) || x % 30 === 0)) return null;
+  }
+  const lo = Math.min(...val), hi = Math.max(...val); const cnt = new Map<number, number>(); val.forEach(v => cnt.set(v, (cnt.get(v) || 0) + 1));
+  return { m: [...cnt.entries()].sort((a, b) => b[1] - a[1])[0][0], txt: lo === hi ? distTxt(lo) : `${distTxt(lo).replace(hi < 1000 || lo >= 1000 ? / k?m$/ : /$^/, '')}–${distTxt(hi)}` };
+}
+/** Dauer einer Lauf-/Rad-Wiederholung: eingetragen, sonst aus Strecke und Tempo (eigenes, sonst Ziel) */
+export function rowSec(r: IvRow, t: IvTarget | null | undefined, sport: string): number | null {
+  const s = num(r.sec); if (s) return s; const m = num(r.m); if (!m || sport === 'swim') return null;
+  const mid = (a?: [number, number] | null) => (a ? (a[0] + a[1]) / 2 : null);
+  if (sport === 'run') { const p = paceToSec(r.pace) ?? mid(t && t.pace); return p ? Math.round(m / 1000 * p) : null; }
+  const v = num(r.speed) ?? mid(t && t.speed); return v ? Math.round(m / (v / 3.6)) : null;
+}
 /** Was wurde in dieser Wiederholung gemacht? Eigene Angaben zuerst, sonst der Plan. known = Lage ist bekannt (eingetragen oder geplant). */
 export function ivAttrs(row: IvRow | null | undefined, t: IvTarget | null | undefined, sport: string): IvAttrs {
   const r: IvRow = row || {};
@@ -213,7 +243,8 @@ export function ivAttrs(row: IvRow | null | undefined, t: IvTarget | null | unde
   const zone = r.zone != null && r.zone >= 1 && r.zone <= 5 ? r.zone : t ? t.zone : null;
   const type = !swim ? (r.type || (t && t.hill ? "hill" : null)) : null, terrain = !swim ? (r.terrain || null) : null;
   const known = !swim || !!stroke;
-  const size = sizeTxt(swim ? (r.m ? r : t) : (r.sec || r.m ? r : t), swim);
+  const bd = swim ? null : byDistance([r], t, sport);
+  const size = bd ? bd.txt : sizeTxt(swim ? (r.m ? r : t) : (r.sec || r.m ? r : t), swim);
   const auto = swim ? [size, strokeLabel(stroke), gear.length ? 'mit ' + gear.map(gearLabel).join(' und ') : ''].filter(Boolean).join(' ')
     : [size, t && t.title && !r.type && (r.zone == null || r.zone === t.zone) ? t.title : '', type && type !== 'flat' ? typeLabel(sport, type) : '', zone ? 'Zone ' + zone : ''].filter(Boolean).join(' ');
   const own = !!(r.title && String(r.title).trim());
@@ -263,9 +294,9 @@ export function targetOfRow(rows: IvRow[], targets: IvTarget[], i: number): IvTa
 }
 /* Sätze: zusammengehörende Wiederholungen (gleiche Satz-Kennung bzw. derselbe Schritt im Plan; ohne beides gleiche Länge und Art) */
 export interface IvGroup { key: string; idx: number[]; label: string; attrs: IvAttrs; reps: number; target: IvTarget | null }
-function groupLabel(n: number, a: IvAttrs, r: IvRow, t: IvTarget | null, sport: string): string {
+function groupLabel(n: number, a: IvAttrs, r: IvRow, t: IvTarget | null, sport: string, dist: string | null = null): string {
   const swim = sport === 'swim';
-  const size = sizeTxt(swim ? (r.m ? r : t) : (r.sec || r.m ? r : t), swim);
+  const size = dist || sizeTxt(swim ? (r.m ? r : t) : (r.sec || r.m ? r : t), swim);
   const what = swim ? [strokeLabel(a.stroke), a.gear.length ? a.gear.map(gearLabel).join(' + ') : ''].filter(Boolean).join(' · ')
     : [t && t.title && !a.ownTitle && a.zone === t.zone ? t.title : '', a.type && a.type !== 'flat' ? typeLabel(sport, a.type) : '', a.zone && !(t && (t.hill || t.title) && a.zone === t.zone) ? 'Zone ' + a.zone : ''].filter(Boolean).join(' · ');
   const base = `${n > 1 ? n + ' × ' : ''}${size || 'Intervall'}`;
@@ -287,7 +318,7 @@ export function ivGroups(rows: IvRow[], targets: IvTarget[], sport: string): IvG
     const best = [...cnt.entries()].sort((p, q) => q[1] - p[1])[0][0];
     const i = g.idx.find(k => sig(k) === best) ?? g.idx[0];
     const r = rows[i] || {}; const t = targetOfRow(rows, targets, i);
-    g.reps = g.idx.length; g.target = targetOfRow(rows, targets, g.idx[0]) || t; g.attrs = ivAttrs(r, t, sport); g.label = groupLabel(g.reps, g.attrs, r, t, sport);
+    g.reps = g.idx.length; g.target = targetOfRow(rows, targets, g.idx[0]) || t; g.attrs = ivAttrs(r, t, sport); const bd = byDistance(g.idx.map(k => rows[k]), t, sport); g.label = groupLabel(g.reps, g.attrs, r, t, sport, bd && bd.txt);
   });
   return out;
 }
@@ -476,7 +507,7 @@ function alignInOrder(targets: IvTarget[], rows: IvRow[], sport: string): { pair
    Ergebnis ist stabil (zweiter Lauf ändert nichts); unveränderte Zeilen bleiben dieselben Objekte. */
 function contentCost(r: IvRow, t: IvTarget, own: IvTarget | null, sport: string): number {
   const swim = sport === 'swim'; let c = 0;
-  const a = sizeOf(t, swim), b = num(swim ? r.m : r.sec);
+  const a = sizeOf(t, swim), b = swim ? num(r.m) : rowSec(r, t, sport);
   c += a && b ? Math.min(1.5, Math.abs(Math.log(b / a))) : t === own ? 0.1 : 0.5;
   if (swim) {
     const st = r.stroke || (own && own.stroke) || null; const g = (Array.isArray(r.gear) ? r.gear : (own && own.gear) || []).slice().sort().join();
@@ -485,6 +516,14 @@ function contentCost(r: IvRow, t: IvTarget, own: IvTarget | null, sport: string)
   } else if (r.type && (r.type === 'hill') !== !!t.hill) c += 0.5;
   if (r.zone != null) c += Math.min(0.8, Math.abs(r.zone - t.zone) * 0.3);
   return c;
+}
+/** Auftrag 47: zusätzliche Wiederholung, die einem geplanten Satz gleicht (gleiche Toleranz wie bei der Zuordnung) – dann „4 × statt 3 ×“
+    statt „zusätzlich“ plus „ohne“. Eigener Titel oder lockerer Teil: kein Vergleich. */
+export function likeTarget(r: IvRow | null | undefined, targets: IvTarget[], sport: string): IvTarget | null {
+  if (!r || !hasIst(r) || (r.title && String(r.title).trim())) return null;
+  let best: IvTarget | null = null, c0 = 0.45;
+  for (const t of targets) { if (!!t.steady !== (sport === 'swim' ? !!r.steady : steadyRow(r)) || !sizeOf(t, sport === 'swim')) continue; const c = contentCost(r, t, null, sport); if (c <= c0 && (!best || c < c0)) { best = t; c0 = c; } }
+  return best;
 }
 /** kleinste Gesamtkosten (Ungarische Methode), Zeilen ≤ Spalten; liefert je Zeile die Spalte */
 function assign(cost0: number[][]): number[] {
@@ -544,8 +583,14 @@ export function matchRows(rows0: IvRow[], targets: IvTarget[], sport: string): I
     const t = left.find(x => x.set === o.set) || left[0];
     if (t) take(i, t.i); else drop.add(i);
   });
+  // Auftrag 47: Rest eines selbst angelegten Satzes, dessen übrige Wiederholungen einem geplanten Satz zugeordnet wurden, gehört dazu
+  const follow = (r: IvRow, i: number): number | null => {
+    if (r.set == null || r.sep || ti[i] != null || own[i] != null || targets.some(t => t.set === r.set)) return null;
+    const L = likeTarget(r, targets, sport); return L && rows0.some((x, j) => j !== i && x && x.set === r.set && ti[j] != null && targets[ti[j]!].set === L.set) ? L.set : null;
+  };
   return rows0.map((r0, i) => {
-    const r = r0 || {}; if (r.ti === undefined && !owned && ti[i] == null) return r0;
+    const r = r0 || {}; const fs = follow(r, i); if (fs != null) return { ...r, ti: null, set: fs };
+    if (r.ti === undefined && !owned && ti[i] == null) return r0;
     if (ti[i] === (r.ti ?? null)) return r0;
     if (ti[i] == null) { const o = own[i] != null ? targets[own[i]!] : null; return { ...r, ti: null, ...(o && r.set === o.set ? { set: 1000 + i } : {}) }; }
     const t = targets[ti[i]!]; const next: IvRow = { ...r, ti: t.i, set: t.set };
@@ -654,7 +699,7 @@ function perf(r: IvRow, sport: IvSport): number | null {
 
 /** Auftrag 38: lockerer Teil statt Intervall (Ziel steady bzw. ohne Ziel in Zone 1-2) */
 export const steadyRow = (r: IvRow | null | undefined) => !!r && (!!r.steady || (r.zone != null && r.zone <= 2));
-const steadyLine = (l: IvLine) => (l.target ? !!l.target.steady && !(l.row && l.row.zone != null && l.row.zone >= 3) : steadyRow(l.row));
+const steadyLine = (l: IvLine) => (l.like ? false : l.target ? !!l.target.steady && !(l.row && l.row.zone != null && l.row.zone >= 3) : steadyRow(l.row));
 /* ---------- Alles zusammen ---------- */
 export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresholds = {}, sportIn?: string): IvEval | null {
   const sport = (sportIn || (session && session.sport) || (act && act.sport)) as IvSport;
@@ -670,10 +715,11 @@ export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresh
   const sm = (st && st.metrics) || {};
   const ef: IvEffort = { hr: num(sm.hr) ?? num(act && act.avgHr), rpe: num(st && st.rpe), lthr: sport === 'bike' ? thr.lthrBike : thr.lthrRun };
   const doneLine = (t: IvTarget | null, r: IvRow): IvLine => {
+    const L = t ? null : likeTarget(r, targets, sport), jt = t || L;
     const a = ivAttrs(r, t, sport); const diff = ivDiff(a, t, sport);
     // Auftrag 37: „wie geplant“ eingetragen – kein Messwert, also kein Urteil über Tempo oder Puls
-    const j: { v: IvVerdict; why: string; zone?: 'faster' | 'slower'; easy?: boolean } = r.plan ? { v: t ? 'plan' : null, why: 'wie geplant eingetragen (nicht gemessen)' } : judge(t ? retarget(t, a, sport, pctx) : null, r, sport, ef);
-    return { target: t, row: r, verdict: j.v, why: j.why, extra: !t, done: true, ...(j.zone ? { zone: j.zone } : {}), ...(j.easy ? { easy: true } : {}), attrs: a, ...(diff.length ? { diff } : {}) };
+    const j: { v: IvVerdict; why: string; zone?: 'faster' | 'slower'; easy?: boolean } = r.plan ? { v: t ? 'plan' : null, why: 'wie geplant eingetragen (nicht gemessen)' } : judge(jt ? retarget(jt, a, sport, pctx) : null, r, sport, ef);
+    return { target: t, row: r, verdict: j.v, why: j.why, extra: !t, done: true, ...(L && !L.steady ? { like: true } : {}), ...(j.zone ? { zone: j.zone } : {}), ...(j.easy ? { easy: true } : {}), attrs: a, ...(diff.length ? { diff } : {}) };
   };
   // Auftrag 38: Reihenfolge der Einheit (lockere Teile stehen in targets hinten, im Ablauf an ihrer Stelle)
   const ord = stepOrder(targets); const posOf = new Map(ord.map((t, k) => [t.i, k]));
@@ -715,7 +761,7 @@ export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresh
       if (r && hasIst(r)) { const v = judge(t, r, sport, ef); lastAt = j!; items.push({ at: j!, line: { target: t, row: r, verdict: v.v, why: v.why, extra: false, done: true, ...(v.zone ? { zone: v.zone } : {}), ...(v.easy ? { easy: true } : {}) } }); }
       else { lastAt += 0.001; items.push({ at: lastAt, line: { target: t, row: null, verdict: 'missing', why: 'nicht gefunden', extra: false, done: false } }); }
     });
-    extra.forEach(j => items.push({ at: j, line: { target: null, row: ar.rows[j], verdict: null, why: '', extra: true, done: true } }));
+    extra.forEach(j => { const L = likeTarget(ar.rows[j], hard, sport); const v = judge(L, ar.rows[j], sport, ef); items.push({ at: j, line: { target: null, row: ar.rows[j], verdict: v.v, why: v.why, extra: true, done: true, ...(L && !L.steady ? { like: true } : {}), ...(v.zone ? { zone: v.zone } : {}), ...(v.easy ? { easy: true } : {}) } }); });
     items.sort((a, b) => a.at - b.at).forEach(x => lines.push(x.line));
   }
   // Auftrag 38: lockere Teile (aus lockeren Hauptteil-Schritten bzw. selbst eingetragen in Zone 1-2) zählen nicht als Intervall

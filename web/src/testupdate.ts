@@ -31,7 +31,7 @@ export function checkSwimSkill(): boolean {
     if (rf.changed) {
       replacePlanInPlace({ ...PLAN, weeks: rf.weeks });
       const mid = 'msg-swimrate-' + today;
-      if (!STATE.coachMsgs[mid]) STATE.coachMsgs[mid] = { id: mid, at: Date.now(), date: today, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text: swimRateText(rate ?? profile().skills?.swimMPerMin ?? null, pace ?? null), unread: true };
+      if (!STATE.coachMsgs[mid]) STATE.coachMsgs[mid] = { id: mid, at: Date.now(), date: today, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text: swimRateText(rate ?? profile().skills?.swimMPerMin ?? null, pace ?? null, strokes?.swimPacePull ?? null), unread: true };
     }
   }
   // Auftrag 21: kommende automatische Anpassungen mit dem aktuellen Tempo/den Zonen neu rechnen (alte Vorgaben nie stehen lassen)
@@ -54,7 +54,7 @@ export function checkSwimSkill(): boolean {
     // Auftrag 17: Korrekturen und bestätigte Fortschritte wirken sofort auf die kommenden Schwimmeinheiten (rückgängig machbar)
     u.adjustments.forEach((a, i) => { STATE.adjustments[a.id] = { ...a, createdAt: now + i, date: today }; });
     if (u.adjustments.length) rebuildPlanIndex();
-    if (!u.silent && !STATE.coachMsgs[id]) STATE.coachMsgs[id] = { id, at: now, date: today, kind: 'adjust', from: 'coach', title: /^Korrigiert/.test(u.text) ? 'Schwimmen korrigiert' : 'Schwimm-Stufe', text: u.text, unread: true, important: true };
+    if (!u.silent && !STATE.coachMsgs[id]) STATE.coachMsgs[id] = { id, at: now, date: today, kind: 'adjust', from: 'coach', title: 'Schwimm-Stufe', text: u.text, unread: true, important: true };
   }
   lastSwimInputs = signature();
   invalidate(); if((!u.reviewOnly && !u.silent) || newlyVisible)toast(u.reviewOnly ? 'Schwimmen: bitte prüfen' : 'Schwimm-Stufe aktualisiert');

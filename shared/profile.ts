@@ -112,7 +112,7 @@ export interface Skills {
   /** Auftrag 20: eigenes Schwimm-Tempo ohne Pausen (s/100 m, Median der letzten 6 Wochen), solange es keine CSS gibt */
   swimPace100?: number | null;
   /** Auftrag 21: eigenes Tempo je Lage ohne Pausen (s/100 m) aus den tatsächlich geschwommenen Werten */
-  swimPaceCrawl?: number | null; swimPaceBreast?: number | null;
+  swimPaceCrawl?: number | null; swimPaceBreast?: number | null; /** Auftrag 47: mit Pull Buoy, auf Zone 2 umgerechnet */ swimPacePull?: number | null;
   /** so lange am Stück locker laufen (min) */
   runContinuousMin?: number | null;
   /** längste Radfahrt in letzter Zeit (min) */
@@ -332,11 +332,11 @@ export function cssFor(p: Profile): number | null {
   return est && ((p.skills || {}).swimCrawlM || 0) < 400 ? null : v;
 }
 /** Auftrag 46: eine Quelle für Schwimm-Ziele (Plan, Anleitung, Ablauf, Bewertung): CSS, Kraul- und Brust-Tempo der Person */
-export function swimBase(p: Profile, today: string): { css: number | null; breast100: number; crawl100: number | null } {
+export function swimBase(p: Profile, today: string): { css: number | null; breast100: number; crawl100: number | null; pull100?: number } {
   const th = p.thresholds; const sk: any = p.skills || {}; const age = ageOf(p, today) ?? 35;
   const pos = (v: any): number | null => (typeof v === 'number' && v > 0 ? v : null);
   const css = cssFor(p);
-  return { css, breast100: pos(th.breast100Sec) || pos(sk.swimPaceBreast) || (pos(sk.swimPace100) ? Math.max(120, Math.round(pos(sk.swimPace100)! + 5)) : 165 + (age >= 50 ? 15 : 0) + (p.sex === 'f' ? 5 : 0)),
+  return { css, ...(pos(sk.swimPacePull) ? { pull100: pos(sk.swimPacePull)! } : {}), breast100: pos(th.breast100Sec) || pos(sk.swimPaceBreast) || (pos(sk.swimPace100) ? Math.max(120, Math.round(pos(sk.swimPace100)! + 5)) : 165 + (age >= 50 ? 15 : 0) + (p.sex === 'f' ? 5 : 0)),
     // ohne CSS: Kraul-Tempo aus dem Kraul-Check (25 m auf Zeit, auf 100 m hochgerechnet mit Wenden und Ermüdung),
     // Auftrag 20: sonst das eigene gemessene Tempo (Uhr oder eingetragen), damit Meter und Zeit realistisch sind
     crawl100: css ? null : pos(th.crawl25Sec) ? Math.round(pos(th.crawl25Sec)! * 4 * 1.1) : pos(sk.swimPaceCrawl) ? Math.round(pos(sk.swimPaceCrawl)!) : pos(sk.swimPace100) ? Math.round(pos(sk.swimPace100)!) : null };

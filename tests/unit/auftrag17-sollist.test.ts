@@ -118,7 +118,7 @@ describe('Korrektur 100 → 50 m: alles Abhängige neu, „Korrigiert: …“', 
     state.profile = p2; state.adjustments = adj;
     const fix = swimSkillUpdate(p2, weeks, adj, today, swimBests(state, weeks, today), 2)!;
     expect(fix.skills.swimCrawlM).toBe(50);
-    expect(fix.text).toMatch(/^Korrigiert: Kraul am Stück jetzt 50 m statt 100 m/);
+    expect(fix.text).toMatch(/^Kraul am Stück jetzt 50 m statt 100 m/);
     expect(fix.adjustments.length).toBeGreaterThan(0);
     fix.adjustments.forEach(a => expect(a.set.stage.n).toBe(3));
     // keine Endlosschleife: derselbe Stand ergibt keine weitere Änderung
@@ -138,7 +138,7 @@ describe('Korrektur 100 → 50 m: alles Abhängige neu, „Korrigiert: …“', 
     state.coachMsgs[first.id] = first;
     state.sessions.di20 = manual50('w20');
     const again = runEngine(ctx, { type: 'activity', activityIds: ['w20'], sessionIds: ['di20'] } as any).messages.find(m => m.id === 'msg-review-di20')!;
-    expect(again.text).toMatch(/^Neu bewertet:/); // Auftrag 46: kurz
+    expect(again.updated).toBeGreaterThan(0); expect(again.text).not.toMatch(/Neu bewertet|Korrigiert/); // Auftrag 47
     expect(again.text).not.toMatch(NO_100);
   });
 });

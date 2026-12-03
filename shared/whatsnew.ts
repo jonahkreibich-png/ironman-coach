@@ -1,5 +1,10 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.33.0', items: [
+    'Coach: eine Nachricht pro Einheit mit dem Wichtigsten in einem Satz, Details beim Antippen. Änderst du Werte, steht nur klein „aktualisiert“ dabei. Beim Hochscrollen verschwinden die Schnellantworten und machen Platz.',
+    'Wochenrückblick, Fortschritt und Coach sagen, was die Zahlen bedeuten und wie sie sich verändert haben. Morgens kommt höchstens eine Mitteilung, erst wenn die Werte vom Ring oder der Uhr da sind.',
+    'Intervalle heißen nach der Strecke, wenn du nach Strecke trainierst (4 × 600 m). Rad-Wiederholungen in km. Neu: eigenes Ziel mit Pull Buoy aus deinen Werten.'
+  ] },
   { version: '3.32.0', items: [
     'Ablauf versteht, was du gemacht hast: getauschte Sätze zählen wie geplant, leere heißen „nicht eingetragen“ (ein Tipp auf „gemacht“ oder „ausgelassen“). Zwei Werte eingeben, den dritten rechnet die App (Strecke, Zeit, Pace).',
     'Weniger Text: kurze Titel, Coach-Nachrichten mit Details zum Aufklappen. Mitteilungen nur mit echter Trainingszeit, abwechslungsreich und nichts doppelt.',

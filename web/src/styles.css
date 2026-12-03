@@ -224,7 +224,15 @@ details.more > .body { margin-top: var(--s2); display: flex; flex-direction: col
 .msg .time { font-size: min(0.6471rem, 22px); color: var(--ink-3); margin-top: 6px; }
 /* Auftrag 46: feste, undurchsichtige Leiste unten im Coach (Schnellantworten, Eingabefeld, Zähler); reicht bis hinter die Tab-Leiste, damit
    zwischen Feld und Tabs nichts durchscheint und die letzte Nachricht darüber ganz lesbar bleibt */
-.coach-dock { position: sticky; bottom: 0; z-index: 8; background: var(--bg); border-top: 1px solid var(--line); margin: var(--s4) calc(-1 * var(--s4)) calc(-1 * var(--main-pb)); padding: var(--s2) var(--s4) calc(var(--main-pb) - 18px); }
+/* Auftrag 47 (6b): Hintergrund als eigene Fläche – beim Hochscrollen rutscht sie um die Höhe der Schnellantworten nach unten und gibt den Platz
+   frei. Nur transform/opacity: die Höhe im Seitenfluss bleibt, nichts springt. Klasse an <html>, damit Neuzeichnen sie nicht verliert. */
+.coach-dock::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--bg); border-top: 1px solid var(--line); transition: transform .22s ease; }
+.coach-dock .quick { transition: opacity .18s ease, transform .22s ease, visibility 0s; }
+.quick-off .coach-dock { pointer-events: none; }
+.quick-off .coach-dock > * { pointer-events: auto; }
+.quick-off .coach-dock::before { transform: translateY(var(--qh, 0px)); }
+.quick-off .coach-dock .quick { opacity: 0; transform: translateY(6px); visibility: hidden; pointer-events: none; transition: opacity .18s ease, transform .22s ease, visibility 0s .2s; }
+.coach-dock { position: sticky; bottom: 0; z-index: 8; isolation: isolate; overflow: hidden; overflow: clip; margin: var(--s4) calc(-1 * var(--s4)) calc(-1 * var(--main-pb)); padding: var(--s2) var(--s4) calc(var(--main-pb) - 18px); }
 .coach-dock .quick { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 0 var(--s2); }
 .coach-dock .quick::-webkit-scrollbar { display: none; }
 .coach-dock .quick .chip { flex: 0 0 auto; white-space: nowrap; }
@@ -233,6 +241,9 @@ details.more > .body { margin-top: var(--s2); display: flex; flex-direction: col
 .composer { display: flex; gap: var(--s2); padding: var(--s2); border-radius: 18px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); }
 .composer textarea { flex: 1; border: 0; background: transparent; resize: none; min-height: 40px; max-height: 140px; padding: 8px; font-size: max(16px, min(0.9412rem, 32px)); }
 .composer textarea:focus { outline: none; }
+
+.load-lines { margin: 6px 0 0; padding-left: 18px; }
+.load-lines li { margin: 2px 0; }
 
 /* Fortschritt */
 .score-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s3); }

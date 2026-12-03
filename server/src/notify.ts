@@ -12,6 +12,7 @@ import { slotContradicted, statedSlot } from '../../shared/traintime';
 import { shortTitle as tidyTitle } from '../../shared/texttidy';
 import { type Env, berlinParts, addDaysStr, getMeta, setMeta } from './store';
 import { loadState } from './coach';
+import { weekReport } from '../../shared/coach/weekly';
 import { sendPush } from './webpush';
 
 
@@ -306,6 +307,21 @@ export function logsFood(state: any, date: string): boolean {
 }
 const fmtH = (h: number) => String(h).replace('.', ',');
 
+/* Auftrag 47: Woher kommen die Morgenwerte? auto = Ring oder Uhr (wird abgewartet), manual = von Hand (dann darf ein Hinweis kommen),
+   none = trägt keine ein (kein Hinweis). Aus den letzten 14 Tagen mit Werten. */
+const REC_KEYS = ['sleepHours', 'sleepQuality', 'restingHR', 'hrv', 'breathingRate', 'remSleep', 'deepSleep', 'sleepLatency', 'bodyTemp', 'spo2'];
+export function morningSource(trend: any[], date: string): 'auto' | 'manual' | 'none' {
+  const list = (trend || []).filter(p => p && p.date < date && p.date >= addDaysStr(date, -14) && C.hasRecovery(p));
+  const auto = list.filter(p => REC_KEYS.some(k => p[k] != null && ((p._src && p._src[k] && p._src[k] !== 'manual') || (p._icu && p._icu[k] != null)))).length;
+  return auto >= 3 ? 'auto' : list.length - auto >= 3 ? 'manual' : 'none';
+}
+/* Bis wann auf Ring- und Uhr-Werte warten: 10 Uhr (wie die Tagesprüfung), aber vor der Ruhezeit in der Schule */
+export function morningDeadline(prefs: any, at: number, dow: number): number {
+  let end = Math.max(at, 10 * 60);
+  for (let m = at; m <= end; m += 5) if (inQuiet(prefs, m, dow)) { if (m > at) end = Math.max(at, m - 5); break; }
+  return end;
+}
+
 /* Auftrag 43: Reihenfolge, wenn mehr als das Tageslimit ansteht (kleiner = wichtiger) */
 export const PRIORITY: Record<string, number> = { race: 1, testEve: 2, eveEarly: 3, preSession: 4, morning: 5, evening: 6, weekly: 6, adductors: 7, food: 8 };
 
@@ -329,19 +345,28 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
 
   // Morgens
   const weekend = b.dow === 0 || b.dow === 6 || prefs.holidays;
-  if (T.morning && due(weekend ? X.morningWeekend : X.morningSchool)) {
+  // Auftrag 47: eine Mitteilung am Morgen – Ampel und Plan zusammen. Kommen die Werte von Ring oder Uhr erst später, wartet sie darauf
+  // (höchstens bis 10 Uhr) statt „Morgenwerte fehlen“ zu melden. Nie vor der eingestellten Zeit.
+  const mAt = toMin(weekend ? X.morningWeekend : X.morningSchool); const mSrc = morningSource(L.state.trend, date); const mHas = C.hasRecovery(todayPoint);
+  const mEnd = mAt != null && mSrc === 'auto' ? morningDeadline(prefs, mAt, b.dow) : null;
+  if (T.morning && mAt != null && (ill || mEnd == null ? due(mAt) : mHas ? due(mAt) || (min >= mAt && min <= mEnd) : due(mEnd))) {
     const sess = list.length ? list.map(s => sessLine(s, L)).join(', ') : 'Kein Training geplant.';
     // Auftrag 46: nur, wenn es etwas Neues gibt (Einheit heute, Ampel anders als gestern, krank) – und jeden Tag anders formuliert, mit echten Daten
     const yR = C.readinessFor(L.state.trend, L.state.illnessPeriods, addDaysStr(date, -1), L.state.settings.readiness);
-    const has = C.hasRecovery(todayPoint); const changed = has && C.hasRecovery(L.state.trend.find(p => p.date === addDaysStr(date, -1))) && yR.level !== R.level;
+    const has = mHas; const plan = list.length ? `Heute: ${sess}.` : ''; const changed = has && C.hasRecovery(L.state.trend.find(p => p.date === addDaysStr(date, -1))) && yR.level !== R.level;
     const facts = personalFacts(L, weeks, date); const k = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
     const f = (i: number) => (facts.length ? ' ' + facts[(k + i) % facts.length] : '');
     const vary = (l: string[]) => { const r = l.map((_, i) => l[(k + i) % l.length]); return { body: r[0], alt: [...r.slice(1), ...(facts.length ? l.map((x, i) => x.replace(f(i), '') + f(i + 1)) : [])] }; };
     if (ill) jobs.push({ type: 'morning', key: 'morning', title: 'Gute Besserung', ...vary(['Heute kein Training. Schlafen, trinken, genug essen.', 'Heute weiter Pause. Viel trinken und schlafen hilft am meisten.', 'Ruhetag zum Gesundwerden. Das Training wartet.']), health: true, safe: { title: 'Guten Morgen', body: 'Heute kein Training geplant. Mehr in der App.', alt: ['Heute weiter ohne Training. Mehr in der App.', 'Kein Training heute, Details in der App.'] }, url: './?go=heute', until: 12 * 60 });
-    else if (!has && list.length) jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', ...vary([`Heute: ${sess}. Die Morgenwerte fehlen noch.${f(0)}`, `${sess} steht an. Kurz die Morgenwerte eintragen?${f(1)}`, `Auf dem Plan: ${sess}.${f(2)} Morgenwerte noch offen.`]), url: './?go=heute&open=checkin', until: 12 * 60 });
+    else if (!has && list.length) {
+      // Hinweis nur, wer von Hand einträgt, und höchstens 2 Tage in Folge (fehlten sie gestern und vorgestern auch, kommt nur noch der Plan)
+      const miss = (n: number) => !C.hasRecovery(L.state.trend.find(p => p.date === addDaysStr(date, -n)));
+      const ask = mSrc === 'manual' && !(miss(1) && miss(2));
+      jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', plan, ...vary(ask ? [`Heute: ${sess}. Die Morgenwerte fehlen noch.${f(0)}`, `${sess} steht an. Kurz die Morgenwerte eintragen?${f(1)}`, `Auf dem Plan: ${sess}.${f(2)} Morgenwerte noch offen.`] : [`Heute: ${sess}.${f(0)}`, `${sess} steht an.${f(1)}`, `Auf dem Plan: ${sess}.${f(2)}`]), url: ask ? './?go=heute&open=checkin' : './?go=heute', until: 12 * 60 });
+    }
     else if (has && (list.length || changed)) {
       const ch = changed ? ` (gestern ${LEVEL[yR.level] || '⚪'})` : '';
-      jobs.push({ type: 'morning', key: 'morning', title: `${LEVEL[R.level] || '⚪'} ${(LEVEL_TXT[R.level] || 'Guten Morgen').replace(/^./, c => c.toUpperCase())}${ch}`, ...vary(list.length ? [`Heute: ${sess}.${f(0)}`, `Auf dem Plan: ${sess}.${f(1)}`, `${sess} steht an.${f(2)}`] : [`Heute frei.${f(0)}`, `Ruhetag, gute Erholung.${f(1)}`]), health: true,
+      jobs.push({ type: 'morning', key: 'morning', plan, title: `${LEVEL[R.level] || '⚪'} ${(LEVEL_TXT[R.level] || 'Guten Morgen').replace(/^./, c => c.toUpperCase())}${ch}`, ...vary(list.length ? [`Heute: ${sess}.${f(0)}`, `Auf dem Plan: ${sess}.${f(1)}`, `${sess} steht an.${f(2)}`] : [`Heute frei.${f(0)}`, `Ruhetag, gute Erholung.${f(1)}`]), health: true,
         safe: { title: 'Guten Morgen', ...vary(list.length ? [`Heute: ${sess}. Deine Ampel steht in der App.`, `Auf dem Plan: ${sess}. Ampel und Werte in der App.`, `${sess} steht an. Mehr in der App.`] : ['Heute frei. Deine Ampel steht in der App.', 'Kein Training heute – Ampel und Werte in der App.']) }, url: './?go=heute', until: 12 * 60 });
     }
   }
@@ -454,19 +479,9 @@ export function dayRanking(L, b, prefs, hist?: any): any[] {
 /* Wochenrückblick und Vorschau (Sonntag) */
 export function weeklyJob(L, b) {
   const created = Object.values(L.state.adjustments || {}).filter((a: any) => a && a.date === b.date) as any[];
-  const S = C.weekSummary(L.state, L.baseWeeks, b.date);
-  const own = C.ownLoadSeries(L.state, C.applyAdjustments(L.baseWeeks, L.state.adjustments), b.date);
-  const ctlNow = own.length ? own[own.length - 1].ctl : null;
-  const ctlBefore = own.length > 7 ? own[own.length - 8].ctl : null;
-  const fit = ctlNow != null && ctlBefore != null ? ` Fitness ${ctlNow - ctlBefore >= 0 ? '+' : ''}${fmtH(Math.round((ctlNow - ctlBefore) * 10) / 10)}.` : '';
-  const weeks = C.applyAdjustments(L.baseWeeks, L.state.adjustments);
-  const next = C.planDays(weeks).filter(d => d.date > b.date && d.date <= addDaysStr(b.date, 7)).flatMap(d => d.sessions.filter(s => s.sport !== 'rest' && !s.cancelled));
-  const hours = Math.round(next.reduce((a, s) => a + (s.plannedMinutes || 0), 0) / 6) / 10;
-  const note = created.find(a => a.type === 'note');
-  // Auftrag 43: Extra-Einheiten (eigene Einträge, Aufzeichnungen ohne Plan-Einheit) zählen mit
-  const extra = S.nExtra ? `, dazu ${S.nExtra} extra` : '';
-  const noteTxt = note && note.what ? ' ' + String(note.what).trim().replace(/\.$/, '') + '.' : '';
-  return { type: 'weekly', key: 'weekly', title: 'Deine Woche', body: `${S.nDone} von ${S.nPlanned} Einheiten erledigt${extra}.${fit} Nächste Woche: ${next.length} Einheiten, ${fmtH(hours)} h.${noteTxt}`, url: './?go=plan', prio: PRIORITY.weekly };
+  // Auftrag 47: dieselbe Rechnung wie die Coach-Nachricht (Zahl, Bedeutung, Vergleich)
+  const R = weekReport({ today: b.date, now: Date.now(), state: L.state, baseWeeks: L.baseWeeks, planMeta: L.planMeta || {}, profile: L.profile, goals: L.goals || [] }, b.date, created, null);
+  return { type: 'weekly', key: 'weekly', title: 'Deine Woche', body: R.push, url: './?go=coach', prio: PRIORITY.weekly };
 }
 
 /* Bestwerte nach dem Abruf prüfen */
@@ -554,8 +569,13 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
     return true;
   };
 
+  const due = buildJobs(L, b, prefs, prevMin, hist);
+  // Auftrag 47: die Morgen-Mitteilung geht in einer gleichzeitigen Warnung (rote Ampel, angepasster Plan) auf; davor warten Warnungen bis zur
+  // eingestellten Morgenzeit (nicht vor dem Aufstehen)
+  const mJob = prefs.types.morning && !sentKeys.has('morning') ? due.find(j => j.type === 'morning') : null;
+  const wake = prefs.types.morning ? toMin(b.dow === 0 || b.dow === 6 || prefs.holidays ? prefs.times.morningWeekend : prefs.times.morningSchool) : null;
   // 1) Warteschlange (Warnungen, Erfolge) – außerhalb der Ruhezeit
-  if (!quiet) {
+  if (!quiet && !(wake != null && min < wake && min >= 3 * 60)) {
     const q = await env.DB.prepare('SELECT key, type, payload, created_at FROM push_queue WHERE user_id = ? ORDER BY created_at').bind(uid).all();
     /* Auftrag 46: Gesundheits-Warnung von gestern nicht am nächsten Morgen nachholen; stehen mehrere Warnungen gleichzeitig an (rote Ampel und
        deshalb angepasster Plan), kommt eine statt zwei. */
@@ -563,21 +583,28 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
     for (const r of list) { const m = /^warn-(?:temp|red)-(\d{4}-\d{2}-\d{2})$/.exec(r.key); if (m && m[1] !== b.date) { await del(r.key); r.gone = true; } }
     list = list.filter(r => !r.gone);
     const warn = list.filter(r => r.type === 'warnings' && !sentKeys.has(r.key) && Date.now() - r.created_at <= 24 * 3600 * 1000);
-    if (warn.length > 1 && prefs.types.warnings) {
+    if ((warn.length > 1 || (warn.length && mJob)) && prefs.types.warnings) {
       warn.sort((x, y) => (isExemptKey(x.key) ? 0 : 1) - (isExemptKey(y.key) ? 0 : 1)); const ps = warn.map(r => JSON.parse(r.payload));
-      const body = [String(ps[0].body), ...ps.slice(1).map(p => `${p.title}: ${p.body}`)].map(x => x.trim().replace(/[.\s]*$/, '.')).join(' ').slice(0, 300);
-      if (await trySend({ ...ps[0], body, key: warn[0].key, type: 'warnings' }, true)) for (const r of warn) { if (r !== warn[0]) { await claim(env, uid, b.date, r.key, 'warnings', b.date + '|' + warn[0].key, 'zusammen'); sentKeys.add(r.key); } await del(r.key); r.gone = true; }
+      const adj = warn.some(r => /^warn-adj-/.test(r.key));
+      const body = [String(ps[0].body), ...ps.slice(1).map(p => `${p.title}: ${p.body}`), mJob && mJob.plan && !adj ? mJob.plan : ''].filter(Boolean).map(x => x.trim().replace(/[.\s]*$/, '.')).join(' ').slice(0, 300);
+      const ok = await trySend({ ...ps[0], body, key: warn[0].key, type: 'warnings' }, true);
+      if (ok && mJob) { await claim(env, uid, b.date, 'morning', 'morning', b.date + '|' + warn[0].key, 'zusammen'); sentKeys.add('morning'); }
+      if (ok) for (const r of warn) { if (r !== warn[0]) { await claim(env, uid, b.date, r.key, 'warnings', b.date + '|' + warn[0].key, 'zusammen'); sentKeys.add(r.key); } await del(r.key); r.gone = true; }
       list = list.filter(r => !r.gone);
     }
     for (const row of list) {
       if (Date.now() - row.created_at > 24 * 3600 * 1000) { await env.DB.prepare('DELETE FROM push_queue WHERE user_id = ? AND key = ?').bind(uid, row.key).run(); continue; }
       const job = Object.assign(JSON.parse(row.payload), { key: row.key, type: row.type });
       const isWarn = row.type === 'warnings';
+      // Auftrag 47: kein zweiter Ton am Morgen – ein Erfolg wartet dann bis mittags
+      if (!isWarn && min < 12 * 60 && (mJob || sentKeys.has('morning'))) continue;
       if (await trySend(job, isWarn) || sentKeys.has(row.key) || (!isWarn && prefs.types[row.type] === false)) await env.DB.prepare('DELETE FROM push_queue WHERE user_id = ? AND key = ?').bind(uid, row.key).run();
     }
   }
   // 2) Geplante Mitteilungen (in der Ruhezeit verfallen sie – Auftrag 33: dann als „geplant, Ruhezeit“ im Protokoll)
-  for (const job of buildJobs(L, b, prefs, prevMin, hist)) {
+  for (const job of due) {
+    // schon über dem Tageslimit oder in der Ruhezeit verfallen: nicht später nachholen (die Morgen-Mitteilung steht bis 10 Uhr mehrmals an)
+    if (job.type === 'morning' && (sentKeys.has('morning~limit') || sentKeys.has('morning~quiet'))) continue;
     if (!quiet) await trySend(job, false, true);
     else if (!sentKeys.has(job.key) && prefs.types[job.type] !== false) await claim(env, uid, b.date, job.key + '~quiet', job.type, b.date + '|' + job.key, 'quiet');
   }

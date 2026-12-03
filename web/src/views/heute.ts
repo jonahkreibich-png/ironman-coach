@@ -170,7 +170,7 @@ function raceBanner(): string {
 }
 
 function coachPreview(): string {
-  const msgs = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && m.from !== 'user' && m.kind !== 'briefing').sort((a: any, b: any) => b.at - a.at);
+  const msgs = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted && !m.folded && m.from !== 'user' && m.kind !== 'briefing').sort((a: any, b: any) => b.at - a.at);
   const m: any = msgs[0];
   if (!m || Date.now() - m.at > 3 * 86400000) return '';
   return sec(t('heute.coach'), `<button class="card" data-act="go-tab" data-tab="coach"><div class="lbl">${esc(m.title || t('coach.title'))}</div><div class="small" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">${esc(coachText(m))}</div></button>`);
