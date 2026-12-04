@@ -1,3 +1,67 @@
+# Auftrag 47: eine Nachricht pro Einheit, Wochenrückblick mit Bedeutung, Morgen-Mitteilung, Intervalle nach Strecke (3.12.)
+
+**Stand:** Version **3.33.0** – veröffentlicht am 4.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller 3 echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). `main` bleibt auf 3.32.0, bis Jonah bestätigt.
+
+## Was vorhanden war und was geändert ist
+| Punkt | Vorhanden | Jetzt |
+|---|---|---|
+| 1 Intervalle | Name immer nach der Zeit, ähnliche Sätze galten als „zusätzlich“ und „ohne“ | Name nach der Strecke, wenn danach trainiert wurde. Ähnliche Sätze: „4 × statt 3 ×“. Alle Sportarten. |
+| 2 Coach | Jede Neuigkeit eine eigene Nachricht, Korrekturen mit „Korrigiert …“ | Eine Nachricht pro Einheit, das Wichtigste in einem Satz, Rest beim Antippen, klein „aktualisiert“ |
+| 3 Morgen | feste Uhrzeit, oft „Morgenwerte fehlen“ | höchstens eine, wartet auf Ring oder Uhr, Hinweis nur bei Handeingabe |
+| 4 Wochenrückblick | Zahlen ohne Einordnung | jede Zahl mit Bedeutung und Vergleich, auch in Fortschritt, Coach und Belastungswerten |
+| 5 Texte | erst bei der Anzeige bereinigt | an der Quelle und beim Speichern sauber, KI-Kontext ebenso |
+| 6 R und S | Pull-Buoy-Ziel = Kraul-Ziel, Rad-Strecke in m | eigenes Pull-Buoy-Tempo, Rad-Strecke in km |
+| 6b Coach-Tab | Schnellantworten immer sichtbar | beim Hochscrollen weg, unten oder beim Antippen des Eingabefelds wieder da |
+
+**Wirklich neu** sind `shared/coach/onemsg.ts` (Nachrichten zusammenfassen), `shared/coach/weekly.ts` (eine Rechnung für Coach und Mitteilung) und `shared/meaning.ts` (Bedeutung der Werte). Dafür gab es bisher keine zentrale Stelle. Alles andere ist im vorhandenen Code geändert.
+
+## Vorher / nachher (Kopie deiner echten Daten, Gesundheitswerte ausgeblendet)
+**Lauf 2.12.**
+- Vorher: „Bewertung aktualisiert: Lauf 4 × 3:06 min Schwelle“, „Korrigiert … zusätzlich 4 × 3:06 min Schwelle, ohne 3 × 3 min Schwelle“
+- Nachher: **„Lauf 4 × 600 m Schwelle“**: „Mi 02.12.: 37 min, 6 km, 6:11/km … Alle 4 Intervalle im Zielbereich (Puls), dabei schneller als geplant.“ Beim Antippen: „4 × statt 3 × 3 min Schwelle (600 m in etwa 3:06 min) – mehr Schwelle-Zeit (12 statt 9 min), gut.“
+
+**Schwimmen 1.12.**
+- Vorher: 4 Nachrichten in etwa einer Minute (Bewertung, Tempo angepasst, Schwimm-Stufe, Neuer Bestwert)
+- Nachher: **1 Nachricht**: „Di 01.12.: 42 min, 1000 m … 3 von 5 Intervallen schneller als geplant, dabei locker, gleichmäßig.“ Der Rest steht beim Antippen.
+
+**Wochenrückblick 29.11.**
+- Vorher: „Deine Woche: 4 von 9 Einheiten und 2 extra, 51 % der geplanten Belastung … Woche 12: 24 % weniger Umfang … etwa 6,1 h … Nächste Woche: 11 Einheiten, 9,8 h“
+- Nachher: „4 von 8 Einheiten geschafft und 2 extra. Fitness gestiegen: 27,2 → 27,8 (+2 %). Schnellster Lauf ab 5 km seit Oktober: 6:24 → 6:00/km. Nächste Woche 15 % weniger (ca. 10,5 statt 12 h), weil du zuletzt ca. 5 h pro Woche trainiert hast.“
+- Neu gerechnet mit dem heutigen Plan-Stand, deshalb andere Einheiten-Zahlen als damals.
+
+**Pull Buoy:** gemessen aus 4 Einheiten 2:35/100 m (Kraul 2:39).
+
+## Simulierte Woche der Mitteilungen für Nutzer 1 (26.11.–2.12.)
+Annahme: Die Ring-Werte kommen um 9:00 Uhr an.
+
+| Tag | Vorher (3.32.0) | Nachher (3.33.0) |
+|---|---|---|
+| Do 26.11. | 07:10 „… Morgenwerte noch offen“ | 09:00 Ampel + „Lockerer Lauf 35 min mit Steigerungen steht an. Diese Woche schon 3 von 8 geschafft.“ |
+| Fr 27.11. | 07:10 „… Die Morgenwerte fehlen noch“ | 09:00 Ampel + „Heute: Fußball: Spiel (90 min), Lockeres Rad am Morgen 30 min (Rolle). Zuletzt am Di: Kraft Ganzkörper 30 min.“ |
+| Sa 28.11. | 09:00 Ampel + Plan | 09:00 Ampel + „Ruhetag, gute Erholung. Noch 127 Tage bis Halbmarathon.“ |
+| So 29.11. | 09:00 Ampel + Plan | 09:00 Ampel + „Schwimmen: 100-m-Stücke Kraul, 1.500 m (55 min) steht an. Diese Woche schon 4 von 8 geschafft.“ |
+| So 29.11. | 19:30 „… Fitness +0,6. Nächste Woche: 12 Einheiten, 10,9 h. Woche 12: 24 % weniger Umfang.“ | 19:30 „4 von 8 Einheiten geschafft und 2 extra. Fitness gestiegen: 27,2 → 27,8 (+2 %). Nächste Woche: 12 Einheiten, 11 h.“ |
+| Mo 30.11. | 07:10 „… Die Morgenwerte fehlen noch“ | 09:00 Ampel + „Heute: Fußball-Training (90 min), Lockerer Lauf 40 min, Rad-Intervalle 1×12 min Sweet Spot (44 min).“ |
+| Di 01.12. | 07:10 „… Kurz die Morgenwerte eintragen?“ | 09:00 Ampel + „Auf dem Plan: Schwimmen: 100-m-Stücke Kraul, 1.250 m (47 min), Kraft Ganzkörper 30 min.“ |
+| Di 01.12. | 17:45 Schwimmsachen | 17:45 Schwimmsachen |
+| Mi 02.12. | 07:10 „… Morgenwerte noch offen“ | 09:00 Ampel + „Lauf-Intervalle 3×3 min (38 min) steht an. Diese Woche schon 2 von 12 geschafft.“ |
+| Mi 02.12. | 21:00 Ausfahrt morgen | 21:00 Ausfahrt morgen |
+
+Die Anzahl bleibt bei 10, aber nie mehr „Morgenwerte fehlen“ und jeden Morgen genau eine. In der Wochen-Mitteilung fehlt hier das „x % weniger“, weil die gespeicherte alte Wochen-Notiz den vorherigen Umfang nicht kennt. Ab dem nächsten Sonntag steht es drin.
+
+## Bilder
+Coach unten und beim Hochscrollen (WebKit, iPhone-Größe): [unten](docs/previews/auftrag47/coach-unten.png) · [hochgescrollt](docs/previews/auftrag47/coach-hoch.png)
+
+## Tests
+- Einheiten-Tests: 3689 grün (1 übersprungen), darin Coach-Prüfer, Text-Prüfer und 22 neue Tests für Auftrag 47.
+- Browser-Tests (Chromium und WebKit, iPhone-Größe): 920 grün, 160 übersprungen (Server-Tests nur mit Server). Neu: Schnellantworten beim Hochscrollen, Eingabefeld, „Bewegung reduzieren“, Tab-Wechsel, eine Nachricht pro Einheit, Rad in km.
+- Echte Daten (Kopie): alle Nutzer laden und starten fehlerfrei, Plan-Check ohne Befund.
+- Große Simulation (Auftrag 36): 107 von 107 Fällen grün (23 Dateien). Vitest meldete am Ende eine eigene Zeitüberschreitung bei hoher Last, kein Test war betroffen.
+- **Vor dem Veröffentlichen gefunden und behoben** (der erste Lauf hielt an): Bei „Abhaken ohne Werte“ lautete die Kernaussage „Gut geschlafen“, jetzt geht es um die Einheit. Bei zwei neuen Bestwerten in einer Einheit (Kraul und Pull Buoy) fehlte der zweite, jetzt stehen beide da.
+- Zwei Prüfer waren zu streng und wurden angepasst: „3:15/100 m“ galt als geschwommene Strecke, und die Simulation verbot Punkte in einer Krankheitswoche auch nach Training. Sie war mit 3.32.0 genauso rot.
+
+---
+
 # Auftrag 46: Intervalle, Dauer, weniger Text, Mitteilungen, Verbindungen (2.12.)
 
 **Stand:** Version **3.32.0** – veröffentlicht am 2.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller 3 echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). `main` bleibt unverändert, bis Jonah bestätigt.
