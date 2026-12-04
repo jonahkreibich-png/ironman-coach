@@ -1,7 +1,10 @@
 import { storage, storageMessage, STORAGE_TAB } from './persistence';
 import { storage as localStorage } from "./persistence";
 /* Einstieg: Tabs (Heute, Plan, Coach, Fortschritt, Mehr), Unterseiten unter „Mehr“, Aktionen, Deep Links. */
-import { guardLeave } from './staged';
+import { guardLeave, hasDraft } from './staged';
+import { coldStartView, markLeft, shouldResetOnReturn, resetViewState, noteDeepLink } from './startview';
+import { parkCustomDraft } from './views/custom';
+import { parkCoachDraft } from './views/coach';
 import { morph } from './morph';
 import { STATE, UI, HAS_PLAN, findDay, saveState, saveUi, refreshStoredState, rebuildPlanIndex, readPlan, replacePlanInPlace, dataVersion } from './store';
 import { esc, todayStr, addDays } from './util';
@@ -360,7 +363,8 @@ function openFromUrl(href: string) {
   if (takeInviteFromUrl(u)) { UI.sub = null; render(); try { history.replaceState(null, '', location.pathname); } catch (e) {} return; }
   const view = u.searchParams.get('go'), open = u.searchParams.get('open');
   if (!view && !open && !u.searchParams.get('verbunden') && !u.searchParams.get('fehler')) return;
-  if (sheetOpen()) closeSheet();
+  noteDeepLink(); // Auftrag 48: der Link bestimmt die Ansicht, kein Zurücksetzen gleich danach
+  if (sheetOpen()) { parkCustomDraft(true); closeSheet(); }
   const map: Record<string, string> = { settings: 'einstellungen', verbindungen: 'verbindungen', wettkampf: 'wettkampf', daten: 'daten', profil: 'profil', onboarding: 'onboarding' };
   if (open && map[open]) go(map[open]);
   else if (open === 'export' || open === 'week') go('coach');
@@ -398,6 +402,8 @@ try { const th = localStorage.getItem(STORAGE.theme); if (th) applyTheme(th); } 
 { let ran = false; const check = () => { if (ran) return; ran = true; try { if (HAS_PLAN && planRulesOnStart()) nav.refresh(); } catch (e) { /* nie den Start verhindern */ } };
   if (isSyncOn()) onSynced(check); else check(); }
 try { performance.mark('stamio:render-start'); } catch (e) { /* alte Browser */ }
+// Auftrag 48: nach einem Neustart bzw. langer Pause beginnt die App auf „Heute“ (aktuelle Woche, oben); Links aus Mitteilungen folgen danach
+coldStartView();
 render();
 try { performance.mark('stamio:first-render'); } catch (e) { /* alte Browser */ }
 if (UI.sub) pushSub();
@@ -421,6 +427,23 @@ if (isSyncOn()) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void ensurePush(); });
   void loadRecoveryStatus(); // Auftrag 28: Karte „Wiederherstellungscode sichern“
 }
+/* Auftrag 48: App-Wechsel. Beim Verlassen Entwürfe sichern und die Zeit merken; nach mehr als 30 min zurück auf den Anfang.
+   Offene Eingaben werden vorher übernommen (Feld verlassen = speichern wie sonst); nur die Ansicht wird zurückgesetzt. */
+function leaving() { try { parkCustomDraft(); parkCoachDraft(); } catch (e) { /* nie scheitern */ } markLeft(); }
+function returnToStart() {
+  if (hasDraft()) return; // nicht übernommene Änderungen (Profil, Ziele): Ansicht lassen, nichts verwerfen
+  const a = document.activeElement as HTMLElement | null; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur();
+  parkCustomDraft(true); parkCoachDraft();
+  if (subOpen()) closeSub(true);
+  if (sheetOpen()) closeSheet();
+  nav.seq++; leaveSubHistory(); resetViewState(); saveUi(); invalidate(); render(); window.scrollTo(0, 0);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { leaving(); return; }
+  if (shouldResetOnReturn()) safeRun('start-view', returnToStart);
+  UI.leftAt = 0; saveUi();
+});
+window.addEventListener('pagehide', leaving);
 let renderedDay = todayStr();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && todayStr() !== renderedDay) { renderedDay = todayStr(); rerender(); } });
 void checkForUpdate;

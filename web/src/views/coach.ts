@@ -3,6 +3,7 @@
    (shared/coach/ops.ts) und Regeln wie überall. Alte Briefings und Kommentare wandern nach 3/7/14 Tagen in den Verlauf,
    erledigte Gespräche werden nach 3 Tagen zu einer Zeile. Mit aktivem KI-Coach antwortet der Server, die Oberfläche bleibt gleich. */
 import { STATE, saveState, UI, profile, saveProfile, rebuildPlanIndex, findDay } from '../store';
+import { storage } from '../persistence';
 import { esc, fmtDate, dowShort, todayStr, addDays, ymd } from '../util';
 import { t } from '../../../shared/i18n';
 import { D, invalidate, coachText } from '../data';
@@ -187,6 +188,14 @@ function feedHtml(feed: any[], last: string | null): string {
   });
   return out.join('');
 }
+/* Auftrag 48: angefangener Coach-Text bleibt (Tab-Wechsel, App-Wechsel, Neustart, Zurücksetzen der Ansicht); gesendet wird er geleert */
+const COACH_DRAFT_KEY = 'ec_coach_draft';
+let coachDraft = (() => { try { return storage.getItem(COACH_DRAFT_KEY) || ''; } catch (e) { return ''; } })();
+if (typeof document !== 'undefined') document.addEventListener('input', e => { const el = e.target as HTMLElement | null; if (el && el.id === 'coach-in') coachDraft = (el as HTMLTextAreaElement).value; });
+export function parkCoachDraft(): void {
+  const el = document.getElementById('coach-in') as HTMLTextAreaElement | null; if (el) coachDraft = el.value;
+  try { if (coachDraft.trim()) { if (storage.getItem(COACH_DRAFT_KEY) !== coachDraft) storage.setItem(COACH_DRAFT_KEY, coachDraft); } else if (storage.getItem(COACH_DRAFT_KEY) != null) storage.removeItem(COACH_DRAFT_KEY); } catch (e) { /* egal */ }
+}
 export function renderCoach(): string {
   if (!UI.coachVisit) SHOW = FEED_PAGE;   // neu im Coach: wieder nur die letzten 30
   const all = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted) as any[];
@@ -205,7 +214,7 @@ export function renderCoach(): string {
   const dlg = STATE.chatDialog || {};
   const quick = quickOptions(D().engine, dlg).slice(0, 5);
   h += `<div class="coach-dock" data-coach-dock><div class="chips quick scroll-x" data-quick>${quick.map(q => `<button class="chip" data-act="chat-say" data-text="${esc(q.say)}">${esc(q.label)}</button>`).join('')}</div>`;
-  h += `<div class="composer"><textarea id="coach-in" rows="1" placeholder="${esc(t('coach.ask'))}" aria-label="${esc(t('coach.ask'))}"></textarea><button class="btn" data-act="coach-send" aria-label="${esc(t('coach.send'))}">${ic('right')}</button></div>`;
+  h += `<div class="composer"><textarea id="coach-in" rows="1" placeholder="${esc(t('coach.ask'))}" aria-label="${esc(t('coach.ask'))}">${esc(coachDraft)}</textarea><button class="btn" data-act="coach-send" aria-label="${esc(t('coach.send'))}">${ic('right')}</button></div>`;
   if (ai.tier === 'claude') h += `<div class="xs muted dock-note">${esc(t('coach.aiCost', { used: ai.monthUsd.toFixed(2), budget: ai.budgetUsd.toFixed(2) }))}</div>`;
   else if (ai.tier === 'free' && ai.free) h += `<div class="xs muted dock-note" data-free-count>${esc(t('coach.freeAiToday', { n: ai.free.todayQuestions || 0, max: ai.free.maxPerDay || 30 }))}</div>`;
   else h += `<div class="hint dock-note"><button class="link" data-act="go-sub" data-sub="coachset">${esc(t('coach.aiSettings'))}</button></div>`;
@@ -330,7 +339,7 @@ export async function ask(text: string, el?: HTMLButtonElement, o: { local?: boo
   } finally { busy = false; }
 }
 on('coach-send', async el => {
-  const ta = document.getElementById('coach-in') as HTMLTextAreaElement; const text = ta.value; ta.value = '';
+  const ta = document.getElementById('coach-in') as HTMLTextAreaElement; const text = ta.value; ta.value = ''; coachDraft = ''; parkCoachDraft();
   await ask(text, el as HTMLButtonElement);
 });
 on('chat-say', el => ask(el.dataset.text || ''));

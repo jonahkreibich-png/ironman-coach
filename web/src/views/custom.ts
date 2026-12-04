@@ -5,7 +5,7 @@ import {structureHtml,templateButtons} from './session';
 import { findCustomRecord, effectiveCustomWorkouts, STATE, saveState, saveSoon, profile } from '../store';
 import { esc, fmtDate, dowShort, parseNum } from '../util';
 import { t } from '../../../shared/i18n';
-import { on, onChange, onInput, openSheet, closeSheet, refreshSheet, field, select, armed, srcBadge } from '../kit';
+import { on, onChange, onInput, openSheet, closeSheet, refreshSheet, field, select, armed, srcBadge, onSheetClose, sheetOpen } from '../kit';
 import { activityDetails } from './session';
 import { nav } from '../nav';
 import { fieldsBlock } from './fieldsui';
@@ -46,7 +46,22 @@ function viewSheet(): string {
     ${w.completed === false ? '<p class="hint">Entwurf: zählt erst nach dem Abschluss als Training.</p><button class="btn block" data-act="custom-complete">Training abschließen</button>' : w.strengthTemplateId ? '<span class="pill good">Abgeschlossen</span><button class="btn ghost" data-act="custom-reopen">Wieder als Entwurf öffnen</button>' : ''}
     <button class="btn danger" data-act="custom-remove">${esc(t('plan.removeExtra'))}</button></div>`;
 }
-on('custom-add', el => { clearCustomDraft();drafts={};draftTitle='';draftSport='run';pendingId=null; CUR = { id: null, date: el.dataset.date! }; openSheet(t('plan.addExtra'), addSheet); });
+/* Auftrag 48: angefangene Extra-Einheit übersteht App-Wechsel, Neustart und das Zurücksetzen der Ansicht (nicht das bewusste Schließen) */
+const PARK_KEY='ec_extra_draft';let keepOnClose=false;
+export function parkCustomDraft(forClose=false):void{
+ if(!sheetOpen()||!customDraft(DRAFT_ID+'-'+draftSport)||!CUR.date)return;
+ const title=(document.getElementById('ca-title') as HTMLInputElement|null)?.value; if(title!=null)draftTitle=title;
+ try{storage.setItem(PARK_KEY,JSON.stringify({date:CUR.date,sport:draftSport,title:draftTitle,drafts,at:Date.now()}));}catch(_){/* egal */}
+ if(forClose)keepOnClose=true;
+}
+function takeParked(date:string):boolean{
+ let p:any=null;try{p=JSON.parse(storage.getItem(PARK_KEY)||'null');}catch(_){p=null;}
+ if(!p||p.date!==date||!p.drafts||Date.now()-(+p.at||0)>7*86400000)return false;
+ drafts=p.drafts;draftSport=p.sport||'run';draftTitle=p.title||'';return true;
+}
+const dropParked=()=>{try{storage.removeItem(PARK_KEY);}catch(_){/* egal */}};
+onSheetClose(()=>{ if(keepOnClose){keepOnClose=false;return;} if(customDraft(DRAFT_ID+'-'+draftSport))dropParked(); });
+on('custom-add', el => { clearCustomDraft();drafts={};draftTitle='';draftSport='run';pendingId=null; CUR = { id: null, date: el.dataset.date! }; const back=takeParked(CUR.date); openSheet(t('plan.addExtra'), addSheet); if(back)toast('Dein Entwurf ist wieder da.'); });
 on('custom-open', el => { CUR = { id: el.dataset.cid!, date: el.dataset.date! }; const w = visible(); openSheet(w ? w.title : '', viewSheet); });
 export function openCustomWorkout(id: string, date: string) { CUR = { id, date }; const w = visible(); if (w) openSheet(w.title, viewSheet); }
 on('custom-complete', () => { const w = find(); if (!w) return; w.completed = true; saveState(); refreshSheet(); nav.rerender(); reviewSoon(w.id, CUR.date); toast('Training abgeschlossen.'); });
@@ -60,7 +75,7 @@ on('custom-save', async el => {
  const form=el.closest('fieldset') as HTMLFieldSetElement;savingDrafts.add(draft);if(form){form.disabled=true;form.setAttribute('aria-busy','true');}
  saveState();const confirmed=await storage.settled();savingDrafts.delete(draft);if(form){form.disabled=false;form.removeAttribute('aria-busy');}
  if(!confirmed){toast('Speichern noch nicht bestätigt. Bitte erneut versuchen; lasse die App geöffnet.');return;}
- if(el.isConnected && customDraft(draft.id)===draft){clearCustomDraft();closeSheet();}nav.rerender();toast(t('plan.extraAdded'));
+ dropParked();if(el.isConnected && customDraft(draft.id)===draft){clearCustomDraft();closeSheet();}nav.rerender();toast(t('plan.extraAdded'));
 });
 on('custom-remove', el => {
   if (!armed(el, t('common.reallyRemove'))) return;
