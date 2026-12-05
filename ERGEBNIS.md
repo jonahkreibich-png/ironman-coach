@@ -1,6 +1,6 @@
 # Auftrag 48: Start wie eine echte App, eine Ansicht für alle Einheiten, Weitere Werte, Vorschläge U–W (5.12.)
 
-**Stand:** Version **3.34.0**, getestet, noch nicht veröffentlicht (siehe unten). `main` steht auf 3.33.0, wie von dir bestätigt.
+**Stand:** Version **3.34.0** – veröffentlicht am 5.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller 3 echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). `main` bleibt auf 3.33.0, bis du bestätigst.
 
 ## Was vorhanden war und was geändert ist
 | Punkt | Vorher | Jetzt |
