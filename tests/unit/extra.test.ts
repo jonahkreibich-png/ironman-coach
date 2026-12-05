@@ -114,3 +114,74 @@ describe('Zuordnung von Aufzeichnungen (selbst hinzugefügte Einheiten)', () => 
     expect(r.customs[0].id).toBe('act-a1');
   });
 });
+
+/* Auftrag 48, Punkt 3c: dieselbe Einheit einmal als erledigte Plan-Einheit, einmal als Extra-Einheit (gleicher Ablauf mit Abschnitten,
+   Wiederholungen und weiteren Werten) – Belastung, Aktivitäten für Scores und Prognose, Intervall-Auswertung, Coach-Fakten, „Zuletzt“,
+   Schwimm-Stufen und die Bewertung zählen gleich. */
+import { ivEvalOf, intervalReview, lastDoneItem } from '../../shared/coach/review';
+import { valueFacts } from '../../shared/coach/claims';
+import { applySections } from '../../shared/sections';
+describe('Auftrag 48: Extra-Einheit zählt wie eine Plan-Einheit', () => {
+  const M = (sport: string) => {
+    const iv = sport === 'swim'
+      ? [1, 2, 3, 4].map(() => ({ m: 100, sec: 140, pace100: '2:20', spl: 18, swolf: 38, restSec: 20, stroke: 'crawl' }))
+      : [0, 1, 2, 3].map(k => ({ sec: 180, m: 600, pace: '5:00', hr: 160 + k * 2, cad: 172, restSec: 90, restHr: 128, rpe: 7 }));
+    const secs = sport === 'swim' ? [{ part: 'warm', meters: '200', min: '5' }, { part: 'cool', meters: '100', min: '3' }] : [{ part: 'warm', min: '10', km: '1.8', hr: '130', cad: '168' }, { part: 'cool', min: '8', km: '1.3', hr: '128' }];
+    const base = { metrics: { intervals: iv, ...(sport === 'swim' ? { longestCrawl: '100' } : {}) }, metricsSrc: { intervals: 'manual' } };
+    return applySections(base, secs as any, sport, iv, 'manual', [], null);
+  };
+  function both(sport: string) {
+    const A = world('erfahren-md-marathon', '2026-10-21'); const B = world('erfahren-md-marathon', '2026-10-21');
+    const D = '2026-10-20';
+    const rec = M(sport);
+    // A: eine gemachte Einheit dieser Sportart als Extra-Einheit; B: dieselbe als Plan-Einheit (Plan-Einheit gleicher Sportart an D)
+    A.state.customWorkouts[D] = [{ id: 'custom-' + D + '-x', sport, title: 'Extra', completed: true, source: 'manual', ...rec }];
+    const planned = { id: 'p48-' + sport, sport, title: sport === 'swim' ? 'Schwimmen' : 'Lauf', plannedMinutes: 40 };
+    B.plan.weeks.forEach((w: any) => w.days.forEach((d: any) => { if (d.date === D) d.sessions = [planned]; }));
+    A.plan.weeks.forEach((w: any) => w.days.forEach((d: any) => { if (d.date === D) d.sessions = []; }));
+    B.state.sessions[planned.id] = { completed: true, ...rec };
+    return { A, B, D };
+  }
+  for (const sport of ['run', 'swim']) test(sport + ': Belastung, Aktivitäten, Intervalle, Fakten, Zuletzt gleich', () => {
+    const { A, B, D } = both(sport);
+    const la = C.dailyLoads(A.ctx().state, A.weeks())[D], lb = C.dailyLoads(B.ctx().state, B.weeks())[D];
+    expect(la).toBeGreaterThan(0); expect(la).toBeCloseTo(lb, 5);
+    const pick = (W: any) => legacyActivities(W.ctx().state, W.weeks(), W.profile).filter((a: any) => a.date === D && a.sport === sport).map((a: any) => ({ min: a.min, km: a.km, hr: a.avgHr }));
+    expect(pick(A)).toEqual(pick(B)); expect(pick(A).length).toBe(1);
+    const da = doneItems(A.ctx() as any, D, D).find((x: any) => x.sport === sport)!, db = doneItems(B.ctx() as any, D, D).find((x: any) => x.sport === sport)!;
+    const ea = ivEvalOf(A.ctx() as any, da)!, eb = ivEvalOf(B.ctx() as any, db)!;
+    expect(ea.work).toEqual(eb.work);
+    expect(lastDoneItem(A.ctx() as any, A.today)!.date).toBe(lastDoneItem(B.ctx() as any, B.today)!.date);
+    if (sport === 'run') {
+      // Schrittfrequenz der Intervalle: Coach-Fakt und Bewertung, auch ohne Soll (Extra)
+      expect(valueFacts(A.ctx() as any).items.some(i => i.date === D && i.v.cadence === 172)).toBe(true);
+      expect(intervalReview(A.ctx() as any, da).good.join(' ')).toContain('Schrittfrequenz in den Intervallen 172');
+      expect(intervalReview(B.ctx() as any, db).good.join(' ')).toContain('Schrittfrequenz in den Intervallen 172');
+      // Gesamtwerte aus dem Ablauf, auch die weiteren Werte (Schrittfrequenz)
+      expect(Number(A.state.customWorkouts[D][0].metrics.cadence)).toBeGreaterThan(165);
+    } else {
+      expect(C.swimProofs(A.ctx().state, A.weeks(), A.today).map((x: any) => x.crawl)).toEqual(C.swimProofs(B.ctx().state, B.weeks(), B.today).map((x: any) => x.crawl));
+    }
+  });
+});
+
+/* Auftrag 48 (Vorschlag W): Hinweis „Zonen sind wohl veraltet“ höchstens einmal pro Woche und Sportart */
+import * as WK from '../../shared/workouts';
+import { plannedIntervals, ivThresholds } from '../../shared/intervals';
+describe('Vorschlag W: Zonen-Hinweis höchstens einmal pro Woche und Sportart', () => {
+  test('zweimal schneller bei passendem Puls: Hinweis nur beim ersten Mal, nach einer Woche wieder', () => {
+    const A = world('erfahren-md-marathon', '2026-10-30');
+    const built = WK.build(WK.runIntervals({ runThrSec: 300, lthrRun: 170 } as any, 4, 4, 2, 4));
+    const sess = (id: string) => ({ id, sport: 'run', ...built });
+    const days = ['2026-10-20', '2026-10-22', '2026-10-29'];
+    A.plan.weeks.forEach((w: any) => w.days.forEach((d: any) => { const i = days.indexOf(d.date); if (i >= 0) d.sessions = [sess('w' + i)]; }));
+    const T = plannedIntervals(sess('x'), ivThresholds(A.profile, A.today)).filter((t: any) => !t.steady);
+    expect(T.length).toBe(4);
+    const rows = T.map(t => { const p = t.pace ? Math.round(t.pace[0] * 0.88) : 240; const hr = t.hr ? Math.round((t.hr[0] + (t.hr[1] || t.hr[0])) / 2) : 160; return { sec: t.sec || 240, pace: `${Math.floor(p / 60)}:${String(p % 60).padStart(2, '0')}`, hr, restSec: 120 }; });
+    days.forEach((_, i) => { A.state.sessions['w' + i] = { completed: true, metrics: { intervals: rows.map(r => ({ ...r })) }, metricsSrc: { intervals: 'manual' } }; });
+    const hint = (date: string) => { const d = doneItems(A.ctx() as any, date, date).find((x: any) => x.sport === 'run')!; return intervalReview(A.ctx() as any, d).next.join(' '); };
+    expect(hint('2026-10-20')).toMatch(/Zonen sind wohl veraltet/);
+    expect(hint('2026-10-22')).not.toMatch(/Zonen/);
+    expect(hint('2026-10-29')).toMatch(/Zonen sind wohl veraltet/);
+  });
+});

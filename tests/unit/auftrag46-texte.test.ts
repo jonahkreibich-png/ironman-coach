@@ -7,7 +7,9 @@ import { simulate } from '../helpers/many-sim';
 import { shortTitle, plainText, splitMsg, textIssues, TITLE_MAX } from '../../shared/texttidy';
 import { ironWho } from '../../shared/coach/analysis';
 import { storyText, STORY_METRICS } from '../../shared/valuestory';
-import { briefLabel } from '../../shared/coach/engine';
+import { briefLabel, monthlyReview } from '../../shared/coach/engine';
+import { world } from '../helpers/chat-world';
+import { doneItems, intervalReview } from '../../shared/coach/review';
 import { buildJobs, prefsOf } from '../../server/src/notify';
 import * as W from '../../shared/workouts';
 import { structureOf } from '../../shared/coach/explain';
@@ -56,6 +58,39 @@ describe('Beispiele aus dem Auftrag', () => {
     const s: any = { id: 'x', sport: 'swim', ...W.build({ sport: 'swim', kind: 'swimlearn', ctx: { crawl100: 159, breast100: 169, pool: 25, gear: ['buoy', 'board'] }, steps: [{ part: 'warm', m: 200, zone: 1, mode: 'breast' }, { part: 'main', reps: 6, m: 25, zone: 1, mode: 'kick', restSec: 30, focus: 'Beine aus der Hüfte, Knie locker, Wasserlage ruhig halten', gear: ['board'] }, { part: 'main', reps: 4, m: 25, zone: 3, mode: 'crawl', restSec: 45, note: 'zügig, Technik sauber halten', focus: 'schnell, aber sauber' }, { part: 'cool', m: 100, zone: 1, mode: 'breast' }] } as any) };
     for (const l of s.description.split('\n')) expect((l.match(/Fokus:/g) || []).length).toBeLessThanOrEqual(1);
     expect(s.description).not.toContain('zügig, Technik sauber halten'); expect(s.description).not.toContain('Kraul-Beinschlag: Lockere'); void structureOf;
+  });
+});
+/* Auftrag 48: neue Texte – Monatsrückblick (vieler Test-Personen), Schrittfrequenz in Intervallen, feste Texte der neuen Bildschirme */
+describe('Auftrag 48: neue Texte', () => {
+  const all = manyUsers();
+  test('Monatsrückblick: Titel kurz, Kernaussage + Details ohne Fehler, jede Zahl mit Bedeutung', () => {
+    const bad: string[] = []; let n = 0;
+    for (const id of PICK) {
+      const u = all.find(x => x.id === id)!; const r: any = simulate(u, MANY_TODAY); const T = C.addDays(MANY_TODAY, 21);
+      const ctx: any = { today: T, now: Date.parse(T + 'T08:00:00Z'), state: r.state, baseWeeks: r.plan.weeks, planMeta: r.plan.meta || {}, profile: r.profile, goals: r.goals || [] };
+      const m = monthlyReview(ctx, C.addDays(T.slice(0, 8) + '01', -1)); /* Vormonat */ if (!m) continue; n++;
+      if (String(m.title).length > TITLE_MAX) bad.push(`${id}: Titel zu lang: ${m.title}`);
+      bad.push(...textIssues(String(m.text), { title: String(m.title), sex: u.answers.sex }).map(x => `${id}: ${x} | ${String(m.text).slice(0, 120)}`));
+      if (plainText(String(m.text), u.answers.sex) !== String(m.text).trim()) bad.push(`${id}: Quelle nicht sauber`);
+      if (splitMsg(String(m.text)).lead.split(/(?<=[.!?])\s+/).length > 3) bad.push(`${id}: Kernaussage zu lang: ${splitMsg(String(m.text)).lead}`);
+    }
+    expect(n, 'Monatsrückblicke').toBeGreaterThan(5);
+    expect(bad).toEqual([]);
+  });
+  test('Schrittfrequenz in Intervallen: Bewertung ohne Fehler', () => {
+    for (const cad of [150, 172]) {
+      const A = world('erfahren-md-marathon', '2026-10-21'); const D = '2026-10-20';
+      const iv = [0, 1, 2, 3].map(k => ({ sec: 180, m: 600, pace: '5:00', hr: 160 + k * 2, cad, restSec: 90 }));
+      A.state.customWorkouts[D] = [{ id: 'custom-' + D + '-x', sport: 'run', title: 'Extra', completed: true, source: 'manual', metrics: { intervals: iv }, metricsSrc: { intervals: 'manual' } }];
+      const d = doneItems(A.ctx() as any, D, D).find((x: any) => x.sport === 'run')!;
+      const R = intervalReview(A.ctx() as any, d); const t = [...R.good, ...R.better].join(' ');
+      expect(t).toMatch(/Schrittfrequenz/);
+      expect(textIssues(t)).toEqual([]);
+    }
+  });
+  test('feste Texte der neuen Bildschirme', () => {
+    for (const t of ['Dein Entwurf ist wieder da.', 'Ziel aus deinem Schwimmtest, gemessen aus den letzten 6 Wochen.', 'Weitere Werte', 'aus dem Plan', 'Tempo je Lage', 'Mehr: Titel, Uhrzeit, Entfernen'])
+      expect(textIssues(t), t).toEqual([]);
   });
 });
 test('Gegenprobe: der Prüfer findet die alten Texte', () => {

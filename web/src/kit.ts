@@ -56,6 +56,7 @@ export function li(o: { act?: string; data?: Record<string, string>; icon?: stri
 }
 export function srcBadge(src?: string | null): string {
   if (!src) return '';
+  if (src === 'calc') return '<span class="calc-tag" data-calc>berechnet</span>'; // Auftrag 48: zwei von drei bei den Gesamtwerten
   const label = SOURCE_LABEL[src] || src;
   const short = src === 'manual' ? '✎' : src === 'note' ? 'Notiz' : src === 'sections' ? 'Σ' : label.replace(/[^A-Za-zÄÖÜ]/g, '').slice(0, 2).toUpperCase();
   return `<span class="src ${src === 'manual' ? 'manual' : ''}" title="${esc(t('src.from', { s: label }))}" aria-label="${esc(t('src.from', { s: label }))}">${esc(short)}</span>`;
@@ -124,7 +125,7 @@ export function durHint(v: any): string { const n = typeof v === 'number' ? v : 
    (530 → 5:30, 14530 → 1:45:30); Komma, Punkt, Doppelpunkt gehen auch. Unter dem Feld steht, was verstanden wurde („= 45 min 30 s“),
    bei unklarer Eingabe eine Nachfrage mit Knöpfen (gespeichert wird erst nach der Antwort). Regel: readTimeInput (shared/validate.ts).
    kind: 'ms' Min:Sek (Pace, Testzeiten), 'hms' Std:Min:Sek (Bestzeiten, Wunsch- und Wettkampfzeiten), dazu 'pace' und 'sec'. */
-export type TfOpts = { wide?: boolean; hint?: string; lim?: [number, number] | null; unit?: string };
+export type TfOpts = { wide?: boolean; hint?: string; lim?: [number, number] | null; unit?: string; /** Auftrag 48: berechnet (grau, mit Hinweis) */ calc?: boolean };
 /** data-Attribute für ein Zeitfeld (Feldart, Grenzen in Sekunden, Einheit für die Anzeige darunter) */
 export function tfData(kind: TimeKind, lim?: [number, number] | null, unit?: string): string {
   return `data-tfkind="${kind}"${lim ? ` data-tflo="${lim[0]}" data-tfhi="${lim[1]}"` : ''}${unit ? ` data-tfunit="${esc(unit)}"` : ''}`;
@@ -135,7 +136,7 @@ export function timeField(id: string, label: string, sec: number | null | undefi
   const s = sec != null && isFinite(sec) && sec > 0 ? Math.round(sec) : null;
   const lim = o.lim !== undefined ? o.lim : kind === 'hms' ? [60, 48 * 3600] as [number, number] : null;
   const ph = kind === 'hms' ? 'z. B. 14530 = 1:45:30' : kind === 'sec' ? 'z. B. 45 = 0:45' : 'z. B. 530 = 5:30';
-  return `<div class="fld ${o.wide ? 'wide' : ''}"><label for="${id}">${esc(label)}</label><input class="inp" id="${id}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-tf="1" ${tfData(kind, lim, o.unit)} ${data} value="${s == null ? '' : fmtTimeInput(s, kind)}" placeholder="${esc(ph)}">${tfHint(s == null ? '' : `= ${timeWords(s)}${o.unit ? ' ' + o.unit : ''}`)}${o.hint ? `<div class="hint">${esc(o.hint)}</div>` : ''}</div>`;
+  return `<div class="fld ${o.wide ? 'wide' : ''}"><label for="${id}">${esc(label)}${o.calc ? ' ' + srcBadge('calc') : ''}</label><input class="inp${o.calc ? ' calc' : ''}" id="${id}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-tf="1" ${tfData(kind, lim, o.unit)} ${data} value="${s == null ? '' : fmtTimeInput(s, kind)}" placeholder="${esc(ph)}">${tfHint(s == null ? '' : `= ${timeWords(s)}${o.unit ? ' ' + o.unit : ''}`)}${o.hint ? `<div class="hint">${esc(o.hint)}</div>` : ''}</div>`;
 }
 const tfLim = (el: HTMLElement): [number, number] | null => (el.dataset.tflo != null && el.dataset.tfhi != null ? [+el.dataset.tflo, +el.dataset.tfhi] : null);
 /** Eingabe eines Zeitfelds lesen (Regel und Grenzen aus den data-Attributen) */
@@ -240,13 +241,17 @@ export function toggle(id: string, label: string, on: boolean, data = ''): strin
 
 /* ---------- Sheet ---------- */
 let sheetRender: (() => string) | null = null;
+let sheetTitle = '';
 /* Auftrag 17: an Fachbegriffen nur ein dezenter Link ins Lexikon (Mehr → Lexikon), keine Erklärtexte in den Ansichten */
 export function termLink(term: string, label = term): string { return `<button type="button" class="term" data-act="lex" data-q="${esc(term)}" aria-label="${esc(t('lexicon.open', { term }))}">${esc(label)}</button>`; }
 export function openSheet(title: string, render: () => string): void {
   nav.seq++; // Auftrag 35: neuere Handlung – ein noch ausstehender Tab-Tipp schließt das Blatt nicht mehr
   sheetRender = () => `<div class="sheet-grip"></div><div class="sheet-h"><h2>${esc(title)}</h2><button class="icon-btn" data-act="sheet-close" aria-label="${esc(t('common.close'))}">${ic('close')}</button></div>${render()}`;
+  // Auftrag 48: ein neu geöffnetes Fenster beginnt oben (vorher blieb die Scroll-Position des vorigen Fensters, z. B. nach „Speichern“)
+  const fresh = $('#sheet').hidden || sheetTitle !== title; sheetTitle = title;
   $('#sheetPanel').innerHTML = sheetRender(); tfFill($('#sheetPanel'));
   $('#sheet').hidden = false; document.body.style.overflow = 'hidden';
+  if (fresh) { $('#sheetPanel').scrollTop = 0; $('#sheet').scrollTop = 0; }  // erst sichtbar, sonst wirkt es nicht
 }
 /* Auftrag 37: aufgeklappte Bereiche nach dem Neuzeichnen wiederfinden. Vorher über den Text der Überschrift – gleich lautende Bereiche
    („Satz bearbeiten“, „Lage, Hilfsmittel …“) klappten dann alle auf, sobald man in einem etwas änderte. Jetzt über eine feste Kennung
@@ -273,7 +278,19 @@ function redrawPanel(p: HTMLElement, html: string): void {
   tfFill(p);
   p.scrollTop = y;
 }
+/* Auftrag 48: Neuzeichnen wartet, bis ein angefangenes Antippen fertig ist. Sonst ersetzt das Verlassen eines Felds (Strecke → Pace
+   wird berechnet) den Knopf zwischen Drücken und Loslassen, und das Antippen (z. B. „Anstrengung 7“) geht verloren. */
+let pressing = false, pendingRefresh = false, pressTimer: any = null;
+const pressEnd = (ms: number) => { clearTimeout(pressTimer); pressTimer = setTimeout(() => { pressing = false; if (pendingRefresh) refreshSheet(); }, ms); };
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(n => document.addEventListener(n, () => { pressing = true; pressEnd(1500); }, true));
+  ['pointerup', 'touchend', 'mouseup', 'pointercancel', 'touchcancel'].forEach(n => document.addEventListener(n, () => { if (pressing) pressEnd(400); }, true));
+  // der Klick selbst zeichnet wie bisher sofort; ein zurückgestelltes Neuzeichnen folgt gleich danach
+  document.addEventListener('click', () => { clearTimeout(pressTimer); pressing = false; if (pendingRefresh) setTimeout(() => { if (pendingRefresh) refreshSheet(); }, 0); }, true);
+}
 export function refreshSheet(): void {
+  if (pressing) { pendingRefresh = true; return; }
+  pendingRefresh = false;
   if (sheetRender && !$('#sheet').hidden) redrawPanel($('#sheetPanel'), sheetRender());
   refreshSub();
 }

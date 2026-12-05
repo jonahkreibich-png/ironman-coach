@@ -46,6 +46,16 @@ export async function openPlanSession(page: Page, sid: string) {
   await btn.first().click();
 }
 
+/* Auftrag 48: Feld unter „Weitere Werte“ – wie ein Mensch erst aufklappen */
+export async function reveal(page: Page, sel: string) {
+  const el = page.locator(sel).first();
+  if (await el.isVisible()) return el;
+  const sum = el.locator('xpath=ancestor::details[@data-more-values][1]/summary');
+  if (await sum.count()) await sum.click();
+  await expect(el).toBeVisible();
+  return el;
+}
+
 /* Ausschliesslich synthetische Testdaten: neuen kanonischen Speicher mit aktualisieren. */
 export async function writeStored(page: Page, state: any) {
  await page.evaluate(async value => {

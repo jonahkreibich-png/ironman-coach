@@ -124,8 +124,10 @@ export function strengthProgress(history: { date: string; id: string; exercises:
       const kg = e.kg != null && e.kg !== '' && Number.isFinite(Number(String(e.kg).replace(',', '.'))) ? Number(String(e.kg).replace(',', '.')) : null;
       const goal = target && (target.reps || target.holdSec) ? target : r;
       const ok = (goal.holdSec ? (r.holdSec || 0) >= goal.holdSec : (r.reps || 0) >= (goal.reps || 0)) && (!tSets || sets >= tSets);
-      const hard = h.rpe != null && h.rpe >= 9;
-      return { r, sets, kg, ok, hard, rpe: h.rpe ?? null };
+      // Auftrag 48: Anstrengung der Übung, sonst die der ganzen Einheit
+      const er = e.rpe != null && e.rpe !== '' && Number.isFinite(Number(e.rpe)) ? Number(e.rpe) : null; const rpe = er ?? h.rpe ?? null;
+      const hard = rpe != null && rpe >= 9;
+      return { r, sets, kg, ok, hard, rpe };
     });
     const L = res[0], P = res[1];
     const setsTxt = `${L.sets} × `;

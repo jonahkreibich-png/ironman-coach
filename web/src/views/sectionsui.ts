@@ -12,7 +12,8 @@ import { sectionsOf, applySections, setBounds, SEC_PARTS, SEC_FIELDS, partLabel,
 import { plannedPart, buildAblauf, type AbSec } from '../../../shared/ablauf';
 import { plannedIntervals } from '../../../shared/intervals';
 import { SEC_T, tripleSet, tripleResolve } from '../../../shared/triple';
-import { poolOf, calcTag, conflictAsk } from './intervalsui';
+import { poolOf, calcTag, conflictAsk, moreBox } from './intervalsui';
+import { fieldsFor, readExtra } from '../../../shared/partfields';
 import { HOST, tgOf, actOf, plannedIv, setSubKey, UIH, type Tg } from './ablaufstate';
 
 const SRC: Record<string, string> = { manual: 'manual', watch: 'file', series: 'file', splits: 'file' };
@@ -31,13 +32,18 @@ export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
   const r = resOf(tg, st); const manual = r.source === 'manual' || r.source === 'plan';
   const row = manual ? r.rows.find(x => x.part === p) || null : null, au = !manual ? r.rows.find(x => x.part === p) || null : null;
   const pm = plannedPart(tg.planned, p);
-  const fields = (SEC_FIELDS as any)[tg.sport] as { key: keyof SecRow; label: string; unit?: string; pace?: boolean }[];
-  const inputs = fields.map(f => {
+  // Auftrag 48: gemeinsame Feldliste (shared/partfields): Strecke → Pace bzw. Tempo → Dauer, Puls; der Rest unter „Weitere Werte“
+  const fields = (SEC_FIELDS as any)[tg.sport] as { key: keyof SecRow; label: string; unit?: string; pace?: boolean; more?: boolean; kind: string; total?: string; options?: [string, string][] }[];
+  const one = (f: typeof fields[number]) => {
     const id = `sec-${p}-${String(f.key)}`;
     const own = row && !row.plan ? (row as any)[f.key] : row && row.plan ? (row as any)[f.key] : '';
+    if (f.kind === 'select') return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}</span><select class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${attrs} aria-label="${esc(item.label)}: ${esc(f.label)}"><option value="">–</option>${(f.options || []).map(([k, l]) => `<option value="${esc(k)}" ${String(own ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    if (f.kind === 'text') return `<label class="fld wide" for="${id}"><span class="lab">${esc(f.label)}</span><input class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${attrs} type="text" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(own ?? '')}"></label>`;
     const ph = au && (au as any)[f.key] != null ? show(tg.sport, String(f.key), (au as any)[f.key]) : f.key === 'min' && pm && tg.sport !== 'swim' ? String(pm) : f.key === 'meters' && pm && tg.sport === 'swim' ? String(pm) : f.pace ? (tg.sport === 'swim' ? '2:10' : '5:30') : '';
-    return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(row, String(f.key))}</span><input class="inp${calcTag(row, String(f.key)) ? ' calc' : ''}" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key))} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
-  }).join('');
+    return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(row, String(f.key))}</span><input class="inp${calcTag(row, String(f.key)) ? ' calc' : ''}" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key))} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, f.total && f.more ? f.total : String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
+  };
+  const inputs = fields.filter(f => !f.more).map(one).join('');
+  const moreHtml = moreBox('sec-more-' + p, fields.filter(f => f.more).map(one).join(''), fields.some(f => f.more && row && (row as any)[f.key] != null && (row as any)[f.key] !== ''));
   // Werte der Uhr: wo die Grenzen erkannt wurden, korrigierbar (Aufwärmen bis Minute X, Ausklang ab Minute Y)
   const auto = !manual && r.rows.length && r.source !== 'none';
   const bounds = auto && r.totalMin && r.source !== 'watch' && tg.sport !== 'swim' ? `<div class="xs muted" data-sec-bounds>${esc(`Erkannt aus ${r.source === 'splits' ? 'den km-Splits' : 'dem Pulsverlauf'}: Aufwärmen ${r.warmEnd ? `bis Minute ${Math.round(r.warmEnd)}` : 'keins'}, Ausklang ${r.coolStart != null ? `ab Minute ${Math.round(r.coolStart)}` : 'keiner'}.`)}</div>
@@ -49,7 +55,8 @@ export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
     ${bounds}
     ${row ? conflictAsk(row, SEC_T[tg.sport], 'sec-conf', `data-p="${p}"`, attrs) : ''}
     ${!item.ist && ab.done && pm ? `<div class="row ab-btns" data-mark><button type="button" class="btn ghost sm" data-act="sec-mark" data-how="done" data-p="${p}" ${attrs}>gemacht</button><button type="button" class="btn ghost sm" data-act="sec-mark" data-how="skip" data-p="${p}" ${attrs}>ausgelassen</button></div>` : ''}
-    <div class="fgrid">${inputs}</div>
+    <div class="fgrid" data-main-values>${inputs}</div>
+    ${moreHtml}
     <div class="xs muted">${esc(p === 'warm' ? 'Beim Aufwärmen ist der Puls noch nicht in der Zielzone – der Coach bewertet die Zone am Hauptteil.' : 'Die Gesamtwerte der Einheit werden aus dem Ablauf berechnet, solange du sie nicht selbst einträgst.')}</div>
     <div class="row ab-btns"><button class="btn ghost sm danger" data-act="sec-del" data-p="${p}" ${attrs}>${esc(item.label)} löschen</button></div>
     <button class="btn block" data-act="sub-close">Speichern</button></div>`;
@@ -74,7 +81,10 @@ export function readSecValue(sport: string, f: string, raw: string): { ok: true;
 }
 onChange('sec', el => {
   if (!HOST || tfAsking(el)) return; const tg = tgOf(el); const st = HOST.rec(tg); if (!st) return;
-  const res = readSecValue(tg.sport, el.dataset.f!, (el as HTMLInputElement).value);
+  // Auftrag 48: weitere Werte mit der Regel des gleichnamigen Gesamtfelds; Strecke, Pace, Dauer, Puls, Watt wie bisher
+  const pf = fieldsFor(tg.sport, 'sec').find(x => x.sec === el.dataset.f);
+  const extra = pf && !['dist', 'dur', 'pace', 'pace100', 'speed', 'hr', 'maxHr', 'power'].includes(pf.id);
+  const res = extra ? readExtra(tg.sport, pf!, (el as HTMLInputElement).value) : readSecValue(tg.sport, el.dataset.f!, (el as HTMLInputElement).value);
   if (res.ok === false) { el.setAttribute('aria-invalid', 'true'); toast(res.msg); return; }
   el.removeAttribute('aria-invalid');
   const rows = rowsFor(tg, st, el.dataset.p); const row = rows.find(r => r.part === el.dataset.p) as any; if (!row) return;
@@ -82,6 +92,9 @@ onChange('sec', el => {
   delete row.added;
   if (row.plan) { delete row.plan; if (el.dataset.f !== 'min') delete row.min; if (el.dataset.f !== 'meters') delete row.meters; }
   if (res.v == null) delete row[el.dataset.f!]; else row[el.dataset.f!] = res.v;
+  // Auftrag 48: nur Pace bzw. Tempo getippt → geplante Strecke (Schwimmen) bzw. Dauer des Abschnitts als Vorschlag, das Dritte rechnet sich
+  { const T = SEC_T[tg.sport]; const pm = plannedPart(tg.planned, el.dataset.p as SecPart); const e = (k: string) => row[k] == null || row[k] === '';
+    if (res.v != null && el.dataset.f === T.v && pm && e(T.d) && e(T.t)) { const k = tg.sport === 'swim' ? T.d : T.t; row[k] = String(pm); row.by = { ...(row.by || {}), [k]: 'p' }; } }
   { const n = tripleSet(row, SEC_T[tg.sport], el.dataset.f!, poolOf()); for (const k of Object.keys(row)) if (!(k in n)) delete row[k]; Object.assign(row, n); }
   if (row.hr != null && row.maxHr != null && +row.maxHr < +row.hr) toast(`Max. Puls ${row.maxHr} liegt unter dem Ø Puls ${row.hr}. Bitte prüfen.`);
   HOST.put(tg, applySections(st, asText(rows), tg.sport, undefined, 'manual', tgTargets(tg), plannedIv(tg)));

@@ -15,13 +15,14 @@ import { reviewSoon } from '../review';
 import * as C from '../../../shared/core';
 import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../../shared/strength';
 import { editStrengthTemplate } from './strength';
-import './intervalsui';
+import { poolOf } from './intervalsui';
+import { tripleTotals } from '../../../shared/triple';
 import { ivThresholds } from '../../../shared/intervals';
 import './sectionsui';
 import { ablaufBlock } from './ablaufui';
 import { registerAbHost, UIH, SUB, setSubKey } from './ablaufstate';
 import { registerUndoHost } from '../undo';
-import { checkField, crossCheck, applyDoubtFix, parseNum, inputDisplay, timeSpecOf, paceLimits } from '../../../shared/validate';
+import { checkField, crossCheck, applyDoubtFix, parseNum, parseInput, inputDisplay, timeSpecOf, paceLimits } from '../../../shared/validate';
 import { actualMetrics, CHANGE_KINDS, CHANGE_REASONS, changedOf, intervalsMode } from '../../../shared/results';
 
 export type Target = { kind: 'session' | 'custom'; id: string; date: string; sport: string; planned?: any };
@@ -53,14 +54,14 @@ function oneField(tg: Target, f: FieldDef, st: any): string {
   const lab = `${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''} ${srcBadge(src)}${f.key === 'np' ? ' ' + termLink('Normalized Power', '?') : ''}`;
   const id = `fd-${f.key}`;
   // Auftrag 39: Pace und Testzeiten in einem Feld (Ziffern → Doppelpunkt von selbst), Art und Grenzen aus shared/validate
-  if (f.kind === 'pace') { const ts = timeSpecOf(f.key) || { kind: 'pace' as const, lim: null }; return timeField(id, f.label + (f.unit ? ` (${f.unit})` : ''), paceSecOf(m[f.key]), ts.kind, `data-ch="fd" data-k="${f.key}" data-pace="1" ${attrs(tg)}`, { lim: ts.lim, unit: f.unit && f.unit.startsWith('/') ? 'pro ' + f.unit.slice(1) : '' }); }
+  if (f.kind === 'pace') { const ts = timeSpecOf(f.key) || { kind: 'pace' as const, lim: null }; return timeField(id, f.label + (f.unit ? ` (${f.unit})` : ''), paceSecOf(m[f.key]), ts.kind, `data-ch="fd" data-k="${f.key}" data-pace="1" ${attrs(tg)}`, { calc: src === 'calc', lim: ts.lim, unit: f.unit && f.unit.startsWith('/') ? 'pro ' + f.unit.slice(1) : '' }); }
   if (f.kind === 'select') return `<div class="fld"><label for="${id}">${lab}</label><select class="inp" id="${id}" data-ch="fd" data-k="${f.key}" ${attrs(tg)}>${(f.options || []).map(([v, l]) => `<option value="${esc(v)}" ${String(m[f.key] ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   if (f.kind === 'text') return `<div class="fld wide"><label for="${id}">${lab}</label><input class="inp" id="${id}" data-ch="fd" data-k="${f.key}" ${attrs(tg)} value="${esc(m[f.key] ?? '')}" placeholder="${esc(f.ph || '')}"></div>`;
   if (f.kind === 'splits') return splitsHtml(tg, m.splits || []);
   if (f.kind === 'exercises') return '';
   // Auftrag 39: Dauer wie eine Zeit (90 = 90 min, 4530 = 45:30, 45,30 = 45 min 30 s), darunter die verstandene Dauer
   const dur = f.key === 'min';
-  return `<div class="fld"><label for="${id}">${lab}</label><input class="inp" id="${id}" type="text" inputmode="decimal" data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, m[f.key]))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">${dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
+  return `<div class="fld"><label for="${id}">${lab}</label><input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" inputmode="decimal" data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, m[f.key]))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">${dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
 }
 function splitsHtml(tg: Target, list: any[]): string {
   return `<div class="fld wide" data-splits><span class="lab">${esc(t('fd.splits'))}</span>${list.length ? `<div class="splits">${list.map((s: any, i: number) => `<div class="split-row"><b class="xs">${s.km} km</b>
@@ -198,7 +199,8 @@ onInput('fd', el => {
   if(el.dataset.pace || el.dataset.tf){const sec=readTime(el);if(sec!=null && isNaN(sec))return;value=sec?secToMmss(sec):'';}
   // Auftrag 22: unvollständige oder unmögliche Werte beim Tippen nicht speichern (Prüfung mit Hinweis beim Verlassen des Felds)
   const c=checkField(tg.sport,el.dataset.k!,value);if(!c.ok)return;
-  put(tg,setSessionMetricManual(st,el.dataset.k!,c.value));saveSoon();
+  // Auftrag 48: auch Zwischenstände beim Tippen passen zusammen (Strecke, Pace, Dauer)
+  put(tg,tripleTotals(setSessionMetricManual(st,el.dataset.k!,c.value),tg.sport,el.dataset.k!,poolOf()));saveSoon();
 });
 onInput('fd-top',(el,ev)=>CHANGE['fd-top'](el,ev));
 onInput('fd-split',(el,ev)=>{
@@ -225,8 +227,11 @@ onChange('fd', el => {
   if (chk.note) toast(chk.note);
   // Auftrag 29: das Feld zeigt sofort, was gespeichert ist (z. B. „1:05“ → 65 min, „1,02 m“ → 102 cm)
   if (el.tagName === 'INPUT' && !el.dataset.pace && !el.dataset.tf) (el as HTMLInputElement).value = inputDisplay(tg.sport, k, chk.value);
-  put(tg, setSessionMetricManual(rec(tg) || st, k, chk.value));
-  saveSoon(); if (el.tagName === 'SELECT' || k === 'hr') refreshSheet(); nav.rerender();
+  // Auftrag 48: Strecke, Pace bzw. Tempo, Dauer – zwei eintragen, das dritte rechnet die App (dieselbe Regel wie im Ablauf)
+  const next = tripleTotals(setSessionMetricManual(rec(tg) || st, k, chk.value), tg.sport, k, poolOf());
+  const calcChanged = ['km', 'meters', 'min', 'pace', 'pace100', 'speed'].some(x => (next.metricsSrc || {})[x] === 'calc' || (st.metricsSrc || {})[x] === 'calc') || el.classList.contains('calc');
+  put(tg, next);
+  saveSoon(); if (el.tagName === 'SELECT' || k === 'hr' || calcChanged) refreshSheet(); nav.rerender();
   if (!customDraft(tg.id) && (k === 'hr' || k === 'pace' || /^test|^css|^crawl25|^breast200/.test(k)) && checkTestResult()) { saveState(); refreshSheet(); nav.rerender(); }
   if (!customDraft(tg.id) && (k === 'longestCrawl' || k === 'longestPull') && checkSwimSkill()) { saveState(); refreshSheet(); nav.rerender(); }
   rev(tg);
@@ -269,6 +274,8 @@ onChange('fd-ex', el => {
     if (f === 'restSec') { if (r.sec == null) delete l[i].restSec; else l[i].restSec = r.sec; } else l[i].reps = r.sec == null ? '' : `${r.sec} s`;
     put(tg, setSessionMetricManual(st, 'exercises', l)); saveSoon(); return;
   }
+  // Auftrag 48: Anstrengung je Übung, dieselbe Regel wie überall (1-10, ganze Zahl)
+  if (f === 'rpe') { const r = parseInput({ label: 'Anstrengung', min: 1, max: 10, int: true }, v); if (!r.ok) { toast(r.msg!); el.setAttribute('aria-invalid', 'true'); return; } el.removeAttribute('aria-invalid'); if (r.value == null) delete l[i].rpe; else l[i].rpe = r.value; put(tg, setSessionMetricManual(st, 'exercises', l)); saveSoon(); return; }
   try { l[i][f] = ['sets', 'kg', 'restSec'].includes(f) ? strengthNumber(v, f === 'sets' ? 'Sätze' : f === 'kg' ? 'Gewicht' : 'Pause', f !== 'kg', f === 'sets') : v; }
   catch (error) { toast((error as Error).message); (el as HTMLInputElement).value = String(l[i][f] ?? ''); return; }
   put(tg, setSessionMetricManual(st, 'exercises', l)); saveSoon();

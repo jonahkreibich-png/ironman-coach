@@ -122,7 +122,7 @@ function exSheet(tg: Tg, i: number, attrs: string): string {
   /* Auftrag 39: Halteübung (z. B. Plank 45 s) → Haltezeit als Zeitfeld (45 = 0:45, 130 = 1:30); Pause ebenso (90 = 90 s, 2 = 2 min) */
   const plannedRep = ((plannedFor(tg)?.spec?.exercises) || [])[i]?.reps;
   const hold = repsOf(e.reps).holdSec != null || (!e.reps && repsOf(plannedRep).holdSec != null);
-  const F: [string, string, string][] = [['name', 'Übung', 'text'], ['sets', 'Sätze', 'numeric'], ['reps', hold ? 'Haltezeit (min:s)' : 'Wiederholungen / Dauer', hold ? 'decimal' : 'text'], ['kg', 'Gewicht (kg)', 'decimal'], ['restSec', 'Pause (min:s)', 'decimal']];
+  const F: [string, string, string][] = [['name', 'Übung', 'text'], ['sets', 'Sätze', 'numeric'], ['reps', hold ? 'Haltezeit (min:s)' : 'Wiederholungen / Dauer', hold ? 'decimal' : 'text'], ['kg', 'Gewicht (kg)', 'decimal'], ['restSec', 'Pause (min:s)', 'decimal'], ['rpe', 'Anstrengung (RPE 1-10)', 'numeric']];  // Auftrag 48: Anstrengung je Übung (Steigerung)
   const timeOf = (f: string): number | null => f === 'restSec' ? (e.restSec != null && e.restSec !== '' && Number.isFinite(+e.restSec) ? +e.restSec : null) : f === 'reps' && hold ? repsOf(e.reps).holdSec : null;
   const tf = (f: string) => f === 'restSec' ? tfData('sec', [0, 900]) : f === 'reps' && hold ? tfData('sec', [1, 1800]) + ' data-hold="1"' : '';
   const val = (f: string) => { const s = timeOf(f); return s != null ? fmtTimeInput(s, 'sec') : e[f] ?? ''; };

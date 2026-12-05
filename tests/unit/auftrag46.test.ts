@@ -156,3 +156,32 @@ describe('Zonen-Vorschlag statt immer wieder „zu hart“', () => {
     const c = paceSuggest(state, [{ days: [day('2026-11-17', 'a', r), day('2026-11-24', 'b', r)] }], profile(), TODAY); expect(c.map(x => x.key)).toEqual(['thresholdPaceRunSec']); expect(c[0].to).toBeLessThan(339);
   });
 });
+
+/* Auftrag 48: dieselbe Regel für die Gesamtwerte der Einheit (Strecke → Pace bzw. Tempo → Dauer) */
+import { tripleTotals } from '../../shared/triple';
+import { setSessionMetricManual } from '../../shared/activity/merge';
+describe('Gesamtwerte: zwei von drei, in alle Richtungen', () => {
+  const type = (st: any, sport: string, k: string, v: any) => tripleTotals(setSessionMetricManual(st, k, v), sport, k);
+  it('Laufen: Strecke + Pace → Dauer berechnet; Strecke ändern → Dauer neu; Pace bleibt', () => {
+    let st: any = { completed: true, metrics: {} };
+    st = type(st, 'run', 'km', '10'); st = type(st, 'run', 'pace', '5:00');
+    expect(st.metrics.min).toBe('50'); expect(st.metricsSrc.min).toBe('calc');
+    st = type(st, 'run', 'km', '12');
+    expect(st.metrics.min).toBe('60'); expect(st.metrics.pace).toBe('5:00');
+    // Dauer selbst getippt → nichts Getipptes wird überschrieben
+    st = type(st, 'run', 'min', '62'); expect(st.metrics.min).toBe('62'); expect(st.metricsSrc.min).toBe('manual');
+  });
+  it('Rad: Dauer + Tempo → Strecke; Schwimmen: Strecke + Dauer → Pace', () => {
+    let b: any = { metrics: {} }; b = type(b, 'bike', 'min', '90'); b = type(b, 'bike', 'speed', '30');
+    expect(b.metrics.km).toBe('45'); expect(b.metricsSrc.km).toBe('calc');
+    let s: any = { metrics: {} }; s = type(s, 'swim', 'meters', '1500'); s = type(s, 'swim', 'min', '30');
+    expect(s.metrics.pace100).toBe('2:00');
+  });
+  it('Werte der Uhr bzw. aus dem Ablauf werden nie überschrieben, Leeren nimmt Berechnetes mit', () => {
+    let st: any = { metrics: { min: '45', km: '9' }, metricsSrc: { min: 'file', km: 'file' }, metricsAuto: { min: '45', km: '9' } };
+    st = type(st, 'run', 'pace', '4:00');
+    expect(st.metrics.min).toBe('45'); expect(st.metrics.km).toBe('9');
+    let x: any = { metrics: {} }; x = type(x, 'run', 'km', '10'); x = type(x, 'run', 'pace', '5:00'); expect(x.metrics.min).toBe('50');
+    x = type(x, 'run', 'pace', ''); expect(x.metrics.min).toBeUndefined();
+  });
+});

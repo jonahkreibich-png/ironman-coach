@@ -57,15 +57,17 @@ export function sessionTitle(s: any, st: any = sessState(s.id)): string {
 }
 /** kleine Zeile „geplant: …“ unter dem Titel (nur wenn anders gemacht) */
 export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${s.title}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
-export function doneLine(s: any): string {
-  const m = (sessState(s.id).metrics) || {};
+export function doneLine(s: any): string { return doneLineOf(sessState(s.id), s.sport); }
+/** Auftrag 48: „Gemacht: …“ aus dem Datensatz – gleich für Plan-Einheiten (Zustand) und Extra-Einheiten (der Eintrag selbst) */
+export function doneLineOf(st: any, sport: string): string {
+  const m = (st && st.metrics) || {}; const s = { sport };
   const parts: string[] = [];
   if (m.min) parts.push(duration(+String(m.min).replace(',', '.')));
   if (s.sport === 'swim' && m.meters) parts.push(`${Number.isFinite(+m.meters) ? (+m.meters).toLocaleString('de-DE') : m.meters} m`); else if (m.km) parts.push(dist(+String(m.km).replace(',', '.')));
   if (m.pace && s.sport === 'run') parts.push(`${m.pace}/km`);
   if (m.pace100 && s.sport === 'swim') parts.push(`${m.pace100}/100 m`);
   if (m.hr) parts.push(`${t('m.hr')} ${m.hr}`);
-  if (s.sport === 'strength') parts.push(...actualStrength(sessState(s.id), STATE.activities?.[sessState(s.id).activityId]).exercises.slice(0, 3).map((e: any) => e.name));
+  if (s.sport === 'strength') parts.push(...actualStrength(st || {}, STATE.activities?.[(st || {}).activityId]).exercises.slice(0, 3).map((e: any) => e.name));
   return parts.join(' · ');
 }
 /* ---------- Auftrag 41: Änderungs-Box ohne Wiederholungen ----------
@@ -143,16 +145,22 @@ on('fetch-now', async el => {
   finally { refreshSheet(); toast(FETCH_TEXT[id]); }
 });
 /* ---------- Sheet ---------- */
-const FIELDS: Record<string, [string, string, string?][]> = {
-  run: [['km', 'm.km'], ['min', 'm.min'], ['hr', 'm.hr'], ['pace', 'm.pace', '5:30']],
-  bike: [['km', 'm.km'], ['min', 'm.min'], ['hr', 'm.hr'], ['speed', 'm.speed'], ['power', 'm.power']],
-  swim: [['meters', 'm.meters'], ['min', 'm.min'], ['pace100', 'm.pace100', '2:10'], ['spl', 'm.spl'], ['dps', 'm.dps']],
-  strength: [['min', 'm.min'], ['liftKg', 'm.liftKg']],
-  football: [['min', 'm.min'], ['hr', 'm.hr']]
-};
-export function openSession(id: string): void {
-  const s = SESS_BY_ID[id]; if (!s) return;
+export function openSession(id: string): boolean {
+  const s = SESS_BY_ID[id]; if (!s) return false;
   openSheet(sessionTitle(s), () => sessionSheet(id));
+  return true;
+}
+/** Auftrag 48: Kopf einer Einheit (Wochentag + Datum, Abzeichen, Geplant / Gemacht, Urteil) – gleich für Plan- und Extra-Einheiten */
+export function kopfHtml(o: { sport: string; date: string; shown: string; badge: string; planTxt?: string; planWas?: boolean; done?: string; changes?: string; order?: boolean; gear?: string; urteil?: string }): string {
+  const sp = String(sportLabel(o.sport) || '');
+  const STEM: Record<string, RegExp> = { run: /lauf/i, bike: /rad|ausfahrt|rolle/i, swim: /schwimm|kraul/i, strength: /kraft/i, football: /fußball|spiel|training/i };
+  const spInTitle = !!sp && (STEM[o.sport] ? STEM[o.sport].test(o.shown) : o.shown.toLowerCase().includes(sp.toLowerCase().slice(0, 5)));
+  return `<div class="stack sess-kopf" data-kopf>
+      <div class="row">${sportIc(o.sport)}<div class="lbl grow" data-kopf-date>${esc(dowShort(o.date))}, ${fmtDate(o.date)}${spInTitle ? '' : ` · ${esc(sp)}`}</div></div>
+      ${o.badge ? `<div data-badge>${o.badge}</div>` : ''}<div class="kopf-txt">
+        ${o.planTxt ? `<div class="small" data-kopf-plan${o.planWas ? ' data-planned-was' : ''}><span class="muted">Geplant:</span> ${esc(o.planTxt)}</div>` : ''}
+        ${o.done ? `<div class="small" data-kopf-done><span class="muted">Gemacht:</span> <b>${esc(o.done)}</b></div>` : ''}${o.changes ? `<div class="small" data-kopf-changes><span class="muted">Anders als geplant:</span> ${esc(o.changes)}</div>` : ''}${o.order ? '<div class="small muted" data-kopf-order>Reihenfolge anders</div>' : ''}${o.gear || ''}</div>
+      ${o.urteil ? `<div class="row pills" data-urteil>${o.urteil}</div>` : ''}`;
 }
 /* Auftrag 37: aufgeräumte Einheiten-Seite in fester Reihenfolge:
    Kopf (Wochentag + Datum, Geplant vs. Gemacht, Urteil, abhaken, „Wie lief es?“) → Ablauf → Gesamtwerte (eingeklappt, wenn von der Uhr) →
@@ -173,20 +181,13 @@ function sessionSheet(id: string): string {
   const badge = status === 'done' ? pill('✓ ' + t('st.done') + (changed ? ' · anders als geplant' : st.asPlanned ? ' · wie geplant' : ''), changed ? 'warn' : 'good') : statusIcon(status);
   const urteil = st.completed ? zonePill(tg) : '';
   // Auftrag 41: Sportart nur einmal (steht sie im Titel, nicht noch einmal in der Datumszeile); „Geplant“ nur einmal (mit Plan-Titel, wenn anders gemacht)
-  const shown = sessionTitle(s, st); const sp = String(sportLabel(s.sport) || '');
-  const STEM: Record<string, RegExp> = { run: /lauf/i, bike: /rad|ausfahrt|rolle/i, swim: /schwimm|kraul/i, strength: /kraft/i, football: /fußball|spiel|training/i };
-  const spInTitle = !!sp && (STEM[s.sport] ? STEM[s.sport].test(shown) : shown.toLowerCase().includes(sp.toLowerCase().slice(0, 5)));
+  const shown = sessionTitle(s, st);
   // frühere Änderung mit Grund („Rad-Intervalle … · Grund: müde“) steht in derselben Zeile
   const pl = st.completed ? String(plannedLine(s, st) || '').replace(/^geplant:\s*/i, '') : '';
   const planTxt = pl ? [pl, metaLine(s)].filter(Boolean).join(' · ') : metaLine(s) || (shown !== shortTitle(s.title) ? shortTitle(s.title) : '');  // Auftrag 46: nur die Zahlen, der lange Plan-Titel steht nicht noch einmal da
   // Kopf
   let h = `<div class="stack sess-page">
-    <div class="stack sess-kopf" data-kopf>
-      <div class="row">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<div class="lbl grow" data-kopf-date>${esc(dowShort(s.date))}, ${fmtDate(s.date)}${spInTitle ? '' : ` · ${esc(sp)}`}</div></div>
-      ${badge ? `<div data-badge>${badge}</div>` : ''}<div class="kopf-txt">
-        ${planTxt ? `<div class="small" data-kopf-plan${pl ? ' data-planned-was' : ''}><span class="muted">Geplant:</span> ${esc(planTxt)}</div>` : ''}
-        ${done ? `<div class="small" data-kopf-done><span class="muted">Gemacht:</span> <b>${esc(done)}</b></div>` : ''}${ds && ds.changed ? `<div class="small" data-kopf-changes><span class="muted">Anders als geplant:</span> ${esc(ds.short)}</div>` : ''}${st.completed && ds && ds.order && !ds.changed ? '<div class="small muted" data-kopf-order>Reihenfolge anders</div>' : ''}${gearChips(s)}</div>
-      ${urteil ? `<div class="row pills" data-urteil>${urteil}</div>` : ''}`;
+    ${kopfHtml({ sport: st.completed ? actualSport(s, st) : s.sport, date: s.date, shown, badge, planTxt, planWas: !!pl, done, changes: ds && ds.changed ? ds.short : '', order: !!(st.completed && ds && ds.order && !ds.changed), gear: gearChips(s), urteil })}`;
   h += adjBox(s);
   if (real && status !== 'cancelled') {
     // Auftrag 41: erledigt → nur „Als nicht erledigt markieren“ (kein „Fällt aus“)
@@ -231,8 +232,9 @@ function strengthStepsHtml(s: any): string {
   return `<div class="card flat tight" data-strength-steps><div class="lbl">Steigerung nach dem letzten Mal</div><ul class="small" style="margin:4px 0 0 18px">${steps.map(x => `<li data-dir="${x.dir}"><b>${esc(x.name)}:</b> ${esc(x.next === x.now ? x.now : `${x.next} (zuletzt ${x.now})`)} – ${esc(x.why)}</li>`).join('')}</ul></div>`;
 }
 /** Auftrag 37: die Bewertung des Coachs zu dieser Einheit (dieselbe Nachricht wie im Coach-Tab) */
-function coachReview(id: string): string {
-  const m: any = Object.values(STATE.coachMsgs || {}).filter((x: any) => x && !x.deleted && x.kind === 'session' && x.refs && x.refs.sessionId === id).sort((p: any, q: any) => (q.at || 0) - (p.at || 0))[0];
+export function coachReview(id: string): string {
+  // Auftrag 48: auch die Bewertung einer Extra-Einheit (refs.customId)
+  const m: any = Object.values(STATE.coachMsgs || {}).filter((x: any) => x && !x.deleted && x.kind === 'session' && ((x.refs && (x.refs.sessionId === id || x.refs.customId === id)) || x.id === 'msg-review-' + id)).sort((p: any, q: any) => (q.at || 0) - (p.at || 0))[0];
   if (!m) return '';
   const txt = coachText(m).trim(); if (!txt) return '';
   return `<details class="card flat tight coach-review" data-coach-review data-key="coach-review" open><summary class="spread"><span class="lbl">Coach-Bewertung</span><span class="chev">${ic('down')}</span></summary><div class="small" style="white-space:pre-line">${esc(txt)}</div></details>`;
@@ -284,7 +286,7 @@ export function activityDetails(a: any): string {
 }
 
 /* ---------- Aktionen ---------- */
-on('sess-open', el => openSession(el.dataset.sid!));
+on('sess-open', el => { openSession(el.dataset.sid!); });
 on('sess-toggle', el => {
   const st = ensureSess(el.dataset.sid!);
   st.completed = !st.completed;
@@ -324,7 +326,6 @@ onChange('sess-field', el => {
   st[k] = (el as HTMLInputElement).value;
   saveSoon();
 });
-export function closeIfOpen() { closeSheet(); }
 void todayStr;
 
 export function templateButtons(s:any,completed=false):string {

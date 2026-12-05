@@ -4,7 +4,7 @@
    Ein Modell für Anzeige und Bearbeiten: jede Zeile hat Soll (grau), Ist (fett) und ein kurzes Urteil (✓, zu hart, zu locker, anders …).
    Gespeichert wird weiter in den bestehenden Feldern (metrics.sections, metrics.intervals, metrics.exercises), damit vorhandene Daten,
    Coach, Scores, Schwimm-Stufen und Sync unverändert weiterlaufen (siehe ENTSCHEIDUNGEN.md). */
-import { plannedIntervals, evaluateIntervals, actualRows, stampRows, matchRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, strokeLabel, stepOrder, byDistance, likeTarget, rowSec, distTxt,
+import { plannedIntervals, evaluateIntervals, actualRows, stampRows, matchRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, strokeLabel, IV_GEAR, IV_TERRAIN, stepOrder, byDistance, likeTarget, rowSec, distTxt,
   type IvRow, type IvTarget, type IvThresholds, type IvLine, type IvEval, type IvGroup } from './intervals';
 import { sectionsOf, SEC_PARTS, plannedShape, zoneOfHr, applyTotals, plannedPart, type SecRow, type SecPart, type SecResult } from './sections';
 export { plannedPart };
@@ -75,7 +75,7 @@ function lineOf(e: IvEval | null, rows: IvRow[], i: number, own: boolean, nTarge
 export function repSoll(t: IvTarget | null, sport: string): string {
   if (!t) return 'ohne Soll';
   const size = sport === 'swim' ? (t.m ? `${t.m} m` : t.label) : t.sec ? minTxt(t.sec) : t.label;
-  const what = sport === 'swim' ? [strokeLabel(t.stroke), (t.gear || []).length ? `mit ${t.gear!.map(g => g === 'buoy' ? 'Pull Buoy' : g === 'board' ? 'Kickboard' : g === 'paddles' ? 'Paddles' : g === 'fins' ? 'Flossen' : g).join(' und ')}` : ''].filter(Boolean).join(' ') : t.title ? t.title : t.hill ? 'bergauf' : `Zone ${t.zone}`;
+  const what = sport === 'swim' ? [strokeLabel(t.stroke), (t.gear || []).length ? `mit ${t.gear!.map(g => (IV_GEAR.find(x => x[0] === g) || [g, g])[1]).join(' und ')}` : ''].filter(Boolean).join(' ') : t.title ? t.title : t.hill ? 'bergauf' : `Zone ${t.zone}`;
   const perf = sport === 'swim' && t.pace100 ? `${clock(t.pace100[0])}-${clock(t.pace100[1])}/100 m` : sport === 'run' && t.pace ? `${clock(t.pace[0])}-${clock(t.pace[1])}/km` : sport === 'bike' && t.power ? `${t.power[0]}-${t.power[1]} W` : t.hr ? `Puls ${t.hr[0]}${t.hr[1] ? '-' + t.hr[1] : '+'}` : '';
   // Auftrag 38: kurze bzw. Berg-Wiederholungen: Ausführung statt Puls bzw. Tempo
   return [[size, what].filter(Boolean).join(' '), t.cue || '', perf].filter(Boolean).join(' · ');
@@ -151,7 +151,12 @@ export function secIst(r: SecRow | null, sport: string): string {
   if (sport === 'swim' && paceSec(r.pace100)) bits.push(`${clock(paceSec(r.pace100)!)}/100 m`);
   if (sport === 'bike' && num(r.power) != null) bits.push(`${Math.round(num(r.power)!)} W`); else if (sport === 'bike' && num(r.speed) != null) bits.push(`${de(num(r.speed)!)} km/h`);
   if (num(r.hr) != null) bits.push(`Puls ${Math.round(num(r.hr)!)}`);
-  return bits.join(' · ');
+  // Auftrag 48: Auswahl aus „Weitere Werte“ (Lage, Hilfsmittel, Untergrund) steht mit in der Zeile
+  const lab = (L: [string, string][], k: any) => (L.find(x => x[0] === k) || [null, ''])[1];
+  if (sport === 'swim' && r.stroke) bits.push(strokeLabel(r.stroke));
+  if (sport === 'swim' && r.gear) bits.push('mit ' + lab(IV_GEAR, r.gear));
+  if (sport === 'run' && r.terrain) bits.push(lab(IV_TERRAIN.run, r.terrain));
+  return bits.filter(Boolean).join(' · ');
 }
 function secVerdict(r: SecRow | null, part: SecPart, planned: any, sport: string, lthr: number | null | undefined, done = false, watch = false, partly = false): AbVerdict | null {
   if (r && r.off) return VERDICT.skipped;
@@ -172,7 +177,7 @@ export function exercisesFor(planned: any, st: any): { list: any[]; own: boolean
   if (Array.isArray(m.exercises)) return { list: m.exercises.map((e: any) => ({ ...e })), own: true };
   return { list: ((planned && planned.spec && planned.spec.exercises) || []).map((e: any) => ({ ...e, kg: null })), own: false };
 }
-const exTxt = (e: any) => [e.sets && e.reps ? `${e.sets} × ${e.reps}` : e.sets ? `${e.sets} Sätze` : e.reps ? String(e.reps) : '', num(e.kg) != null ? `${de(num(e.kg)!)} kg` : ''].filter(Boolean).join(' · ');
+const exTxt = (e: any) => [e.sets && e.reps ? `${e.sets} × ${e.reps}` : e.sets ? `${e.sets} Sätze` : e.reps ? String(e.reps) : '', num(e.kg) != null ? `${de(num(e.kg)!)} kg` : '', num(e.rpe) != null ? `Anstrengung ${num(e.rpe)}` /* Auftrag 48 */ : ''].filter(Boolean).join(' · ');
 
 /* ---------- alles zusammen ---------- */
 export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, sport: string, o: { done?: boolean; free?: boolean; none?: boolean } = {}): Ablauf {

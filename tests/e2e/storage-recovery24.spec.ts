@@ -130,7 +130,9 @@ test('Speicherbestaetigungen bauen den eigenen Bildschirm nicht endlos neu auf',
   const d=await new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open('stamio-durable-storage',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
   await new Promise<void>((resolve,reject)=>{const tx=d.transaction('values','readwrite');tx.objectStore('values').put(localStorage.getItem('ec_ui'),'ec_ui');tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);});d.close();
  });
- await page.reload();await expect(page.locator('[data-view="coach"]')).toBeVisible();
+ // Auftrag 48: ein Neustart beginnt bei Heute; der Coach-Bildschirm wird danach gemessen
+ await page.reload();await expect(page.locator('[data-view="heute"]')).toBeVisible();
+ await page.locator('[data-act="go-tab"][data-tab="coach"]').click();await expect(page.locator('[data-view="coach"]')).toBeVisible();
  const redraws=await page.evaluate(()=>new Promise<number>(resolve=>{
   let count=0;const observer=new MutationObserver(()=>count++);observer.observe(document.getElementById('app')!,{childList:true});
   setTimeout(()=>{observer.disconnect();resolve(count);},500);

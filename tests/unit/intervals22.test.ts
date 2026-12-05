@@ -245,3 +245,14 @@ describe('intervals.icu-Abschnitte', () => {
     expect(segmentsFromIcu(null as any, 'run')).toEqual([]);
   });
 });
+
+/* Auftrag 48: Werte der Uhr füllen die weiteren Werte einer Wiederholung (Laufleistung, Schrittfrequenz, Schrittlänge) */
+describe('Auftrag 48: weitere Werte der Uhr je Wiederholung', () => {
+  test('Laufen: Watt, Schrittfrequenz und Schrittlänge aus der Runde', async () => {
+    const { rowsFromSegments } = await import('../../shared/intervals');
+    const segs: any[] = [{ kind: 'work', sec: 240, m: 1000, avgHr: 165, maxHr: 172, speed: 1000 / 240, power: 290, cad: 172 }, { kind: 'rest', sec: 120, avgHr: 130, endHr: 125 }, { kind: 'work', sec: 240, m: 1000, avgHr: 168, maxHr: 175, speed: 1000 / 240, power: 295, cad: 86 }];
+    const rows = rowsFromSegments(segs, 'run');
+    expect(rows[0]).toMatchObject({ power: 290, cad: 172, strideLen: 1.45, restSec: 120, restHr: 125 });
+    expect(rows[1].strideLen).toBe(1.45); // halbe Schrittfrequenz der Uhr (86) zählt doppelt
+  });
+});

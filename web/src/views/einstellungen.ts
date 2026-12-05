@@ -9,7 +9,8 @@ import { t, num } from '../../../shared/i18n';
 import { on, onChange, sec, ic, pill, field, select, toggle, armed, more, refreshSheet, openSheet, closeSheet, sportLabel, timeField, readTime, tfInvalid } from '../kit';
 import { hrZonesFor, powerZonesFor, swimZonesFor } from '../../../shared/sports';
 import { bikeSpeedsOf, kindsOf, speedRange, mainKind, BIKE_KIND_LABEL, SPEED_HINT, type BikeKind } from '../../../shared/bikespeed';
-import { setThreshold, isEstimated, estimateThresholds, type ThresholdKey } from '../../../shared/profile';
+import { setThreshold, isEstimated, estimateThresholds, swimBase, type ThresholdKey } from '../../../shared/profile';
+import { swimPace } from '../../../shared/workouts';
 import { aiState, loadAiState, isSyncOn, pushSupported, pushStatus, enablePush, disablePush, apiCall, ensurePush, pushView, pushIsChecking, pushReceipt, pushLog, ago } from '../sync';
 import { freeSettingsHtml } from './freeai';
 import { invalidate, D } from '../data';
@@ -71,7 +72,7 @@ export function renderDarstellung(): string {
     <div class="lbl">${esc(t('set.heuteVariant'))}</div><div class="seg">${[['answer', t('set.variantA')], ['feed', t('set.variantB')]].map(([v, l]) => `<button class="${(UI.heuteVariant || 'answer') === v ? 'on' : ''}" data-act="set-variant" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`);
 }
 export function renderZonen(): string {
-  return hrSuggestCard() + sec(t('set.zones'), zonesCard(), t('set.zonesAside')) + sec(t('set.tests'), testsCard()) + sec(t('set.ready'), readyCard(), t('set.readyAside')) + sec(t('set.score'), scoreCard(), t('set.scoreAside'));
+  return hrSuggestCard() + sec(t('set.zones'), zonesCard(), t('set.zonesAside')) + swimStrokeCard() + sec(t('set.tests'), testsCard()) + sec(t('set.ready'), readyCard(), t('set.readyAside')) + sec(t('set.score'), scoreCard(), t('set.scoreAside'));
 }
 export function renderMitteilungen(): string { return sec(t('set.notify'), notifyCard()); }
 export function renderCoachSet(): string {
@@ -87,6 +88,18 @@ export function renderEinheiten(): string { return sec(t('prof.units'), choiceLi
 export function renderSprache(): string { return sec(t('prof.language'), choiceList('lang', t('prof.language'), [['de', 'Deutsch'], ['en', 'English (beta)']])); }
 on('set-pf', el => { const k = el.dataset.k!, v = el.dataset.v!; if (k !== 'units' && k !== 'lang') return; saveProfile({ ...profile(), [k]: v } as any); invalidate(); nav.rerender(); toast(t('common.saved')); });
 
+/* Auftrag 48 (Vorschlag U): Tempo je Lage – Ziel aus derselben Quelle wie Plan und Anleitung (shared/profile swimBase, workouts swimPace),
+   daneben gemessen aus den letzten 6 Wochen (shared/core swimStrokePaces: Plan, Extra-Einheiten, Aufzeichnungen) */
+function swimStrokeCard(): string {
+  const p = profile(); if (!(p.sports || []).includes('swim')) return '';
+  const today = todayStr(); const base = swimBase(p, today);
+  const ctx: any = { css: base.css, breast100: base.breast100, crawl100: base.crawl100, pull100: base.pull100 ?? null };
+  let got: any = { crawl: null, breast: null, pull: null, n: { crawl: 0, breast: 0, pull: 0 } };
+  try { got = C.swimStrokePaces(STATE, C.applyAdjustments(BASE_WEEKS, STATE.adjustments || {}), today); } catch (e) { /* ohne Messwerte */ }
+  const rows: [string, string, number][] = [['crawl', 'Kraul', swimPace(ctx, 2, 'crawl')], ['breast', 'Brust', swimPace(ctx, 2, 'breast')], ['pull', 'Pull Buoy', swimPace(ctx, 2, 'pull')]];
+  const cell = (v: number | null) => (v ? `${secToPace(v)}/100 m` : '–');
+  return sec('Tempo je Lage', `<div class="card stack" data-swim-strokes><div class="scroll-x"><table class="tbl"><thead><tr><th>Lage</th><th>Ziel locker</th><th>gemessen</th></tr></thead><tbody>${rows.map(([k, l, z]) => `<tr data-stroke="${k}"><td>${esc(l)}</td><td class="num">${cell(z)}</td><td class="num">${cell(got[k])}${got[k] ? ` <span class="xs muted">(${got.n[k]}×)</span>` : ''}</td></tr>`).join('')}</tbody></table></div><div class="xs muted">Ziel aus deinem Schwimmtest, gemessen aus den letzten 6 Wochen.</div></div>`);
+}
 /* Auftrag 25: Tests aus dem Plan (nächste und erledigte), Antippen öffnet die Einheit */
 function testsCard(): string {
   const today = todayStr();

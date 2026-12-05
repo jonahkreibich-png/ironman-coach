@@ -16,7 +16,7 @@ import { checkData, type SafetyHit } from './safety';
 import { underEatingCheck } from '../nutrition';
 import { doneItems, autoReview, type Done , reviewInputSig, reviewChange, reviewMsgId } from './review';
 import { updateReview } from './onemsg';
-import { weekReport } from './weekly';
+import { weekReport, monthReport } from './weekly';
 import { extraChecks } from './extra';
 import { easyAfterDays } from '../periodize';
 
@@ -189,6 +189,11 @@ export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], s
     text: [`${R.lead} ${R.next}`, [...more, pick(['Gute Erholung am Sonntagabend!', 'Starte gut in die neue Woche.', 'Weiter so!'], 'week-' + date)].join('\n')].join('\n\n') });
 }
 
+/** Auftrag 48 (Vorschlag V): Monatsrückblick am Monatsende (am Morgen des Ersten, über den ganzen Vormonat) */
+export function monthlyReview(ctx: EngineCtx, last: string): CoachMsg | null {
+  const R = monthReport(ctx, last); if (!R.lead || /: 0 Einheiten/.test(R.lead)) return null;
+  return msg(ctx, { id: 'msg-month-' + last.slice(0, 7), date: C.addDays(last, 1), kind: 'week', title: R.title, text: [R.lead, R.lines.map(x => '• ' + x).join('\n')].filter(Boolean).join('\n\n') });
+}
 /* ---------- Hauptfunktion ---------- */
 export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
   const out: EngineOut = { adjustments: [], messages: [] };
@@ -309,6 +314,7 @@ export function runEngine(ctx: EngineCtx, ev: EngineEvent): EngineOut {
   }
   // Auftrag 41: Woche schon mit einer älteren Fassung geplant (ohne Anpassung an das echte Training) → einmal am Morgen nachholen,
   // nur für noch offene Einheiten dieser Woche (eigene Gruppe „week-N-cap“, Erklärung in der Wochen-Notiz)
+  if (ev.type === 'daily' && today.slice(8, 10) === '01') { try { const m = monthlyReview(ctx, C.addDays(today, -1)); if (m) push(m); } catch (e) { /* der Morgen darf daran nie scheitern */ } }
   if (ev.type === 'daily') {
     const mon = C.weekRange(today)[0]; const cur = (ctx.baseWeeks || []).find((w: any) => (w.days || []).some((d: any) => d.date === mon));
     const sum = cur && (ctx.state.adjustments || {})[`week-${cur.weekNumber}-summary`];

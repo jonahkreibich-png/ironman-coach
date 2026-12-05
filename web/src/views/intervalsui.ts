@@ -12,7 +12,7 @@
 import { esc } from '../util';
 import { on, onChange, tfData, tfHint, tfAsking } from '../kit';
 import { toast } from '../toast';
-import { plannedIntervals, paceToSec, secToPace, IV_LIMITS, ivLimit, ivGroups, ivAttrs, stampRows, targetOfRow, rowHasValues,
+import { suggestedM, plannedIntervals, paceToSec, secToPace, IV_LIMITS, ivLimit, ivGroups, ivAttrs, stampRows, targetOfRow, rowHasValues,
   IV_STROKES, IV_GEAR, IV_TYPES, IV_TERRAIN, type IvRow, type IvTarget } from '../../../shared/intervals';
 import { applyTotals } from '../../../shared/sections';
 import { ivRowsFor, buildAblauf, repSoll, type AbSet, type AbRep } from '../../../shared/ablauf';
@@ -20,18 +20,23 @@ import { setSessionMetricManual } from '../../../shared/activity/merge';
 import { parseInput, readTimeInput, type TimeKind } from '../../../shared/validate';
 import { IV_T, tripleSet, tripleConflict, tripleResolve } from '../../../shared/triple';
 import { HOST, tgOf, plannedIv, actOf, SUB, setSubKey, UIH, type Tg } from './ablaufstate';
+import { fieldsFor, readExtra, EXTRA_KEYS, type PartField } from '../../../shared/partfields';
+import { inputDisplay } from '../../../shared/validate';
+import { ic } from '../kit';
 
-type F = { k: keyof IvRow; label: string; unit?: string; kind: 'clock' | 'num' | 'pace' | 'text'; mode?: string };
-const COMMON_END: F[] = [{ k: 'rpe', label: 'RPE', kind: 'num' }, { k: 'note', label: 'Notiz', kind: 'text' }];
-export const IV_FIELDS: Record<string, F[]> = {
-  run: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'pace', label: 'Pace', unit: '/km', kind: 'pace' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Schrittfrequenz', unit: 'spm', kind: 'num' }, ...COMMON_END],
-  bike: [{ k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'power', label: 'Ø Watt', unit: 'W', kind: 'num' }, { k: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num' }, { k: 'm', label: 'Strecke', unit: 'km', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, { k: 'maxHr', label: 'max. Puls', kind: 'num' }, { k: 'cad', label: 'Trittfrequenz', unit: 'rpm', kind: 'num' }, ...COMMON_END],
-  swim: [{ k: 'm', label: 'Strecke', unit: 'm', kind: 'num' }, { k: 'sec', label: 'Dauer', unit: 'min:s', kind: 'clock' }, { k: 'pace100', label: 'Pace', unit: '/100 m', kind: 'pace' }, { k: 'spl', label: 'Züge pro Bahn', kind: 'num' }, { k: 'hr', label: 'Ø Puls', kind: 'num' }, ...COMMON_END]
-};
+type F = { k: keyof IvRow; label: string; unit?: string; kind: 'clock' | 'num' | 'pace' | 'text'; mode?: string; more?: boolean; total?: string; id?: string };
+/* Auftrag 48: Felder aus der gemeinsamen Liste je Sportart (shared/partfields) – dieselben wie bei Aufwärmen, Hauptteil und Ausklang.
+   Reihenfolge Strecke → Pace bzw. Tempo → Dauer (berechnet), danach Puls bzw. Watt; der Rest unter „Weitere Werte“. */
+const asF = (x: PartField): F => ({ k: x.iv as keyof IvRow, label: x.label, unit: x.unitIv, kind: x.kind === 'dur' ? 'clock' : x.kind === 'pace' ? 'pace' : x.kind === 'text' ? 'text' : 'num', ...(x.more ? { more: true } : {}), ...(x.total ? { total: x.total } : {}), id: x.id });
+export const IV_FIELDS: Record<string, F[]> = Object.fromEntries(['run', 'bike', 'swim'].map(sp => [sp, fieldsFor(sp, 'iv').map(asF)]));
 /* „ganzer Satz gleich“: die wichtigsten Werte je Sportart */
-const SAME: Record<string, (keyof IvRow)[]> = { run: ['sec', 'pace', 'hr'], bike: ['sec', 'power', 'hr'], swim: ['sec', 'pace100', 'hr'] };
-const REST: F[] = [{ k: 'restSec', label: 'Pause', unit: 'min:s', kind: 'clock' }, { k: 'restHr', label: 'Puls am Ende der Pause', kind: 'num' }];
-const VALUE_KEYS = new Set(['sec', 'm', 'pace', 'hr', 'maxHr', 'cad', 'power', 'speed', 'pace100', 'spl', 'rpe']);
+const TRIPLE_IDS = new Set(['dist', 'pace', 'speed', 'pace100', 'dur']);
+const REST: F[] = [{ k: 'restSec', label: 'Pause', unit: 'min:s', kind: 'clock' }, { k: 'restHr', label: 'Puls am Ende der Pause', kind: 'num', more: true }];
+const VALUE_KEYS = new Set(['sec', 'm', 'pace', 'hr', 'maxHr', 'cad', 'power', 'speed', 'pace100', 'spl', 'rpe', ...EXTRA_KEYS]);
+/** Auftrag 48: „Weitere Werte“ zum Aufklappen (offen, wenn dort schon etwas steht) */
+export function moreBox(key: string, inner: string, open: boolean): string {
+  return inner ? `<details class="more iv-more" data-key="${key}" data-more-values ${open ? 'open' : ''}><summary>Weitere Werte<span class="chev">${ic('down')}</span></summary><div class="body"><div class="fgrid">${inner}</div></div></details>` : '';
+}
 
 /* Auftrag 39: Zeit-Felder einer Wiederholung – dieselbe Regel wie überall (shared/validate readTimeInput):
    Dauer 'ms' (1-2 Ziffern = Minuten, 445 = 4:45), Pause 'sec' (90 = 90 s, 3 = 3 min, 130 = 1:30), Pace 'pace' mit Grenzen je Sportart. */
@@ -41,12 +46,6 @@ export function ivTime(k: string, sport: string): { kind: TimeKind; lim: [number
   return { kind: 'ms', lim: IV_LIMITS.sec, unit: '' };
 }
 const ivTf = (f: { k: any; kind: string }, sport: string) => { if (f.kind !== 'clock' && f.kind !== 'pace') return ''; const x = ivTime(String(f.k), sport); return tfData(x.kind, x.lim, x.unit); };
-/* Eingaben: „4:45“, „4.45“, „4,45“ oder „445“; Dauer auch „4“ (Minuten). NaN = ungültig bzw. unklar */
-export function parseClock(v: string, kind: 'clock' | 'pace', k = 'sec', sport = 'run'): number | null | typeof NaN {
-  const t = ivTime(kind === 'pace' ? 'pace' : k, sport);
-  const r = readTimeInput(v, t.kind, t.lim);
-  return r.err || r.ask ? NaN : r.sec;
-}
 const fmtClock = (sec: any) => (sec == null || sec === '' ? '' : secToPace(+sec));
 function ph(f: { k: keyof IvRow }, t: IvTarget | null, sport: string): string {
   if (!t) return '';
@@ -66,7 +65,7 @@ function ph(f: { k: keyof IvRow }, t: IvTarget | null, sport: string): string {
 }
 /* Auftrag 47: Rad-Strecke in km eintippen und anzeigen; gespeichert bleibt sie in Metern (Berechnung, Uhr, ältere Einträge) */
 const kmVal = (m: any) => String(Math.round(+m) / 1000).replace('.', ',');
-const valOf = (f: F, r: IvRow | null) => { if (f.k === 'm' && f.unit === 'km') return r && r.m ? kmVal(r.m) : ''; const v = r ? (r as any)[f.k] : null; if (v == null || v === '' || (r && r.plan && VALUE_KEYS.has(String(f.k)) && f.k !== 'm' && f.k !== 'sec')) return ''; return f.kind === 'clock' ? fmtClock(v) : String(v).replace(/^(\d+)\.(\d)$/, '$1,$2'); };
+const valOf = (f: F, r: IvRow | null, sport = 'run') => { if (f.k === 'm' && f.unit === 'km') return r && r.m ? kmVal(r.m) : ''; if (f.total && r && (r as any)[f.k] != null && (r as any)[f.k] !== '' && EXTRA_KEYS.includes(String(f.k))) return inputDisplay(sport as any, f.total, (r as any)[f.k]); const v = r ? (r as any)[f.k] : null; if (v == null || v === '' || (r && r.plan && VALUE_KEYS.has(String(f.k)) && f.k !== 'm' && f.k !== 'sec')) return ''; return f.kind === 'clock' ? fmtClock(v) : String(v).replace(/^(\d+)\.(\d)$/, '$1,$2'); };
 
 /* Auswahl für Lage/Zone/Art/Untergrund und Hilfsmittel (für eine Wiederholung oder den ganzen Satz) – im Fenster immer sichtbar */
 function attrControls(sport: string, idx: number[], a: { stroke: string | null; gear: string[]; zone: number | null; type: string | null; terrain: string | null; title: string; ownTitle: boolean }, attrs: string, scope: 'row' | 'set', mixed: Record<string, boolean> = {}): string {
@@ -118,16 +117,19 @@ export function repSheet(tg: Tg, i: number, attrs: string): string {
   const sport = tg.sport; const fields = IV_FIELDS[sport]; const n = rows.length;
   const inp = (f: F) => {
     const id = `iv-${i}-${String(f.k)}`;
-    return `<label class="fld ${f.kind === 'text' ? 'wide' : ''}" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(r, String(f.k))}</span><input class="inp${calcTag(r, String(f.k)) ? ' calc' : ''}" id="${id}" data-ch="iv" data-iv-in data-i="${i}" data-f="${String(f.k)}" data-kind="${f.kind}" ${ivTf(f, sport)} ${attrs} type="text" inputmode="${f.kind === 'text' ? 'text' : 'decimal'}" enterkeyhint="next" autocomplete="off" aria-label="Wiederholung ${rep ? rep.n : i + 1}: ${esc(f.label)}" value="${esc(valOf(f, r))}" placeholder="${esc(ph(f, t, sport))}">${f.kind === 'clock' || f.kind === 'pace' ? tfHint() : ''}</label>`;
+    return `<label class="fld ${f.kind === 'text' ? 'wide' : ''}" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(r, String(f.k))}</span><input class="inp${calcTag(r, String(f.k)) ? ' calc' : ''}" id="${id}" data-ch="iv" data-iv-in data-i="${i}" data-f="${String(f.k)}" data-kind="${f.kind}" ${ivTf(f, sport)} ${attrs} type="text" inputmode="${f.kind === 'text' ? 'text' : 'decimal'}" enterkeyhint="next" autocomplete="off" aria-label="Wiederholung ${rep ? rep.n : i + 1}: ${esc(f.label)}" value="${esc(valOf(f, r, sport))}" placeholder="${esc(f.k === 'm' && sug && !(t && t.m) ? (sport === 'bike' ? kmVal(sug) : String(sug)) : ph(f, t, sport))}">${f.kind === 'clock' || f.kind === 'pace' ? tfHint() : ''}</label>`;
   };
+  const moreF = [...fields.filter(f => f.more), REST[1]];
+  const sug = suggestedM(rows, i, t);
+  const moreOpen = moreF.some(f => valOf(f, r, sport) !== '');
   return `<div class="stack ab-sheet" data-ab-sheet="rep" data-iv-row="${i}">
     <div class="spread ab-sheet-head"><span class="small muted">Soll: ${esc(repSoll(t, sport))}</span>${rep ? verdictPill(rep.verdict) : ''}</div>
     ${r.plan ? '<div class="hint" data-plan-hint>Wie geplant eingetragen (nicht gemessen). Trag ein, was anders war – nur diese Werte zählen dann als gemessen.</div>' : ''}
     ${l && l.why && !r.plan ? `<div class="xs muted iv-why">${esc(l.why)}</div>` : ''}${l && l.diff && l.diff.length ? `<div class="xs">${esc('Anders als geplant: ' + l.diff.join(', '))}</div>` : ''}
     ${conflictAsk(r, IV_T[sport], 'iv-conf', `data-i="${i}"`, attrs)}
     ${!rowHasValues(r) && t && ab.done ? `<div class="row ab-btns" data-mark>${r.skip ? `<button type="button" class="btn ghost sm" data-act="iv-mark" data-how="open" data-idx="${i}" ${attrs}>doch nicht ausgelassen</button>` : `<button type="button" class="btn ghost sm" data-act="iv-mark" data-how="done" data-idx="${i}" ${attrs}>gemacht</button><button type="button" class="btn ghost sm" data-act="iv-mark" data-how="skip" data-idx="${i}" ${attrs}>ausgelassen</button>`}</div>` : ''}
-    <div class="fgrid">${fields.map(inp).join('')}</div>
-    <div class="fgrid">${REST.map(inp).join('')}</div>
+    <div class="fgrid" data-main-values>${fields.filter(f => !f.more).map(inp).join('')}${inp(REST[0])}</div>
+    ${moreBox('iv-more-' + i, moreF.map(inp).join(''), moreOpen)}
     ${attrControls(sport, [i], ivAttrs(r, t, sport), attrs, 'row')}
     <div class="row ab-btns">${i > 0 ? `<button class="btn ghost sm" data-act="iv-copy" data-i="${i}" ${attrs}>wie vorheriges</button>` : ''}<button class="btn ghost sm" data-act="iv-abort" data-i="${i}" ${attrs} aria-pressed="${!!r.aborted}">${r.aborted ? 'abgebrochen ✓' : 'abgebrochen'}</button><button class="btn ghost sm" data-act="iv-move" data-i="${i}" data-dir="-1" ${attrs} ${i === 0 ? 'disabled' : ''} aria-label="Wiederholung nach oben">↑</button><button class="btn ghost sm" data-act="iv-move" data-i="${i}" data-dir="1" ${attrs} ${i >= n - 1 ? 'disabled' : ''} aria-label="Wiederholung nach unten">↓</button><button class="btn ghost sm danger" data-act="iv-del" data-i="${i}" ${attrs} aria-label="Wiederholung löschen">löschen</button></div>
     <button class="btn block" data-act="sub-close">Speichern</button></div>`;
@@ -152,17 +154,18 @@ export function setSheet(tg: Tg, gi: number, attrs: string): string {
   const ids = g.idx.join(','); const t0 = grp.target;
   const at = g.idx.map(i => ivAttrs(rows[i], targetOfRow(rows, targets, i), sport));
   const mixed: Record<string, boolean> = { stroke: new Set(at.map(a => a.stroke)).size > 1, gear: new Set(at.map(a => [...a.gear].sort().join(','))).size > 1, zone: new Set(at.map(a => a.zone)).size > 1, type: new Set(at.map(a => a.type)).size > 1, terrain: new Set(at.map(a => a.terrain)).size > 1, title: new Set(at.map(a => a.ownTitle ? a.title : '')).size > 1 };
-  const sameInp = (f: F, scope: number[]) => { const id = `iv-same-${g.idx[0]}-${String(f.k)}`; const vals = new Set(scope.map(i => valOf(f, rows[i]))); const v = vals.size === 1 ? [...vals][0] : '';
+  const sameInp = (f: F, scope: number[]) => { const id = `iv-same-${g.idx[0]}-${String(f.k)}`; const vals = new Set(scope.map(i => valOf(f, rows[i], sport))); const v = vals.size === 1 ? [...vals][0] : '';
     return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}</span><input class="inp" id="${id}" data-ch="iv-same" data-idx="${scope.join(',')}" data-f="${String(f.k)}" data-kind="${f.kind}" ${ivTf(f, sport)} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Ganzer Satz: ${esc(f.label)}" value="${esc(v)}" placeholder="${esc(ph(f, t0, sport))}">${f.kind === 'clock' || f.kind === 'pace' ? tfHint() : ''}</label>`; };
   // Auftrag 38: ganz oben Wiederholungen [−] n [+], Dauer bzw. Strecke, Pause; danach die Werte für alle Wiederholungen
-  const sizeF = fields.find(x => x.k === (sport === 'swim' ? 'm' : 'sec'))!;
+  // Auftrag 48: ganzer Satz gleich in derselben Reihenfolge wie die Wiederholung: Strecke → Pace bzw. Tempo → Dauer, Pause danach
+  const tripleF = fields.filter(f => !f.more && TRIPLE_IDS.has(f.id || ''));
   const restF = REST[0];
   const notLast = g.idx.slice(0, -1);
-  const vals = SAME[sport].filter(k => k !== sizeF.k).map(k => sameInp(fields.find(x => x.k === k)!, g.idx)).join('');
+  const vals = fields.filter(f => !f.more && !TRIPLE_IDS.has(f.id || '')).map(f => sameInp(f, g.idx)).join('');
   const n = g.reps.length;
   const top = `<div class="iv-top" data-set-top>
     <div class="fld"><span class="lab">Wiederholungen</span><div class="stepper" role="group" aria-label="Wiederholungen"><button type="button" class="btn ghost sm" data-act="iv-count" data-d="-1" data-idx="${ids}" ${attrs} ${n <= 1 ? 'disabled' : ''} aria-label="Eine Wiederholung weniger">−</button><output class="num" data-set-reps aria-live="polite">${n}</output><button type="button" class="btn ghost sm" data-act="iv-count" data-d="1" data-idx="${ids}" ${attrs} aria-label="Eine Wiederholung mehr">+</button></div></div>
-    <div class="fgrid">${sameInp(sizeF, g.idx)}${n > 1 ? sameInp(restF, notLast) : ''}</div></div>`;
+    <div class="fgrid">${tripleF.map(f => sameInp(f, g.idx)).join('')}${n > 1 ? sameInp(restF, notLast) : ''}</div></div>`;
   // Auftrag 38: neuer Satz wie der vorige → „Zu Satz X hinzufügen?“; gleiche Sätze nacheinander zusammenführen
   const similar = similarToPrev(rows, targets, sport, gi);
   const own = g.idx.every(i => rows[i] && rows[i].ti == null);
@@ -183,7 +186,8 @@ export function setSheet(tg: Tg, gi: number, attrs: string): string {
 
 /* ---------- Auftrag 46: Strecke, Zeit, Pace – zwei eingeben, das dritte rechnet die App ---------- */
 export const poolOf = () => (HOST ? HOST.pool() : 25);
-export const calcTag = (r: any, k: string) => (r && r.by && r.by[k] === 'c' ? ' <span class="calc-tag" data-calc>berechnet</span>' : '');
+/* Auftrag 48: grau = nicht selbst eingetippt – berechnet bzw. als Vorschlag aus dem Plan übernommen (überschreibbar) */
+export const calcTag = (r: any, k: string) => (r && r.by && r.by[k] === 'c' ? ' <span class="calc-tag" data-calc>berechnet</span>' : r && r.by && r.by[k] === 'p' && !r.plan ? ' <span class="calc-tag" data-plan-val>aus dem Plan</span>' : '');
 /** Rückfrage bei Widerspruch (z. B. 100 m in 3:12 bei 2:46/100 m); blockiert nie */
 export function conflictAsk(r: any, f: any, act: string, data: string, attrs: string, rest = true): string {
   const c = tripleConflict(r, f); if (!c) return '';
@@ -222,6 +226,8 @@ const idxOf = (el: HTMLElement) => String(el.dataset.idx || '').split(',').filte
 export function readIvValue(f: string, kind: string, raw: string, sport: string): { ok: true; v: any } | { ok: false; msg: string } {
   const v = raw.trim(); if (!v) return { ok: true, v: null };
   if (kind === 'text') return { ok: true, v: v.slice(0, 200) };
+  // Auftrag 48: weitere Werte mit der Regel des gleichnamigen Gesamtfelds (Schrittlänge in cm bzw. m, Bodenkontakt, Höhenmeter, NP, SWOLF)
+  if (EXTRA_KEYS.includes(f)) { const pf = fieldsFor(sport, 'iv').find(x => x.iv === f); if (pf) return readExtra(sport, pf, v); }
   if (kind === 'clock' || kind === 'pace') {
     const tk = ivTime(kind === 'pace' ? (sport === 'swim' ? 'pace100' : 'pace') : f, sport);
     const rr = readTimeInput(v, tk.kind, tk.lim);
@@ -256,7 +262,7 @@ export function readIvAttr(f: string, raw: string, sport: string): { ok: true; v
   const list: [string, string][] = f === 'stroke' ? IV_STROKES : f === 'type' ? (IV_TYPES as any)[sport] || [] : f === 'terrain' ? (IV_TERRAIN as any)[sport] || [] : [];
   return list.some(x => x[0] === v) ? { ok: true, v } : { ok: false, msg: 'Bitte aus der Liste wählen.' };
 }
-function setVal(r: IvRow, f: string, v: any, sp?: string, t?: IvTarget | null) {
+function setVal(r: IvRow, f: string, v: any, sp?: string, t?: IvTarget | null, sugM?: number | null) {
   (r as any)[f] = v; if (v == null) delete (r as any)[f];
   if (v != null && VALUE_KEYS.has(f)) delete r.skip;
   // Auftrag 37: ein eigener Messwert ersetzt „wie geplant“ in dieser Wiederholung
@@ -265,6 +271,9 @@ function setVal(r: IvRow, f: string, v: any, sp?: string, t?: IvTarget | null) {
   if (!sp || !IV_T[sp]) return;
   const tk = IV_T[sp];
   if (v != null && t && [tk.t, tk.v].includes(f) && sp === 'swim' && r.m == null && t.m) { r.m = t.m; r.by = { ...(r.by || {}), m: 'p' }; }
+  // Auftrag 48: gibt der Plan eine Strecke vor, gilt sie als Vorschlag – nur die Pace tippen, die Dauer rechnet sich
+  const sm = sugM ?? (t ? t.m : null);
+  if (v != null && sp !== 'swim' && f === tk.v && r.m == null && r.sec == null && sm) { r.m = sm; r.by = { ...(r.by || {}), m: 'p' }; }
   if (v != null && t && sp !== 'swim' && r.sec == null && t.sec && f === tk.v && r.m == null) { r.sec = t.sec; r.by = { ...(r.by || {}), sec: 'p' }; }
   const n = tripleSet(r, tk, f, poolOf()); for (const k of Object.keys(r)) if (!(k in n)) delete (r as any)[k]; Object.assign(r, n);
 }
@@ -274,7 +283,7 @@ onChange('iv', el => {
   if (res.ok === false) { el.setAttribute('aria-invalid', 'true'); toast(res.msg); return; }
   el.removeAttribute('aria-invalid');
   const rows = rowsFor(tg); while (rows.length <= i) rows.push({ ti: null });
-  setVal(rows[i], f, res.v, tg.sport, targetOfRow(rows, plannedIntervals(plannedIv(tg), HOST.thresholds()), i));
+  { const t = targetOfRow(rows, plannedIntervals(plannedIv(tg), HOST.thresholds()), i); setVal(rows[i], f, res.v, tg.sport, t, suggestedM(rows, i, t)); }
   // Rückfrage bei widersprüchlichen Werten (max. Puls unter Ø Puls)
   const r = rows[i]; if (r.hr != null && r.maxHr != null && r.maxHr < r.hr) toast(`Max. Puls ${r.maxHr} liegt unter dem Ø Puls ${r.hr}. Bitte prüfen.`);
   save(tg, rows); done(tg);

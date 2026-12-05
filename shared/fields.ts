@@ -17,8 +17,9 @@ export interface ExerciseDone { name: string; sets: number | null; reps: string;
 
 export const SPORT_FIELDS: Record<string, FieldDef[]> = {
   run: [
-    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'km', label: 'Distanz', unit: 'km', kind: 'num' },
-    { key: 'pace', label: 'Ø Pace', unit: '/km', kind: 'pace', ph: '6:20' }, { key: 'hr', label: 'Ø Puls', unit: 'bpm', kind: 'num' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm', kind: 'num' },
+    // Auftrag 48: Strecke → Pace bzw. Tempo → Dauer (zwei eintragen, das dritte rechnet die App: shared/triple tripleTotals)
+    { key: 'km', label: 'Distanz', unit: 'km', kind: 'num' }, { key: 'pace', label: 'Ø Pace', unit: '/km', kind: 'pace', ph: '6:20' },
+    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'hr', label: 'Ø Puls', unit: 'bpm', kind: 'num' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm', kind: 'num' },
     { key: 'decoupling', label: 'aerobe Entkopplung', unit: '%', kind: 'num' }, { key: 'efficiency', label: 'aerobe Effizienz', kind: 'num' },
     { key: 'cadence', label: 'Kadenz', unit: 'spm', kind: 'num' }, { key: 'vertRatio', label: 'vertikales Verhältnis', unit: '%', kind: 'num', more: true },
     { key: 'vo2max', label: 'VO2max', kind: 'num', more: true }, { key: 'cardioRecovery', label: 'Cardio-Erholung', unit: 'bpm', kind: 'num', more: true },
@@ -32,13 +33,12 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
     { key: 'testHr', label: 'Test: Ø Puls der letzten 20 min', unit: 'bpm', kind: 'num', test: true }, { key: 'testPace', label: 'Test: Ø Pace der 30 min', unit: '/km', kind: 'pace', ph: '4:40', test: true }
   ],
   bike: [
-    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'km', label: 'Distanz', unit: 'km', kind: 'num' },
+    { key: 'km', label: 'Distanz', unit: 'km', kind: 'num' }, { key: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num' }, { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' },
     { key: 'power', label: 'Ø Watt', unit: 'W', kind: 'num' }, { key: 'maxPower', label: 'max. Watt', unit: 'W', kind: 'num' },
     { key: 'cadence', label: 'Ø Trittfrequenz', unit: 'rpm', kind: 'num' }, { key: 'maxCadence', label: 'max. Trittfrequenz', unit: 'rpm', kind: 'num', more: true },
     { key: 'hr', label: 'Ø Puls', unit: 'bpm', kind: 'num' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm', kind: 'num' },
     { key: 'indoor', label: 'Wo', kind: 'select', options: [['', '–'], ['in', 'drinnen (Smart Trainer)'], ['basic', 'drinnen (einfache Rolle)'], ['out', 'draußen']] },
     { key: 'bikeType', label: 'Rad', kind: 'select', options: [['', '–'], ['gravel', 'Gravelbike'], ['road', 'Rennrad'], ['mtb', 'Mountainbike'], ['other', 'anderes']] },
-    { key: 'speed', label: 'Ø Tempo', unit: 'km/h', kind: 'num', more: true },
     { key: 'np', label: 'Normalized Power', unit: 'W', kind: 'num', more: true }, { key: 'ascent', label: 'Höhenmeter', unit: 'm', kind: 'num', more: true },
     { key: 'temp', label: 'Temperatur', unit: '°C', kind: 'num', more: true },
     { key: 'carbs', label: 'Verpflegung: Kohlenhydrate', unit: 'g', kind: 'num', more: true }, { key: 'fluid', label: 'Verpflegung: Trinken', unit: 'ml', kind: 'num', more: true },
@@ -46,8 +46,8 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
     { key: 'testSpeed', label: 'Test: Ø Tempo der 20 min (flach)', unit: 'km/h', kind: 'num', test: true }
   ],
   swim: [
-    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'meters', label: 'Distanz', unit: 'm', kind: 'num' },
-    { key: 'pace100', label: 'Ø Pace Kraul', unit: '/100 m', kind: 'pace', ph: '2:30' }, { key: 'spl', label: 'Züge pro Bahn', kind: 'num' },
+    { key: 'meters', label: 'Distanz', unit: 'm', kind: 'num' }, { key: 'pace100', label: 'Ø Pace Kraul', unit: '/100 m', kind: 'pace', ph: '2:30' },
+    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'spl', label: 'Züge pro Bahn', kind: 'num' },
     { key: 'rate', label: 'Züge pro Minute', kind: 'num' }, { key: 'dps', label: 'Meter pro Zug', unit: 'm', kind: 'num' },
     { key: 'longestCrawl', label: 'längste Strecke Kraul am Stück', unit: 'm', kind: 'num' }, { key: 'longestPull', label: 'längste Strecke mit Pull Buoy am Stück', unit: 'm', kind: 'num' }, { key: 'crawlShare', label: 'Anteil Kraul (Rest Brust)', unit: '%', kind: 'num' },
     { key: 'technique', label: 'Technik-Schwerpunkt oder -Problem', kind: 'text', ph: 'z. B. Atmung, Beine sinken ab' },
@@ -72,7 +72,6 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
 };
 /* Für alle Sportarten (oben in der Einheit, nicht in metrics) */
 export const FEEL: [string, string][] = [['1', 'sehr frisch'], ['2', 'frisch'], ['3', 'normal'], ['4', 'müde'], ['5', 'sehr müde']];
-export const SOURCE_NAMES: Record<string, string> = { healthfit: 'HealthFit', file: 'Datei', shortcut: 'Apple Health', healthkit: 'Apple Health', intervals: 'intervals.icu', manual: 'von Hand', note: 'aus Notiz', oura: 'Oura', sections: 'aus Abschnitten' };
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 const paceSec = (v: any): number | null => { const m = /^(\d+)[:.,](\d{1,2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };

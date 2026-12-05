@@ -7,7 +7,7 @@
 import * as C from '../core';
 import { mainPart } from '../sections';
 import type { EngineCtx } from './engine';
-import { doneItems, valsOf, withWeeks } from './review';
+import { doneItems, valsOf, withWeeks, ivEvalOf } from './review';
 import { sleepNeed } from '../profile';
 import { actualMetrics } from '../results';
 import { storyText, STORY_METRICS, type Story } from '../valuestory';
@@ -274,6 +274,9 @@ export function valueFacts(ctx: EngineCtx, days = 21): ValueFacts {
     // Auftrag 35: Werte des Hauptteils (ohne Aufwärmen/Ausklang) sind ebenfalls gemessene Werte dieser Einheit
     const mp = (d.sport === 'run' || d.sport === 'bike') ? mainPart(d.planned || { sport: d.sport }, d.st, d.act, (ctx.profile && ctx.profile.thresholds) || {}, d.sport) : null;
     if (mp) items.push({ date: d.date, sport: d.sport, v: { dec: null, hr: numOrNull(mp.hr), maxHr: numOrNull(mp.maxHr), pace: numOrNull(mp.paceSec), power: numOrNull(mp.power), cadence: null, rpe: null } });
+    // Auftrag 48: Ø der Intervalle (auch Extra-Einheiten ohne Soll) – der Coach nennt z. B. die Schrittfrequenz in den Intervallen
+    let ie: any = null; try { ie = ivEvalOf(ctx, d); } catch (e) { ie = null; }
+    if (ie && ie.done + ie.extra >= 1) items.push({ date: d.date, sport: d.sport, v: { dec: null, hr: numOrNull(ie.work.hr), maxHr: numOrNull(ie.work.maxHr), pace: numOrNull(ie.work.paceSec), power: numOrNull(ie.work.power), cadence: numOrNull(ie.work.cad), rpe: numOrNull(ie.work.rpe) } });
   }
   const trend: ValueFacts['trend'] = {};
   for (const p of (ctx.state.trend || []) as any[]) if (p && p.date >= C.addDays(ctx.today, -days)) trend[p.date] = { restingHR: numOrNull(p.restingHR), hrv: numOrNull(p.hrv), sleepHours: numOrNull(p.sleepHours) };

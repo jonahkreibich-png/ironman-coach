@@ -14,6 +14,7 @@ vi.mock('../../web/src/views/planedit', () => ({ propose: vi.fn() }));
 vi.mock('../../web/src/replan', () => ({ replanFuture: vi.fn() }));
 vi.mock('../../web/src/views/rules', () => ({ fixConflict: vi.fn() }));
 vi.mock('../../web/src/views/session', () => ({ openSession: vi.fn() }));
+vi.mock('../../web/src/views/custom', () => ({ openCustomById: vi.fn() })); // Auftrag 48: Extra-Einheit aus dem Coach öffnen
 
 const deferred = <T,>() => { let resolve!: (v: T) => void; const promise = new Promise<T>(r => resolve = r); return { promise, resolve }; };
 const ok = (data: any) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });

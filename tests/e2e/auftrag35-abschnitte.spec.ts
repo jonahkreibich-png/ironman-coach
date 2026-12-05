@@ -3,7 +3,7 @@
    Uhrdaten: Hauptteil automatisch erkannt, Grenze korrigieren. Läuft in WebKit (iPhone) und Chromium. */
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
-import { seed, open, openPlanSession, stored, TODAY } from './helpers';
+import { seed, open, openPlanSession, stored, reveal, TODAY } from './helpers';
 import { doneItems, reviewOne } from '../../shared/coach/review';
 import { valueFacts } from '../../shared/coach/claims';
 
@@ -53,7 +53,7 @@ async function markDone(page: Page, sid: string) { await openPlanSession(page, s
 async function typeIn(page: Page, id: string, raw: string) {
   const part = /^sec-b-/.test(id) ? null : id.split('-')[1];
   if (part) await partSheet(page, part); else if (!(await page.locator('#subPanel #' + id).isVisible())) await partSheet(page, 'main');
-  const el = page.locator('#subPanel #' + id); await el.click(); await el.fill(''); await el.pressSequentially(raw, { delay: 5 }); await el.blur();
+  const el = await reveal(page, '#subPanel #' + id); await el.click(); await el.fill(''); await el.pressSequentially(raw, { delay: 5 }); await el.blur();
 }
 const ctxOf = (state: any, plan: any) => ({ today: TODAY, now: Date.now(), state, baseWeeks: plan.weeks, planMeta: plan.meta || {}, profile: state.profile, goals: [] } as any);
 

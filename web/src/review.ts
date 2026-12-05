@@ -30,7 +30,7 @@ export function reviewNow(key: string, date: string): boolean {
   if (how === 'same') return false;
   // Auftrag 21: „Korrigiert“ nur bei geänderten Werten; neue Formulierung (App-Update) still übernehmen
   if (how === 'quiet') { STATE.coachMsgs[id] = updateReview(old, { inputSig: sig }, text, 'quiet', Date.now()); saveSoon(); return true; }
-  const next = { id, at: old ? old.at : rid.old ? rid.old.at : Date.now(), date, kind: 'session', from: 'coach', title: 'Bewertung: ' + shortTitle(d.title), sport: d.sport, inputSig: sig, refs: { ...(d.custom ? {} : { sessionId: key }), ...(d.act ? { activityId: d.act.id } : {}) } };
+  const next = { id, at: old ? old.at : rid.old ? rid.old.at : Date.now(), date, kind: 'session', from: 'coach', title: 'Bewertung: ' + shortTitle(d.title), sport: d.sport, inputSig: sig, refs: { ...(d.custom ? (d.st && d.st.id === key ? { customId: key } : {}) : { sessionId: key }), ...(d.act ? { activityId: d.act.id } : {}) } };
   // Auftrag 47: Korrektur = dieselbe Nachricht mit kleinem „aktualisiert“ (nicht wieder ungelesen)
   STATE.coachMsgs[id] = old ? updateReview(old, next, text, 'corrected', Date.now()) : { ...next, resultText: text, text, unread: true };
   saveSoon();

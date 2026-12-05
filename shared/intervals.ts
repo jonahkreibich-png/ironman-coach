@@ -24,6 +24,7 @@ export interface IvRow {
   /** Schwimmen: Pace m:ss pro 100 m, Züge pro Bahn */ pace100?: string | null; spl?: number | null;
   /** Laufen Schritte/min, Rad Umdrehungen/min */ cad?: number | null;
   rpe?: number | null; note?: string | null;
+  /** Auftrag 48: weitere Werte (shared/partfields): Schrittlänge (m), Bodenkontakt (ms), Höhenmeter, NP, SWOLF */ strideLen?: number | null; gct?: number | null; ascent?: number | null; np?: number | null; swolf?: number | null;
   /** Pause nach dem Intervall: Dauer und Puls am Ende der Pause (Erholung) */
   restSec?: number | null; restHr?: number | null;
   /** von Hand: abgebrochen */ aborted?: boolean;
@@ -184,7 +185,7 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
     for (let k = 0; k < reps; k++) {
       const last = k === reps - 1;
       const restSec = spec.sport === 'swim' ? (last ? null : s.restSec || null) : last ? null : Math.round(((s.restMin || 0) + (s.walkMin || 0)) * 60) || null;
-      out.push({ ...base, i: out.length, rep: k, reps, sec: spec.sport === 'swim' ? null : Math.round((s.min || 0) * 60), m: spec.sport === 'swim' ? s.m || null : null, restSec,
+      out.push({ ...base, i: out.length, rep: k, reps, sec: spec.sport === 'swim' ? null : Math.round((s.min || 0) * 60), m: s.m || null, restSec,
         label: spec.sport === 'swim' ? `${s.m} m${s.mode === 'pull' ? ' Pull Buoy' : s.mode === 'breast' ? ' Brust' : ''}` : minTxt((s.min || 0) * 60) });
     }
   };
@@ -439,6 +440,9 @@ export function rowsFromSegments(segs: Seg[], sport: string): IvRow[] {
     const s = segs[i]; if (s.kind !== 'work') continue;
     const row: IvRow = { sec: s.sec ? Math.round(s.sec) : null, m: s.m != null ? Math.round(s.m) : null, hr: s.avgHr ?? null, maxHr: s.maxHr ?? null, cad: s.cad ?? null };
     if (sport === 'run' && s.speed) row.pace = secToPace(1000 / s.speed);
+    // Auftrag 48: weitere Werte der Uhr je Wiederholung – Laufleistung und Schrittlänge (aus Tempo und Schrittfrequenz, in m wie das Gesamtfeld)
+    if (sport === 'run' && s.power) row.power = Math.round(s.power);
+    if (sport === 'run' && s.speed && s.cad) { const spm = s.cad < 120 ? s.cad * 2 : s.cad; row.strideLen = Math.round(s.speed / (spm / 60) * 100) / 100; }
     if (sport === 'bike') { if (s.power) row.power = Math.round(s.power); if (s.speed) row.speed = Math.round(s.speed * 36) / 10; }
     if (sport === 'swim') { if (s.speed) row.pace100 = secToPace(100 / s.speed); else if (s.m && s.sec) row.pace100 = secToPace(s.sec / (s.m / 100)); if (s.spl) row.spl = s.spl; }
     let rest = 0, restHr: number | null = null, j = i + 1;
@@ -600,7 +604,7 @@ export function matchRows(rows0: IvRow[], targets: IvTarget[], sport: string): I
 }
 
 /* ---------- Welche Ist-Werte gelten? ---------- */
-const hasIst = (r: IvRow | null | undefined) => !!r && ['sec', 'm', 'hr', 'maxHr', 'pace', 'power', 'speed', 'pace100', 'cad', 'spl', 'rpe'].some(k => (r as any)[k] != null && (r as any)[k] !== '');
+const hasIst = (r: IvRow | null | undefined) => !!r && ['sec', 'm', 'hr', 'maxHr', 'pace', 'power', 'speed', 'pace100', 'cad', 'spl', 'rpe', 'strideLen', 'gct', 'ascent', 'np', 'swolf'].some(k => (r as any)[k] != null && (r as any)[k] !== '');
 /** Liste von Hand (metrics.intervals mit Quelle „von Hand“) oder automatisch aus der Aufzeichnung bzw. von intervals.icu. */
 /** Auftrag 37 (Release-Fund): Zeile mit 0 m ist keine geschwommene Wiederholung. Die Uhr meldet Bahnen ohne Strecke (Abstoßen, Stehen am
    Rand) manchmal als aktiv; solche Zeilen zählen beim Schwimmen zur Pause der Wiederholung davor. Bei Laufen/Rad heißt 0 m „nicht gemessen“.
@@ -843,4 +847,17 @@ export function segmentsFromIcu(list: any[], sport: string): Seg[] {
   const work = segs.filter(s => s.kind === 'work');
   if (!work.length || (!segs.some(s => s.kind === 'rest') && isAutoLaps(work as any))) return [];
   return segs;
+}
+
+/** Auftrag 48: vorgeschlagene Strecke einer Wiederholung – vom Plan (z. B. 100 m), sonst die selbst eingetragene bzw. gemessene Strecke der
+    Wiederholung davor im selben Satz (z. B. 600 m). Damit reicht die Pace, die Dauer rechnet sich. */
+export function suggestedM(rows: IvRow[], i: number, t: IvTarget | null): number | null {
+  if (t && t.m) return t.m;
+  const r = rows[i]; if (!r) return null;
+  for (let j = i - 1; j >= 0; j--) {
+    const x = rows[j]; if (!x) continue;
+    if ((x.set ?? null) !== (r.set ?? null)) break;
+    const m = num(x.m); if (m && !(x.by && (x.by.m === 'c'))) return m;
+  }
+  return null;
 }

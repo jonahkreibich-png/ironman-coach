@@ -20,8 +20,8 @@ export function doneMinutes(ctx: EngineCtx, from: string, to: string): number { 
 const hTxt = (min: number) => de(min >= 600 ? Math.round(min / 30) / 2 : min / 60);
 
 /** Bestwerte der Woche und Zuwachs seit einem Monatsanfang – nur echte Verbesserungen in der angezeigten Zahl */
-export function progressLines(ctx: EngineCtx, date: string): { week: string[]; long: string[] } {
-  const week: string[] = [], long: string[] = []; const mon = C.weekRange(date)[0]; const since = sinceMonth(date);
+export function progressLines(ctx: EngineCtx, date: string, from?: string): { week: string[]; long: string[] } {
+  const week: string[] = [], long: string[] = []; const mon = from || C.weekRange(date)[0]; const since = sinceMonth(date);
   let S: Record<string, { date: string; v: number }[]>; try { S = storySeries(ctx, date); } catch (e) { return { week, long }; }
   for (const k of ['crawl', 'pull', 'run5k', 'bike20', 'swim400', 'runLong']) {
     const M = STORY_METRICS[k], pts = S[k] || []; const st = valueStory(pts, M.higher); if (!st.best) continue;
@@ -87,4 +87,34 @@ export function weekReport(ctx: EngineCtx, date: string, adjustments: any[], sum
   const nextMore = [p <= -4 && note?.stats?.cause === 'real' ? 'Sobald du mehr trainierst, steigt der Plan wieder.' : '', ...(parts ? [parts.long, parts.ladder, ...(parts.stage || [])] : note && note.reason ? [note.reason] : []).map((x: any) => dot(String(x || '')))].filter(Boolean);
   const push = [done, dot(fit), dot(P.week[0] ? `Bestwert – ${P.week[0]}` : longFit && /\+/.test(longFit) ? longFit : ''), nextTxt].filter(Boolean).join(' ');
   return { lead, lines, next: nextTxt, nextMore, push, top };
+}
+
+/* Auftrag 48 (Vorschlag V): Monatsrückblick, gebaut wie der Wochenrückblick – jede Zahl mit Bedeutung und Vergleich zum Vormonat.
+   Kernaussage: Einheiten und Stunden gegen den Vormonat, Fitness am Monatsanfang → Monatsende, bester Fortschritt; Rest beim Antippen. */
+export interface MonthReport { title: string; lead: string; lines: string[] }
+export function monthReport(ctx: EngineCtx, last: string): MonthReport {
+  const first = last.slice(0, 8) + '01'; const pLast = C.addDays(first, -1); const pFirst = pLast.slice(0, 8) + '01';
+  const name = MONTH[+first.slice(5, 7) - 1];
+  const items = doneItems(ctx, first, last), prev = doneItems(ctx, pFirst, pLast);
+  const m0 = doneMinutes(ctx, first, last), m1 = doneMinutes(ctx, pFirst, pLast);
+  const weeks = C.applyAdjustments(ctx.baseWeeks, ctx.state.adjustments || {});
+  const own = C.ownLoadSeries(ctx.state, weeks, last) as any[]; const at = (d: string) => own.filter(x => x.date <= d).pop();
+  const now = at(last)?.ctl ?? null, before = at(pLast)?.ctl ?? null;
+  const sick = (ctx.state.illnessPeriods || []).some((p: any) => p && p.start <= last && (!p.end || p.end >= first));
+  const fit = now != null && now >= 1 && before != null && before >= 1 ? fitnessLine(before, now, sick ? 'weil du krank warst' : m0 < m1 ? 'weil du weniger trainiert hast' : '') : '';
+  const P = progressLines(ctx, last, first);
+  const hours = m1 ? change(m1 / 60, m0 / 60, 'h') : `${hTxt(m0)} h`;
+  const dot = (t: string) => t ? t.trim().replace(/[.\s]*$/, '.') : '';
+  const lead = [`Im ${name}: ${items.length} Einheiten, ${hours}${m1 ? ' gegenüber dem Vormonat' : ''}.`, dot(fit), P.week[0] ? dot(`Neuer Bestwert – ${P.week[0]}`) : ''].filter(Boolean).join(' ');
+  // je Sportart: Strecke bzw. Zeit, mit Vormonat
+  const SP: [string, string, string][] = [['run', 'Laufen', 'km'], ['bike', 'Rad', 'km'], ['swim', 'Schwimmen', 'km'], ['strength', 'Kraft', 'h']];
+  const amount = (L: any[], sp: string, u: string) => L.filter(d => d.sport === sp).reduce((a, d) => { const v = valsOf(d); return a + (u === 'h' ? (v.min ?? 0) / 60 : sp === 'swim' ? (v.meters ?? 0) / 1000 : (v.km ?? 0)); }, 0);
+  const sportLines = SP.map(([sp, label, u]) => { const a = amount(items, sp, u), b = amount(prev, sp, u); if (!(a > 0)) return ''; const n = items.filter(d => d.sport === sp).length;
+    return `${label}: ${n}×, ${b > 0 ? change(b, a, u) : `${de(Math.round(a * 10) / 10)} ${u}`}`; }).filter(Boolean);
+  const planned = C.planDays(weeks).filter((d: any) => d.date >= first && d.date <= last).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled)).reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0);
+  const ratio = planned ? m0 / planned : null;
+  const lines = [...P.week.slice(1).map(x => `Neuer Bestwert – ${x}`), ...sportLines,
+    ratio != null ? `Trainiert: ${Math.round(ratio * 100)} % der geplanten Zeit – ${ratio > 1.15 ? 'mehr als geplant' : ratio >= 0.85 ? 'passt' : 'weniger als geplant'}` : '',
+    sick ? 'Krank gewesen: die Pause zählt nicht gegen dich.' : ''].filter(Boolean).map(dot);
+  return { title: `Dein ${name}`, lead, lines };
 }

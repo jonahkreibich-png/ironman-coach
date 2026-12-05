@@ -4,6 +4,8 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { seed, open, openPlanSession, stored, TODAY, YESTERDAY } from './helpers';
+import { strengthProgress } from '../../shared/strength';
+import * as C from '../../shared/core';
 
 const EX = [{ name: 'Kniebeuge', sets: 3, reps: '8', kg: 40 }, { name: 'Ausfallschritt', sets: 3, reps: '10', kg: 10 }, { name: 'Unterarmstütz', sets: 3, reps: '45 s', kg: null }, { name: 'Rudern am Band', sets: 3, reps: '12', kg: null }, { name: 'Liegestütz', sets: 3, reps: '10', kg: null }];
 async function seedStrength(page: Page, withLast = true) {
@@ -30,12 +32,25 @@ test('Kraft: „Wie letztes Mal“ übernimmt Übungen und Gewichte, ein Gewicht
   const kg = page.locator('#subPanel #ex-0-kg');
   await expect(kg).toHaveValue('40');
   await kg.fill('42,5'); await kg.blur();
+  // Auftrag 48: Anstrengung je Übung – eintippen wie ein Mensch, ungültig wird abgelehnt
+  const rpe = page.locator('#subPanel #ex-0-rpe');
+  await rpe.click(); await rpe.pressSequentially('12', { delay: 5 }); await rpe.blur();
+  await expect(page.locator('#toast')).toContainText('Anstrengung');
+  await rpe.fill(''); await rpe.pressSequentially('9', { delay: 5 }); await rpe.blur();
   await page.locator('#sub [data-act="sub-close"].btn').click();
   await expect.poll(async () => (await stored(page)).sessions['k-heute']?.metrics?.exercises?.[0]?.kg).toBe(42.5);
+  await expect.poll(async () => (await stored(page)).sessions['k-heute']?.metrics?.exercises?.[0]?.rpe).toBe(9);
   await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
   await openPlanSession(page, 'k-heute');
   await expect(sheet(page).locator('.ab-ex').nth(4)).toContainText('Liegestütz');
-  await expect(sheet(page).locator('.ab-ex').first()).toContainText('42,5 kg');
+  await expect(sheet(page).locator('.ab-ex').first()).toContainText('42,5 kg · Anstrengung 9');
+  await sheet(page).locator('.ab-ex').first().locator('.ab-row').click();
+  await expect(page.locator('#subPanel #ex-0-rpe')).toHaveValue('9');
+  // Steigerung: sehr hart (9) → beim nächsten Mal gleich lassen
+  const st = await stored(page);
+  const hist = [{ date: TODAY, id: 'k-heute', exercises: st.sessions['k-heute'].metrics.exercises, rpe: null }];
+  const step = strengthProgress(hist, C.addDays(TODAY, 3), 'x', null).find(x => x.dir)!;
+  expect(step.dir).toBe('stay'); expect(step.why).toContain('Anstrengung 9');
 });
 
 test('Kraft-Score: mit Übungen Umfang, Abdeckung und Steigerung; ohne Übungen ehrlich „nur Regelmäßigkeit bekannt“', async ({ page }) => {

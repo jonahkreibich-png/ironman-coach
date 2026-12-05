@@ -6,7 +6,12 @@ import { findCustomRecord, effectiveCustomWorkouts, STATE, saveState, saveSoon, 
 import { esc, fmtDate, dowShort, parseNum } from '../util';
 import { t } from '../../../shared/i18n';
 import { on, onChange, onInput, openSheet, closeSheet, refreshSheet, field, select, armed, srcBadge, onSheetClose, sheetOpen } from '../kit';
-import { activityDetails } from './session';
+import { activityDetails, kopfHtml, doneLineOf, coachReview } from './session';
+import { changeBlock, ablaufPart, totalsBlock, feelBlock, zonePill } from './fieldsui';
+import { attrsOf } from './ablaufstate';
+import { undoButton } from '../undo';
+import { pill, ic } from '../kit';
+import { shortTitle } from '../../../shared/texttidy';
 import { nav } from '../nav';
 import { fieldsBlock } from './fieldsui';
 import { toast } from '../toast';
@@ -35,17 +40,36 @@ function addSheet(): string {
 onInput('ca-title',el=>{draftTitle=(el as HTMLInputElement).value;});
 onChange('ca-title',el=>{draftTitle=(el as HTMLInputElement).value;});
 onChange('ca-sport',el=>{draftSport=(el as HTMLSelectElement).value;setCustomDraft(currentDraft());refreshSheet();});
+/* Auftrag 48: eine Einheiten-Ansicht für Plan- und Extra-Einheiten. Die Extra-Einheit nutzt dieselben Bausteine wie die geplante
+   (session.ts kopfHtml, fieldsui: Ablauf → Gesamtwerte → Coach-Bewertung → Gefühl/Notiz), nur ohne Soll. Unter „Mehr“: Titel, Uhrzeit, Entfernen.
+   Vorher eine eigene, ältere Seite (Hinweiszeile, Felder, keine Bewertung, keine Uhrzeit, kein Rückgängig). */
 function viewSheet(): string {
   const w = visible(); if (!w) return '';
   const act = w.activityId ? (STATE.activities || {})[w.activityId] : null;
-  const m = w.metrics || {};
-  return `<div class="stack"><div class="hint">${esc(t('sport.' + w.sport))} · ${dowShort(CUR.date)} ${fmtDate(CUR.date)} ${srcBadge(w.source)}</div>
+  const tg = { kind: 'custom' as const, id: w.id, date: CUR.date, sport: w.sport };
+  const done = w.completed !== false;
+  const badge = done ? pill('✓ ' + t('st.done') + ' · extra', 'good') : pill('Entwurf', 'warn');
+  const extra = !w.trainingBlocks && !w.strengthTemplateId ? '' : w.completed === false ? '<p class="hint">Entwurf: zählt erst nach dem Abschluss als Training.</p><button class="btn block" data-act="custom-complete">Training abschließen</button>' : w.strengthTemplateId ? '<button class="btn ghost" data-act="custom-reopen">Wieder als Entwurf öffnen</button>' : '';
+  return `<div class="stack sess-page" data-extra-page>
+    ${kopfHtml({ sport: w.sport, date: CUR.date, shown: shortTitle(w.title || ''), badge: badge + ' ' + srcBadge(w.source), done: done ? doneLineOf(w, w.sport) : '', urteil: done ? zonePill(tg) : '' })}
+    <div data-undo-slot data-tk="custom" data-tid="${esc(w.id)}" data-attrs="${esc(attrsOf(tg))}">${undoButton(tg, attrsOf(tg))}</div>${changeBlock(tg)}</div>
     ${w.trainingBlocks ? structureHtml(w) : ''}${templateButtons({...w,date:CUR.date},w.completed!==false)}
-    ${fieldsBlock({ kind: 'custom', id: w.id, date: CUR.date, sport: w.sport })}
-    ${act ? activityDetails(act) : ''}
-    ${w.completed === false ? '<p class="hint">Entwurf: zählt erst nach dem Abschluss als Training.</p><button class="btn block" data-act="custom-complete">Training abschließen</button>' : w.strengthTemplateId ? '<span class="pill good">Abgeschlossen</span><button class="btn ghost" data-act="custom-reopen">Wieder als Entwurf öffnen</button>' : ''}
-    <button class="btn danger" data-act="custom-remove">${esc(t('plan.removeExtra'))}</button></div>`;
+    ${ablaufPart(tg)}
+    ${totalsBlock(tg, act ? activityDetails(act) : '')}
+    ${coachReview(w.id)}
+    ${feelBlock(tg)}
+    ${extra}
+    <details class="more sess-more" data-key="extra-more"><summary>Mehr: Titel, Uhrzeit, Entfernen<span class="chev">${ic('down')}</span></summary><div class="body stack">
+      <div class="fgrid">${field('cx-title', t('common.title'), w.title || '', { wide: true, data: 'data-ch="custom-title"' })}${field('cx-time', t('sess.time'), w.time || '', { type: 'time', data: 'data-ch="custom-time"' })}</div>
+      <button class="btn danger" data-act="custom-remove">${esc(t('plan.removeExtra'))}</button></div></details></div>`;
 }
+/** Auftrag 48: aus dem Coach („Werte eintragen“) bzw. von „Zuletzt“ direkt in die Extra-Einheit */
+export function openCustomById(id: string): boolean {
+  const e = Object.entries(effectiveCustomWorkouts() || {}).find(([, l]) => (l || []).some((x: any) => x && x.id === id)); if (!e) return false;
+  openCustomWorkout(id, e[0]); return true;
+}
+onChange('custom-title', el => { const w = find(); if (!w) return; const v = (el as HTMLInputElement).value.trim(); if (!v) { (el as HTMLInputElement).value = w.title || ''; return; } w.title = v.slice(0, 80); saveSoon(); refreshSheet(); nav.rerender(); });
+onChange('custom-time', el => { const w = find(); if (!w) return; const v = (el as HTMLInputElement).value.trim(); if (v) w.time = v; else delete w.time; saveSoon(); reviewSoon(w.id, CUR.date); nav.rerender(); });
 /* Auftrag 48: angefangene Extra-Einheit übersteht App-Wechsel, Neustart und das Zurücksetzen der Ansicht (nicht das bewusste Schließen) */
 const PARK_KEY='ec_extra_draft';let keepOnClose=false;
 export function parkCustomDraft(forClose=false):void{
@@ -82,5 +106,4 @@ on('custom-remove', el => {
   for(const date of Object.keys(STATE.customWorkouts)) STATE.customWorkouts[date]=STATE.customWorkouts[date].filter((w:any)=>w.id!==CUR.id);
   saveState(); closeSheet(); nav.rerender();
 });
-onChange('custom-metric', el => { const w = find(); if (!w) return; const k = el.dataset.k!; w.metrics = { ...(w.metrics || {}) }; const v = (el as HTMLInputElement).value.trim(); if (v) w.metrics[k] = v; else delete w.metrics[k]; w.metricsManual = { ...(w.metricsManual || {}), [k]: true }; saveSoon(); nav.rerender(); });
-onChange('custom-desc', el => { const w = find(); if (!w) return; w.description = (el as HTMLTextAreaElement).value; saveSoon(); });
+

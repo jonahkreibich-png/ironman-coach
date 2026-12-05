@@ -112,7 +112,7 @@ export function valsOf(d: Done): Vals {
     hr: a.avgHr ?? f.hr, pace: d.sport === 'run' ? (a.paceSecKm ?? f.paceSec) : null, speed: sp ? Math.round(sp * 10) / 10 : null, power: d.powerOk === false ? null : (a.avgPower ?? f.power), powerEst: d.powerOk === false ? (a.avgPower ?? f.power ?? null) : null, cadence: a.avgCadence ?? f.cadence, dec: a.decouplingPct ?? f.decoupling,
     splits: (a.splits && a.splits.length ? a.splits : f.splits) || [], hrZones: a.hrZones || null, intervals: d.act ? intervalsOf(a) : (['run', 'bike', 'swim'].includes(d.sport) ? evalToIntervalOut(evaluateIntervals(d.planned || { sport: d.sport }, d.st, null, {}, d.sport)) : null), pattern: d.act ? patternOf(a) : null,
     spl: sw.strokesPerLength ?? f.spl, dps: sw.metersPerStroke ?? f.dps, longest: d.act ? crawlOf(a) : f.longestCrawl, pace100: sw.pace100 ?? f.pace100, crawlShare: f.crawlShare,
-    rpe: f.rpe ?? num(a.rpe), feel: f.feel, deviation: f.deviation, notes: f.notes, technique: f.technique, tempC: a.tempC ?? null, ascent: a.ascentM ?? null,
+    rpe: f.rpe ?? num(a.rpe), feel: f.feel, deviation: f.deviation, notes: f.notes, technique: f.technique, tempC: a.tempC ?? null, ascent: a.ascentM ?? f.ascent ?? null /* Auftrag 48: auch eingetippt bzw. aus dem Ablauf */,
     indoor: !!(a.indoor || f.indoor || /rolle|trainer|indoor|zwift/i.test(d.title)), bikeType: f.bikeType || a.bikeType || null, fromWatch: !!d.act && d.act.source !== 'manual'
   };
 }
@@ -470,7 +470,7 @@ export function reviewItem(ctx: EngineCtx, d: Done): Review {
   const n = nextDays(ctx, d.date >= ctx.today ? ctx.today : d.date, r.fatigue, d.sport);
   const text = compose(r.head, r.good, r.better, [...r.next, n.text].join(' '), r.missing, fallback(d.sport, isHardDone(d, valsOf(d)), valsOf(d).indoor));
   const opts: ReviewOpt[] = [...n.opts];
-  if (r.missing.length) opts.unshift({ label: 'Werte eintragen', say: '', go: (d.custom ? 'plan' : 'session:' + d.key) });
+  if (r.missing.length) opts.unshift({ label: 'Werte eintragen', say: '', go: (d.custom && !(d.st && d.st.id === d.key) ? 'plan' : 'session:' + d.key) });
   return { intent: 'review', text, options: opts, good: r.good, better: r.better, next: [n.text], missing: r.missing, items: 1 };
 }
 
@@ -586,7 +586,7 @@ export function reviewAnswer(ctx: EngineCtx, raw: string): Review | null {
   const missing = [...new Set(parts.flatMap(x => x.r.missing))];
   const n = nextDays(ctx, to >= ctx.today ? ctx.today : to, fat);
   const text = compose(`${date === ctx.today ? 'Heute' : fmtD(date!)}: ${joinDe(parts.map(x => x.r.head.replace(/\.$/, '')))}.`, good, better, n.text, missing, fallback(parts[0].d.sport, false));
-  return { intent: 'review', text, options: [...(missing.length ? [{ label: 'Werte eintragen', say: '', go: parts[0].d.custom ? 'plan' : 'session:' + parts[0].d.key }] : []), ...n.opts], good, better, next: [n.text], missing, items: parts.length };
+  return { intent: 'review', text, options: [...(missing.length ? [{ label: 'Werte eintragen', say: '', go: parts[0].d.custom && !(parts[0].d.st && parts[0].d.st.id === parts[0].d.key) ? 'plan' : 'session:' + parts[0].d.key }] : []), ...n.opts], good, better, next: [n.text], missing, items: parts.length };
 }
 
 /* Auftrag 47: die wichtigste Neuigkeit einer Einheit (neuer Bestwert) in einem Satz. Immer aus den aktuellen Werten: wird ein Wert
@@ -677,10 +677,21 @@ export function ivEarlier(ctx: EngineCtx, d: Done): { d: Done; e: IvEval } | nul
     .map(x => ({ d: x, e: ivEvalOf(ctx, x) })).filter((x): x is { d: Done; e: IvEval } => !!x.e && x.e.done >= 1 && !!x.e.work.hr);
   return list.length ? list[list.length - 1] : null;
 }
+/** Auftrag 48 (Vorschlag W): Zonen-Hinweis fällig? 'faster' = schneller bei passendem Puls, 'slower' = langsamer bei passendem Puls */
+export function zoneHintKind(e: IvEval | null): 'faster' | 'slower' | null {
+  if (!e || !e.judged) return null;
+  return e.zoneFaster >= 2 && e.zoneFaster >= e.judged / 2 ? 'faster' : e.zoneSlower >= 2 && e.zoneSlower >= e.judged / 2 ? 'slower' : null;
+}
+/** gleiche Sportart in den 6 Tagen davor (bzw. früher am selben Tag) schon mit Zonen-Hinweis bewertet? */
+export function zoneHintRecent(ctx: EngineCtx, d: Done): boolean {
+  const before = doneItems(ctx, C.addDays(d.date, -6), d.date).filter(x => x.key !== d.key && x.sport === d.sport && (x.date < d.date || (x.minute ?? 0) < (d.minute ?? 0)));
+  return before.some(x => { try { return !!zoneHintKind(ivEvalOf(ctx, x)); } catch (_) { return false; } });
+}
 export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; better: string[]; next: string[]; fatigue: number; e: IvEval | null; lead: string | null } {
   const out = { good: [] as string[], better: [] as string[], next: [] as string[], fatigue: 0, e: null as IvEval | null, lead: null as string | null };
   const e = ivEvalOf(ctx, d); out.e = e;
-  if (!e || !e.planned || e.done + e.extra < 1) return out;
+  // Auftrag 48: auch ohne Soll (Extra-Einheit, eigene Sätze) – dann ohne „im Ziel“, aber mit Verlauf, Erholung und Schrittfrequenz
+  if (!e || e.done + e.extra < 1 || (!e.planned && e.extra < 2)) return out;
   const n = e.planned, sp = d.sport;
   const quality = e.source === 'manual' || e.source === 'plan' ? ' (eingetragen)' : '';
   // ein Satz für das Wichtigste: im Ziel, gleichmäßig, Erholung
@@ -709,9 +720,13 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
   out.good.unshift(...ivDiffNotes(e));
   // Auftrag 37: „wie geplant“ eingetragen – gemacht, aber ohne Messwerte (kein Urteil über Tempo oder Puls)
   if (e.asPlanned) out.good.push(`${e.asPlanned === e.done ? (e.done === 1 ? 'Das Intervall' : `Alle ${e.done} Intervalle`) : `${e.asPlanned} Intervall${e.asPlanned > 1 ? 'e' : ''}`} „wie geplant“ eingetragen – ohne Messwerte kann ich zu Tempo und Puls dort nichts sagen.`);
-  if (e.extra && !(d.done && d.done.changed)) out.good.push(`${e.extra} Intervall${e.extra > 1 ? 'e' : ''} mehr als geplant – zählt mit, die nächste Stufe richtet sich nach den geplanten.`);
+  if (n && e.extra && !(d.done && d.done.changed)) out.good.push(`${e.extra} Intervall${e.extra > 1 ? 'e' : ''} mehr als geplant – zählt mit, die nächste Stufe richtet sich nach den geplanten.`);
+  // Auftrag 48: Schrittfrequenz bzw. Trittfrequenz in den Intervallen (eingetragen oder von der Uhr)
+  const cad = e.work.cad;
+  if (cad && sp === 'run') { if (cad < 160) out.better.push(`Schrittfrequenz in den Intervallen ${cad}: etwas kürzere, schnellere Schritte (Richtung 165-170) schonen die Beine.`); else out.good.push(`Schrittfrequenz in den Intervallen ${cad}, passt.`); }
+  if (cad && sp === 'bike') { if (cad < 75) out.better.push(`Trittfrequenz in den Intervallen ${cad}: eher niedrig, ein leichterer Gang (85-95) schont die Beine.`); else if (cad > 105) out.better.push(`Trittfrequenz in den Intervallen ${cad}: sehr hoch, ein schwererer Gang spart Puls.`); }
   if (e.short) out.better.push(`${e.short} Intervall${e.short > 1 ? 'e' : ''} abgebrochen oder deutlich kürzer. Lieber alle etwas ruhiger als das letzte abbrechen.`);
-  else if (e.done + e.open < n) out.better.push(`${e.done} von ${n} Intervallen gemacht${quality}.`);
+  else if (n && e.done + e.open < n) out.better.push(`${e.done} von ${n} Intervallen gemacht${quality}.`);
   else if (e.open) out.next.push(`${e.open} von ${n} Intervallen noch nicht eingetragen: in der Einheit „gemacht“ oder „ausgelassen“ antippen.`);
   // Vergleich mit derselben Einheit vor 2-4 Wochen
   const prev = ivEarlier(ctx, d);
@@ -730,9 +745,11 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
     else if (v.result === 'fail') out.next.push(`Nächstes Mal dieselbe Stufe, etwas ruhiger; klappt es zweimal nicht, wird sie leichter (${v.why}).`);
     else out.next.push(`Nächstes Mal dieselbe Stufe wiederholen (${v.why}).`);
   }
-  // Zonen-Hinweis: Tempo/Watt deutlich neben dem Ziel, der Puls passt aber
-  if (e.zoneFaster >= 2 && e.zoneFaster >= e.judged / 2) out.next.push(`Schneller als geplant ${e.fasterEasy ? 'und dabei locker' : 'bei passendem Puls'}: Deine Zonen sind wohl veraltet. Ein Test bringt sie auf den neuen Stand.`);
-  else if (e.zoneSlower >= 2 && e.zoneSlower >= e.judged / 2) out.next.push(`Bei passendem Puls warst du in ${e.zoneSlower} Intervallen langsamer als das Ziel: entweder müde oder die Zonen sind zu hoch – ein Test zeigt es.`);
+  // Zonen-Hinweis: Tempo/Watt deutlich neben dem Ziel, der Puls passt aber. Auftrag 48 (Vorschlag W): höchstens einmal pro Woche und Sportart
+  const zk = zoneHintKind(e);
+  if (zk && zoneHintRecent(ctx, d)) { /* schon in den 6 Tagen davor gesagt */ }
+  else if (zk === 'faster') out.next.push(`Schneller als geplant ${e.fasterEasy ? 'und dabei locker' : 'bei passendem Puls'}: Deine Zonen sind wohl veraltet. Ein Test bringt sie auf den neuen Stand.`);
+  else if (zk === 'slower') out.next.push(`Bei passendem Puls warst du in ${e.zoneSlower} Intervallen langsamer als das Ziel: entweder müde oder die Zonen sind zu hoch – ein Test zeigt es.`);
   return out;
 }
 

@@ -109,3 +109,26 @@ test('Öffnen über eine Mitteilung führt nach langer Pause direkt zur passende
   await show(page);
   if (sw) await viewIs(page, 'plan');
 });
+
+test('Ein neu geöffnetes Fenster beginnt oben (nicht an der Stelle des vorigen Fensters)', async ({ page }) => {
+  await seed(page, { extra: d => { d.customWorkouts = {}; } });
+  await open(page, '/?go=plan');
+  await page.locator(`[data-act="custom-add"][data-date="${TODAY}"]`).first().click();
+  const mn = page.locator('#fd-min'); await mn.click(); await mn.pressSequentially('45', { delay: 5 }); await mn.blur();
+  expect(await page.locator('#sheetPanel').evaluate(e => e.scrollTop)).toBeGreaterThan(0);
+  await page.locator('[data-act="custom-save"]').click(); await expect(page.locator('#sheet')).toBeHidden();
+  await page.locator(`[data-act="custom-open"][data-date="${TODAY}"]`).first().click();
+  await expect(page.locator('#sheet')).toBeVisible();
+  await expect.poll(() => page.locator('#sheetPanel').evaluate(e => e.scrollTop)).toBe(0);
+});
+
+test('Vorschlag U: Tempo je Lage unter Zonen und Tests (Kraul, Brust, Pull Buoy), passt bei 320 px', async ({ page }) => {
+  await seed(page, { extra: (d: any) => { d.profile = { ...(d.profile || {}), sports: [...new Set([...((d.profile || {}).sports || []), 'swim'])] }; } });
+  await open(page, '/?go=zonen');
+  const card = page.locator('[data-swim-strokes]');
+  await expect(card).toBeVisible();
+  for (const k of ['crawl', 'breast', 'pull']) await expect(card.locator(`tr[data-stroke="${k}"]`)).toHaveCount(1);
+  await expect(card.locator('tr[data-stroke="crawl"] td').nth(1)).toHaveText(/^\d:\d\d\/100 m$|^–$/);
+  await page.setViewportSize({ width: 320, height: 700 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+});

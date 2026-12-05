@@ -10,12 +10,14 @@
    - Coach, Scores, Trends: mainPart() liefert die Werte des Hauptteils und die Zeit in der Zielzone. Aerobe Entkopplung bleibt
      unverändert (viele Uhren liefern sie nur für die ganze Einheit). */
 import { HR_ZONES } from './sports';
+import { fieldsFor } from './partfields';
 import type { RawActivity } from './activity/types';
 
 export type SecPart = 'warm' | 'tech' | 'main' | 'cool';
 export type SecSport = 'run' | 'bike' | 'swim';
 /** Ein Abschnitt; Werte wie die Felder der Einheit (Strings von Hand, Zahlen aus der Uhr) */
 export interface SecRow { part: SecPart; min?: any; km?: any; meters?: any; hr?: any; maxHr?: any; pace?: any; power?: any; speed?: any; pace100?: any;
+  /** Auftrag 48: weitere Werte wie bei Wiederholungen (shared/partfields) */ cad?: any; strideLen?: any; gct?: any; ascent?: any; np?: any; spl?: any; swolf?: any; rpe?: any; note?: any; stroke?: any; gear?: any; terrain?: any;
   /** Auftrag 46: Herkunft von Strecke, Zeit, Tempo (shared/triple), Widerspruch so lassen */ by?: Record<string, 'u' | 'c' | 'p'>; tok?: boolean;
   /** Auftrag 37: aus dem Soll gefüllt („Wie geplant gemacht“, nicht gemessen) bzw. vom Nutzer gelöscht (nicht gemacht) */ plan?: boolean; off?: boolean; /** von Hand hinzugefügt (noch ohne Werte) */ added?: boolean }
 export interface Unit { sec: number; m: number | null; hr: number | null; hx: number | null; w: number | null }
@@ -35,11 +37,9 @@ export const SEC_PARTS: Record<SecSport, [SecPart, string][]> = {
   swim: [['warm', 'Einschwimmen'], ['tech', 'Technik'], ['main', 'Hauptserie'], ['cool', 'Ausschwimmen']]
 };
 /** Felder je Abschnitt und Sportart (gleiche Schlüssel und Prüfung wie die Felder der Einheit, shared/validate checkField) */
-export const SEC_FIELDS: Record<SecSport, { key: keyof SecRow; label: string; unit?: string; pace?: boolean }[]> = {
-  run: [{ key: 'min', label: 'Dauer', unit: 'min' }, { key: 'km', label: 'Strecke', unit: 'km' }, { key: 'hr', label: 'Ø Puls', unit: 'bpm' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm' }, { key: 'pace', label: 'Ø Pace', unit: '/km', pace: true }],
-  bike: [{ key: 'min', label: 'Dauer', unit: 'min' }, { key: 'km', label: 'Strecke', unit: 'km' }, { key: 'hr', label: 'Ø Puls', unit: 'bpm' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm' }, { key: 'power', label: 'Ø Watt', unit: 'W' }, { key: 'speed', label: 'Ø Tempo', unit: 'km/h' }],
-  swim: [{ key: 'min', label: 'Dauer', unit: 'min' }, { key: 'meters', label: 'Strecke', unit: 'm' }, { key: 'hr', label: 'Ø Puls', unit: 'bpm' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm' }, { key: 'pace100', label: 'Ø Pace', unit: '/100 m', pace: true }]
-};
+/* Auftrag 48: aus der gemeinsamen Feldliste (shared/partfields) – Reihenfolge Strecke → Pace bzw. Tempo → Dauer, „more“ = Weitere Werte */
+export const SEC_FIELDS: Record<SecSport, { key: keyof SecRow; label: string; unit?: string; pace?: boolean; more?: boolean; kind: string; total?: string; options?: [string, string][] }[]> =
+  Object.fromEntries((['run', 'bike', 'swim'] as SecSport[]).map(sp => [sp, fieldsFor(sp, 'sec').map(x => ({ key: x.sec as keyof SecRow, label: x.label, unit: x.unitSec, ...(x.kind === 'pace' ? { pace: true } : {}), ...(x.more ? { more: true } : {}), kind: x.kind, ...(x.total ? { total: x.total } : {}), ...(x.options ? { options: x.options } : {}) }))])) as any;
 export const partLabel = (sport: string, p: SecPart) => ((SEC_PARTS as any)[sport] || SEC_PARTS.run).find((x: any) => x[0] === p)?.[1] || p;
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
@@ -238,7 +238,7 @@ export function plannedPart(planned: any, part: SecPart): number | null {
   if (!ss.length) return null;
   return planned.sport === 'swim' ? ss.reduce((a, s) => a + (s.reps || 1) * (s.m || 0), 0) : ss.reduce((a, s) => a + (s.reps || 1) * (s.min || 0) + Math.max(0, (s.reps || 1) - 1) * (s.restMin || 0), 0);
 }
-const IV_VALS = ['sec', 'm', 'hr', 'maxHr', 'pace', 'power', 'speed', 'pace100', 'cad', 'spl', 'rpe'];
+const IV_VALS = ['sec', 'm', 'hr', 'maxHr', 'pace', 'power', 'speed', 'pace100', 'cad', 'spl', 'rpe', 'strideLen', 'gct', 'ascent', 'np', 'swolf'];
 const ivHas = (r: any) => !!r && IV_VALS.some(k => r[k] != null && r[k] !== '');
 /** Auftrag 37: Wiederholungen eines Satzes als Stücke für die Gesamtwerte (Belastung + Pause danach). Pausen zählen bei Dauer und
     Strecke mit, beim Ø Puls nicht (kein Pulswert der Pause).
@@ -264,6 +264,7 @@ export function ivUnits(ivRows: any[], sport: string, targets?: any[] | null): (
     const sec = num(r.sec) ?? (!has && t ? num(t.sec) : null), m = num(r.m) ?? (!has && t ? num(t.m) : null);
     const u: any = { part: 'main', min: sec != null ? sec / 60 : null, hr: r.hr ?? null, maxHr: r.maxHr ?? null, power: r.power ?? null, speed: r.speed ?? null, pace: r.pace ?? null, pace100: r.pace100 ?? null, ...(!has ? { _plan: true, ...(r.steady || (t && t.steady) ? { _steady: true } : {}) } : {}) };
     if (sport === 'swim') u.meters = m; else u.km = m != null ? m / 1000 : null;
+    for (const k of ['cad', 'strideLen', 'gct', 'ascent', 'spl', 'swolf']) if (r[k] != null && r[k] !== '') u[k] = r[k];
     if (sport === 'swim' && u.min == null && m && paceSec(r.pace100)) u.min = paceSec(r.pace100)! * m / 100 / 60;
     out.push(u);
     if (rest) out.push({ part: 'main', min: rest / 60, _rest: true, ...(sport === 'swim' ? { meters: 0 } : {}) } as any);
@@ -299,6 +300,12 @@ export function totalsFromSections(rows: SecRow[], sport: string, ivRows?: any[]
   if (hrRows.length && hrRows.length === hrNeed.length) { const t = hrRows.reduce((a, r) => a + num(r.min)!, 0); if (t) out.hr = String(Math.round(hrRows.reduce((a, r) => a + num(r.hr)! * num(r.min)!, 0) / t)); }
   if (!hrNeed.length) delete out.hr;
   const mx = R.map(r => num(r.maxHr) ?? num(r.hr)).filter((x): x is number => x != null); if (mx.length && R.some(r => num(r.maxHr) != null)) out.maxHr = String(Math.max(...mx));
+  // Auftrag 48: weitere Werte aus Abschnitten und Wiederholungen – Ø nach Dauer (Höhenmeter: Summe); nur, was eingetragen ist
+  const wavgOf = (k: string) => { const L = hrNeed.filter(r => num((r as any)[k]) != null && num(r.min) != null); const t = L.reduce((a, r) => a + num(r.min)!, 0); return t ? L.reduce((a, r) => a + num((r as any)[k])! * num(r.min)!, 0) / t : null; };
+  const EXTRA: [string, string, number][] = sport === 'run' ? [['cad', 'cadence', 0], ['strideLen', 'strideLen', 2], ['gct', 'gct', 0]] : sport === 'bike' ? [['cad', 'cadence', 0]] : [['spl', 'spl', 1], ['swolf', 'swolf', 0]];
+  for (const [k, tk, d] of EXTRA) { const v = wavgOf(k); if (v != null) out[tk] = de(v, d); }
+  if (sport !== 'swim') { const asc = R.map(r => num((r as any).ascent)).filter((x): x is number => x != null); if (asc.length) out.ascent = String(Math.round(asc.reduce((a, b) => a + b, 0))); }
+  if (sport === 'run') { const pw = wavgOf('power'); if (pw != null) out.power = String(Math.round(pw)); }
   if (sport === 'bike') { const pw = hrNeed.filter(r => num(r.power) != null && num(r.min) != null); if (pw.length && pw.length === hrNeed.length) { const t = pw.reduce((a, r) => a + num(r.min)!, 0); if (t) out.power = String(Math.round(pw.reduce((a, r) => a + num(r.power)! * num(r.min)!, 0) / t)); } }
   return out;
 }
@@ -319,7 +326,7 @@ export function applyTotals(st: any, sport: string, ivRows?: any[] | null, targe
   const iv = ivRows !== undefined ? ivRows : Array.isArray(out.metrics.intervals) && ['manual', 'plan'].includes(out.metricsSrc.intervals) ? out.metrics.intervals : null;
   const any = secs.some(r => r && !r.off && Object.keys(r).some(k => !META.has(k) && (r as any)[k] != null && (r as any)[k] !== '')) || !!(iv && iv.length);
   const tot = any ? totalsFromSections(secs, sport, iv, targets, planned) : {};
-  for (const k of ['min', 'km', 'meters', 'hr', 'maxHr', 'power']) {
+  for (const k of ['min', 'km', 'meters', 'hr', 'maxHr', 'power', 'cadence', 'strideLen', 'gct', 'ascent', 'spl', 'swolf']) {
     const own = out.metricsSrc[k] === 'sections';
     const empty = out.metrics[k] == null || out.metrics[k] === '';
     if (tot[k] != null && (own || empty)) { out.metrics[k] = tot[k]; out.metricsSrc[k] = 'sections'; }

@@ -26,6 +26,7 @@ import { fixConflict } from './rules';
 import * as C from '../../../shared/core';
 import { analyze } from '../../../shared/coach/analysis';
 import { openSession } from './session';
+import { openCustomById } from './custom';
 import { evidenceSignature } from '../../../shared/results';
 
 const time = (ms: number) => { const d = new Date(ms); return `${dowShort(ymd(d))} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -347,7 +348,7 @@ on('chat-say', el => ask(el.dataset.text || ''));
 on('coach-ask', el => { const text = el.dataset.text || ''; nav.go('coach'); ask(text, undefined, { local: true }); });
 on('chat-opt', el => {
   const m = STATE.coachMsgs[el.dataset.id!]; const o: any = m && (m.options || [])[+el.dataset.i!]; if (!o) return;
-  if (o.go) { STATE.coachMsgs[m.id] = { ...m, answered: true }; saveState(); const g = String(o.go); if (g.startsWith('session:')) { openSession(g.slice(8)); return; } nav.go(g); return; }
+  if (o.go) { STATE.coachMsgs[m.id] = { ...m, answered: true }; saveState(); const g = String(o.go); if (g.startsWith('session:')) { if (!openSession(g.slice(8))) openCustomById(g.slice(8)); return; } nav.go(g); return; }
   ask(o.say || o.label);
 });
 on('chat-undo', el => undoMsg(el.dataset.id!));

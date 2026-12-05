@@ -1,5 +1,13 @@
 # Für Jonah
 
+**Nach dem Update auf 3.34.0:**
+1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
+2. Sonst nichts. Passt alles, sag kurz Bescheid, dann übernehme ich 3.34.0 nach `main`.
+
+---
+
+## Frühere Hinweise
+
 **Nach dem Update auf 3.33.0:**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
 2. Sonst nichts. Passt alles, sag kurz Bescheid, dann übernehme ich 3.33.0 nach `main`.

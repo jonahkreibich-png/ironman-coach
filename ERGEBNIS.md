@@ -1,3 +1,51 @@
+# Auftrag 48: Start wie eine echte App, eine Ansicht für alle Einheiten, Weitere Werte, Vorschläge U–W (5.12.)
+
+**Stand:** Version **3.34.0**, getestet, noch nicht veröffentlicht (siehe unten). `main` steht auf 3.33.0, wie von dir bestätigt.
+
+## Was vorhanden war und was geändert ist
+| Punkt | Vorher | Jetzt |
+|---|---|---|
+| 1 Start | Die App öffnete dort, wo sie zuletzt war (auch eine andere Plan-Woche, offenes Fenster) | Nach einem Neustart oder über 30 min Pause: Heute, Plan auf dieser Woche, Fenster zu, oben. Kurzer Wechsel: alles bleibt. Link bzw. Mitteilung gewinnt. Angefangene Extra-Einheit und Coach-Text bleiben. |
+| 2 Extra-Einheit | Eigene, ältere Seite ohne Bewertung, Uhrzeit und Rückgängig | Gleiche Ansicht wie eine Plan-Einheit (Kopf, Ablauf, Gesamtwerte, Coach-Bewertung, Gefühl). Titel, Uhrzeit, Entfernen unter „Mehr“. Bewertung auch ohne Soll. Alte Extra-Einheiten unverändert übernommen. |
+| 3 Weitere Werte | Wiederholungen und Abschnitte hatten verschiedene Felder | Eine Liste je Sportart für alle Teile. Wichtiges oben, der Rest unter „Weitere Werte“. Laufen: Schrittfrequenz, Schrittlänge, Bodenkontakt, Watt, Höhenmeter, max. Puls, Anstrengung, Untergrund, Notiz. Rad: Trittfrequenz, NP, Watt, Höhenmeter, max. Puls, Anstrengung, Notiz. Schwimmen: Züge pro Bahn, SWOLF, Lage, Hilfsmittel, Puls, Anstrengung, Notiz. Kraft: neu Anstrengung je Übung (zählt für die Steigerung). |
+| 3b Reihenfolge | Laufen: Dauer → Strecke → Pace | Überall Strecke → Pace bzw. Tempo → Dauer, auch bei den Gesamtwerten. Zwei eintragen, das dritte rechnet die App (grau „berechnet“). Werte aus dem Plan stehen grau mit „aus dem Plan“. |
+| 3c Extra = Plan | Intervalle von Extra-Einheiten ohne Bewertung | Belastung, Scores, Prognose, Bestwerte, Stufen, Zuletzt und Bewertung gleich wie bei einer Plan-Einheit (Test vergleicht beide). Weitere Werte fließen in die Gesamtwerte und den Coach (z. B. Schrittfrequenz in Intervallen). |
+| U | – | Tempo je Lage (Kraul, Brust, Pull Buoy) unter Zonen und Tests: Ziel und gemessen |
+| V | – | Monatsrückblick am 1. des Monats, wie der Wochenrückblick |
+| W | Zonen-Hinweis bei jeder passenden Bewertung | höchstens einmal pro Woche und Sportart |
+
+**Wirklich neu** sind nur `shared/partfields.ts` (eine Feldliste statt zwei) und `web/src/startview.ts` (Start-Regel). Alles andere steckt im vorhandenen Code.
+
+## Bilder (iPhone, Testdaten)
+| | Vorher (3.33.0) | Nachher (3.34.0) |
+|---|---|---|
+| Extra-Einheit eintragen (Ablauf direkt dabei) | ![](docs/previews/auftrag48/extra-hinzufuegen-vorher.png) | ![](docs/previews/auftrag48/extra-hinzufuegen-nachher.png) |
+| Gespeicherte Extra-Einheit öffnen | ![](docs/previews/auftrag48/extra-ansicht-vorher.png) | ![](docs/previews/auftrag48/extra-ansicht-nachher.png) |
+| Abschnitt mit „Weitere Werte“ | ![](docs/previews/auftrag48/abschnitt-vorher.png) | ![](docs/previews/auftrag48/abschnitt-nachher.png) |
+| Neustart nach anderer Plan-Woche | ![](docs/previews/auftrag48/neustart-vorher.png) | ![](docs/previews/auftrag48/neustart-nachher.png) |
+
+## Zusammengeführt bzw. entfernt (Punkt 5)
+- Feldlisten der Abschnitte und Wiederholungen → eine Liste (`shared/partfields.ts`).
+- Extra-Einheit: eigene Seite → Bausteine der Plan-Einheit; alte Felder-Handler entfernt.
+- Zwei von drei: gilt jetzt auch für die Gesamtwerte, mit derselben Regel wie im Ablauf.
+- „Ansehen“ im Coach öffnet auch Extra-Einheiten.
+- Hilfsmittel-Namen: aus einer Liste statt doppelt.
+- Unbenutzter Code entfernt: `closeIfOpen`, `parseClock`, `SOURCE_NAMES`, alte Felder-Liste in `session.ts`.
+- **Bleibt getrennt:** Die Zeile einer Extra-Einheit im Plan ist eine eigene, einfachere Zeile. Sie sieht gleich aus, hat aber keine Anleitung und kein Soll.
+
+## Nebenbei gefundene Fehler (behoben)
+- Ein neu geöffnetes Fenster begann an der Scroll-Stelle des vorigen (z. B. nach „Speichern“ unten).
+- Von Hand eingetragene Höhenmeter kannte der Coach nicht (nur die der Uhr).
+- Beim Tippen wurden Zwischenstände gespeichert, die nicht zusammenpassten (Strecke „1“ zu Dauer „50“).
+- Werte aus dem Plan sahen aus wie selbst eingetippt.
+- Monatsrückblick: Fitness ohne Vergleich wird nicht genannt.
+- Strecke eintragen und gleich danach auf einen Knopf tippen (z. B. Anstrengung): das Antippen ging verloren, weil das Fenster genau dazwischen neu gezeichnet wurde. Jetzt wartet das Neuzeichnen, bis der Finger los ist.
+
+## Tests
+Eintippen wie ein Mensch, neu laden, gleiche Zahl in Liste und Coach, für alle Teil-Felder in Laufen, Rad und Schwimmen (WebKit und Chromium). Dazu: nur Pace tippen → Dauer gerechnet, Strecke ändern → Dauer neu, Start-Regeln, Entwürfe, neues Fenster oben, Tempo je Lage, Monatsrückblick und Schrittfrequenz im Text-Prüfer, Zonen-Hinweis einmal pro Woche, Extra- und Plan-Einheit gleich.
+
+---
+
 # Auftrag 47: eine Nachricht pro Einheit, Wochenrückblick mit Bedeutung, Morgen-Mitteilung, Intervalle nach Strecke (3.12.)
 
 **Stand:** Version **3.33.0** – veröffentlicht am 4.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller 3 echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). `main` bleibt auf 3.32.0, bis Jonah bestätigt.

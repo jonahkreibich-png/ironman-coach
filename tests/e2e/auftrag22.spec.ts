@@ -34,7 +34,8 @@ test('Intervalle: Soll als Platzhalter, Eingabe mit Enter weiter, wie vorheriges
   await sec.fill('1000'); await sec.press('Enter');
   await expect(page.locator('#iv-0-power')).toBeFocused();
   await page.locator('#iv-0-power').fill('228'); await page.locator('#iv-0-power').press('Enter');
-  await expect(page.locator('#iv-0-speed')).toBeFocused();
+  // Auftrag 48: Reihenfolge Strecke → Tempo → Dauer → Watt → Puls
+  await expect(page.locator('#iv-0-hr')).toBeFocused();
   // unmöglicher Puls: freundlich abgelehnt, nichts gespeichert
   await page.locator('#iv-0-hr').fill('300'); await page.locator('#iv-0-hr').press('Tab');
   await expect(page.locator('#toast')).toContainText('unrealistisch');

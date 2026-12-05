@@ -54,6 +54,23 @@ export function tripleSet(row0: any, f: TFields, field: string, pool = 25): any 
   else if (row.by[f[target]] === 'c') { delete row[f[target]]; delete row.by[f[target]]; }
   return finish();
 }
+/** Auftrag 48: dieselbe Regel für die Gesamtwerte der Einheit (metrics.km/meters, min, pace/pace100/speed – gleiche Namen wie die Abschnitte).
+    Herkunft aus metricsSrc: 'manual' = getippt, 'calc' = berechnet; Werte der Uhr bzw. aus dem Ablauf ('sections') sind geschützt.
+    Berechnetes zählt nicht als „von Hand“: kommen später Werte der Uhr, ersetzen sie es. */
+export function tripleTotals(st: any, sport: string, field: string, pool = 25): any {
+  const f = SEC_T[sport]; if (!f || ![f.d, f.t, f.v].includes(field)) return st;
+  const m = st.metrics || {}, src = st.metricsSrc || {};
+  const row: any = { by: {} };
+  for (const k of [f.d, f.t, f.v]) { if (m[k] != null && m[k] !== '') row[k] = m[k]; if (src[k] === 'calc') row.by[k] = 'c'; else if (src[k] === 'manual') row.by[k] = 'u'; }
+  const n = tripleSet(row, f, field, pool);
+  const out = { ...st, metrics: { ...m }, metricsSrc: { ...src } };
+  for (const k of [f.d, f.t, f.v]) {
+    if (k === field) continue;
+    if (n.by && n.by[k] === 'c') { out.metrics[k] = n[k]; out.metricsSrc[k] = 'calc'; }
+    else if (src[k] === 'calc' && (n[k] == null || n[k] === '')) { delete out.metrics[k]; delete out.metricsSrc[k]; }
+  }
+  return out;
+}
 /** Widerspruch zwischen Strecke, Zeit und Tempo (mehr als 4 % und 3 s); tok = „So lassen“ gewählt */
 export function tripleConflict(row: any, f: TFields): { sec: number; expected: number; longer: boolean } | null {
   if (!row || row.plan || row.tok) return null;

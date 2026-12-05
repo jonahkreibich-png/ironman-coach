@@ -340,7 +340,7 @@ function missedSheet(): string {
     <button class="btn ghost" data-act="missed-skip-all">${esc(t('heute.missedSkipAll'))}</button></div>`;
 }
 on('missed-open', () => openSheet(t('heute.missedTitle'), missedSheet));
-on('missed-enter', el => openSession(el.dataset.sid!));
+on('missed-enter', el => { openSession(el.dataset.sid!); });
 on('missed-skip', el => { const st = ensureSess(el.dataset.tid!); st.skipped = true; st.completed = false; saveState(); nav.rerender(); refreshSheet(); });
 on('missed-skip-all', el => {
   if (!armed(el, t('common.sure'))) return;

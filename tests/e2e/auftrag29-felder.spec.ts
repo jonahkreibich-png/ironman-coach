@@ -5,10 +5,12 @@
    umgewandelt). Felder kommen aus shared/fields.ts – ein neues Feld läuft automatisch mit und braucht einen Eintrag in VALUES. */
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
-import { seed, open, openPlanSession, stored, TODAY } from './helpers';
+import { seed, open, openPlanSession, stored, reveal, TODAY } from './helpers';
 import { SPORT_FIELDS } from '../../shared/fields';
+import { fieldsFor } from '../../shared/partfields';
+import { inputDisplay } from '../../shared/validate';
 import { valueFacts } from '../../shared/coach/claims';
-import { doneItems, valsOf } from '../../shared/coach/review';
+import { doneItems, valsOf, ivEvalOf } from '../../shared/coach/review';
 import { actualMetrics } from '../../shared/results';
 
 /* je Feld: Eingabe wie ein Mensch, erwartete Anzeige nach dem Neuladen, erwarteter gespeicherter Wert, dann eine Änderung */
@@ -233,6 +235,157 @@ test('Auftrag 38: keine Knöpfe „Wie geplant / Anders gemacht“; frühere Än
 });
 
 /* Auftrag 30: neues Feld „Startzeit“ beim Ziel (Strecke): eintippen wie ein Mensch, neu laden, ungültig → Meldung, alter Wert bleibt */
+/* Auftrag 48: EINE Feldliste je Sportart für alle Teile (Abschnitte und Wiederholungen, shared/partfields). Jedes Feld unter
+   „Weitere Werte“ wie ein Mensch: aufklappen, eintippen, neu laden, gespeicherter Wert, Gesamtwert der Einheit = Coach-Kontext.
+   Ein neues Feld in PART_FIELDS braucht hier einen Testwert. [Eingabe, Anzeige, gespeichert] */
+const PART_VALUES: Record<string, [string, string, string]> = {
+  maxHr: ['171', '171', '171'], 'run.cad': ['164 spm', '164', '164'], 'bike.cad': ['88 rpm', '88', '88'], strideLen: ['102', '102', '1.02'], gct: ['270 ms', '270', '270'],
+  power: ['216 W', '216', '216'], ascent: ['86 m', '86', '86'], np: ['205', '205', '205'], spl: ['12,7', '12,7', '12.7'], swolf: ['38', '38', '38'], hr: ['152 bpm', '152', '152'], rpe: ['7', '7', '7']
+};
+const PART_SPEC: Record<string, any> = {
+  run: { steady: { sport: 'run', kind: 'easy', ctx: { runThrSec: 300, lthrRun: 170 }, steps: [{ part: 'warm', min: 10, zone: 1 }, { part: 'main', min: 40, zone: 2 }, { part: 'cool', min: 10, zone: 1 }] },
+    iv: { sport: 'run', kind: 'intervals', ctx: { runThrSec: 300, lthrRun: 170 }, steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', reps: 4, min: 4, zone: 4, restMin: 2 }, { part: 'cool', min: 10, zone: 1 }] } },
+  bike: { steady: { sport: 'bike', kind: 'easy', ctx: { lthrBike: 160, bikeKmh: 30 }, steps: [{ part: 'warm', min: 10, zone: 1 }, { part: 'main', min: 60, zone: 2 }, { part: 'cool', min: 10, zone: 1 }] },
+    iv: { sport: 'bike', kind: 'sweetspot', ctx: { lthrBike: 160, bikeKmh: 30 }, steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', reps: 2, min: 8, zone: 3, restMin: 4 }, { part: 'cool', min: 10, zone: 1 }] } },
+  swim: { steady: { sport: 'swim', kind: 'endurance', ctx: { css: 120 }, steps: [{ part: 'warm', m: 200, zone: 1, mode: 'easy' }, { part: 'main', m: 1000, zone: 2, mode: 'crawl' }, { part: 'cool', m: 100, zone: 1, mode: 'easy' }] },
+    iv: { sport: 'swim', kind: 'css', ctx: { css: 120 }, steps: [{ part: 'warm', m: 200, zone: 1, mode: 'easy' }, { part: 'main', reps: 4, m: 100, zone: 3, mode: 'crawl', restSec: 20 }, { part: 'cool', m: 100, zone: 1, mode: 'easy' }] } }
+};
+async function seedParts(page: Page, sp: string) {
+  await seed(page, { extra: (d: any) => {
+    const day = d.plan.weeks.flatMap((w: any) => w.days).find((x: any) => x.date === TODAY);
+    day.sessions = [{ id: 'p-' + sp, sport: sp, title: 'Teile ' + sp, plannedMinutes: 60, zone: 'Zone 2', spec: PART_SPEC[sp].steady },
+      { id: 'q-' + sp, sport: sp, title: 'Intervalle ' + sp, plannedMinutes: 50, zone: 'Zone 4', hard: true, spec: PART_SPEC[sp].iv }];
+    d.sessions = { ...(d.sessions || {}), ['p-' + sp]: { completed: true, metrics: {} }, ['q-' + sp]: { completed: true, metrics: {} } };
+    d.profile = { ...(d.profile || {}), powerMeter: true };
+    d.settings = { ...d.settings, lthrRun: 170, lthrBike: 160 };
+  } });
+}
+const subP = (page: Page) => page.locator('#subPanel');
+async function humanSub(page: Page, id: string, raw: string) {
+  const el = await reveal(page, '#subPanel #' + id);
+  if (await el.evaluate(e => e.tagName === 'SELECT')) { await el.selectOption(raw); await el.blur(); return; }
+  await el.click(); await el.fill(''); await el.pressSequentially(raw, { delay: 5 }); await el.blur();
+}
+const partVal = (sp: string, id: string) => PART_VALUES[`${sp}.${id}`] || PART_VALUES[id];
+async function openMain(page: Page, sp: string) {
+  await openPlanSession(page, 'p-' + sp);
+  await sheet(page).locator('button[data-key="sec:main"]').click();
+  await expect(subP(page).locator('[data-ab-sheet="sec"][data-sec-part="main"]')).toBeVisible();
+}
+async function openRep0(page: Page, sp: string) {
+  await openPlanSession(page, 'q-' + sp);
+  await sheet(page).locator('[data-intervals] .ab-rep[data-iv-row="0"]').click();
+  await expect(subP(page).locator('[data-ab-sheet="rep"][data-iv-row="0"]')).toBeVisible();
+}
+for (const sp of ['run', 'bike', 'swim'] as const) {
+  test(`Auftrag 48 Teil-Felder ${sp}: Abschnitt – Hauptwerte oben, Weitere Werte aufklappen, eintippen, neu laden, Gesamtwert und Coach`, async ({ page }) => {
+    test.setTimeout(150000);
+    await seedParts(page, sp); await open(page, '/?go=plan');
+    const defs = fieldsFor(sp, 'sec');
+    // Reihenfolge oben: Strecke → Pace bzw. Tempo → Dauer
+    await openMain(page, sp);
+    const order = await subP(page).locator('[data-main-values] input').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.f));
+    expect(order.slice(0, 3)).toEqual(defs.filter(f => !f.more).slice(0, 3).map(f => f.sec));
+    await expect(subP(page).locator('details[data-more-values]')).not.toHaveAttribute('open', '');
+    // Dauer und Strecke, damit die Werte gewichtet in die Einheit gehen
+    if (sp === 'swim') { await humanSub(page, 'sec-main-meters', '1000'); await humanSub(page, 'sec-main-min', '20'); }
+    else { await humanSub(page, 'sec-main-km', sp === 'bike' ? '30' : '8'); await humanSub(page, 'sec-main-min', '60'); }
+    const more = defs.filter(f => f.more);
+    for (const f of more) {
+      if (f.kind === 'text') { await humanSub(page, `sec-main-${f.sec}`, 'Beine schwer'); continue; }
+      if (f.kind === 'select') { await humanSub(page, `sec-main-${f.sec}`, f.options![1][0]); continue; }
+      const v = partVal(sp, f.id); expect(v, `Teil-Feld ${sp}.${f.id} braucht einen Testwert in PART_VALUES`).toBeTruthy();
+      await humanSub(page, `sec-main-${f.sec}`, v[0]);
+      await expect(subP(page).locator(`#sec-main-${f.sec}`), `${sp}.${f.id} direkt nach der Eingabe`).toHaveValue(v[1]);
+    }
+    await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
+    await openMain(page, sp);
+    // mit Werten bleibt „Weitere Werte“ offen
+    await expect(subP(page).locator('details[data-more-values]')).toHaveAttribute('open', '');
+    for (const f of more) {
+      const want = f.kind === 'text' ? 'Beine schwer' : f.kind === 'select' ? f.options![1][0] : partVal(sp, f.id)[1];
+      await expect(subP(page).locator(`#sec-main-${f.sec}`), `${sp}.${f.id} nach dem Neuladen`).toHaveValue(want);
+    }
+    const st = await stored(page); const plan = await page.evaluate(() => JSON.parse(localStorage.getItem('ec_plan') || '{}'));
+    const rec = st.sessions['p-' + sp]; const row = rec.metrics.sections.find((r: any) => r.part === 'main');
+    for (const f of more) if (f.kind === 'num') expect(String(row[f.sec]), `${sp}.${f.id} gespeichert`).toBe(partVal(sp, f.id)[2]);
+    // Anzeige: Zeile des Hauptteils im Ablauf nennt die Auswahl (Lage/Hilfsmittel bzw. Untergrund)
+    await page.locator('#sub [data-act="sub-close"].btn').click();
+    for (const f of more) if (f.kind === 'select') await expect(sheet(page).locator('button[data-key="sec:main"]')).toContainText(f.options![1][1]);
+    // Gesamtwerte der Einheit aus dem Ablauf = dieselbe Zahl im Feld der Einheit und im Coach-Kontext
+    const d = doneItems(ctxOf(st, plan), TODAY, TODAY).find(x => x.key === 'p-' + sp)!; const v: any = valsOf(d); const am: any = actualMetrics(d.st, d.act);
+    if (sp !== 'swim') { expect(v.cadence).toBe(+partVal(sp, 'cad')[2]); expect(v.ascent).toBe(86); }
+    if (sp === 'run') { expect(inputDisplay('run', 'strideLen', am.strideLen)).toBe('102'); expect(String(am.gct)).toBe('270'); }
+    if (sp === 'swim') { expect(v.spl).toBe(12.7); expect(String(am.swolf)).toBe('38'); }
+  });
+
+  test(`Auftrag 48 Teil-Felder ${sp}: Wiederholung – nur Pace tippen → Dauer, Strecke ändern → Dauer neu, Weitere Werte, neu laden`, async ({ page }) => {
+    test.setTimeout(150000);
+    await seedParts(page, sp); await open(page, '/?go=plan');
+    await openRep0(page, sp);
+    const defs = fieldsFor(sp, 'iv'); const ids = (k: string) => `iv-0-${k}`;
+    const order = await subP(page).locator('[data-main-values] input').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.f));
+    expect(order.slice(0, 3)).toEqual(defs.filter(f => !f.more).slice(0, 3).map(f => f.iv));
+    // Punkt 3b: nur die Pace bzw. das Tempo eintippen → Dauer gerechnet (grau), nichts blockiert
+    const v0 = sp === 'swim' ? ['pace100', '1:50'] : sp === 'bike' ? ['speed', '30'] : ['pace', '4:30'];
+    await humanSub(page, ids(v0[0]), v0[1]);
+    const dur = subP(page).locator('#' + ids('sec')), dist = subP(page).locator('#' + ids('m'));
+    await expect(dur).not.toHaveValue('');
+    await expect(dist).not.toHaveValue('');
+    // beide grau: eins aus dem Plan (Strecke beim Schwimmen, Dauer bei zeitgeplanten Läufen und Radeinheiten), das andere berechnet
+    await expect(dur).toHaveClass(/calc/); await expect(dist).toHaveClass(/calc/);
+    await expect(subP(page).locator('[data-calc]')).toHaveCount(1); await expect(subP(page).locator('[data-plan-val]')).toHaveCount(1);
+    // Strecke ändern → Dauer neu gerechnet (Pace bleibt)
+    const d2 = sp === 'swim' ? ['150', '2:45'] : sp === 'bike' ? ['5', '10:00'] : ['1000', '4:30'];
+    await humanSub(page, ids('m'), d2[0]);
+    await expect(dur).toHaveValue(d2[1]);
+    await expect(subP(page).locator('#' + ids(v0[0]))).toHaveValue(v0[1]);
+    // Weitere Werte
+    const more = defs.filter(f => f.more);
+    for (const f of more) {
+      if (f.kind === 'text') { await humanSub(page, ids(f.iv), 'Beine schwer'); continue; }
+      const v = partVal(sp, f.id); expect(v, `Teil-Feld ${sp}.${f.id} braucht einen Testwert in PART_VALUES`).toBeTruthy();
+      await humanSub(page, ids(f.iv), v[0]);
+      await expect(subP(page).locator('#' + ids(f.iv)), `${sp}.${f.id} direkt nach der Eingabe`).toHaveValue(v[1]);
+    }
+    await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
+    await openRep0(page, sp);
+    await expect(subP(page).locator('#' + ids('sec'))).toHaveValue(d2[1]);
+    for (const f of more) await expect(subP(page).locator('#' + ids(f.iv)), `${sp}.${f.id} nach dem Neuladen`).toHaveValue(f.kind === 'text' ? 'Beine schwer' : partVal(sp, f.id)[1]);
+    const st = await stored(page); const plan = await page.evaluate(() => JSON.parse(localStorage.getItem('ec_plan') || '{}'));
+    const row = st.sessions['q-' + sp].metrics.intervals[0];
+    for (const f of more) if (f.kind === 'num') expect(String(row[f.iv]), `${sp}.${f.id} gespeichert`).toBe(partVal(sp, f.id)[2]);
+    // Coach-Kontext: Intervall-Auswertung kennt die Werte (Schrittfrequenz bzw. Trittfrequenz)
+    const d = doneItems(ctxOf(st, plan), TODAY, TODAY).find(x => x.key === 'q-' + sp)!;
+    const e: any = ivEvalOf(ctxOf(st, plan), d);
+    if (sp !== 'swim') expect(e && e.work && e.work.cad).toBe(+partVal(sp, 'cad')[2]);
+  });
+}
+
+test('Auftrag 48 Gesamtwerte: Strecke → Pace → Dauer, zwei eintippen, Dauer gerechnet (grau), Strecke ändern → Dauer neu', async ({ page }) => {
+  test.setTimeout(90000);
+  await seedFields(page); await open(page, '/?go=plan');
+  await openSession(page, 'run'); await page.keyboard.press('Escape');
+  await page.locator('[data-act="sess-toggle"][data-sid="f-run"]').first().click();
+  await openSession(page, 'run');
+  const order = await sheet(page).locator('[data-fields="run"] input[data-k]').evaluateAll(els => els.slice(0, 3).map(e => (e as HTMLElement).dataset.k));
+  expect(order).toEqual(['km', 'pace', 'min']);
+  await typeField(page, 'km', '10'); await typeField(page, 'pace', '500');
+  await expect(sheet(page).locator('#fd-min')).toHaveValue('50');
+  await expect(sheet(page).locator('#fd-min')).toHaveClass(/calc/);
+  await typeField(page, 'km', '12');
+  await expect(sheet(page).locator('#fd-min')).toHaveValue('60');
+  await expect(sheet(page).locator('#fd-pace')).toHaveValue('5:00');
+  await expect.poll(async () => (await stored(page)).sessions['f-run']?.metrics?.min).toBe('60');
+  await page.reload(); await expect(page.locator('#app')).not.toBeEmpty(); await openSession(page, 'run');
+  await expect(sheet(page).locator('#fd-min')).toHaveValue('60');
+  const st = await stored(page); expect(st.sessions['f-run'].metricsSrc.min).toBe('calc');
+  const plan = await page.evaluate(() => JSON.parse(localStorage.getItem('ec_plan') || '{}'));
+  expect(valsOf(doneItems(ctxOf(st, plan), TODAY, TODAY).find(d => d.key === 'f-run')!).min).toBe(60);
+  // Dauer selbst eintippen: Getipptes gewinnt
+  await typeField(page, 'min', '62'); await expect(sheet(page).locator('#fd-min')).toHaveValue('62'); await expect(sheet(page).locator('#fd-min')).not.toHaveClass(/calc/);
+});
+
 test('Auftrag 30 Feld: Startzeit des Wettkampfs', async ({ page }) => {
   test.setTimeout(60000);
   await seed(page, { extra: (d: any) => { d.goals = { 'g-tri': { id: 'g-tri', type: 'tri_olympic', name: 'Olympische Distanz', date: '2027-07-04', priority: 'A', outcome: 'finish' } }; } });

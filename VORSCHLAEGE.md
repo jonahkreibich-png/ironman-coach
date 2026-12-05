@@ -1,4 +1,14 @@
-# Neue Vorschläge (Auftrag 47, 3.12.) – nicht eingebaut, du entscheidest
+# Neue Vorschläge (Auftrag 48, 5.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| X | **Höhenmeter und Bodenkontakt je Runde aus der Uhr-Datei** übernehmen | Die Felder gibt es jetzt in jeder Wiederholung, die Uhr füllt bisher Puls, Pace, Watt und Schrittfrequenz | mittel | ja |
+| Y | **Zeile der Extra-Einheit im Plan wie bei geplanten Einheiten** („Gemacht: 45 min · 8 km · 5:38/km“) | Die Ansicht ist jetzt gleich, die Zeile im Plan zeigt nur die Dauer | klein | ja |
+| Z | **Monatsrückblick auch als Mitteilung** am 1. morgens | Heute steht er nur im Coach | klein | ja |
+
+**Stand Vorschläge U–W (Auftrag 48):** **alle drei eingebaut** (Version 3.34.0, Entscheidungen 743–745).
+
+# Vorschläge (Auftrag 47, 3.12.)
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |
 |---|---|---|---|---|

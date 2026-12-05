@@ -1,5 +1,10 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.34.0', items: [
+    'Die App startet wie eine echte App: nach einem Neustart oder langer Pause auf Heute, der Plan auf dieser Woche. Angefangene Eingaben bleiben erhalten.',
+    'Extra-Einheiten sehen aus wie geplante und zählen überall gleich, mit Ablauf, Bewertung und Uhrzeit. In jedem Teil gibt es „Weitere Werte“, zum Beispiel Schrittfrequenz, Höhenmeter und Hilfsmittel.',
+    'Strecke, Pace, Dauer: Zwei Werte eintragen, die Dauer rechnet die App. Neu sind auch das Tempo je Lage unter Zonen und Tests und ein Monatsrückblick.'
+  ] },
   { version: '3.33.0', items: [
     'Coach: eine Nachricht pro Einheit mit dem Wichtigsten in einem Satz, Details beim Antippen. Änderst du Werte, steht nur klein „aktualisiert“ dabei. Beim Hochscrollen verschwinden die Schnellantworten und machen Platz.',
     'Wochenrückblick, Fortschritt und Coach sagen, was die Zahlen bedeuten und wie sie sich verändert haben. Morgens kommt höchstens eine Mitteilung, erst wenn die Werte vom Ring oder der Uhr da sind.',
