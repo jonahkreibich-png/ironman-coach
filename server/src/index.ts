@@ -213,12 +213,15 @@ async function route(req: Request, env: Env, url: URL, ctx: any): Promise<any> {
       const recent: any = await env.DB.prepare(`SELECT d.user_id, u.name AS user_name, d.mid, d.type, MIN(d.sent_at) AS sent_at, COUNT(*) AS n, SUM(d.accepted) AS acc, SUM(CASE WHEN d.received_at IS NOT NULL THEN 1 ELSE 0 END) AS rec
         FROM push_deliveries d LEFT JOIN users u ON u.id = d.user_id WHERE d.sent_at > ? GROUP BY d.user_id, d.mid ORDER BY sent_at DESC LIMIT 25`).bind(Date.now() - 7 * 86400000).all();
       const users: any = await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE COALESCE(test, 0) = 0').first();
+      // Auftrag 49: Protokoll mit Titel, Text (ohne Gesundheitswerte) und Auslöser
+      const plog: any = await env.DB.prepare('SELECT l.user_id, u.name AS user_name, l.key, l.day, l.type, l.sent_at, l.delivered, l.skipped, l.title, l.body, l.reason FROM push_log l LEFT JOIN users u ON u.id = l.user_id WHERE l.day >= ? ORDER BY l.sent_at DESC LIMIT 60').bind(berlinDate(Date.now() - 7 * 86400000)).all();
       const list = (subs.results || []) as any[];
       return { configured: !!env.VAPID_PRIVATE_JWK, users: (users && users.n) || 0, usersWithPush: new Set(list.map(x => x.user_id)).size, subs: list.length, failing: list.filter(x => (x.fails || 0) > 0).length,
         list: list.map(x => ({ userId: x.user_id, user: x.user_name || ('Nutzer ' + x.user_id), device: x.device || 'Gerät', since: x.created_at, lastStatus: x.last_status, lastAt: x.last_at, lastOkAt: x.last_ok_at, fails: x.fails || 0, lastError: x.last_error || null, lastSeen: x.last_seen || null, lastReceivedAt: recvAt.get(x.device_id) || null })),
         recent: ((recent.results || []) as any[]).map(x => ({ userId: x.user_id, user: x.user_name || ('Nutzer ' + x.user_id), mid: x.mid, type: x.type, sentAt: x.sent_at, devices: x.n, accepted: x.acc || 0, received: x.rec || 0 })),
         expired: ((gone.results || []) as any[]).map(x => ({ userId: x.user_id, user: x.user_name || ('Nutzer ' + x.user_id), device: x.device || 'Gerät', at: x.at, status: x.status, reason: x.reason || null })),
-        week: ((week.results || []) as any[]).map(x => ({ userId: x.user_id, planned: x.planned, sent: x.n || 0, delivered: x.ok || 0, accepted: x.ok || 0, received: x.rec || 0, failed: x.failed || 0 })) };
+        week: ((week.results || []) as any[]).map(x => ({ userId: x.user_id, planned: x.planned, sent: x.n || 0, delivered: x.ok || 0, accepted: x.ok || 0, received: x.rec || 0, failed: x.failed || 0 })),
+        log: ((plog.results || []) as any[]).map(x => ({ userId: x.user_id, user: x.user_name || ('Nutzer ' + x.user_id), key: x.key, day: x.day, type: x.type, sentAt: x.sent_at, delivered: x.delivered, skipped: x.skipped || null, title: x.title || null, body: x.body || null, reason: x.reason || null })) };
     }
     const apt = /^\/api\/admin\/push\/test\/(\d+)$/.exec(p);
     if (apt && M === 'POST') {

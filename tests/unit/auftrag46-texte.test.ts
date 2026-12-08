@@ -99,3 +99,23 @@ test('Gegenprobe: der Prüfer findet die alten Texte', () => {
   expect(textIssues('häufig bei Ausdauersport, Frauen und im Winter', { sex: 'm' })).toEqual(['Hinweis für Frauen bei Männern']);
   expect(textIssues('Am Di 100 m Kraul am Stück – so gut wie dein Bestwert (27.10.). Über die letzten Einheiten geht es nach oben.', { title: 'Kraul am Stück wird länger' })).toHaveLength(1);
 });
+
+/* Auftrag 49: alle Einheiten der Bibliothek (Pläne aller Test-Personen) und alle Test-Arten ohne Reste aus dem Zusammenbau:
+   doppelte bzw. verschachtelte Klammern, Klammerhinweis wiederholt die Überschrift, abgehackte Sätze, „undefined“ */
+describe('Auftrag 49: Anleitungen ohne Textreste', () => {
+  test('alle Einheiten aller Test-Personen', async () => {
+    const { applyOnboarding } = await import('../../shared/onboarding');
+    const bad: string[] = []; let n = 0;
+    for (const u of manyUsers()) {
+      const r: any = applyOnboarding(u.answers, MANY_TODAY); if (!r.gen) continue;
+      for (const d of C.planDays(r.gen.plan.weeks)) for (const s of d.sessions) {
+        if (s.sport === 'rest') continue; n++;
+        const x = structureOf(s, r.profile, MANY_TODAY);
+        const lines: [string, string][] = [...(x ? x.parts.flatMap(p => p.lines.map((l: string) => [l, p.label] as [string, string])) : []), ...String(s.description || '').split('\n').map(l => [l, ''] as [string, string])];
+        for (const [l, head] of lines) for (const i of textIssues(l, { head })) if (bad.length < 20) bad.push(`${u.id} ${s.title}: ${i}`);
+      }
+    }
+    expect(n).toBeGreaterThan(3000);
+    expect(bad).toEqual([]);
+  }, 300000);
+});

@@ -7,7 +7,7 @@ import * as C from '../../../shared/core';
 import { intervalsOf } from '../../../shared/activity/structure';
 import { reviewSoon } from '../review';
 import { coachText } from '../data';
-import { STATE, SESS_BY_ID, saveState, saveSoon, profile } from '../store';
+import { STATE, SESS_BY_ID, saveState, saveSoon, profile, saveProfile, PLAN, BASE_WEEKS, replacePlanInPlace } from '../store';
 import { esc, fmtDate, dowShort, todayStr } from '../util';
 import { t } from '../../../shared/i18n';
 import { duration, dist, num, pace, swimPace, speed, mmss } from '../../../shared/i18n';
@@ -31,8 +31,13 @@ import { doneSummary, type DoneSummary } from '../../../shared/ablauf';
 import { shortPlan } from '../../../shared/workouts';
 import { ivThr } from '../../../shared/coach/review';
 import { shortTitle, plainText } from '../../../shared/texttidy';
+import { isTestUnit, testGuide } from '../../../shared/testguide';
+import { testResult, undoTestUpdate, applyTestUpdate, testUpdateFor } from '../../../shared/fields';
+import { refreshFuture } from '../../../shared/refresh';
 
 export function zoneText(s: any): string {
+  // Auftrag 49: ein Test hat keine Zone („Zone 3“ passte nicht zum Kraul-Check)
+  if (isTestUnit(s)) return 'Test';
   const bpm = C.zoneBpm(s, profile().thresholds, null);
   return [s.zone, bpm].filter(Boolean).join(' · ');
 }
@@ -64,7 +69,10 @@ export function doneLineOf(st: any, sport: string): string {
   const parts: string[] = [];
   if (m.min) parts.push(duration(+String(m.min).replace(',', '.')));
   if (s.sport === 'swim' && m.meters) parts.push(`${Number.isFinite(+m.meters) ? (+m.meters).toLocaleString('de-DE') : m.meters} m`); else if (m.km) parts.push(dist(+String(m.km).replace(',', '.')));
-  if (m.pace && s.sport === 'run') parts.push(`${m.pace}/km`);
+  // Auftrag 49 (Vorschlag Y): Pace aus Dauer und Strecke, wenn sie nicht eingetragen ist
+  const nm = (v: any) => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };
+  const pc = m.pace || (s.sport === 'run' && nm(m.min) && nm(m.km) ? secToMmss(Math.round(nm(m.min)! * 60 / nm(m.km)!)) : '');
+  if (pc && s.sport === 'run') parts.push(`${pc}/km`);
   if (m.pace100 && s.sport === 'swim') parts.push(`${m.pace100}/100 m`);
   if (m.hr) parts.push(`${t('m.hr')} ${m.hr}`);
   if (s.sport === 'strength') parts.push(...actualStrength(st || {}, STATE.activities?.[(st || {}).activityId]).exercises.slice(0, 3).map((e: any) => e.name));
@@ -202,6 +210,9 @@ function sessionSheet(id: string): string {
   h += '</div>';
   // Auftrag 41: Anleitung (Schritte, Übungen, Wie hart, Achte auf, Warum) vor dem Training direkt unter dem Kopf, danach eingeklappt über dem Ablauf
   const guide = !Array.isArray(s.trainingBlocks) ? structureHtml(s, { noDiagram: true, noToggle: true }) : '';
+  // Auftrag 49: Test-Einheit – vorher „So läuft der Test“, danach die Ergebnis-Karte
+  if (real && !st.completed) h += testBoxHtml(s);
+  if (real && st.completed) h += testCardHtml(s);
   if (guide && !st.completed) h += `<div data-guide data-guide-top>${guide}${s.sport === 'strength' ? strengthStepsHtml(s) : ''}</div>`;
   // vor dem Training: „Lieber kürzer / Lieber Intervalle …“ sichtbar (nach dem Abhaken leer)
   h += convertBlock(s, !!st.completed);
@@ -225,6 +236,40 @@ function sessionSheet(id: string): string {
   if (extra) h += `<details class="more sess-more" data-key="sess-more"><summary>${esc(tpl ? 'Mehr: Uhrzeit, Vorlage' : 'Mehr: Uhrzeit')}<span class="chev">${ic('down')}</span></summary><div class="body stack">${extra}</div></details>`;
   return h + '</div>';
 }
+/** Auftrag 49: Kasten „So läuft der Test“ – Teile A/B/C mit je einem Satz (aus shared/testguide.ts, dieselbe Beschreibung wie Ablauf und Mitteilung) */
+export function testBoxHtml(s: any): string {
+  const g = testGuide(s); if (!g) return '';
+  return `<div class="card flat tight test-box" data-test-box><div class="lbl">So läuft der Test</div><ol class="small test-parts">${g.parts.map(p => `<li data-test-part="${p.letter}"><b>${esc(p.letter)} · ${esc(p.size)}:</b> ${esc(p.todo)} <span class="muted">${esc(p.note)}</span></li>`).join('')}</ol><div class="xs muted">${esc(g.after)}</div></div>`;
+}
+/** Auftrag 49: Ergebnis-Karte nach dem Test – gemessene Werte, Vergleich mit dem letzten Test, was sich ändert, „Übernehmen“ bzw. „Rückgängig“ */
+export function testCardHtml(s: any): string {
+  const r = testResult(STATE, PLAN.weeks, profile(), s, s.date); if (!r) return '';
+  const rows = r.measured.map(m => `<div class="kv"><span class="muted">${esc(m.label)}</span><b class="num">${esc(m.value)}</b></div>`).join('');
+  const cmp = r.compare.length ? `<div class="small" data-test-compare><b>Seit dem letzten Test${r.lastDate ? ` (${esc(fmtDate(r.lastDate))})` : ''}:</b><ul>${r.compare.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>` : '';
+  const chg = r.changes.length ? `<div class="small" data-test-changes><b>${esc(r.status === 'applied' ? 'Übernommen:' : r.status === 'undone' ? 'Zurückgenommen:' : 'Ändert sich:')}</b><ul>${r.changes.map(c => `<li>${esc(c)}</li>`).join('')}</ul><div class="xs muted">${esc(r.note)}</div></div>` : '';
+  const miss = r.missing.length ? `<div class="hint" data-test-missing>Noch eintragen: ${esc(r.missing.join(', '))}</div>` : '';
+  const sid = esc(s.id);
+  const btn = r.status === 'applied' && r.changes.length ? `<button class="btn ghost" data-act="test-undo" data-sid="${sid}">Rückgängig</button>`
+    : r.status === 'offer' || r.status === 'undone' ? `${r.unusual ? `<div class="xs muted">Die Werte liegen weit neben den bisherigen. Nur übernehmen, wenn sie stimmen.</div>` : ''}<button class="btn primary" data-act="test-apply" data-sid="${sid}">Übernehmen</button>` : '';
+  if (!rows && !miss) return '';
+  return `<div class="card flat tight test-card" data-test-card data-status="${r.status}"><div class="lbl">Test-Ergebnis</div>${rows}${cmp}${chg}${miss}${btn ? `<div class="row">${btn}</div>` : ''}</div>`;
+}
+on('test-apply', el => {
+  const s = SESS_BY_ID[el.dataset.sid!]; if (!s) return;
+  let p = profile();
+  // zurückgenommener Test: neu rechnen, dafür die Kennung kurz aus „übernommen“ nehmen
+  if ((p.appliedTests || []).includes(s.id)) p = { ...p, appliedTests: p.appliedTests.filter((x: string) => x !== s.id) };
+  const u = testUpdateFor(STATE, p, s, s.date, { force: true }); if (!u) { toast('Keine Werte zum Übernehmen'); return; }
+  saveProfile(applyTestUpdate(p, u));
+  const rf = refreshFuture(BASE_WEEKS, profile(), todayStr(), STATE); if (rf.changed) replacePlanInPlace({ ...PLAN, weeks: rf.weeks });
+  saveState(); nav.rerender(); refreshSheet(); toast('Test-Werte übernommen');
+});
+on('test-undo', el => {
+  const id = el.dataset.sid!;
+  saveProfile(undoTestUpdate(profile(), id));
+  const rf = refreshFuture(BASE_WEEKS, profile(), todayStr(), STATE); if (rf.changed) replacePlanInPlace({ ...PLAN, weeks: rf.weeks });
+  saveState(); nav.rerender(); refreshSheet(); toast('Alte Werte wiederhergestellt');
+});
 /** Auftrag 43: Steigerung je Übung nach den eingetragenen Ergebnissen (shared/strength.ts strengthProgress) */
 function strengthStepsHtml(s: any): string {
   const p = profile(); const steps = strengthProgress(strengthHistory(), s.date || todayStr(), s.id, (s.spec && s.spec.exercises) || null, { minor: isMinor(p, todayStr()), beginner: (p.experienceYears ?? 0) < 1 });
@@ -293,8 +338,9 @@ on('sess-toggle', el => {
   if (st.completed) st.skipped = false;
   saveState(); nav.rerender(); refreshSheet();
   if (st.completed) { toast(t('sess.toastDone')); const ss = SESS_BY_ID[el.dataset.sid!]; if (ss) reviewSoon(el.dataset.sid!, ss.date, 400); }
-  if (st.completed && checkTestResult()) { saveState(); nav.rerender(); }
-  if (st.completed && checkSwimSkill()) { saveState(); nav.rerender(); }
+  // Auftrag 49: danach auch das Fenster neu zeichnen (sonst zeigte die Ergebnis-Karte den Stand vor der Übernahme)
+  if (st.completed && checkTestResult()) { saveState(); nav.rerender(); refreshSheet(); }
+  if (st.completed && checkSwimSkill()) { saveState(); nav.rerender(); refreshSheet(); }
 });
 on('sess-skip', el => {
   const st = ensureSess(el.dataset.sid!);

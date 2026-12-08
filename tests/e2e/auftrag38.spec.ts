@@ -42,8 +42,8 @@ test('Lauf mit Hügelsprints: Ablauf zeigt 10 min Aufwärmen + 20 min Z2 + 6 × 
   await expect(items.nth(3)).toContainText('Ausklang'); await expect(items.nth(3)).toContainText('5 min');
   await expect(ab(page).locator('[data-sum-plan]')).toHaveText(`${HILLS.plannedMinutes} min`);
   expect(HILLS.plannedMinutes).toBe(41);
-  // abgehakt ohne Werte: still wie geplant – Summe gemacht = geplant
-  await expect(ab(page).locator('[data-sum-done]')).toContainText('41 min');
+  // abgehakt ohne Werte: still wie geplant – Summe gemacht = geplant (Auftrag 49: Zahl nur einmal, „gemacht wie geplant“)
+  await expect(ab(page).locator('[data-sum-done]')).toHaveText('wie geplant');
   const sprint = items.nth(2).locator('.ab-rep').first();
   await expect(sprint).toContainText('fast maximal');
   await expect(sprint).not.toContainText('Puls');

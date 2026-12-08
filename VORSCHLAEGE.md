@@ -1,4 +1,14 @@
-# Neue Vorschläge (Auftrag 48, 5.12.) – nicht eingebaut, du entscheidest
+# Neue Vorschläge (Auftrag 49, 8.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| AA | **Test-Felder aus der Uhr-Datei füllen** (z. B. Ø Puls der letzten 20 min beim Lauftest, Zeit für 400 m beim CSS-Test) | Heute tippt man die Test-Werte selbst, obwohl die Runden in der Datei stehen | mittel | ja |
+| AB | **Verlauf aller Tests derselben Art** unter Zonen und Tests (z. B. Kraul am Stück: Sep 75 m → Dez 150 m) | Die Ergebnis-Karte vergleicht nur mit dem letzten Test | klein | ja |
+| AC | **„Test fällig“** im Coach, wenn der letzte Test einer Sportart über 8 Wochen her ist und keiner geplant ist | Veraltete Zonen fallen sonst erst bei der Bewertung auf | klein | vielleicht |
+
+**Stand Vorschläge X–Z (Auftrag 48):** Y und Z eingebaut (Version 3.35.0, Entscheidung 760). **X offen** (Höhenmeter und Bodenkontakt je Runde aus der Uhr-Datei).
+
+# Vorschläge (Auftrag 48, 5.12.)
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |
 |---|---|---|---|---|

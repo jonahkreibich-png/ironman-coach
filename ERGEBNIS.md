@@ -1,3 +1,39 @@
+# Auftrag 49: Tests verständlich, Textreste, Vorschläge Y und Z, für alle Nutzer (8.12.)
+
+**Stand:** Version **3.35.0** – RELEASE_STAND
+
+## Was vorhanden war und was geändert ist
+| Punkt | Vorher | Jetzt |
+|---|---|---|
+| 1 Test-Einheiten | Test stand als normale Einheit da (Zonen, Tempo-Ziele), die Teile in Klammern, die Felder irgendwo unter den Gesamtwerten | Box „So läuft der Test“ mit A/B/C, Teile ohne festes Ziel, im Ablauf markiert mit eigenen Ergebnis-Feldern, Kopf „Test“. Nach dem Abhaken eine Ergebnis-Karte: Werte, Vergleich mit dem letzten Test, was sich ändert, „Rückgängig“ bzw. „Übernehmen“. Gilt für Schwimm-, Lauf- und Radtests. Am Vorabend: „Morgen Test: so geht's“. Kraul-Check → CSS-Test nimmt deine gewählte Test-Art. |
+| 2 Textreste | z. B. „bergauf (zügig bergauf (Gefühl 6-7/10); Puls …)“, „((a) Kraul so weit …)“, „undefined m Kraul“, „Schwimm-Stufe bleibt (Stufe wiederholen)“, „Wie weit am Stück?: …“ | An der Quelle behoben. Der Text-Prüfer erkennt doppelte/verschachtelte Klammern, Klammern mit Wort aus der Überschrift, abgehackte Sätze und doppelte Satzzeichen. Danach 0 Funde in allen 6571 Einheiten der Test-Personen und 693 Einheiten deiner echten Daten (Kopie). |
+| 3 Y | Extra-Einheit im Plan nur mit Dauer | „Gemacht: 45 min · 8,0 km · 5:38/km“ |
+| 3 Z | Monatsrückblick nur im Coach | ein Satz in der Morgen-Mitteilung am 1., keine eigene Mitteilung |
+| 3b Nachrichten | Hinweise ohne Einheit kamen einzeln | eine Nachricht pro Einheit, Hinweise ohne Einheit höchstens einmal am Tag gesammelt (Warnungen bleiben eigene) |
+| 3b „erreicht“ | Stufenziel „erreicht“, obwohl Zonen etwas anderes sagten | eine Regel für Stufenziele, Zonen, Scores und Prognose |
+| 3b Ziele | ferne Effizienz-Ziele, „m pro Herzschlag“ unklar | Ziel erst ab 80 % genannt, erklärt („du läufst sparsamer“) |
+| 3b „Bereitlegen“ | kam abends um 21 Uhr bei jeder frühen Einheit | Ursache: alter Server lief bis 21:25. Jetzt nur bei Einheiten ab 2 h, um 19 Uhr |
+| 3b Protokoll | Mitteilungen ohne Text gespeichert | Titel, Text (ohne Gesundheitswerte) und Auslöser im Admin-Bereich unter „Protokoll (7 Tage)“ |
+
+**Wirklich neu** ist nur `shared/testguide.ts`: eine Beschreibung je Test-Art, aus der Box, Ablauf, Felder, Karte und Mitteilung lesen. Dazu eine Spalten-Erweiterung von `push_log` (Migration 0009). Alles andere steckt im vorhandenen Code.
+
+## Bilder (iPhone, Testdaten, Kraul-Check)
+| | Vorher (3.34.0) | Nachher (3.35.0) |
+|---|---|---|
+| Anleitung | ![](docs/previews/auftrag49/schwimmtest-anleitung-vorher.png) | ![](docs/previews/auftrag49/schwimmtest-anleitung-nachher.png) |
+| Ablauf mit Test-Feldern | ![](docs/previews/auftrag49/ablauf-testfelder-vorher.png) | ![](docs/previews/auftrag49/ablauf-testfelder-nachher.png) |
+| Nach dem Abhaken | ![](docs/previews/auftrag49/ergebnis-karte-vorher.png) | ![](docs/previews/auftrag49/ergebnis-karte-nachher.png) |
+
+## Nebenbei gefundene Fehler (behoben)
+- Nach dem Abhaken zeigte das Fenster den alten Stand (Test-Auswertung kam erst danach).
+- Im Kraul-Check stand Teil A im Ablauf zuletzt.
+- Ein lockerer Lauf hatte als „Warum“ „Kurze Reize im Wettkampftempo“ (alter gespeicherter Text).
+
+## Tests
+Neu: Test-Anleitung für alle 8 Test-Arten, Ergebnis-Karte (übernommen → rückgängig → übernehmen, ungewöhnliche Werte, fehlende Werte), Text-Prüfer über alle Einheiten, Sammel-Nachricht, Regel „erreicht“, Mitteilungen (Vorabend-Test, „Bereitlegen“ um 19 Uhr, Monatsrückblick am 1., Protokoll ohne Gesundheitswerte). Im Browser (WebKit und Chromium): Werte eintippen wie ein Mensch, neu laden, gleiche Zahl; Karte; Extra-Zeile.
+
+---
+
 # Auftrag 48: Start wie eine echte App, eine Ansicht für alle Einheiten, Weitere Werte, Vorschläge U–W (5.12.)
 
 **Stand:** Version **3.34.0** – veröffentlicht am 5.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller 3 echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). `main` bleibt auf 3.33.0, bis du bestätigst.

@@ -1439,14 +1439,16 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
     });
     // Auftrag 34: ein Satz („Kraul-Stufe bleibt (100 m Kraul am Stück nachgewiesen)“) statt „Stufe bleibt: … nachgewiesen: Stufe bleibt“
     const stageName = ladder === 'runwalk' ? 'Lauf-Geh-Stufe' : ladder === 'swimBreast' ? 'Schwimm-Stufe' : 'Kraul-Stufe';
-    const vWhy = String(v.why || '').replace(/:\s*Stufe (bleibt|wiederholen|passend dazu)$/i, '');
+    // Auftrag 49: auch „Stufe wiederholen“ allein fällt weg (vorher „Schwimm-Stufe bleibt (Stufe wiederholen)“)
+    const vWhy = String(v.why || '').replace(/(?:^|:\s*)Stufe (bleibt|wiederholen|passend dazu)$/i, '').trim();
     stageWhy.push(`${stageName} ${v.ok ? 'steigt' : target < last.s.stage.n ? 'passt sich an' : 'bleibt'}${vWhy ? ` (${vWhy})` : ''}`);
   }
 
   // Schwimmtest: ab 400 m Kraul am Stück wird aus dem Kraul-Check der CSS-Test (400 m + 200 m)
   const crawlBest = longestCrawl(state, weeks, date);
   if (!capOnly && crawlBest >= 400) nextSessions.filter(s => s.sport === 'swim' && /Kraul-Check/.test(s.title || '') && !s.cancelled).forEach(s => {
-    const b = W.build(W.swimTest((s.spec && s.spec.ctx) || {}));
+    // Auftrag 49: mit der gewählten Test-Art (400/200 m oder T30), wie alle übrigen Tests
+    const b = W.build(W.testFor('swim', (s.spec && s.spec.ctx) || {}, ((state.profile || {}) as any).testVariants));
     push({ id: `${group}-css-${s.id}`, type: 'modify', sessionId: s.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec, hard: true },
       what: `${s.title} → ${b.title}`, reason: `Du schaffst ${crawlBest} m Kraul am Stück: jetzt der Test für deine Schwimm-Schwelle (CSS)` });
   });

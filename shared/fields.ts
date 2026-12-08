@@ -8,6 +8,7 @@ import { kindOf, mainKind, BIKE_KIND_LABEL } from './bikespeed';
 import { mainPart } from './sections';
 import { GOALS, legsOf } from './goals';
 import { vdot, timeForVdot } from './vdot';
+import { testGuide, testKeyOf } from './testguide';
 import { OFF_BIKE_BASE, TRI_BIKE_IF, OPEN_WATER_F, wetsuitF, swimRaceAdd } from './prognosis';
 
 export type FieldKind = 'num' | 'pace' | 'text' | 'select' | 'splits' | 'exercises';
@@ -257,91 +258,97 @@ export interface TestUpdate { /** Auftrag 39: Herkunft (Name des Wettkampfs), so
   /** Lauf (wie bisher) */ lthrRun?: number; thresholdPaceRunSec?: number | null; aetHr?: [number, number] | null }
 const secOf = (v: any): number | null => { const m = /^(\d+)[:.,](\d{1,2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };
 export function runTestUpdate(state: any, weeks: any[], profile: any, today: string): TestUpdate | null {
-  const th = profile.thresholds || {}; const applied: string[] = profile.appliedTests || [];
-  const when = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
+  const applied: string[] = profile.appliedTests || [];
   for (const d of C.planDays(weeks).filter((x: any) => x.date <= today && x.date >= C.addDays(today, -21)).reverse()) {
     for (const s of d.sessions) {
       if (!/test/i.test(s.title || '') || applied.includes(s.id) || !['run', 'bike', 'swim'].includes(s.sport)) continue;
-      const st = (state.sessions || {})[s.id]; if (!st || !st.completed) continue;
-      const m = st.metrics || {};
-      const act = st.activityId ? (state.activities || {})[st.activityId] : null;
-      const laps = ((act && act.laps) || []).filter((l: any) => l.kind !== 'rest');
-      // Auftrag 43: Test-Art (5 km, 2 × 8 min, Rampe, T30); ohne Angabe der Standardtest
-      const tk = (s.spec && s.spec.testKind) || '';
-      if (s.sport === 'run') {
-        let hr: number | null = null, pace: number | null = null;
-        const lap = laps.filter((l: any) => (tk === '5k' ? l.sec >= 900 && l.sec <= 2700 : l.sec >= 1200 && l.sec <= 2100) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
-        if (lap) { hr = Math.round(lap.avgHr * 1.01); pace = lap.m ? Math.round(lap.sec * 1000 / lap.m) : null; }
-        else if (num(m.testHr)) { hr = num(m.testHr); pace = secOf(m.testPace); }
-        else { const f = fieldsOf(st, 'run'); hr = f.hr; pace = f.paceSec; }
-        // 5 km sind schneller als die Schwelle: Pace wie bei einem 5-km-Wettkampf umrechnen, Puls liegt etwa 3 % über dem Schwellenpuls
-        if (tk === '5k') { if (pace) pace = thresholdPaceFromRace(5, pace * 5); if (hr) hr = Math.round((lap ? lap.avgHr : hr) / RACE_HR.run_5k); }
-        if (!hr) continue;
-        const okHr = !th.lthrRun || (hr >= th.lthrRun * 0.85 && hr <= th.lthrRun * 1.1);
-        const okPace = pace == null || !th.thresholdPaceRunSec || (pace >= th.thresholdPaceRunSec * 0.75 && pace <= th.thresholdPaceRunSec * 1.25);
-        if (!okHr || !okPace) continue;
-        const k = th.lthrRun ? hr / th.lthrRun : 1;
-        const aet: [number, number] | null = th.aetHr ? [Math.round(th.aetHr[0] * k), Math.round(th.aetHr[1] * k)] : null;
-        const parts = [`Schwellenpuls ${th.lthrRun || '–'} → ${hr}`, pace ? `Schwellen-Pace ${th.thresholdPaceRunSec ? mmss(th.thresholdPaceRunSec) : '–'} → ${mmss(pace)}/km` : '', aet ? `aerobe Schwelle ${th.aetHr[0]}-${th.aetHr[1]} → ${aet[0]}-${aet[1]}` : ''].filter(Boolean);
-        return { sport: 'run', sessionId: s.id, date: d.date, lthrRun: hr, thresholdPaceRunSec: pace, aetHr: aet, title: 'Zonen aktualisiert',
-          thresholds: { lthrRun: hr, ...(pace ? { thresholdPaceRunSec: pace } : {}), ...(aet ? { aetHr: aet } : {}) }, settings: { lthrRun: hr, ...(pace ? { thresholdPaceRunSec: pace } : {}) },
-          text: `Aus deinem ${s.title} (${when(d.date)}): ${parts.join(', ')}. Alle Lauf-Zonen und Einheiten rechnen ab jetzt damit. Ändern kannst du die Werte unter Mehr → Zonen und Tests.` };
-      }
-      if (s.sport === 'bike') {
-        let hr: number | null = null, watt: number | null = null, kmh: number | null = null;
-        const lap = tk === 'ramp' ? null : laps.filter((l: any) => (tk === '2x8' ? l.sec >= 420 && l.sec <= 560 : l.sec >= 1080 && l.sec <= 1380) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
-        if (lap) { hr = Math.round(lap.avgHr); watt = lap.power || null; kmh = lap.speed ? lap.speed * 3.6 : null; }
-        if (num(m.testHr)) hr = num(m.testHr);
-        if (num(m.testPower)) watt = num(m.testPower);
-        if (num(m.testSpeed)) kmh = num(m.testSpeed);
-        // 2 × 8 min: Puls des zweiten Stücks liegt etwa 4 % über dem Schwellenpuls; Rampe: Puls am Ende ist kein Schwellenpuls (nur FTP)
-        if (tk === '2x8' && hr) hr = Math.round(hr * 0.96);
-        if (tk === 'ramp') { hr = null; kmh = null; }
-        if (!hr && tk !== 'ramp') continue;
-        if (hr && th.lthrBike && (hr < th.lthrBike * 0.85 || hr > th.lthrBike * 1.1)) continue;
-        // Auftrag 20: Watt nur von Wattmesser (draußen) oder Smart-Trainer (drinnen); die einfache Rolle schätzt sie nur
-        const indoorT = !!((act && act.indoor) || m.indoor === 'in' || /rolle|trainer|indoor|zwift/i.test(`${(act && act.name) || ''} ${s.title || ''}`));
-        const trusted = indoorT ? (profile.trainerType === 'smart' || (profile.trainerType == null && !!profile.powerMeter)) : !!profile.powerMeter;
-        const ftpF = tk === '2x8' ? 0.9 : tk === 'ramp' ? 0.75 : 0.95;
-        const ftp = trusted && watt && watt > 50 && watt < (tk === 'ramp' ? 900 : 600) ? Math.round(watt * ftpF) : null;
-        if (tk === 'ramp' && !ftp) continue;
-        // Auftrag 12: Schwellen-Geschwindigkeit des benutzten Rads (20 min → 1 Stunde etwa 3 % langsamer); nur flach (unter 8 Höhenmeter pro km)
-        const hilly = act && act.km && act.ascentM && act.ascentM / act.km > 8;
-        const kind = kindOf({ indoor: (act && act.indoor) || m.indoor === 'in', bikeType: m.bikeType || (act && act.bikeType), name: act && act.name, title: s.title }, profile);
-        const speed = kmh && kmh >= 15 && kmh <= 60 && !hilly ? Math.round(kmh * 0.97 * 10) / 10 : null;
-        const speeds = speed ? { ...(th.bikeSpeeds || {}), [kind]: speed } : null;
-        const parts = [hr ? `Schwellenpuls Rad ${th.lthrBike || '–'} → ${hr}` : '', ftp ? `FTP ${th.ftp || '–'} → ${ftp} W` : 'ohne Wattmessung: Rad-Zonen über den Puls', speed ? `Schwellen-Tempo ${BIKE_KIND_LABEL[kind]} ${String(speed).replace('.', ',')} km/h (flach)` : ''].filter(Boolean);
-        return { sport: 'bike', sessionId: s.id, date: d.date, title: 'Rad-Zonen aktualisiert', thresholds: { ...(hr ? { lthrBike: hr } : {}), ...(ftp ? { ftp } : {}), ...(speeds ? { bikeSpeeds: speeds } : {}), ...(speed && kind === mainKind(profile) ? { thresholdSpeedBikeKmh: speed } : {}) }, settings: { lthrBike: hr },
-          text: `Aus deinem ${s.title} (${when(d.date)}): ${parts.join(', ')}. Die Rad-Einheiten rechnen ab jetzt damit${ftp ? ', die Sweet-Spot-Intervalle auch mit Watt' : ''}.` };
-      }
-      // Schwimmen
-      const longest = (act && act.swim && act.swim.longestContinuousM) || num(m.longestCrawl);
-      // Auftrag 43: T30 – Meter in 30 min, Tempo pro 100 m ≈ Schwimm-Schwelle
-      const t30 = num(m.t30m);
-      if (tk === 't30' && t30 && t30 >= 500 && t30 <= 3500) {
-        const css = Math.round(1800 / (t30 / 100));
-        if (css >= 60 && css <= 240) return { sport: 'swim', sessionId: s.id, date: d.date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(t30, profile.skills && profile.skills.swimCrawlM || 0) },
-          text: `Aus deinem ${s.title} (${when(d.date)}): ${t30} m in 30 min, Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
-      }
-      const t400 = secOf(m.css400), t200 = secOf(m.css200);
-      if (t400 && t200 && t400 > t200) {
-        const css = Math.round((t400 - t200) / 2);
-        if (css < 60 || css > 240) continue;
-        return { sport: 'swim', sessionId: s.id, date: d.date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(400, profile.skills && profile.skills.swimCrawlM || 0) },
-          text: `Aus deinem ${s.title} (${when(d.date)}): Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
-      }
-      const c25 = secOf(m.crawl25), b200 = secOf(m.breast200);
-      if (!longest && !c25 && !b200) continue;
-      const t: Record<string, any> = {}; const sk: Record<string, any> = {}; const parts: string[] = [];
-      if (longest) { sk.swimCrawlM = Math.max(longest, (profile.skills && profile.skills.swimCrawlM) || 0); sk.swimCrawl = longest >= 400 ? 'yes' : 'some'; parts.push(`Kraul am Stück: ${longest} m${longest >= 400 ? ' (ab jetzt CSS-Test statt Kraul-Check)' : ''}`); }
-      if (c25 && c25 >= 12 && c25 <= 90) { t.crawl25Sec = c25; parts.push(`25 m Kraul in Ø ${mmss(c25)}${num(m.spl) ? ` mit ${num(m.spl)} Zügen` : ''}`); }
-      if (b200 && b200 >= 150 && b200 <= 600) { t.breast100Sec = Math.round(b200 / 2); parts.push(`Brust-Tempo ${mmss(Math.round(b200 / 2))}/100 m`); }
-      return { sport: 'swim', sessionId: s.id, date: d.date, title: 'Schwimmtest ausgewertet', thresholds: t, skills: sk,
-        text: `Aus deinem ${s.title} (${when(d.date)}): ${parts.join(', ')}. Schwimm-Score und Technik-Stufe richten sich danach.` };
+      const u = testUpdateFor(state, profile, s, d.date); if (u) return u;
     }
   }
   return raceTestUpdate(state, weeks, profile, today);
 }
+/** Auftrag 49: Auswertung EINES Tests (für die Ergebnis-Karte auch mit force: ohne Plausibilitäts-Grenzen, nur nach Bestätigung) */
+export function testUpdateFor(state: any, profile: any, s: any, date: string, o: { force?: boolean } = {}): TestUpdate | null {
+  const th = profile.thresholds || {};
+  const when = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
+  const st = (state.sessions || {})[s.id]; if (!st || !st.completed) return null;
+  const m = st.metrics || {};
+  const act = st.activityId ? (state.activities || {})[st.activityId] : null;
+  const laps = ((act && act.laps) || []).filter((l: any) => l.kind !== 'rest');
+  // Auftrag 43: Test-Art (5 km, 2 × 8 min, Rampe, T30); ohne Angabe der Standardtest
+  const tk = (s.spec && s.spec.testKind) || '';
+  if (s.sport === 'run') {
+    let hr: number | null = null, pace: number | null = null;
+    const lap = laps.filter((l: any) => (tk === '5k' ? l.sec >= 900 && l.sec <= 2700 : l.sec >= 1200 && l.sec <= 2100) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
+    if (lap) { hr = Math.round(lap.avgHr * 1.01); pace = lap.m ? Math.round(lap.sec * 1000 / lap.m) : null; }
+    else if (num(m.testHr)) { hr = num(m.testHr); pace = secOf(m.testPace); }
+    else { const f = fieldsOf(st, 'run'); hr = f.hr; pace = f.paceSec; }
+    // 5 km sind schneller als die Schwelle: Pace wie bei einem 5-km-Wettkampf umrechnen, Puls liegt etwa 3 % über dem Schwellenpuls
+    if (tk === '5k') { if (pace) pace = thresholdPaceFromRace(5, pace * 5); if (hr) hr = Math.round((lap ? lap.avgHr : hr) / RACE_HR.run_5k); }
+    if (!hr) return null;
+    const okHr = !th.lthrRun || (hr >= th.lthrRun * 0.85 && hr <= th.lthrRun * 1.1);
+    const okPace = pace == null || !th.thresholdPaceRunSec || (pace >= th.thresholdPaceRunSec * 0.75 && pace <= th.thresholdPaceRunSec * 1.25);
+    if ((!okHr || !okPace) && !o.force) return null;
+    const k = th.lthrRun ? hr / th.lthrRun : 1;
+    const aet: [number, number] | null = th.aetHr ? [Math.round(th.aetHr[0] * k), Math.round(th.aetHr[1] * k)] : null;
+    const parts = [`Schwellenpuls ${th.lthrRun || '–'} → ${hr}`, pace ? `Schwellen-Pace ${th.thresholdPaceRunSec ? mmss(th.thresholdPaceRunSec) : '–'} → ${mmss(pace)}/km` : '', aet ? `aerobe Schwelle ${th.aetHr[0]}-${th.aetHr[1]} → ${aet[0]}-${aet[1]}` : ''].filter(Boolean);
+    return { sport: 'run', sessionId: s.id, date: date, lthrRun: hr, thresholdPaceRunSec: pace, aetHr: aet, title: 'Zonen aktualisiert',
+      thresholds: { lthrRun: hr, ...(pace ? { thresholdPaceRunSec: pace } : {}), ...(aet ? { aetHr: aet } : {}) }, settings: { lthrRun: hr, ...(pace ? { thresholdPaceRunSec: pace } : {}) },
+      text: `Aus deinem ${s.title} (${when(date)}): ${parts.join(', ')}. Alle Lauf-Zonen und Einheiten rechnen ab jetzt damit. Ändern kannst du die Werte unter Mehr → Zonen und Tests.` };
+  }
+  if (s.sport === 'bike') {
+    let hr: number | null = null, watt: number | null = null, kmh: number | null = null;
+    const lap = tk === 'ramp' ? null : laps.filter((l: any) => (tk === '2x8' ? l.sec >= 420 && l.sec <= 560 : l.sec >= 1080 && l.sec <= 1380) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0];
+    if (lap) { hr = Math.round(lap.avgHr); watt = lap.power || null; kmh = lap.speed ? lap.speed * 3.6 : null; }
+    if (num(m.testHr)) hr = num(m.testHr);
+    if (num(m.testPower)) watt = num(m.testPower);
+    if (num(m.testSpeed)) kmh = num(m.testSpeed);
+    // 2 × 8 min: Puls des zweiten Stücks liegt etwa 4 % über dem Schwellenpuls; Rampe: Puls am Ende ist kein Schwellenpuls (nur FTP)
+    if (tk === '2x8' && hr) hr = Math.round(hr * 0.96);
+    if (tk === 'ramp') { hr = null; kmh = null; }
+    if (!hr && tk !== 'ramp') return null;
+    if (hr && th.lthrBike && (hr < th.lthrBike * 0.85 || hr > th.lthrBike * 1.1) && !o.force) return null;
+    // Auftrag 20: Watt nur von Wattmesser (draußen) oder Smart-Trainer (drinnen); die einfache Rolle schätzt sie nur
+    const indoorT = !!((act && act.indoor) || m.indoor === 'in' || /rolle|trainer|indoor|zwift/i.test(`${(act && act.name) || ''} ${s.title || ''}`));
+    const trusted = indoorT ? (profile.trainerType === 'smart' || (profile.trainerType == null && !!profile.powerMeter)) : !!profile.powerMeter;
+    const ftpF = tk === '2x8' ? 0.9 : tk === 'ramp' ? 0.75 : 0.95;
+    const ftp = trusted && watt && watt > 50 && watt < (tk === 'ramp' ? 900 : 600) ? Math.round(watt * ftpF) : null;
+    if (tk === 'ramp' && !ftp) return null;
+    // Auftrag 12: Schwellen-Geschwindigkeit des benutzten Rads (20 min → 1 Stunde etwa 3 % langsamer); nur flach (unter 8 Höhenmeter pro km)
+    const hilly = act && act.km && act.ascentM && act.ascentM / act.km > 8;
+    const kind = kindOf({ indoor: (act && act.indoor) || m.indoor === 'in', bikeType: m.bikeType || (act && act.bikeType), name: act && act.name, title: s.title }, profile);
+    const speed = kmh && kmh >= 15 && kmh <= 60 && !hilly ? Math.round(kmh * 0.97 * 10) / 10 : null;
+    const speeds = speed ? { ...(th.bikeSpeeds || {}), [kind]: speed } : null;
+    const parts = [hr ? `Schwellenpuls Rad ${th.lthrBike || '–'} → ${hr}` : '', ftp ? `FTP ${th.ftp || '–'} → ${ftp} W` : 'ohne Wattmessung: Rad-Zonen über den Puls', speed ? `Schwellen-Tempo ${BIKE_KIND_LABEL[kind]} ${String(speed).replace('.', ',')} km/h (flach)` : ''].filter(Boolean);
+    return { sport: 'bike', sessionId: s.id, date: date, title: 'Rad-Zonen aktualisiert', thresholds: { ...(hr ? { lthrBike: hr } : {}), ...(ftp ? { ftp } : {}), ...(speeds ? { bikeSpeeds: speeds } : {}), ...(speed && kind === mainKind(profile) ? { thresholdSpeedBikeKmh: speed } : {}) }, settings: { lthrBike: hr },
+      text: `Aus deinem ${s.title} (${when(date)}): ${parts.join(', ')}. Die Rad-Einheiten rechnen ab jetzt damit${ftp ? ', die Sweet-Spot-Intervalle auch mit Watt' : ''}.` };
+  }
+  // Schwimmen
+  const longest = (act && act.swim && act.swim.longestContinuousM) || num(m.longestCrawl);
+  // Auftrag 43: T30 – Meter in 30 min, Tempo pro 100 m ≈ Schwimm-Schwelle
+  const t30 = num(m.t30m);
+  if (tk === 't30' && t30 && t30 >= 500 && t30 <= 3500) {
+    const css = Math.round(1800 / (t30 / 100));
+    if (css >= 60 && css <= 240) return { sport: 'swim', sessionId: s.id, date: date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(t30, profile.skills && profile.skills.swimCrawlM || 0) },
+      text: `Aus deinem ${s.title} (${when(date)}): ${t30} m in 30 min, Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
+  }
+  const t400 = secOf(m.css400), t200 = secOf(m.css200);
+  if (t400 && t200 && t400 > t200) {
+    const css = Math.round((t400 - t200) / 2);
+    if (css < 60 || css > 240) return null;
+    return { sport: 'swim', sessionId: s.id, date: date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(400, profile.skills && profile.skills.swimCrawlM || 0) },
+      text: `Aus deinem ${s.title} (${when(date)}): Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
+  }
+  const c25 = secOf(m.crawl25), b200 = secOf(m.breast200);
+  if (!longest && !c25 && !b200) return null;
+  const t: Record<string, any> = {}; const sk: Record<string, any> = {}; const parts: string[] = [];
+  if (longest) { sk.swimCrawlM = Math.max(longest, (profile.skills && profile.skills.swimCrawlM) || 0); sk.swimCrawl = longest >= 400 ? 'yes' : 'some'; parts.push(`Kraul am Stück: ${longest} m${longest >= 400 ? ' (ab jetzt CSS-Test statt Kraul-Check)' : ''}`); }
+  if (c25 && c25 >= 12 && c25 <= 90) { t.crawl25Sec = c25; parts.push(`25 m Kraul in Ø ${mmss(c25)}${num(m.spl) ? ` mit ${num(m.spl)} Zügen` : ''}`); }
+  if (b200 && b200 >= 150 && b200 <= 600) { t.breast100Sec = Math.round(b200 / 2); parts.push(`Brust-Tempo ${mmss(Math.round(b200 / 2))}/100 m`); }
+  return { sport: 'swim', sessionId: s.id, date: date, title: 'Schwimmtest ausgewertet', thresholds: t, skills: sk,
+    text: `Aus deinem ${s.title} (${when(date)}): ${parts.join(', ')}. Schwimm-Score und Technik-Stufe richten sich danach.` };
+}
+
 
 /* Auftrag 39: Ein A/B-Wettkampf mit Ergebnis zählt als Test seiner Sportart und aktualisiert die Zonen (einmal je Wettkampf, Kennung race:<Ziel>).
    Laufen (reines Laufrennen): Schwellen-Pace über VDOT (Tempo, das man etwa 60 min hält), Schwellenpuls aus dem Ø Puls des Rennens
@@ -451,7 +458,73 @@ export function applyTestUpdate(profile: any, u: TestUpdate): any {
   th.estimated = (th.estimated || []).filter((k: string) => !done.includes(k));
   // Auftrag 35: Herkunft und Datum je Wert
   th.origin = { ...((profile.thresholds || {}).origin || {}) }; done.forEach(k => { th.origin[k] = { src: label, at: u.date }; });
-  return { ...profile, thresholds: th, ...(u.skills && Object.keys(u.skills).length ? { skills: { ...(profile.skills || {}), ...u.skills } } : {}), appliedTests: [...(profile.appliedTests || []), u.sessionId] };
+  // Auftrag 49: alte Werte merken (Vergleich auf der Ergebnis-Karte und „Rückgängig“); nur die geänderten Werte, die letzten 12 Tests
+  const pick = (o: any, keys: string[]) => Object.fromEntries(keys.map(k => [k, o && o[k] != null ? o[k] : null]));
+  const entry: TestLogEntry = { id: u.sessionId, date: u.date, sport: u.sport, before: { thresholds: pick(profile.thresholds || {}, [...done, 'source']), skills: pick(profile.skills || {}, Object.keys(u.skills || {})) }, changes: testChanges(profile, u.thresholds || {}, u.skills) };
+  const log = [...((profile.testLog || []) as TestLogEntry[]).filter(x => x && x.id !== u.sessionId), entry].slice(-12);
+  return { ...profile, thresholds: th, ...(u.skills && Object.keys(u.skills).length ? { skills: { ...(profile.skills || {}), ...u.skills } } : {}), appliedTests: [...new Set([...(profile.appliedTests || []), u.sessionId])], testLog: log };
+}
+/* ---------- Auftrag 49: Ergebnis-Karte nach einem Test ----------
+   Gemessene Werte (aus den Test-Feldern im Ablauf), Vergleich mit dem letzten Test derselben Art, was sich ändert (Zonen, Stufe).
+   Übernommen wird wie bisher automatisch (auch auf dem Server, wenn die Uhr die Werte liefert); die Karte zeigt es mit „Rückgängig“.
+   Liegt ein Wert weit neben den bisherigen (sonst nicht übernommen), bietet die Karte „Übernehmen“ an. */
+export interface TestLogEntry { id: string; date: string; sport: string; before: { thresholds: Record<string, any>; skills: Record<string, any> }; changes: string[]; undone?: boolean }
+const kmh1 = (v: number) => String(Math.round(v * 10) / 10).replace('.', ',');
+const CHANGE_LABEL: Record<string, [string, (v: any) => string]> = {
+  thresholdPaceRunSec: ['Schwellen-Pace', v => `${mmss(v)}/km`], lthrRun: ['Schwellenpuls Laufen', v => `${v}`], aetHr: ['Aerobe Schwelle', v => Array.isArray(v) ? `${v[0]}-${v[1]}` : `${v}`],
+  lthrBike: ['Schwellenpuls Rad', v => `${v}`], ftp: ['FTP', v => `${v} W`], thresholdSpeedBikeKmh: ['Schwellen-Tempo Rad', v => `${kmh1(v)} km/h`],
+  cssSec: ['Schwimm-Schwelle (CSS)', v => `${mmss(v)}/100 m`], crawl25Sec: ['25 m Kraul', v => mmss(v)], breast100Sec: ['Brust-Tempo', v => `${mmss(v)}/100 m`]
+};
+export function testChanges(profile: any, thresholds: Record<string, any>, skills?: Record<string, any>): string[] {
+  const th = profile.thresholds || {}; const out: string[] = [];
+  for (const [k, v] of Object.entries(thresholds || {})) { const L = CHANGE_LABEL[k]; if (!L || v == null || JSON.stringify(th[k]) === JSON.stringify(v)) continue; out.push(`${L[0]} ${th[k] != null ? L[1](th[k]) + ' → ' : ''}${L[1](v)}`); }
+  const sk = profile.skills || {};
+  if (skills && skills.swimCrawlM != null && skills.swimCrawlM !== sk.swimCrawlM) out.push(`Kraul am Stück ${sk.swimCrawlM ? sk.swimCrawlM + ' → ' : ''}${skills.swimCrawlM} m`);
+  return out;
+}
+/** Rückgängig: alte Werte zurück; der Test bleibt „übernommen“ (kommt nicht von selbst wieder) */
+export function undoTestUpdate(profile: any, id: string): any {
+  const log: TestLogEntry[] = profile.testLog || []; const e = log.find(x => x && x.id === id); if (!e || e.undone) return profile;
+  const th = { ...(profile.thresholds || {}) }; const origin = { ...(th.origin || {}) };
+  for (const [k, v] of Object.entries(e.before.thresholds || {})) { if (v == null) delete th[k]; else th[k] = v; if (k !== 'source') delete origin[k]; }
+  th.origin = origin;
+  const skills = { ...(profile.skills || {}) }; for (const [k, v] of Object.entries(e.before.skills || {})) { if (v == null) delete skills[k]; else skills[k] = v; }
+  return { ...profile, thresholds: th, skills, testLog: log.map(x => (x.id === id ? { ...x, undone: true } : x)) };
+}
+export interface TestResultCard { key: string; measured: { label: string; value: string }[]; compare: string[]; lastDate: string | null; changes: string[]; status: 'applied' | 'undone' | 'offer' | 'none'; unusual: boolean; missing: string[]; note: string }
+const LOWER_BETTER = new Set(['crawl25', 'breast200', 'css400', 'css200', 'testPace', 'spl']);
+const NEUTRAL = new Set(['testHr']);
+function fieldVal(f: { kind: string; unit?: string }, v: any): string { if (v == null || v === '') return ''; return f.kind === 'pace' ? `${v}${f.unit === '/km' ? '/km' : f.unit === 'min' ? ' min' : ''}` : `${String(v).replace('.', ',')}${f.unit ? (f.unit === 'bpm' ? '' : ' ' + f.unit) : ''}`; }
+const valNum = (f: { kind: string }, v: any): number | null => (f.kind === 'pace' ? secOf(v) : num(v));
+export function testResult(state: any, weeks: any[], profile: any, s: any, date: string): TestResultCard | null {
+  const g = testGuide(s); if (!g) return null;
+  const st = (state.sessions || {})[s.id]; if (!st || !st.completed) return null;
+  const m = st.metrics || {};
+  const fields = g.parts.flatMap(p => p.fields);
+  const measured = fields.filter(f => m[f.key] != null && m[f.key] !== '').map(f => ({ label: f.label, value: fieldVal(f, m[f.key]) }));
+  // letzter Test derselben Art mit Werten
+  const prev = C.planDays(weeks).filter((d: any) => d.date < date).flatMap((d: any) => d.sessions.map((x: any) => ({ x, date: d.date })))
+    .filter(({ x }: any) => testKeyOf(x) === g.key && (state.sessions || {})[x.id] && state.sessions[x.id].completed)
+    .map(({ x, date: d }: any) => ({ d, m: state.sessions[x.id].metrics || {} })).filter((p: any) => fields.some(f => p.m[f.key] != null && p.m[f.key] !== '')).pop();
+  const compare: string[] = [];
+  if (prev) for (const f of fields) {
+    const a = valNum(f, prev.m[f.key]), b = valNum(f, m[f.key]); if (a == null || b == null) continue;
+    const diff = b - a; const better = NEUTRAL.has(f.key) || !diff ? null : (LOWER_BETTER.has(f.key) ? diff < 0 : diff > 0);
+    const amount = f.kind === 'pace' ? `${Math.abs(Math.round(diff))} s` : `${String(Math.abs(Math.round(diff * 10) / 10)).replace('.', ',')}${f.unit && f.unit !== 'bpm' ? ' ' + f.unit : ''}`;
+    compare.push(`${f.label.replace(/[?:]\s*$/, '')}: ${fieldVal(f, prev.m[f.key])} → ${fieldVal(f, m[f.key])}${better == null ? '' : better ? ` (${amount} besser)` : ` (${amount} schwächer)`}`);
+  }
+  const log = ((profile.testLog || []) as TestLogEntry[]).find(x => x && x.id === s.id);
+  const applied = (profile.appliedTests || []).includes(s.id);
+  let status: TestResultCard['status'] = 'none', changes: string[] = [], unusual = false;
+  if (applied) { status = log && log.undone ? 'undone' : 'applied'; changes = log ? log.changes : []; }
+  else {
+    const strict = testUpdateFor(state, profile, s, date); const u = strict || testUpdateFor(state, profile, s, date, { force: true });
+    if (u) { status = 'offer'; unusual = !strict; changes = testChanges(profile, u.thresholds || {}, u.skills); if (!changes.length) status = 'none'; }
+  }
+  const optional = new Set(['testPower', 'testSpeed', 'spl']);
+  const missing = fields.filter(f => !optional.has(f.key) && (m[f.key] == null || m[f.key] === '')).map(f => f.label);
+  const note = g.sport === 'swim' ? 'Schwimm-Zonen, Score und Technik-Stufe richten sich danach.' : `Alle ${g.sport === 'run' ? 'Lauf' : 'Rad'}-Zonen und kommenden Einheiten rechnen damit.`;
+  return { key: g.key, measured, compare, lastDate: prev ? prev.d : null, changes, status, unusual, missing, note };
 }
 
 /** Only explicit distance clauses; totals and repeated intervals never establish a continuous record. */

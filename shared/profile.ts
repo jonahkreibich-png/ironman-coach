@@ -208,6 +208,7 @@ export interface Profile {
   focus?: string[];
   /** Tests, deren Werte schon in die Schwellen übernommen wurden (Einheiten-IDs) */
   appliedTests?: string[];
+  /** Auftrag 49: Werte vor der Übernahme eines Tests (Ergebnis-Karte, Rückgängig) */ testLog?: any[];
   /** Antworten aus dem Onboarding (frei) */
   answers?: Record<string, any>;
   /** Auftrag 19: Gelände in der Nähe (für Hügel- und Bahn-Einheiten; ohne Angabe gibt es Ersatz wie Laufband oder Rolle) */
@@ -260,7 +261,7 @@ export function estimateThresholds(p: Partial<Profile>, today: string): { values
   const age = (p.birthYear ? +today.slice(0, 4) - p.birthYear : null);
   const basis: Partial<Record<ThresholdKey, string>> = {};
   const maxHr = Math.round(208 - 0.7 * (age ?? 35));
-  basis.maxHr = age != null ? `aus deinem Alter (${age})` : 'allgemeiner Wert (Alter fehlt)';
+  basis.maxHr = age != null ? `aus deinem Alter, ${age} J.` : 'allgemeiner Wert (Alter fehlt)';
   const lthrRun = Math.round(maxHr * 0.89), lthrBike = Math.round(maxHr * 0.86);
   basis.lthrRun = 'etwa 89 % des Maximalpulses'; basis.lthrBike = 'etwa 86 % des Maximalpulses';
   // Laufen: aus einer Bestzeit, sonst aus Können und Erfahrung

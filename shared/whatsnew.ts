@@ -1,5 +1,10 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.35.0', items: [
+    'Tests verständlich: oben „So läuft der Test“ mit Teil A, B, C. Im Ablauf hat jeder Test-Teil eigene Felder (z. B. „Wie weit am Stück?“). Danach zeigt eine Karte deine Werte, den Vergleich mit dem letzten Test und was sich ändert, mit „Rückgängig“.',
+    'Coach: Hinweise ohne Einheit kommen gesammelt in einer Nachricht pro Tag. Etappenziele gelten erst als erreicht, wenn auch deine Zonen so weit sind. Anleitungen ohne doppelte Klammern.',
+    'Extra-Einheiten zeigen im Plan, was du gemacht hast (Dauer, Strecke, Pace). Am 1. steht der Monatsrückblick in der Morgen-Mitteilung.'
+  ] },
   { version: '3.34.0', items: [
     'Die App startet wie eine echte App: nach einem Neustart oder langer Pause auf Heute, der Plan auf dieser Woche. Angefangene Eingaben bleiben erhalten.',
     'Extra-Einheiten sehen aus wie geplante und zählen überall gleich, mit Ablauf, Bewertung und Uhrzeit. In jedem Teil gibt es „Weitere Werte“, zum Beispiel Schrittfrequenz, Höhenmeter und Hilfsmittel.',

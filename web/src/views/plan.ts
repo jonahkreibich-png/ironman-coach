@@ -4,7 +4,7 @@ import { STATE, PLAN, UI, saveState, rebuildPlanIndex, currentWeekIdx, findDay, 
 import { esc, fmtDate, dowShort, dowLong, addDays, todayStr } from '../util';
 import { t, num, hours } from '../../../shared/i18n';
 import { on, sec, ic, pill, empty, more } from '../kit';
-import { metaLine, statusIcon, sessionTitle, plannedHtml, adjLabel } from './session';
+import { metaLine, statusIcon, sessionTitle, plannedHtml, adjLabel, doneLineOf } from './session';
 import { editBar, editing, canUndoGroups } from './planedit';
 import { sportIc, gearChips } from '../kit';
 import { SPORT_COLOR, sportIcon } from '../icons';
@@ -134,7 +134,7 @@ function dayRows(x: DayInfo, _today: string): string {
       const c = row.session;
       if (editing() && !row.completed && !row.cancelled) return editRow(c);
       const amount = row.completed ? row.actualMinutes : row.plannedMinutes;
-      return `<div class="pr"><button class="pr-b" data-act="custom-open" data-cid="${esc(c.id)}" data-date="${d.date}">${sportIc(c.sport || 'multi')}<span class="pr-t"><span class="t">${esc(c.title)}</span> ${pill(t('plan.extra'), 'accent')} ${pill(row.completed ? t('sess.isDone') : 'Geplant', row.completed ? 'good' : '')}</span><span class="pr-m">${amount == null ? '?' : esc(duration(amount))}</span></button></div>`;
+      return `<div class="pr"><button class="pr-b" data-act="custom-open" data-cid="${esc(c.id)}" data-date="${d.date}">${sportIc(c.sport || 'multi')}<span class="pr-t"><span class="t">${esc(c.title)}</span> ${pill(t('plan.extra'), 'accent')} ${pill(row.completed ? t('sess.isDone') : 'Geplant', row.completed ? 'good' : '')}${row.completed && doneLineOf(c, c.sport) ? `<span class="planned-was xs" data-extra-done><span class="muted">Gemacht:</span> ${esc(doneLineOf(c, c.sport))}</span>` : ''}</span><span class="pr-m">${amount == null ? '?' : esc(duration(amount))}</span></button></div>`;
     }).join('');  // Auftrag 30: Knopf \u201eTrainingsvorlage einf\u00fcgen\u201c je Tag entfernt \u2013 das \u201e+\u201c am Tag bietet \u201eAus Vorlage\u201c
 }
 /* kurz, was man tun soll (aus dem Aufbau der Einheit; Teamsport und Wettkampf ohne) */

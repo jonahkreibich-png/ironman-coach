@@ -6,6 +6,7 @@
 import { HR_ZONES, POWER_ZONES } from './sports';
 import { speedRange, SPEED_HINT } from './bikespeed';
 import { purposeOf } from './sessiontypes';
+import { testPartOf, testPartLine } from './testguide';
 
 export type WSport = 'run' | 'bike' | 'swim' | 'strength' | 'football';
 export type StrokeMode = 'crawl' | 'breast' | 'drill' | 'kick' | 'mixed' | 'easy' | 'pull';
@@ -250,9 +251,10 @@ export function repCue(spec: Pick<Spec, 'sport' | 'kind'>, s: Step): string | nu
   if (!hill && !short) return null;
   const z = s.zone || 2; const sec = Math.round((s.min || 0) * 60);
   const back = spec.sport === 'run' ? 'langsam zurückgehen' : 'locker rollen';
-  if (hill && short) return sec <= 20 || spec.kind === 'hills' ? `kräftig, fast maximal (Gefühl 9/10), ${back}` : `kräftig bergauf (Gefühl 8-9/10), ${back}`;
-  if (hill) return z >= 5 ? `hart bergauf, gleichmäßig (Gefühl 8-9/10), ${spec.sport === 'run' ? 'im Traben zurück' : 'locker rollen'}` : z === 4 ? 'gleichmäßig bergauf knapp unter der Schwelle (Gefühl 7-8/10)' : 'zügig bergauf (Gefühl 6-7/10)';
-  return z >= 5 ? 'schnell, fast maximal (Gefühl 9/10), danach locker' : 'zügig und locker, kontrolliert schnell (Gefühl 7-8/10)';
+  // Auftrag 49: ohne eigene Klammern und ohne „bergauf“ (steht schon davor) – vorher „bergauf (zügig bergauf (Gefühl 6-7/10); …)“
+  if (hill && short) return sec <= 20 || spec.kind === 'hills' ? `kräftig, fast maximal, Gefühl 9/10, ${back}` : `kräftig, Gefühl 8-9/10, ${back}`;
+  if (hill) return z >= 5 ? `hart und gleichmäßig, Gefühl 8-9/10, ${spec.sport === 'run' ? 'im Traben zurück' : 'locker rollen'}` : z === 4 ? 'gleichmäßig knapp unter der Schwelle, Gefühl 7-8/10' : 'zügig, Gefühl 6-7/10';
+  return z >= 5 ? 'schnell, fast maximal, Gefühl 9/10, danach locker' : 'zügig und locker, kontrolliert schnell, Gefühl 7-8/10';
 }
 /** Gefühl-Ziel (RPE) einer kurzen bzw. Berg-Wiederholung, passend zu repCue */
 export function repCueRpe(spec: Pick<Spec, 'sport' | 'kind'>, s: Step): [number, number] | null {
@@ -301,28 +303,52 @@ function swimFocus(spec: Spec, s: Step): string {
   const z = s.zone || 2;
   return z >= 4 ? 'jede Wiederholung gleich schnell' : z === 3 ? 'zügig, Technik sauber halten' : (s.m || 0) <= 50 ? 'ruhig ausatmen, nach jeder Strecke durchatmen' : 'gleichmäßig, lange Züge';
 }
+/* Auftrag 49: Notizen, die nur die Überschrift wiederholen („einschwimmen“ unter „Einschwimmen“, „danach Technik“ unter „Technik“) oder das
+   Gefühl der Zone noch einmal sagen („locker“ bei „ganz locker“), und Reste alter Test-Teile („(a) …“) fallen weg – auch in schon geplanten Einheiten. */
+const HEAD_WORD = /^(?:(?:ganz|locker|ruhig)\s+)*(?:einschwimmen|ausschwimmen|einlaufen|auslaufen|einfahren|ausfahren|einrollen|ausrollen)\b[,.]?\s*/i;
+export function cleanStepNote(note: string | undefined, z?: number): string {
+  let n = String(note || '').trim();
+  n = n.replace(/^\([a-e]\)\s*/i, '').replace(/^danach Technik\b:?\s*/i, '').replace(HEAD_WORD, '').trim();
+  if (/^(?:locker|ganz locker|hart|sehr hart|zügig|ruhig)$/i.test(n) || (z && n.toLowerCase() === (ZNAME[z] || '').toLowerCase())) n = '';
+  return n;
+}
+/** Auftrag 49: gespeichertes „Warum“ alter Bausteine nur, wenn es keine internen Wörter enthält und zur Einheit passt (sonst der aktuelle Text) */
+export function ownWhy(spec: { why?: string | null; kind?: string }): string | null {
+  const w = spec && spec.why; if (!w) return null;
+  if (/\bReize?\b|Nachweis|nachgewiesen|Upkeep|Plan-Pflege/.test(w)) return null;
+  if (spec.kind === 'easy' && /Wettkampftempo|Intervall|Schwelle/.test(w)) return null;
+  return w;
+}
+/** „Warum“ einer Einheit: eigener Satz der Bausteine (wenn sauber), sonst der Zweck aus der zentralen Liste */
+export function whyOf(spec: Spec): string | null { return ownWhy(spec) || (spec.sport !== 'football' ? purposeOf({ sport: spec.sport, spec, title: spec.title || '', area: spec.area, stage: spec.stage }) : null); }
 /* Eine Zeile je Serie: „4×25 m Kraul-Beinschlag mit Kickbrett, 30 s Pause – Fokus: Beine aus der Hüfte“ */
 export function stepText(spec: Spec, s: Step): string {
   const reps = s.reps || 1; const z = s.zone || 2;
+  // Auftrag 49: Test-Teile ohne festen Soll-Wert, mit dem, was zu tun und zu merken ist (eine Beschreibung: shared/testguide)
+  if (spec.kind === 'test') { const tp = testPartOf({ sport: spec.sport, spec }, s); if (tp) return testPartLine(tp); }
   if (spec.sport === 'swim') {
+    // Auftrag 49: Schwimm-Wettkampf hat nur eine Dauer (vorher „undefined m Kraul“)
+    if (!s.m) return `${s.min ? minTxt(s.min) : ''} ${spec.kind === 'race' ? 'Wettkampf – Fokus: ruhig starten, dann steigern' : `${STROKE[s.mode || 'crawl']} – Fokus: ${swimFocus(spec, s)}`}`.trim();
     const gear = (s.gear || []).filter(g => !(s.mode === 'pull' && g === 'buoy'));
     const drill = s.mode === 'drill' ? DRILLS[drillOf(s)].name : s.mode === 'kick' && !(s.gear || []).includes('board') && !(s.gear || []).includes('fins') ? 'in Seitlage, unterer Arm vorn' : '';
     const lage = s.mode === 'drill' ? `Kraul-Technik: ${drill}` : `${STROKE[s.mode || 'crawl']}${drill ? ' ' + drill : ''}`;
     const pace = s.mode === 'crawl' || s.mode === 'breast' || s.mode === 'pull' ? ` (${intensity(spec, z, s.mode, { gear: s.gear || [] })})` : '';
     const rest = reps > 1 && s.restSec ? `, ${s.restSec} s Pause${spec.kind === 'openwater' ? ' (locker Brust oder auf der Stelle)' : ''}` : '';
     // Auftrag 46: pro Teil ein Fokus, nicht noch einmal in Klammern (Notiz nur, wenn sie etwas anderes sagt: Freiwasser, Test)
-    const extra = s.note && !(s.mode === 'drill' || s.mode === 'kick') && (spec.kind === 'openwater' || spec.kind === 'test' || spec.kind === 'race') ? ` (${s.note})` : '';
+    const nn = cleanStepNote(s.note, z);
+    const extra = nn && !(s.mode === 'drill' || s.mode === 'kick') && (spec.kind === 'openwater' || spec.kind === 'test' || spec.kind === 'race') && !/[()]/.test(nn) ? ` (${nn})` : '';
     return `${reps > 1 ? `${reps}×${s.m} m` : `${s.m} m`} ${lage}${gear.length ? ' mit ' + gear.map(g => GEAR_TXT[g] || g).join(' und ') : ''}${pace}${rest}${extra} – Fokus: ${swimFocus(spec, s)}`;
   }
   if (s.walkOnly) return `${s.min} min ${s.note || 'zügig gehen'}`;
-  if (s.walkMin) return `${reps}× (${s.min} min locker laufen + ${s.walkMin} min zügig gehen), laufen ${intensity(spec, z)}${s.note ? ', ' + s.note : ''}`;
+  const note = cleanStepNote(s.note, z);
+  if (s.walkMin) return `${reps}× (${s.min} min locker laufen + ${s.walkMin} min zügig gehen), laufen ${intensity(spec, z)}${note ? ', ' + note : ''}`;
   const len = `${reps > 1 ? `${reps}×${minTxt(s.min)}` : minTxt(s.min)}`;
   const rest = reps > 1 && s.restMin ? `, dazwischen ${minTxt(s.restMin)} ${spec.sport === 'run' ? (s.restMin < 1 ? 'locker zurück' : 'locker traben') : 'locker rollen'}` : '';
   // Auftrag 38: Minuten und km zusammen; kurze Stücke ohne Puls, bergauf ohne Tempo, dafür die Ausführung
   const pk = pieceKm(spec, s); const piece = pk ? ` (ca. ${distTxt(pk)})` : '';
   const cue = repCue(spec, s);
-  if (cue) { const p = intensityParts(spec, z, undefined, { noHr: isShortRep(spec, s), noPace: isHillStep(spec, s) }); return `${len}${piece} ${isHillStep(spec, s) ? 'bergauf' : ZNAME[z]} (${[cue, ...p].join('; ')})${rest}${s.note ? ', ' + s.note : ''}`; }
-  return `${len}${piece} ${ZNAME[z]} (${intensity(spec, z)})${rest}${s.note ? ', ' + s.note : ''}`;
+  if (cue) { const p = intensityParts(spec, z, undefined, { noHr: isShortRep(spec, s), noPace: isHillStep(spec, s) }).filter(x => !/^Gefühl/.test(x)); return `${len}${piece} ${isHillStep(spec, s) ? 'bergauf' : ZNAME[z]}: ${cue}${p.length ? ` (${p.join('; ')})` : ''}${rest}${note ? ', ' + note : ''}`; }
+  return `${len}${piece} ${ZNAME[z]} (${intensity(spec, z)})${rest}${note ? ', ' + note : ''}`;
 }
 /* Teile einer Schwimmeinheit: Technik = Übungen und Beinschlag im Hauptteil (auch Wassergewöhnung) */
 export function swimParts(spec: Spec): { part: 'warm' | 'tech' | 'main' | 'cool'; label: string; steps: Step[] }[] {
@@ -403,7 +429,7 @@ export function describe(spec: Spec): string {
     if (spec.sport === 'bike' && spec.ctx.bikeKmh && spec.ctx.speedZones !== false && !spec.ctx.indoor) L.push(SPEED_HINT);
   }
   // Auftrag 17: jede Einheit hat einen Satz „Warum“ (sonst der Zweck aus der zentralen Liste der Einheitstypen)
-  const why = spec.why || (spec.sport !== 'football' ? purposeOf({ sport: spec.sport, spec, title: spec.title || '', area: spec.area, stage: spec.stage }) : null);
+  const why = whyOf(spec);
   if (why) L.push(`Warum: ${why}`);
   if (spec.tip) L.push(`Achte auf: ${spec.tip}`);
   (spec.notes || []).forEach(n => L.push(n));
@@ -805,14 +831,15 @@ export function swimCheck(ctx: PaceCtx, stage: { ladder: 'swim' | 'swimBreast'; 
   const tech = stage ? swimLearn(ctx, { ...stage, breast: true }).steps.filter(x => x.part === 'main' && x.mode !== 'breast') : [S('main', { reps: 6, m: 25, zone: 1, mode: 'drill', restSec: 20 })];
   const spec: Spec = { sport: 'swim', kind: 'test', title: 'Schwimmtest: Kraul-Check', ctx,
     why: 'Zeigt, wie weit du am Stück kraulen kannst und wie effizient. Daraus kommen Schwimm-Score und Technik-Stufe.',
-    tip: 'Werte direkt nach dem Test eintragen: längste Strecke Kraul am Stück, Ø Zeit und Züge pro Bahn, deine Brust-Zeit.',
-    steps: [S('warm', { m: 200, zone: 1, mode: 'breast', note: 'einschwimmen' }),
-      S('main', { reps: 1, m: tryM, zone: 2, mode: 'crawl', note: '(a) Kraul so weit wie möglich am Stück, ruhig atmen. Strecke merken' }),
-      S('main', { reps: 4, m: 25, zone: 3, mode: 'crawl', restSec: 30, note: '(b) locker-zügig, Zeit und Züge pro Bahn merken' }),
-      S('main', { reps: 1, m: 200, zone: 3, mode: 'breast', note: '(c) auf Zeit, Zeit merken' }),
-      ...tech.map(x => ({ ...x, note: x.note ? 'danach Technik: ' + x.note : 'danach Technik' })), S('cool', { m: 100, zone: 1, mode: 'breast' })] };
+    // Auftrag 49: was zu tun und einzutragen ist, steht je Test-Teil (shared/testguide) – nicht mehr als Notiz in Klammern
+    tip: 'Werte direkt danach im Ablauf eintragen.',
+    steps: [S('warm', { m: 200, zone: 1, mode: 'breast' }),
+      S('main', { reps: 1, m: tryM, zone: 2, mode: 'crawl' }),
+      S('main', { reps: 4, m: 25, zone: 3, mode: 'crawl', restSec: 30 }),
+      S('main', { reps: 1, m: 200, zone: 3, mode: 'breast' }),
+      ...tech.map(x => ({ ...x })), S('cool', { m: 100, zone: 1, mode: 'breast' })] };
   // Auffüllen als eine Serie („4×100 m Brust“) statt viermal „100 m Brust“ hintereinander
-  if (fillMin) { const f = S('main', { reps: 0, m: 100, zone: 2, mode: 'breast', restSec: 20, note: 'ruhig' }); for (let k = 0; k < 10 && totals({ ...spec, steps: [...spec.steps, { ...f, reps: (f.reps || 0) + 1 }] }).min <= fillMin - 1; k++) f.reps = (f.reps || 0) + 1; if (f.reps) spec.steps.splice(spec.steps.length - 1, 0, f); }
+  if (fillMin) { const f = S('main', { reps: 0, m: 100, zone: 2, mode: 'breast', restSec: 20 }); for (let k = 0; k < 10 && totals({ ...spec, steps: [...spec.steps, { ...f, reps: (f.reps || 0) + 1 }] }).min <= fillMin - 1; k++) f.reps = (f.reps || 0) + 1; if (f.reps) spec.steps.splice(spec.steps.length - 1, 0, f); }
   return spec;
 }
 export function runWalk(ctx: PaceCtx, n: number, why?: string): Spec {
@@ -886,21 +913,21 @@ export function strengthSession(sports: string[], o: { light?: boolean; minutes?
 }
 
 /* ---------- Tests ---------- */
-export function runTest(ctx: PaceCtx): Spec { return { sport: 'run', kind: 'test', title: 'Lauftest 30 min', ctx, why: 'Daraus berechnet die App deine echten Zonen statt der Schätzung.', tip: 'Möglichst flache Strecke ohne Ampeln. Liefert die Uhr keine Runde für die 30 min, Ø-Puls der letzten 20 min und Ø-Pace selbst eintragen.', steps: [S('warm', { min: 15, zone: 1, note: 'einlaufen, mit 3 Steigerungen' }), S('main', { min: 30, zone: 4, note: 'so schnell, wie du es gleichmäßig 30 min halten kannst. Ø-Puls der letzten 20 min = Schwellenpuls, Ø-Pace = Schwellen-Pace' }), S('cool', { min: 10, zone: 1, note: 'auslaufen' })] }; }
+export function runTest(ctx: PaceCtx): Spec { return { sport: 'run', kind: 'test', title: 'Lauftest 30 min', ctx, why: 'Daraus berechnet die App deine echten Zonen statt der Schätzung.', tip: 'Möglichst flache Strecke ohne Ampeln. Liefert die Uhr keine Runde für die 30 min, Ø-Puls der letzten 20 min und Ø-Pace selbst eintragen.', steps: [S('warm', { min: 15, zone: 1, note: 'mit 3 Steigerungen' }), S('main', { min: 30, zone: 4 }), S('cool', { min: 10, zone: 1 })] }; }
 export function bikeTest(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', title: 'Radtest 20 min', ctx, noDistance: true, why: 'Daraus berechnet die App deine Rad-Zonen: Ø-Puls der 20 min = Schwellenpuls Rad, mit Wattmessung FTP = 95 % der Ø-Watt.',
   tip: 'Drinnen oder draußen, wie du willst. Draußen eine gleichmäßige Strecke ohne Stopps (flach oder ein langer Anstieg). Ohne Wattmessung zählt nur der Puls.',
-  steps: [S('warm', { min: 20, zone: 1, note: 'einfahren mit 3×1 min zügig' }), S('warm', { min: 5, zone: 1, note: 'locker' }), S('warm', { min: 5, zone: 4, note: 'hart' }), S('warm', { min: 10, zone: 1, note: 'locker' }),
-    S('main', { min: 20, zone: 4, note: 'maximal gleichmäßig, nicht zu schnell anfangen' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] }; }
-export function swimTest(ctx: PaceCtx): Spec { return { sport: 'swim', kind: 'test', title: 'Schwimmtest 400/200 m', ctx, why: 'Daraus berechnet die App deine Schwimm-Schwelle (CSS).', steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m: 400, zone: 4, mode: 'crawl', note: 'so schnell wie gleichmäßig möglich' }), S('main', { reps: 1, m: 200, zone: 4, mode: 'crawl', note: 'nach 5 min Pause, wieder voll' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] }; }
+  steps: [S('warm', { min: 20, zone: 1, note: 'mit 3×1 min zügig' }), S('warm', { min: 5, zone: 1 }), S('warm', { min: 5, zone: 4, note: 'zum Wachwerden der Beine' }), S('warm', { min: 10, zone: 1 }),
+    S('main', { min: 20, zone: 4 }), S('cool', { min: 10, zone: 1 })] }; }
+export function swimTest(ctx: PaceCtx): Spec { return { sport: 'swim', kind: 'test', title: 'Schwimmtest 400/200 m', ctx, why: 'Daraus berechnet die App deine Schwimm-Schwelle (CSS).', tip: 'Werte direkt danach im Ablauf eintragen. ' + TEST_SAME, steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m: 400, zone: 4, mode: 'crawl' }), S('main', { reps: 1, m: 200, zone: 4, mode: 'crawl' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] }; }
 /* Auftrag 43: weitere Test-Varianten je Sportart. Wer eine Variante gewählt hat, bekommt sie jedes Mal wieder (Vergleichbarkeit):
    gleiche Strecke bzw. Rolle oder Becken, ähnliche Tageszeit, ausgeruht und dasselbe Aufwärmen. */
 export type TestVariants = { run?: '30min' | '5k'; bike?: '20min' | '2x8' | 'ramp'; swim?: '400-200' | 't30' };
 export const TEST_SAME = 'Für vergleichbare Werte jedes Mal gleich: gleiche Strecke (bzw. Rolle oder Becken), ähnliche Tageszeit, ausgeruht (Tag davor locker) und dasselbe Aufwärmen.';
 export const TEST_VARIANT_LABEL: Record<string, string> = { '30min': '30 min am Stück (Standard)', '5k': '5 km so schnell wie möglich', '20min': '20 min am Stück (Standard)', '2x8': '2 × 8 min', ramp: 'Rampentest (nur mit Watt)', '400-200': '400 m + 200 m (Standard)', t30: '30 min am Stück (T30)' };
-export function run5kTest(ctx: PaceCtx): Spec { const min = Math.max(15, Math.round(5 * runPace(ctx, 5) / 60)); return { sport: 'run', kind: 'test', testKind: '5k', title: 'Lauftest 5 km', ctx, why: 'Aus Zeit und Puls eines 5-km-Laufs berechnet die App Schwellen-Pace und Schwellenpuls.', tip: 'Flache Strecke oder Bahn, so schnell wie gleichmäßig möglich. Danach Ø-Pace und Ø-Puls der 5 km eintragen. ' + TEST_SAME, steps: [S('warm', { min: 15, zone: 1, note: 'einlaufen, mit 3 Steigerungen' }), S('main', { min, zone: 5, note: '5 km so schnell wie gleichmäßig möglich' }), S('cool', { min: 10, zone: 1, note: 'auslaufen' })] } as Spec; }
-export function bike2x8Test(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: '2x8', title: 'Radtest 2 × 8 min', ctx, noDistance: true, why: 'Zwei harte 8-min-Stücke: kürzer als 20 min, gut auf der Rolle. FTP etwa 90 % der Ø-Watt beider Stücke, Schwellenpuls aus dem Puls.', tip: 'Bei „Ø Watt“ den Schnitt beider 8-min-Stücke eintragen, bei „Ø Puls“ den des zweiten Stücks. ' + TEST_SAME, steps: [S('warm', { min: 20, zone: 1, note: 'einfahren mit 3×1 min zügig' }), S('main', { reps: 2, min: 8, zone: 5, restMin: 10, note: 'so hart wie gleichmäßig möglich' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] } as Spec; }
-export function bikeRampTest(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: 'ramp', title: 'Rampentest Rad', ctx, noDistance: true, why: 'Jede Minute etwas mehr Watt bis zum Ende: FTP etwa 75 % der besten Minute. Kurz, aber nur mit Wattmessung sinnvoll.', tip: 'Bei „Ø Watt“ die Watt der letzten vollen Minute eintragen. ' + TEST_SAME, steps: [S('warm', { min: 10, zone: 1, note: 'locker einfahren' }), S('main', { min: 20, zone: 5, note: 'jede Minute etwa 20 W mehr, bis die Trittfrequenz nicht mehr zu halten ist' }), S('cool', { min: 10, zone: 1, note: 'ausfahren' })] } as Spec; }
-export function swimT30Test(ctx: PaceCtx): Spec { const m = Math.max(600, Math.round(1800 / ((ctx.css || 130) / 100) / 50) * 50); return { sport: 'swim', kind: 'test', testKind: 't30', title: 'Schwimmtest T30', ctx, why: '30 min am Stück so weit wie möglich: das Tempo pro 100 m ist etwa deine Schwimm-Schwelle (CSS).', tip: 'Meter in 30 min eintragen. ' + TEST_SAME, steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m, zone: 4, mode: 'crawl', note: '30 min am Stück so weit wie möglich, gleichmäßig; Meter zählen' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] } as Spec; }
+export function run5kTest(ctx: PaceCtx): Spec { const min = Math.max(15, Math.round(5 * runPace(ctx, 5) / 60)); return { sport: 'run', kind: 'test', testKind: '5k', title: 'Lauftest 5 km', ctx, why: 'Aus Zeit und Puls eines 5-km-Laufs berechnet die App Schwellen-Pace und Schwellenpuls.', tip: 'Flache Strecke oder Bahn. ' + TEST_SAME, steps: [S('warm', { min: 15, zone: 1, note: 'mit 3 Steigerungen' }), S('main', { min, zone: 5 }), S('cool', { min: 10, zone: 1 })] } as Spec; }
+export function bike2x8Test(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: '2x8', title: 'Radtest 2 × 8 min', ctx, noDistance: true, why: 'Zwei harte 8-min-Stücke: kürzer als 20 min, gut auf der Rolle. FTP etwa 90 % der Ø-Watt beider Stücke, Schwellenpuls aus dem Puls.', tip: TEST_SAME, steps: [S('warm', { min: 20, zone: 1, note: 'mit 3×1 min zügig' }), S('main', { reps: 2, min: 8, zone: 5, restMin: 10 }), S('cool', { min: 10, zone: 1 })] } as Spec; }
+export function bikeRampTest(ctx: PaceCtx): Spec { return { sport: 'bike', kind: 'test', testKind: 'ramp', title: 'Rampentest Rad', ctx, noDistance: true, why: 'Jede Minute etwas mehr Watt bis zum Ende: FTP etwa 75 % der besten Minute. Kurz, aber nur mit Wattmessung sinnvoll.', tip: TEST_SAME, steps: [S('warm', { min: 10, zone: 1 }), S('main', { min: 20, zone: 5 }), S('cool', { min: 10, zone: 1 })] } as Spec; }
+export function swimT30Test(ctx: PaceCtx): Spec { const m = Math.max(600, Math.round(1800 / ((ctx.css || 130) / 100) / 50) * 50); return { sport: 'swim', kind: 'test', testKind: 't30', title: 'Schwimmtest T30', ctx, why: '30 min am Stück so weit wie möglich: das Tempo pro 100 m ist etwa deine Schwimm-Schwelle (CSS).', tip: TEST_SAME, steps: [S('warm', { m: 300, zone: 1, mode: 'easy' }), S('main', { reps: 1, m, zone: 4, mode: 'crawl' }), S('cool', { m: 100, zone: 1, mode: 'easy' })] } as Spec; }
 /* Test der gewählten Variante (ohne Wahl der Standard); Rampentest nur mit vertrauenswürdiger Wattmessung */
 /* Auftrag 44 (Vorschlag L): neue Test-Art auch für schon geplante Tests. Findet kommende, offene Tests dieser Sportart (nicht Kraul-Check,
    nicht Wettkampf) und baut sie mit der neuen Art neu – als normale Plan-Änderung (modify, rückgängig machbar), Dauer aus den Bausteinen. */

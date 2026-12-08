@@ -167,11 +167,12 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
     const avg = effPts.reduce((a, p) => a + p.y, 0) / effPts.length; const per4w = sl * 28 / avg * 100;
     const goalEff = prof.runGoal ? (60000 / prof.runGoal.paceSec) / prof.runGoal.hr : null;
     const lastE = effPts[effPts.length - 1].y;
-    const goalTxt = goalEff ? ` Ziel ${mmss(prof.runGoal!.paceSec)}/km bei Puls ${prof.runGoal!.hr} entspricht ${de(goalEff, 2)} m pro Schlag, du bist bei ${Math.round(lastE / goalEff * 100)} %.` : '';
+    // Auftrag 49: Ziel nur nennen, wenn es erreichbar wirkt (mindestens 80 % geschafft); vorher z. B. „du bist bei 61 %“ als Etappe
+    const goalTxt = goalEff && lastE / goalEff >= 0.8 && lastE < goalEff ? ` Dein Ziel ${mmss(prof.runGoal!.paceSec)}/km bei Puls ${prof.runGoal!.hr}: ${Math.round(lastE / goalEff * 100)} % geschafft.` : '';
     // Auftrag 34: Kern in 5-%-Schritten – „5 % weniger“ und „6 % weniger“ ist dieselbe Erkenntnis, „14 % weniger“ eine neue
-    if (per4w >= 2) add({ id: 'eff-up', kind: 'trend', tone: 'good', score: 55, title: 'Aerobe Effizienz steigt', why: `Bei lockeren Läufen schaffst du ${de(per4w, 0)} % mehr Strecke pro Herzschlag als vor 4 Wochen (zuletzt ${de(lastE, 2)} m pro Schlag, ${effPts.length} Läufe).${goalTxt}`, tip: 'Genau so weiter: viel Zone 2, ruhig und regelmäßig.', sig: 'up|' + Math.floor(per4w / 5) });
+    if (per4w >= 2) add({ id: 'eff-up', kind: 'trend', tone: 'good', score: 55, title: 'Aerobe Effizienz steigt', why: `Bei lockeren Läufen schaffst du ${de(per4w, 0)} % mehr Strecke pro Herzschlag als vor 4 Wochen (${effPts.length} Läufe). Das heißt: du läufst sparsamer.${goalTxt}`, tip: 'Genau so weiter: viel Zone 2, ruhig und regelmäßig.', sig: 'up|' + Math.floor(per4w / 5) });
     else if (per4w <= -3) add({ id: 'eff-down', kind: 'trend', tone: 'warn', score: 60, title: 'Aerobe Effizienz sinkt', why: `Bei lockeren Läufen ${de(-per4w, 0)} % weniger Strecke pro Herzschlag als vor 4 Wochen (${effPts.length} Läufe). Mögliche Gründe prüfen: Schlaf, Hitze, beginnender Infekt.`, tip: 'Ein paar ruhige Tage, dann wieder locker in Zone 2.', sig: 'down|' + Math.floor(-per4w / 5) });
-    else add({ id: 'eff-flat', kind: 'trend', tone: 'info', score: 25, title: 'Aerobe Effizienz stabil', why: `Zuletzt ${de(lastE, 2)} m pro Herzschlag bei lockeren Läufen.${goalTxt}`, tip: 'Mehr lockere Kilometer in Zone 2 bringen sie nach oben.' });
+    else add({ id: 'eff-flat', kind: 'trend', tone: 'info', score: 25, title: 'Aerobe Effizienz stabil', why: `Bei lockeren Läufen gleich viel Strecke pro Herzschlag wie vor 4 Wochen (${effPts.length} Läufe).${goalTxt}`, tip: 'Mehr lockere Kilometer in Zone 2 bringen sie nach oben.' });
   }
   // Entkopplung bei längeren Einheiten
   const longs = done.filter(x => (x.sport === 'run' || x.sport === 'bike') && x.f.decoupling != null && (x.f.min || 0) >= 30).slice(-3);

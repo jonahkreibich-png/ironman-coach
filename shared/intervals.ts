@@ -10,6 +10,7 @@
      Pulsanstieg, Erholung in den Pausen. Gesamtwerte der Einheit bleiben unverändert (fieldsOf). */
 import * as W from './workouts';
 import { HR_ZONES } from './sports';
+import { testPartOf, testGuide } from './testguide';
 import type { LapOut, IntervalOut } from './activity/analyze';
 import { isAutoLaps, lapKinds } from './activity/structure';
 import { swimBase, type Profile } from './profile';
@@ -68,6 +69,7 @@ export interface IvTarget {
   /** Auftrag 36: geplante Lage und Hilfsmittel (Schwimmen) */ stroke?: IvStroke | null; gear?: string[];
   /** Auftrag 38: lockerer Teil des Hauptteils (kein Intervall), Ausführung statt Zahlen (kurz/bergauf), bergauf, eigener Titel */
   steady?: boolean; cue?: string; hill?: boolean; title?: string;
+  /** Auftrag 49: Test-Teil (Buchstabe), Soll ohne festen Wert („max. am Stück“), offen = so weit bzw. so lange wie möglich */ test?: string; testSize?: string; open?: boolean;
 }
 export type IvVerdict = 'ok' | 'hard' | 'easy' | 'short' | 'missing' | 'plan' | null;
 export interface IvLine { target: IvTarget | null; row: IvRow | null; verdict: IvVerdict; why: string; extra: boolean; done: boolean;
@@ -172,8 +174,17 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
     }
     if (spec.sport === 'swim') { const p = W.swimPace(ctx, zone, (s.mode === 'easy' ? 'crawl' : s.mode || 'crawl') as W.StrokeMode, s.gear || []); pace100 = [p - 4, p + 4]; }
     const gearP = spec.sport === 'swim' ? [...new Set([...(s.gear || []), ...(s.mode === 'pull' ? ['buoy'] : [])])] : [];
-    const base = { set: si, zone, mode: s.mode || null, pace, power, speed, pace100, hr, rpe: cueRpe || RPE_ZONE[zone], ...(spec.sport === 'swim' ? { stroke: modeToStroke(s.mode), gear: gearP } : {}),
-      ...(steady ? { steady: true } : {}), ...(cue ? { cue } : {}), ...(hill ? { hill: true } : {}), ...(ttl ? { title: ttl } : {}) };
+    // Auftrag 49: Test-Teil – kein festes Soll (Pace, Watt, Puls), offene Teile auch ohne feste Strecke bzw. Zeit; markiert mit Buchstabe
+    const tp = spec.kind === 'test' ? testPartOf({ ...session, spec }, si) : null;
+    if (tp) { pace = power = speed = pace100 = null; }
+    const base = { set: si, zone, mode: s.mode || null, pace, power, speed, pace100, hr: tp ? null : hr, rpe: tp ? [1, 10] as [number, number] : cueRpe || RPE_ZONE[zone], ...(spec.sport === 'swim' ? { stroke: modeToStroke(s.mode), gear: gearP } : {}),
+      ...(steady && !tp ? { steady: true } : {}), ...(cue && !tp ? { cue } : {}), ...(hill ? { hill: true } : {}), ...(ttl ? { title: ttl } : {}), ...(tp ? { test: tp.letter, testSize: tp.size, open: tp.open } : {}) };
+    if (tp) {
+      const openM = tp.open && spec.sport === 'swim', openSec = tp.open && (/^run\.5k|^bike\.ramp/.test(String((testGuide({ ...session, spec }) || {}).key || '')));
+      for (let k = 0; k < reps; k++) out.push({ ...base, i: out.length, rep: k, reps, sec: spec.sport === 'swim' || openSec ? null : Math.round((s.min || 0) * 60), m: openM ? null : spec.sport === 'swim' ? s.m || null : /5k/.test(String(spec.testKind || '')) ? 5000 : null,
+        restSec: k === reps - 1 ? null : spec.sport === 'swim' ? s.restSec || null : Math.round((s.restMin || 0) * 60) || null, label: tp.size });
+      return;
+    }
     // viele sehr kurze Stücke (30/15, 20×25 m): ein Block statt vieler Zeilen
     const micro = spec.sport === 'swim' ? reps > 10 && (s.m || 0) <= 50 : reps > 8 && (s.min || 0) < 1;
     if (micro) {
@@ -192,6 +203,8 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
   spec.steps.forEach((s, si) => { if (isIvStep(spec, s)) mk(s, si, false); });
   if (out.length > 40) out.length = 40;
   if (withSteady) spec.steps.forEach((s, si) => { if (isSteadyStep(spec, s)) mk(s, si, true); });
+  // Auftrag 49: Test-Teile in der Reihenfolge A, B, C (der offene Teil „max. am Stück“ ist ein Dauer-Stück und stand sonst am Ende)
+  if (out.some(t => t.test)) { out.sort((a, b) => a.set - b.set || (a.rep || 0) - (b.rep || 0)); out.forEach((t, i) => { t.i = i; }); }
   return out;
 }
 

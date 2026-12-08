@@ -167,17 +167,18 @@ describe('Tests', () => {
   test('Lauftest So 25.10. (55 min) statt des langen Laufs, mit flacher Strecke ohne Ampeln', () => {
     const t = at('2026-10-25').find((s: any) => s.sport === 'run');
     expect(t.title).toBe('Lauftest 30 min'); expect(t.plannedMinutes).toBe(55);
-    expect(t.description).toMatch(/15 min.*einlaufen/); expect(t.description).toMatch(/30 min/); expect(t.description).toMatch(/10 min.*auslaufen/);
+    // Auftrag 49: „einlaufen“ unter „Aufwärmen“ fällt als Doppel weg, der Test-Teil sagt, was zu tun ist
+    expect(t.description).toMatch(/Aufwärmen: 15 min.*ganz locker/); expect(t.description).toMatch(/Test A · 30 min so schnell wie gleichmäßig möglich/); expect(t.description).toMatch(/Ausklang: 10 min.*ganz locker/);
     expect(t.description).toMatch(/flache Strecke ohne Ampeln/);
   });
   test('Schwimmtest Di 27.10.: Kraul-Check (200 m Brust, längste Strecke Kraul, 4×25 m, 200 m Brust auf Zeit), danach Technik', () => {
     const t = at('2026-10-27').find((s: any) => s.sport === 'swim');
     expect(t.title).toBe('Schwimmtest: Kraul-Check');
-    expect(t.description).toMatch(/200 m Brust.*einschwimmen/);
+    expect(t.description).toMatch(/Einschwimmen:\n• 200 m Brust/);
     expect(t.description).toMatch(/so weit wie möglich am Stück/);
-    expect(t.description).toMatch(/4×25 m Kraul.*30 s Pause/);
-    expect(t.description).toMatch(/200 m Brust.*auf Zeit/);
-    expect(t.description).toMatch(/danach Technik/);
+    expect(t.description).toMatch(/Test B · 4×25 m auf Zeit/);
+    expect(t.description).toMatch(/Test C · 200 m auf Zeit: Brust/);
+    expect(t.description).toMatch(/Technik:\n• /); expect(t.description).not.toMatch(/\(\(|\([a-c]\)/);
     // Kraft Unterkörper am Tag davor nur leicht: 2 Sätze, nichts Explosives
     const k = at('2026-10-27').find((s: any) => s.sport === 'strength');
     expect(k.area).toBe('lower');
@@ -186,7 +187,7 @@ describe('Tests', () => {
   test('Radtest Mi 28.10.: drinnen oder draußen, Ablauf wie vorgegeben, statt Intervallen', () => {
     const t = at('2026-10-28').find((s: any) => s.sport === 'bike');
     expect(t.title).toBe('Radtest 20 min'); expect(t.plannedMinutes).toBe(70);
-    expect(t.description).toMatch(/20 min.*3×1 min zügig/); expect(t.description).toMatch(/5 min.*hart/); expect(t.description).toMatch(/20 min.*maximal gleichmäßig/);
+    expect(t.description).toMatch(/20 min.*3×1 min zügig/); expect(t.description).toMatch(/5 min.*hart/); expect(t.description).toMatch(/Test A · 20 min so hart wie gleichmäßig möglich/);
     expect(t.description).toMatch(/Drinnen oder draußen/); expect(t.description).toMatch(/FTP = 95 %/);
   });
   test('Wiederholung in Woche 13 (Di 8.12. Kraul-Check, Mi 9.12. Radtest; Lauftest So 20.12. in der Woche danach), danach alle 8 Wochen', () => {

@@ -10,9 +10,10 @@ import { raceModeGoal, daysUntil, briefing } from '../../shared/race';
 import { normText } from '../../shared/repeatcheck';
 import { slotContradicted, statedSlot } from '../../shared/traintime';
 import { shortTitle as tidyTitle } from '../../shared/texttidy';
+import { testEveText } from '../../shared/testguide';
 import { type Env, berlinParts, addDaysStr, getMeta, setMeta } from './store';
 import { loadState } from './coach';
-import { weekReport } from '../../shared/coach/weekly';
+import { weekReport, monthReport } from '../../shared/coach/weekly';
 import { sendPush } from './webpush';
 
 
@@ -237,6 +238,11 @@ export function sessionStart(s: any, st: any, L: any, date: string, learned: Rec
   return at != null ? { min: at, src: 'angegeben' } : null;
 }
 /* Auftrag 44: grobe Uhrzeit zur angegebenen Trainingszeit (morgens 7:00, mittags 12:15, abends 18:30) */
+/** Auftrag 49: Auslöser für das Protokoll („Start 07:00, gelernt aus den Aufzeichnungen“) */
+export function startWhy(start: { min: number; src: string }): string {
+  const src: Record<string, string> = { eingetragen: 'eingetragen', schule: 'vor der Schule', gelernt: 'gelernt aus den Aufzeichnungen dieses Wochentags', angegeben: 'übliche Trainingszeit laut Fragebogen' };
+  return `Start ${hhmm(start.min)}, ${src[start.src] || start.src}`;
+}
 export const TRAIN_TIME_MIN: Record<string, number> = { morning: 7 * 60, noon: 12 * 60 + 15, evening: 18 * 60 + 30 };
 
 /* Art der Einheit für passende Texte */
@@ -262,6 +268,8 @@ export function swimGearFor(s: any, profile: any): string[] {
 const isIndoorBike = (s: any) => s.sport === 'bike' && (/rolle|indoor|zwift|smart-trainer|spinning/i.test((s.title || '') + ' ' + (s.description || '')) || !!(s.spec && s.spec.ctx && s.spec.ctx.indoor));
 /* kurzer Ablauf eines Tests aus den Bausteinen (z. B. „15 min einlaufen · 30 min so schnell, wie du es gleichmäßig halten kannst · 10 min auslaufen“) */
 export function testSteps(s: any): string {
+  // Auftrag 49: dieselben Teile wie „So läuft der Test“ (shared/testguide.ts)
+  const g = testEveText(s); if (g) return g.body.replace(/^So geht's: /, '').split('. ')[0];
   const steps = (s.spec && s.spec.steps) || [];
   const part = (x: any) => {
     const amt = x.min ? `${x.min} min` : x.m ? `${x.reps && x.reps > 1 ? x.reps + ' × ' : ''}${x.m} m` : x.sec ? `${x.sec} s` : '';
@@ -322,8 +330,10 @@ export function morningDeadline(prefs: any, at: number, dow: number): number {
   return end;
 }
 
+/** Auftrag 49: Uhrzeit der Vorschau auf eine sehr lange Einheit am nächsten Tag (ohne bekannte Startzeit) */
+export const EVE_LOOK = '19:00';
 /* Auftrag 43: Reihenfolge, wenn mehr als das Tageslimit ansteht (kleiner = wichtiger) */
-export const PRIORITY: Record<string, number> = { race: 1, testEve: 2, eveEarly: 3, preSession: 4, morning: 5, evening: 6, weekly: 6, adductors: 7, food: 8 };
+export const PRIORITY: Record<string, number> = { race: 1, testEve: 2, eveEarly: 3, eveLook: 7, preSession: 4, morning: 5, evening: 6, weekly: 6, adductors: 7, food: 8 };
 
 export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: string; body: string }>) {
   const jobs: any[] = [];
@@ -350,6 +360,7 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
   const mAt = toMin(weekend ? X.morningWeekend : X.morningSchool); const mSrc = morningSource(L.state.trend, date); const mHas = C.hasRecovery(todayPoint);
   const mEnd = mAt != null && mSrc === 'auto' ? morningDeadline(prefs, mAt, b.dow) : null;
   if (T.morning && mAt != null && (ill || mEnd == null ? due(mAt) : mHas ? due(mAt) || (min >= mAt && min <= mEnd) : due(mEnd))) {
+    const mWhy = `Morgenzeit ${hhmm(mAt)}${mSrc === 'auto' ? (mHas ? ', Uhr-Werte da' : ', ohne Uhr-Werte bis ' + hhmm(mEnd!)) : ''}`;
     const sess = list.length ? list.map(s => sessLine(s, L)).join(', ') : 'Kein Training geplant.';
     // Auftrag 46: nur, wenn es etwas Neues gibt (Einheit heute, Ampel anders als gestern, krank) – und jeden Tag anders formuliert, mit echten Daten
     const yR = C.readinessFor(L.state.trend, L.state.illnessPeriods, addDaysStr(date, -1), L.state.settings.readiness);
@@ -357,18 +368,28 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
     const facts = personalFacts(L, weeks, date); const k = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
     const f = (i: number) => (facts.length ? ' ' + facts[(k + i) % facts.length] : '');
     const vary = (l: string[]) => { const r = l.map((_, i) => l[(k + i) % l.length]); return { body: r[0], alt: [...r.slice(1), ...(facts.length ? l.map((x, i) => x.replace(f(i), '') + f(i + 1)) : [])] }; };
-    if (ill) jobs.push({ type: 'morning', key: 'morning', title: 'Gute Besserung', ...vary(['Heute kein Training. Schlafen, trinken, genug essen.', 'Heute weiter Pause. Viel trinken und schlafen hilft am meisten.', 'Ruhetag zum Gesundwerden. Das Training wartet.']), health: true, safe: { title: 'Guten Morgen', body: 'Heute kein Training geplant. Mehr in der App.', alt: ['Heute weiter ohne Training. Mehr in der App.', 'Kein Training heute, Details in der App.'] }, url: './?go=heute', until: 12 * 60 });
+    if (ill) jobs.push({ type: 'morning', why: mWhy, key: 'morning', title: 'Gute Besserung', ...vary(['Heute kein Training. Schlafen, trinken, genug essen.', 'Heute weiter Pause. Viel trinken und schlafen hilft am meisten.', 'Ruhetag zum Gesundwerden. Das Training wartet.']), health: true, safe: { title: 'Guten Morgen', body: 'Heute kein Training geplant. Mehr in der App.', alt: ['Heute weiter ohne Training. Mehr in der App.', 'Kein Training heute, Details in der App.'] }, url: './?go=heute', until: 12 * 60 });
     else if (!has && list.length) {
       // Hinweis nur, wer von Hand einträgt, und höchstens 2 Tage in Folge (fehlten sie gestern und vorgestern auch, kommt nur noch der Plan)
       const miss = (n: number) => !C.hasRecovery(L.state.trend.find(p => p.date === addDaysStr(date, -n)));
       const ask = mSrc === 'manual' && !(miss(1) && miss(2));
-      jobs.push({ type: 'morning', key: 'morning', title: 'Guten Morgen', plan, ...vary(ask ? [`Heute: ${sess}. Die Morgenwerte fehlen noch.${f(0)}`, `${sess} steht an. Kurz die Morgenwerte eintragen?${f(1)}`, `Auf dem Plan: ${sess}.${f(2)} Morgenwerte noch offen.`] : [`Heute: ${sess}.${f(0)}`, `${sess} steht an.${f(1)}`, `Auf dem Plan: ${sess}.${f(2)}`]), url: ask ? './?go=heute&open=checkin' : './?go=heute', until: 12 * 60 });
+      jobs.push({ type: 'morning', why: mWhy, key: 'morning', title: 'Guten Morgen', plan, ...vary(ask ? [`Heute: ${sess}. Die Morgenwerte fehlen noch.${f(0)}`, `${sess} steht an. Kurz die Morgenwerte eintragen?${f(1)}`, `Auf dem Plan: ${sess}.${f(2)} Morgenwerte noch offen.`] : [`Heute: ${sess}.${f(0)}`, `${sess} steht an.${f(1)}`, `Auf dem Plan: ${sess}.${f(2)}`]), url: ask ? './?go=heute&open=checkin' : './?go=heute', until: 12 * 60 });
     }
     else if (has && (list.length || changed)) {
       const ch = changed ? ` (gestern ${LEVEL[yR.level] || '⚪'})` : '';
-      jobs.push({ type: 'morning', key: 'morning', plan, title: `${LEVEL[R.level] || '⚪'} ${(LEVEL_TXT[R.level] || 'Guten Morgen').replace(/^./, c => c.toUpperCase())}${ch}`, ...vary(list.length ? [`Heute: ${sess}.${f(0)}`, `Auf dem Plan: ${sess}.${f(1)}`, `${sess} steht an.${f(2)}`] : [`Heute frei.${f(0)}`, `Ruhetag, gute Erholung.${f(1)}`]), health: true,
+      jobs.push({ type: 'morning', why: mWhy, key: 'morning', plan, title: `${LEVEL[R.level] || '⚪'} ${(LEVEL_TXT[R.level] || 'Guten Morgen').replace(/^./, c => c.toUpperCase())}${ch}`, ...vary(list.length ? [`Heute: ${sess}.${f(0)}`, `Auf dem Plan: ${sess}.${f(1)}`, `${sess} steht an.${f(2)}`] : [`Heute frei.${f(0)}`, `Ruhetag, gute Erholung.${f(1)}`]), health: true,
         safe: { title: 'Guten Morgen', ...vary(list.length ? [`Heute: ${sess}. Deine Ampel steht in der App.`, `Auf dem Plan: ${sess}. Ampel und Werte in der App.`, `${sess} steht an. Mehr in der App.`] : ['Heute frei. Deine Ampel steht in der App.', 'Kein Training heute – Ampel und Werte in der App.']) }, url: './?go=heute', until: 12 * 60 });
     }
+  }
+  // Auftrag 49 (Vorschlag Z): am 1. der Monatsrückblick in der Morgen-Mitteilung (keine zusätzliche Mitteilung, dieselbe Rechnung wie im Coach)
+  if (T.morning && mAt != null && date.slice(8, 10) === '01' && !ill) {
+    const mLine = monthLine(L, date);
+    const mj = jobs.find(j => j.type === 'morning');
+    if (mLine && mj) {
+      const add = (x: string) => `${String(x).trim().replace(/[.\s]*$/, '.')} ${mLine}`;
+      mj.body = add(mj.body); mj.alt = (mj.alt || []).map(add); if (mj.safe) mj.safe = { ...mj.safe, body: add(mj.safe.body), alt: (mj.safe.alt || []).map(add) };
+      mj.why = (mj.why ? mj.why + ', ' : '') + 'Monatsrückblick am 1.';
+    } else if (mLine && due(mAt)) jobs.push({ type: 'morning', key: 'morning', why: 'Monatsrückblick am 1.', title: 'Guten Morgen', body: mLine, alt: [], url: './?go=coach', until: 12 * 60 });
   }
   // Vor der Einheit: nur mit bekannter Zeit und nicht für frühe Einheiten (die bekommen den Vorabend); Hinweis passend zur Einheit
   if (T.preSession && !ill) list.forEach(s => {
@@ -378,7 +399,7 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
     const at = start.min - (prefs.preSessionMinutes || 60);
     if (!due(at)) return;
     const bpm = C.zoneBpm(s, L.profile.thresholds, L.plan && L.plan.zonePercents);
-    jobs.push({ type: 'preSession', key: 'pre-' + s.id, title: `${start.src === 'gelernt' || start.src === 'angegeben' ? 'Bald' : hhmm(start.min)}: ${shortTitle(s)}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
+    jobs.push({ type: 'preSession', why: `${startWhy(start)} − ${prefs.preSessionMinutes || 60} min`, key: 'pre-' + s.id, title: `${start.src === 'gelernt' || start.src === 'angegeben' ? 'Bald' : hhmm(start.min)}: ${shortTitle(s)}`, body: [bpm ? 'Puls ' + bpm : (s.zone || null), preHint(s, L.profile)].filter(Boolean).join('. ') + '.', url: './?go=heute', until: start.min });
   });
   // Vorabend: nur, wenn eine Einheit morgen bekannt früh ist (vor 9 Uhr), mit Inhalt passend zur Einheit und Bettzeit nach Schlafbedarf
   let eveSessId: string | null = null;
@@ -393,23 +414,27 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
       // zur eingestellten Zeit, spätestens 45 min vor der Bettzeit (nicht vor 18 Uhr)
       const at = Math.max(18 * 60, Math.min(toMin(X.eveEarly) ?? 21 * 60, bt.bed - 45));
       if (due(at)) {
-        const test = isTestS(s) ? ` Ablauf: ${testSteps(s)}.` : '';
+        const test = isTestS(s) ? ` Test: ${testSteps(s)}.` : '';
         const bedTxt = bt.bed >= at ? `gegen ${hhmm(bt.bed)} ins Bett` : 'möglichst bald ins Bett';
-        jobs.push({ type: 'eveEarly', key: 'eve-' + s.id, title: `Morgen ${hhmm(start!.min)}: ${shortTitle(s)}`,
+        jobs.push({ type: 'eveEarly', why: `Frühe Einheit morgen: ${startWhy(start!)}`, key: 'eve-' + s.id, title: `Morgen ${hhmm(start!.min)}: ${shortTitle(s)}`,
           body: `${prepFor(s, L.profile)}.${test} Aufstehen etwa ${hhmm(bt.wake)}, deshalb ${bedTxt} (etwa ${fmtH(bt.need)} h Schlaf).`, url: './?go=plan', until: bed });
       }
     }
   }
   // Auftrag 46: ohne bekannte Zeit keine Uhrzeit und kein „bereitlegen“ – nur für lange Einheiten eine kurze Vorschau, sonntags nicht (steht im Wochenrückblick)
-  if (T.eveEarly && !illTomorrow && !ill && !eveSessId && b.dow !== 0 && due(X.eveEarly)) {
-    const s = tList.find(x => kindOf(x) === 'long' && !x.fixed && !stOf(x).skipped && !stOf(x).completed);
-    if (s) { const fx = personalFacts(L, weeks, date); jobs.push({ type: 'eveEarly', key: 'look-' + s.id, title: `Morgen: ${shortTitle(s)}`, body: fx[0] || 'Heute gut essen und schlafen.', alt: [...fx.slice(1), 'Heute gut essen und schlafen.', 'Nimm dir morgen genug Zeit dafür.'], url: './?go=plan', until: bed }); }
+  // Auftrag 49: nur noch für sehr lange Einheiten (ab 2 h), um 19 Uhr und als eigene Art (eveLook) – vorher lief sie als „Vorabend früher Einheit“
+  // um 21 Uhr und wirkte wie eine Erinnerung an eine frühe Einheit
+  if (T.eveEarly && !illTomorrow && !ill && !eveSessId && b.dow !== 0 && due(EVE_LOOK)) {
+    const s = tList.find(x => kindOf(x) === 'long' && (x.plannedMinutes || 0) >= 120 && !x.fixed && !stOf(x).skipped && !stOf(x).completed);
+    if (s) { const fx = personalFacts(L, weeks, date); jobs.push({ type: 'eveLook', why: `Lange Einheit morgen (${s.plannedMinutes} min), Uhrzeit unbekannt`, key: 'look-' + s.id, title: `Morgen: ${shortTitle(s)}`, body: fx[0] || 'Heute gut essen und schlafen.', alt: [...fx.slice(1), 'Heute gut essen und schlafen.', 'Nimm dir morgen genug Zeit dafür.'], url: './?go=plan', until: bed }); }
   }
   // Auftrag 43: am Vortag eines Tests mit Ablauf (ist der Test früh, steht der Ablauf schon in der Vorabend-Erinnerung)
   if (T.testEve !== false && !illTomorrow && !ill) {
     const test = tList.find(s => isTestS(s) && s.id !== eveSessId && !stOf(s).skipped && !stOf(s).completed);
-    if (test && due(X.testEve || '19:00')) jobs.push({ type: 'testEve', key: 'test-' + test.id, title: `Morgen Test: ${test.title}`,
-      body: `Ablauf: ${testSteps(test)}. Heute locker oder frei und gut schlafen. Gleiche Strecke bzw. gleiches Becken wie beim letzten Test, damit die Werte vergleichbar sind.`, url: './?go=plan', until: bed });
+    // Auftrag 49: „Morgen Test: so geht's“ mit denselben Teilen wie in der Einheit
+    const tx = test ? testEveText(test) : null;
+    if (test && due(X.testEve || '19:00')) jobs.push({ type: 'testEve', why: 'Test morgen', key: 'test-' + test.id, title: tx ? tx.title : `Morgen Test: ${test.title}`,
+      body: tx ? tx.body : `Ablauf: ${testSteps(test)}. Heute locker oder frei und gut schlafen.`, alt: [`Morgen Test. ${tx ? tx.body : testSteps(test)}`], url: './?go=plan', until: bed });
   }
   // Auftrag 43: Wettkampfwoche (6 Tage vorher) und Vortag, mit Verweis auf Countdown und Checkliste (Mehr → Wettkampf)
   if (T.race !== false) {
@@ -471,6 +496,13 @@ export function lockScreenSafe(job: any, prefs: any, isWarning = false): any {
   if (job.safe) return { ...job, title: job.safe.title, body: job.safe.body, alt: job.safe.alt || [], hidden: true };
   return { ...job, title: 'Hinweis vom Coach', body: 'Tippen, um ihn in der App zu sehen.', alt: [], hidden: true };
 }
+/** Auftrag 49: was im Protokoll steht – immer die Fassung ohne Gesundheitswerte (wie „Inhalte ausblenden“), dazu der Auslöser */
+export function logView(job: any, isWarning = false): { title: string; body: string; reason: string } {
+  // Plan-Änderungen enthalten keine Gesundheitswerte (ganz), Ampel- und Temperatur-Warnungen nur als Hinweis
+  const v = isWarning && /^warn-adj-/.test(job.key || '') ? job : lockScreenSafe(job, { hideContent: true }, isWarning);
+  const reason = job.why || (isWarning ? (/^warn-adj-/.test(job.key || '') ? 'Plan angepasst' : /^ach-|^best-/.test(job.key || '') ? 'Erfolg' : 'Warnung') : job.type === 'achievements' ? 'Erfolg' : job.type === 'weekly' ? 'Sonntag, Wochenrückblick' : job.type === 'food' ? 'Trainingstag, wenig eingetragen' : job.type === 'evening' ? 'Abendzeit' : String(job.type || ''));
+  return { title: String(v.title || '').slice(0, 120), body: String(v.body || '').slice(0, 400), reason: String(reason).slice(0, 160) };
+}
 /* Auftrag 43: welche geplanten Mitteilungen heute Platz haben: den ganzen Tag einmal durchplanen, wichtigste zuerst */
 export function dayRanking(L, b, prefs, hist?: any): any[] {
   return buildJobs(L, { ...b, hour: 23, minute: 59 }, prefs, -1, hist).sort((x, y) => x.prio - y.prio);
@@ -484,6 +516,14 @@ export function weeklyJob(L, b) {
   return { type: 'weekly', key: 'weekly', title: 'Deine Woche', body: R.push, url: './?go=coach', prio: PRIORITY.weekly };
 }
 
+/** Auftrag 49 (Vorschlag Z): ein Satz Monatsrückblick (der erste Satz der Coach-Nachricht „Dein November“); leer ohne Einheiten */
+export function monthLine(L: any, date: string): string {
+  try {
+    const R = monthReport({ today: date, now: Date.now(), state: L.state, baseWeeks: L.baseWeeks, planMeta: L.planMeta || {}, profile: L.profile, goals: L.goals || [] } as any, addDaysStr(date, -1));
+    if (!R.lead || /: 0 Einheiten/.test(R.lead)) return '';
+    return R.lead.split(/(?<=\.)\s/)[0];
+  } catch (e) { return ''; }
+}
 /* Bestwerte nach dem Abruf prüfen */
 export async function checkAchievements(env: Env, uid: number, L: any, date: string): Promise<any[]> {
   const weeks = C.applyAdjustments(L.baseWeeks, L.state.adjustments);
@@ -564,7 +604,9 @@ export async function notifyTick(env: Env, uid: number, ctx?: any): Promise<any>
     // Auftrag 43: Text merken (keine gleiche Botschaft am nächsten Tag)
     if (!isWarning) { const h0: any = hist[job.type]; const past = ((h0 && (h0.past || [{ day: h0.day, body: h0.body }])) || []).filter((x: any) => x.day >= addDaysStr(b.date, -7)); hist[job.type] = { day: b.date, body: shown.body, past: [...past, { day: b.date, body: shown.body }] }; await setMeta(env, uid, 'notify_last', hist); }
     const n = await deliver(env, uid, payload, { mid, day: b.date, type, ...deliveryOpts(job, min, !!isWarning) });
-    await env.DB.prepare('UPDATE push_log SET delivered = ? WHERE user_id = ? AND day = ? AND key = ?').bind(n, uid, b.date, job.key).run();
+    // Auftrag 49: Titel, Text (ohne Gesundheitswerte) und Auslöser fürs Protokoll im Admin-Bereich
+    const lg = logView(job, !!isWarning);
+    await env.DB.prepare('UPDATE push_log SET delivered = ?, title = ?, body = ?, reason = ? WHERE user_id = ? AND day = ? AND key = ?').bind(n, lg.title, lg.body, lg.reason, uid, b.date, job.key).run();
     out.push(job.key);
     return true;
   };

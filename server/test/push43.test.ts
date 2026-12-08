@@ -3,7 +3,8 @@
    „Genug gegessen?“ nur für Nutzer, die Essen eintragen, Test-Vortag, Wettkampfwoche, Sperrbildschirm, keine Wiederholung,
    Tageslimit 3 und Zeitumstellung bzw. Reisen (echter 5-Minuten-Lauf mit Test-Datenbank). */
 import { describe, test, expect, beforeEach, afterEach } from 'vitest';
-import { buildJobs, prefsOf, learnedStarts, sessionStart, bedtimeFor, noRepeat, lockScreenSafe, prevMinFor, notifyTick, setPushOverride, logsFood, preHint, testSteps, weeklyJob } from '../src/notify';
+import { buildJobs, prefsOf, learnedStarts, sessionStart, bedtimeFor, noRepeat, lockScreenSafe, prevMinFor, notifyTick, setPushOverride, logsFood, preHint, testSteps, weeklyJob, logView, startWhy } from '../src/notify';
+import * as W from '../../shared/workouts';
 import { pushRepeats } from '../../shared/repeatcheck';
 import { berlinParts } from '../src/store';
 import { withTz } from '../src/tz';
@@ -113,7 +114,7 @@ describe('Vorabend', () => {
     const bike = { id: 'b', sport: 'bike', title: 'Radtest 20 min (Rolle)', plannedMinutes: 50, time: '06:00', spec: { kind: 'test', steps: [{ kind: 'warm', min: 15 }, { kind: 'main', min: 20, note: 'so gleichmäßig hart wie möglich' }, { kind: 'cool', min: 10 }] } };
     const jobs = dayJobs(L0({ days: [dayOf(MON, []), dayOf(add(MON, 1), [bike])] }), MON);
     const e = jobs.find(x => x.type === 'eveEarly');
-    expect(e.body).toMatch(/Rolle aufbauen/); expect(e.body).toMatch(/Ablauf: 15 min aufwärmen · 20 min so gleichmäßig hart wie möglich · 10 min locker ausklingen/);
+    expect(e.body).toMatch(/Rolle aufbauen/); expect(e.body).toMatch(/Test: 15 min aufwärmen · 20 min so gleichmäßig hart wie möglich · 10 min locker ausklingen/);
     expect(jobs.filter(x => x.type === 'testEve')).toEqual([]);
   });
   test('späte Einheit morgen (18:00): kein Vorabend', () => {
@@ -225,6 +226,11 @@ describe('echter 5-Minuten-Lauf mit Test-Datenbank', () => {
   test('Tageslimit 3 (wichtigste zuerst), jede Mitteilung genau einmal', async () => {
     const env = await setup(); const L = busyDay();
     await runDay(env, L, 'Europe/Berlin', Date.parse(MON + 'T00:00:00+01:00'));
+    // Auftrag 49: Protokoll mit Titel, Text und Auslöser je verschickter Mitteilung
+    const rows = env.DB.db.prepare('SELECT key, title, body, reason FROM push_log WHERE skipped IS NULL').all() as any[];
+    expect(rows.length).toBe(3);
+    for (const r of rows) { expect(r.title, r.key).toBeTruthy(); expect(r.body, r.key).toBeTruthy(); expect(r.reason, r.key).toBeTruthy(); }
+    expect(rows.find(r => r.key === 'eve-b').reason).toMatch(/^Frühe Einheit morgen: Start 06:30, eingetragen/);
     // möglich wären: Morgen, vor dem Lauf, Wie war's, Essen, Vorabend (Schwimmen 6:30) → 3, Vorabend dabei, Essen nicht
     expect(sent.length).toBe(3);
     expect(sent.map(s => s.tag)).toContain('eve-b');
@@ -253,4 +259,48 @@ describe('echter 5-Minuten-Lauf mit Test-Datenbank', () => {
     await runDay(env2, L, 'America/New_York', start + 13 * 3600000, 10);
     expect(sent.filter(s => s.tag === 'morning').length).toBe(1);
   }, 120000);
+});
+
+/* Auftrag 49: „Morgen Test: so geht's“ mit denselben Teilen wie in der Einheit; Vorschau nur bei sehr langen Einheiten (eigene Art,
+   19 Uhr); Monatsrückblick am 1. in der Morgen-Mitteilung; Protokoll mit Titel, Text ohne Gesundheitswerte und Auslöser */
+describe('Auftrag 49: Mitteilungen', () => {
+  const ctx = { runThrSec: 330, lthrRun: 170, css: 120, crawl100: 130, pool: 25 } as any;
+  const unit = (id: string, spec: any) => { const b = W.build(spec); return { id, sport: spec.sport, title: b.title, plannedMinutes: b.plannedMinutes, spec: b.spec }; };
+  test('Test-Vortag: Teile A/B/C aus der Anleitung, Titel „Morgen Test“', () => {
+    for (const spec of [W.swimCheck(ctx, null), W.swimTest(ctx), W.runTest(ctx), W.run5kTest(ctx), W.bikeTest(ctx), W.bike2x8Test(ctx), W.bikeRampTest(ctx), W.swimT30Test(ctx)]) {
+      const t = unit('t', spec);
+      const j = dayJobs(L0({ days: [dayOf(MON, []), dayOf(add(MON, 1), [t])] }), MON).filter(x => x.type === 'testEve');
+      expect(j, t.title).toHaveLength(1);
+      expect(j[0].title).toMatch(/^Morgen Test: /); expect(j[0].title.length).toBeLessThanOrEqual(45);
+      expect(j[0].body).toMatch(/^So geht's: A: /); expect(j[0].body).not.toMatch(/\(\(|undefined/);
+      expect(j[0].why).toBe('Test morgen');
+    }
+  });
+  test('Vorschau „Morgen: …“ nur für Einheiten ab 2 h, um 19 Uhr, als eigene Art', () => {
+    const long = { id: 'l', sport: 'bike', title: 'Lange Ausfahrt 150 min', plannedMinutes: 150, hard: false, spec: { kind: 'long', steps: [] } };
+    const mid = { id: 'm', sport: 'run', title: 'Langer Lauf 80 min', plannedMinutes: 80, spec: { kind: 'long', steps: [] } };
+    const j = dayJobs(L0({ days: [dayOf(MON, []), dayOf(add(MON, 1), [long])] }), MON).filter(x => /^look-/.test(x.key));
+    expect(j).toHaveLength(1); expect(j[0].type).toBe('eveLook'); expect(j[0].at).toBe(19 * 60); expect(j[0].why).toMatch(/150 min/);
+    expect(dayJobs(L0({ days: [dayOf(MON, []), dayOf(add(MON, 1), [mid])] }), MON).filter(x => /^look-/.test(x.key))).toEqual([]);
+    // abgeschaltet über „Vorabend“
+    expect(dayJobs(L0({ days: [dayOf(MON, []), dayOf(add(MON, 1), [long])] }), MON, prefsOf({ notify: { types: { eveEarly: false } } })).filter(x => /^look-/.test(x.key))).toEqual([]);
+  });
+  test('am 1.: Monatsrückblick in der Morgen-Mitteilung, keine zusätzliche', () => {
+    const FIRST = '2027-02-01';
+    const done: any = {}; const days: any[] = [];
+    for (let i = 1; i <= 4; i++) { const d = add('2027-01-01', i * 6); days.push(dayOf(d, [{ id: 'r' + i, sport: 'run', title: 'Lockerer Lauf 40 min', plannedMinutes: 40 }])); done['r' + i] = { completed: true, metrics: { min: '40', km: '7' } }; }
+    days.push(dayOf(FIRST, [{ id: 'x', sport: 'run', title: 'Lockerer Lauf 40 min', plannedMinutes: 40 }]));
+    const L = L0({ days, state: { sessions: done } });
+    const m = dayJobs(L, FIRST).filter(x => x.type === 'morning');
+    expect(m).toHaveLength(1); expect(m[0].body).toMatch(/Im Januar: 4 Einheiten/); expect(m[0].why).toMatch(/Monatsrückblick/);
+    const m2 = dayJobs(L, add(FIRST, 1)).filter(x => x.type === 'morning');
+    expect(m2.every(x => !/Im Januar/.test(x.body))).toBe(true);
+  });
+  test('Protokoll: Titel, Text ohne Gesundheitswerte, Auslöser', () => {
+    const job = { type: 'morning', key: 'morning', title: '🟢 Gut erholt', body: 'HRV 62, Ruhepuls 48. Heute: Lockerer Lauf.', health: true, safe: { title: 'Guten Morgen', body: 'Heute: Lockerer Lauf. Deine Ampel steht in der App.' }, why: 'Morgenzeit 06:45' };
+    expect(logView(job)).toEqual({ title: 'Guten Morgen', body: 'Heute: Lockerer Lauf. Deine Ampel steht in der App.', reason: 'Morgenzeit 06:45' });
+    expect(logView({ type: 'x', key: 'warn-red-2027-01-04', title: '🔴 Ampel rot', body: 'HRV deutlich unter normal.' }, true).body).not.toMatch(/HRV/);
+    expect(logView({ type: 'x', key: 'warn-adj-2027-01-04-a', title: 'Plan angepasst', body: 'Intervalle → locker' }, true)).toEqual({ title: 'Plan angepasst', body: 'Intervalle → locker', reason: 'Plan angepasst' });
+    expect(startWhy({ min: 7 * 60, src: 'gelernt' })).toBe('Start 07:00, gelernt aus den Aufzeichnungen dieses Wochentags');
+  });
 });

@@ -23,9 +23,11 @@ describe.skipIf(!hasRealData())('Analyse mit echten Daten (30 Fälle)', () => {
   test('13.10.: Belastung entspricht intervals.icu (CTL 22, ATL 3)', () => { const L = analyze(realCtx('2026-10-13')).load; expect([Math.round(L.ctl!), Math.round(L.atl!)]).toEqual([22, 3]); expect(L.source).toBe('intervals.icu'); });
   test('nach der Krankheit heißt es „noch nicht ganz erholt“ statt „Ermüdung steigt“', () => { const f = analyze(realCtx('2026-10-13')).insights.find(i => i.id === 'fatigue'); if (f) expect(f.title).toMatch(/Krankheit/); });
   test('Ende September (Schnupfen, Ruhepuls hoch) erkennt die Analyse Ermüdung', () => { expect(analyze(realCtx('2026-09-30')).insights.map(i => i.id)).toContain('fatigue'); });
-  test('aerobe Effizienz aus den Lauf-Feldern, mit Bezug zum Ziel 4:30/km bei Puls 120', () => {
+  test('aerobe Effizienz aus den Lauf-Feldern; Ziel 4:30/km bei Puls 120 nur ab 80 % genannt (Auftrag 49)', () => {
     const e = analyze(realCtx('2026-10-06')).insights.find(i => /^eff-/.test(i.id))!;
-    expect(e).toBeTruthy(); expect(e.why).toMatch(/4:30\/km bei Puls 120/);
+    expect(e).toBeTruthy(); expect(e.why).toMatch(/Strecke pro Herzschlag/);
+    const pct = /(\d+) % geschafft/.exec(e.why);
+    if (pct) { expect(+pct[1]).toBeGreaterThanOrEqual(80); expect(e.why).toMatch(/4:30\/km bei Puls 120/); } else expect(e.why).not.toMatch(/4:30\/km bei Puls 120/);
   });
   test('Technik-Problem aus der Schwimm-Notiz wird zum Tipp', () => { const t = analyze(realCtx('2026-10-03')).insights.find(i => i.id === 'swim-tech')!; expect(t.why).toMatch(/beine sinken/); expect(t.tip).toMatch(/Kopf ruhig/); });
   test('Entkopplung der längeren Einheiten wird bewertet', () => { expect(analyze(realCtx('2026-10-06')).insights.some(i => /^decoupling/.test(i.id))).toBe(true); });

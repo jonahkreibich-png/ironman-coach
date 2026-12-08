@@ -11,6 +11,7 @@ import { setSessionMetricManual, resetSessionMetrics } from '../../../shared/act
 import { nav } from '../nav';
 import { toast } from '../toast';
 import { checkTestResult, checkSwimSkill } from '../testupdate';
+import { testGuide, testFieldKeys } from '../../../shared/testguide';
 import { reviewSoon } from '../review';
 import * as C from '../../../shared/core';
 import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../../shared/strength';
@@ -92,6 +93,9 @@ function strengthExtras(tg: Target, st: any): string {
 function defsOf(tg: Target, st: any): FieldDef[] {
   // Testfelder nur bei Tests (Lauftest, Radtest, Schwimmtest); Übungen stehen im Ablauf
   const isTest = /test/i.test(String((tg.planned && tg.planned.title) || ''));
+  // Auftrag 49: Ergebnis-Felder eines Tests stehen im Ablauf beim jeweiligen Test-Teil, nicht noch einmal unter Gesamtwerte
+  const inTest = tg.planned ? testFieldKeys(tg.planned) : [];
+  if (inTest.length) return (SPORT_FIELDS[tg.sport] || []).filter(f => !f.test && !inTest.includes(f.key) && (f.key !== 'np' || realWatts(st)) && f.kind !== 'exercises');
   return (SPORT_FIELDS[tg.sport] || [{ key: 'min', label: t('m.min'), unit: 'min', kind: 'num' as const }]).filter(f => (!f.test || isTest) && (f.key !== 't30m' || /T30/.test(String((tg.planned && tg.planned.title) || ''))) && (f.key !== 'np' || realWatts(st)) && f.kind !== 'exercises');
 }
 /** Urteil zur Pulszone der Einheit (für den Kopf) */
@@ -117,7 +121,18 @@ function legacyChangeHtml(tg: Target, st: any): string {
 /** Ablauf (Abschnitte, Sätze, Wiederholungen bzw. Übungen) */
 export function ablaufPart(tg: Target, editable = true): string {
   const st = rec(tg) || {};
-  return ablaufBlock(tg, { editable, extra: tg.sport === 'strength' && editable ? strengthExtras(tg, st) : '' });
+  return ablaufBlock(tg, { editable, extra: tg.sport === 'strength' && editable ? strengthExtras(tg, st) : testFieldsHtml(tg, st, editable) });
+}
+/** Auftrag 49: Ergebnis-Felder der Test-Teile im Ablauf („Test A · max. am Stück“ → „Wie weit am Stück?“); Beschriftung aus shared/testguide.ts */
+function testFieldsHtml(tg: Target, st: any, editable: boolean): string {
+  const g = tg.kind === 'session' && tg.planned ? testGuide(tg.planned) : null; if (!g) return '';
+  const m = st.metrics || {};
+  const part = (p: any) => {
+    const body = editable ? `<div class="fgrid">${p.fields.map((f: any) => oneField(tg, { key: f.key, label: f.label, unit: f.unit, kind: f.kind, ph: f.ph } as FieldDef, st)).join('')}</div>`
+      : `<div class="small">${p.fields.map((f: any) => m[f.key] != null && m[f.key] !== '' ? `${esc(f.label)}: <b class="num">${esc(String(m[f.key]))}${f.unit && f.unit !== 'bpm' ? ' ' + esc(f.unit) : ''}</b>` : '').filter(Boolean).join(' · ') || '–'}</div>`;
+    return `<div class="test-part" data-test-fields="${esc(p.letter)}"><div class="small"><b>Test ${esc(p.letter)} · ${esc(p.size)}</b></div>${body}</div>`;
+  };
+  return `<div class="stack test-results" data-test-results><div class="lbl">Test-Ergebnisse</div>${g.parts.map(part).join('')}</div>`;
 }
 /** Gesamtwerte: eingeklappt, wenn sie von der Uhr kommen (dann stimmen sie meist); selten genutzte unter „Weitere Werte“ */
 export function totalsBlock(tg: Target, after = ''): string {
@@ -232,7 +247,7 @@ onChange('fd', el => {
   const calcChanged = ['km', 'meters', 'min', 'pace', 'pace100', 'speed'].some(x => (next.metricsSrc || {})[x] === 'calc' || (st.metricsSrc || {})[x] === 'calc') || el.classList.contains('calc');
   put(tg, next);
   saveSoon(); if (el.tagName === 'SELECT' || k === 'hr' || calcChanged) refreshSheet(); nav.rerender();
-  if (!customDraft(tg.id) && (k === 'hr' || k === 'pace' || /^test|^css|^crawl25|^breast200/.test(k)) && checkTestResult()) { saveState(); refreshSheet(); nav.rerender(); }
+  if (!customDraft(tg.id) && (k === 'hr' || k === 'pace' || /^test|^css|^crawl25|^breast200|^t30m$|^spl$|^longestCrawl$/.test(k)) && checkTestResult()) { saveState(); refreshSheet(); nav.rerender(); }
   if (!customDraft(tg.id) && (k === 'longestCrawl' || k === 'longestPull') && checkSwimSkill()) { saveState(); refreshSheet(); nav.rerender(); }
   rev(tg);
 });

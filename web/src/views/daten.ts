@@ -43,6 +43,9 @@ function pushAdminCard(): string {
   const week = (P.week || []).map((x: any) => { const u = (P.list || []).find((y: any) => y.userId === x.userId) || (P.expired || []).find((y: any) => y.userId === x.userId); return `<span class="chip" data-push-week>${esc((u && u.user) || ('Nutzer ' + x.userId))}: ${x.planned ?? x.sent} · ${x.sent} · ${x.accepted ?? x.delivered} · ${x.received ?? 0}</span>`; }).join('');
   // Auftrag 33: letzte Mitteilungen je Nutzer: angenommen / angekommen
   const recent = (P.recent || []).slice(0, 10).map((x: any) => `<div class="li" data-push-recent><span class="grow small">${esc(x.user)}<br><span class="s">${esc(t('data.pushRecentRow', { when: when(x.sentAt), type: x.type, acc: x.accepted, n: x.devices, rec: x.received }))}</span></span>${x.received ? pill('✓', 'good') : x.accepted ? pill('?', '') : pill('✗', 'bad')}</div>`).join('');
+  // Auftrag 49: Protokoll mit Titel, Text (ohne Gesundheitswerte) und Auslöser, eingeklappt
+  const SKIP: Record<string, string> = { limit: 'Tageslimit', quiet: 'Ruhezeit', zusammen: 'zusammengefasst' };
+  const logRows = (P.log || []).slice(0, 40).map((x: any) => `<div class="li" data-push-log><span class="grow small"><b>${esc(x.title || x.type)}</b>${x.body ? `<br>${esc(x.body)}` : ''}<br><span class="s">${esc([x.user, when(x.sentAt), x.reason ? 'Auslöser: ' + x.reason : '', x.skipped ? 'nicht gesendet (' + (SKIP[x.skipped] || x.skipped) + ')' : ''].filter(Boolean).join(' · '))}</span></span></div>`).join('');
   return `<div class="card stack" data-push-admin>
     <div class="kv"><span class="muted">${esc(t('data.pushUsers'))}</span><b class="num" data-push-users>${P.usersWithPush} / ${P.users}</b></div>
     <div class="kv"><span class="muted">${esc(t('data.pushSubs'))}</span><b class="num">${P.subs}${P.failing ? ' · ' + esc(t('data.pushFailing', { n: P.failing })) : ''}</b></div>
@@ -50,7 +53,8 @@ function pushAdminCard(): string {
     ${rows ? `<div class="list">${rows}</div>` : `<div class="hint">${esc(t('data.pushEmpty'))}</div>`}
     ${week ? `<div class="lbl">${esc(t('data.pushWeek7'))}</div><div class="chips">${week}</div>` : ''}
     ${recent ? `<div class="lbl">${esc(t('data.pushRecent'))}</div><div class="list">${recent}</div>` : ''}
-    ${gone ? `<div class="lbl">${esc(t('data.pushExpired'))}</div><div class="list">${gone}</div>` : ''}</div>`;
+    ${gone ? `<div class="lbl">${esc(t('data.pushExpired'))}</div><div class="list">${gone}</div>` : ''}
+    ${logRows ? `<details class="more" data-key="push-log"><summary>Protokoll (7 Tage)<span class="chev">${ic('down')}</span></summary><div class="body list">${logRows}</div></details>` : ''}</div>`;
 }
 on('push-adm-test', async el => {
   (el as HTMLButtonElement).disabled = true;

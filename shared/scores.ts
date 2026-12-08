@@ -986,6 +986,17 @@ function needOf(sport: ScoreSport, key: string, R: Requirement, extra: any): num
   if (sport === 'swim' && key === 'cont') return R.longSwimM || null;
   return null;
 }
+/** Auftrag 49: haben die Zonen (Schwellen im Profil) das Ziel erreicht? Ohne Profilwert gilt der Score allein. */
+export function zonesReach(sport: string, key: string, target: number, inp: { profile: any }, extra: any = {}): boolean {
+  const th = ((inp.profile || {}) as any).thresholds || {};
+  if (sport === 'run' && key === 'thr') return th.thresholdPaceRunSec == null || th.thresholdPaceRunSec <= target + 0.5;
+  if (sport === 'swim' && key === 'css') return th.cssSec == null || th.cssSec <= target + 0.5;
+  if (sport === 'bike' && key === 'thr') {
+    if (extra && extra.usePower) return !th.ftp || !extra.weight || th.ftp / extra.weight >= target - 0.005;
+    return !th.thresholdSpeedBikeKmh || th.thresholdSpeedBikeKmh >= target - 0.05;
+  }
+  return true;
+}
 function addMarks(sport: ScoreSport, now: ReturnType<typeof scoreAt>, past: ReturnType<typeof scoreAt>, inp: ScoreInput): { stages: Record<string, StageGoal>; reached: { key: string; text: string }[] } {
   const stages: Record<string, StageGoal> = {}; const reached: { key: string; text: string }[] = [];
   const extra = now.raw.extra;
@@ -1000,7 +1011,10 @@ function addMarks(sport: ScoreSport, now: ReturnType<typeof scoreAt>, past: Retu
     const q = past.parts.find(x => x.key === p.key);
     const rate = q && q.raw ? (lower ? (q.raw - p.raw) / q.raw : (p.raw - q.raw) / q.raw) : 0;
     let st = inp.stages && inp.stages[id];
-    const hit = st && (lower ? p.raw <= st.target : p.raw >= st.target);
+    // Auftrag 49: eine Regel für „erreicht“ – Schwellen-Pace, FTP bzw. Schwellen-Tempo und CSS gelten erst als erreicht, wenn auch die
+    // Zonen (Schwellen im Profil, geändert nur über Test, Wettkampf oder bestätigten Trend) so weit sind. Vorher meldete der Coach
+    // „Etappenziel erreicht“, während Zonen und Prognose noch den alten Wert nutzten.
+    const hit = st && (lower ? p.raw <= st.target : p.raw >= st.target) && zonesReach(sport, p.key, st.target, inp, extra);
     if (st && hit) {
       // Auftrag 29: die Entkopplung ist ein gewichteter Schnitt mehrerer Einheiten – so benennen und den zuletzt eingetragenen Wert dazu
       // (vorher klang „aerobe Entkopplung 4,5 %“ wie der heutige Wert, eingetragen waren 3 %)

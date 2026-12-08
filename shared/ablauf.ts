@@ -74,6 +74,8 @@ function lineOf(e: IvEval | null, rows: IvRow[], i: number, own: boolean, nTarge
 /** Soll einer Wiederholung in Worten („100 m Brust · 1:50-1:58/100 m“) */
 export function repSoll(t: IvTarget | null, sport: string): string {
   if (!t) return 'ohne Soll';
+  // Auftrag 49: Test-Teil ohne festen Soll-Wert
+  if (t.test) return `Test ${t.test} · ${t.testSize || t.label}`;
   const size = sport === 'swim' ? (t.m ? `${t.m} m` : t.label) : t.sec ? minTxt(t.sec) : t.label;
   const what = sport === 'swim' ? [strokeLabel(t.stroke), (t.gear || []).length ? `mit ${t.gear!.map(g => (IV_GEAR.find(x => x[0] === g) || [g, g])[1]).join(' und ')}` : ''].filter(Boolean).join(' ') : t.title ? t.title : t.hill ? 'bergauf' : `Zone ${t.zone}`;
   const perf = sport === 'swim' && t.pace100 ? `${clock(t.pace100[0])}-${clock(t.pace100[1])}/100 m` : sport === 'run' && t.pace ? `${clock(t.pace[0])}-${clock(t.pace[1])}/km` : sport === 'bike' && t.power ? `${t.power[0]}-${t.power[1]} W` : t.hr ? `Puls ${t.hr[0]}${t.hr[1] ? '-' + t.hr[1] : '+'}` : '';

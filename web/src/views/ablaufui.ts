@@ -95,7 +95,7 @@ export function ablaufBlock(tg: Tg, o: AbOpts): string {
     const swim = tg.sport === 'swim'; const pv = swim ? Math.round((pt.km || 0) * 1000) : planned.plannedMinutes || pt.min;
     const dv = swim ? (m.meters != null && m.meters !== '' ? Math.round(+String(m.meters).replace(',', '.')) : null) : m.min != null && m.min !== '' ? Math.round(+String(m.min).replace(',', '.')) : null;
     const u = swim ? ' m' : ' min';
-    const done = st.completed ? (dv != null ? `${dv}${u}` : `${pv}${u} (wie geplant)`) : dv != null ? `${dv}${u}` : '';
+    const done = st.completed ? (dv != null ? `${dv}${u}` : 'wie geplant') : dv != null ? `${dv}${u}` : '';
     return `<div class="xs ab-sum" data-ab-sum><span class="muted">Summe:</span> geplant <b data-sum-plan>${pv}${u}</b>${done ? ` · gemacht <b data-sum-done>${esc(done)}</b>` : ''}</div>`;
   })();
   const list = ab.items.map(it => it.kind === 'sec' ? secRow(it, attrs, o.editable) : it.kind === 'set' ? setRow(it, attrs, o.editable) : exRow(it as AbEx, attrs, o.editable)).join('');

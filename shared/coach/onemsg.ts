@@ -39,20 +39,38 @@ export function foldNews(msgs: Record<string, any>, now: number): any[] {
   const all = Object.values(msgs || {}).filter(Boolean) as any[];
   const out = new Map<string, any>(); const get = (m: any) => out.get(m.id) || m;
   const reviews = all.filter(m => isReview(m) && now - (m.at || 0) < 14 * DAY);
-  for (const m of all) {
-    if (!candidate(m) || now - (m.at || 0) > 14 * DAY) continue;
+  const reviewFor = (m: any): any => {
     const day = m.date || localDate(m.at); const swim = RATE.test(m.id) || STAGE.test(m.id) || /^msg-ana-(swim|best-swim)/.test(m.id);
     const sid = TEST.test(m.id) ? m.id.replace(TEST, '') : null;
-    const fits = reviews.filter(r => {
+    return reviews.filter(r => {
       if (sid) return r.id === 'msg-review-' + sid;
       if (reviewDay(r) !== day && localDate(r.at) !== localDate(m.at)) return false;
       const sp = r.sport || (/Schwimm/i.test(r.title || '') ? 'swim' : ''); if (swim && sp && sp !== 'swim') return false; if (swim && !sp) return false;
       // kurz vor bis eine Stunde nach der Bewertung (der Server rechnet alle 30 min)
       return [r.at || 0, touched(r)].some(t => m.at >= t - 20 * MIN && m.at <= t + 60 * MIN);
-    }).sort((a, b) => Math.abs(a.at - m.at) - Math.abs(b.at - m.at));
-    const r = fits[0];
+    }).sort((a, b) => Math.abs(a.at - m.at) - Math.abs(b.at - m.at))[0];
+  };
+  for (const m of all) {
+    if (!candidate(m) || now - (m.at || 0) > 14 * DAY) continue;
+    const day = m.date || localDate(m.at);
+    const sid = TEST.test(m.id) ? m.id.replace(TEST, '') : null;
+    const r = reviewFor(m);
     // Tempo-Anpassung ohne Bewertung daneben: leise (steht im Plan), keine eigene Nachricht
-    if (!r) { if (RATE.test(m.id) && now - m.at > 60 * MIN) out.set(m.id, { ...m, folded: 'plan', unread: false }); continue; }
+    if (!r && RATE.test(m.id)) { if (now - m.at > 60 * MIN) out.set(m.id, { ...m, folded: 'plan', unread: false }); continue; }
+    // Auftrag 49: unabhängige Hinweise ohne Einheit daneben (Etappenziel, Zonen-Trend, Analyse) höchstens einmal am Tag – die erste Nachricht
+    // des Tages nimmt die weiteren auf (Details beim Antippen). Erst nach einer Stunde, damit eine spätere Bewertung sie noch aufnehmen kann.
+    if (!r) {
+      if (now - (m.at || 0) <= 60 * MIN || sid) continue;
+      const host = all.filter(h => h !== m && candidate(get(h)) && now - (h.at || 0) <= 14 * DAY && !reviewFor(h) && !RATE.test(h.id) && !/^msg-test-/.test(h.id) && !reviews.some(rv => rv.id === h.id) && (h.date || localDate(h.at)) === day && ((h.at || 0) < (m.at || 0) || ((h.at || 0) === (m.at || 0) && h.id < m.id)) && !out.get(h.id)?.folded)
+        .sort((a, b) => (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1))[0];
+      if (!host) continue;
+      const cur = get(host); const n0 = newsOf(m); out.set(m.id, { ...m, folded: host.id, unread: false });
+      if (!n0 || (cur.news || []).some((x: News) => x.id === n0.id)) continue;
+      const news = [...(cur.news || []), { id: n0.id, t: n0.lead ? `${n0.lead.replace(/[.\s]*$/, '')}: ${n0.t}` : n0.t }];
+      const result = cur.resultText ?? cur.text;
+      out.set(host.id, { ...cur, resultText: result, news, text: reviewText(result, news) });
+      continue;
+    }
     const cur = get(r); const n = newsOf(m);
     out.set(m.id, { ...m, folded: r.id, unread: false });
     if (!n || (cur.news || []).some((x: News) => x.id === n.id)) continue;

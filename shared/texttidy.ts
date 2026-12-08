@@ -56,7 +56,7 @@ export function splitMsg(text: string, max = 200): { lead: string; more: string 
   return { lead: t.slice(0, at).trim(), more: t.slice(at).trim() };
 }
 /** Befunde eines Textes; title = Überschrift dazu; kind: 'title' prüft nur die Länge */
-export function textIssues(text: string, o: { title?: string; sex?: string | null; card?: boolean; maxTitle?: number } = {}): string[] {
+export function textIssues(text: string, o: { title?: string; sex?: string | null; card?: boolean; maxTitle?: number; /** Überschrift des Teils (Einschwimmen, Hauptteil …) */ head?: string } = {}): string[] {
   const out: string[] = []; const t = String(text || ''); const title = String(o.title || '').trim(); const max = o.maxTitle || 45;
   const bad = /Kraulnachweis|Schwimmnachweis|\bNachweis|nachgewiesen|denselben Reiz|\bReize?\b|Plan-Pflege|Upkeep|Trainingsregeln? (?:abgeglichen|angepasst)|mit den Trainingsregeln|Kraul lernen, Stufe \d|\b(?:Daten-Check|plancheck|ladder|undefined|NaN)\b/;
   const hit = bad.exec(t) || bad.exec(title); if (hit) out.push(`internes Wort „${hit[0]}“`);
@@ -66,6 +66,25 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
   if (o.sex === 'm' && /\bFrauen\b|\bZyklus\b(?! des Plans)|\bPeriode\b|Wechseljahre/.test(t)) out.push('Hinweis für Frauen bei Männern');
   if (o.sex === 'f' && /\bals Mann\b/.test(t)) out.push('Hinweis für Männer bei Frauen');
   if (/(wird|werden) länger|geht es nach oben/.test(t + ' ' + title) && /so gut wie dein Bestwert/.test(t)) out.push('widersprüchlich: „länger“ und „so gut wie dein Bestwert“');
+  // Auftrag 49: Reste aus dem Zusammenbau – doppelte bzw. verschachtelte Klammern, leere oder offene Klammern, Klammerhinweis, der ein Wort
+  // davor bzw. der Überschrift wiederholt („einschwimmen … (einschwimmen)“), abgehackte Sätze („… und“, „danach Technik:“ am Ende)
+  for (const line of t.split('\n')) {
+    let depth = 0, maxDepth = 0; for (const ch of line) { if (ch === '(') { depth++; maxDepth = Math.max(maxDepth, depth); } else if (ch === ')') depth--; if (depth < 0) break; }
+    if (/\(\s*\(|\)\s*\)/.test(line) || maxDepth > 1) out.push(`Klammern verschachtelt: ${line.slice(0, 80)}`);
+    else if (depth !== 0) out.push(`Klammer nicht geschlossen: ${line.slice(0, 80)}`);
+    if (/\(\s*[,.;:]?\s*\)/.test(line)) out.push(`leere Klammer: ${line.slice(0, 80)}`);
+    for (const m of line.matchAll(/\(([^()\d]{3,40})\)/g)) {
+      const inner = n(m[1]).split(' ').filter(w => w.length >= 5);
+      // nur im selben Satz („…; am 14.10. 100 m (Bestwert)“ zweimal in einer Zeile mit Kraul und Pull Buoy ist kein Rest)
+      const sentence = line.slice(0, m.index).split(/[.;!?]\s|\s–\s/).pop() || '';
+      const before = new Set([...n(sentence).split(' '), ...n(o.head || '').split(' ')]);
+      const rep = inner.find(w => before.has(w));
+      if (rep) out.push(`Klammer wiederholt „${rep}“: ${line.slice(0, 80)}`);
+    }
+    // Überschriften („Hauptteil:“) sind kein abgehackter Satz; „dreht mit“ ist ein Verb
+    if (/(?:\b(?:und|oder|danach|dann|bis|zum|zur|für|aber)|[,:;(–-])\s*$/i.test(line.trim()) && line.trim().length > 3 && !/^[\p{L} -]{2,30}:$/u.test(line.trim()) && !/\t\s*[–-]$/.test(line.trimEnd())) out.push(`abgehackt: ${line.slice(0, 80)}`);
+    if (/\s[.,;:](?![0-9A-Za-z])|[.]{2}(?!\.)|[,;]\s*[.](?![0-9A-Za-z])|[?!][:;,]/.test(line.replace(/\.\.\./g, '…'))) out.push(`Satzzeichen doppelt: ${line.slice(0, 80)}`);
+  }
   if (o.card) { const seen = new Map<string, number>(); for (const m of t.matchAll(/(?<![\d.,:])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu)) { const k = m[0].replace(/[.\s]/g, ''); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
   return out;
 }
