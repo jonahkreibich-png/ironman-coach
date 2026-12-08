@@ -1,6 +1,6 @@
 # Auftrag 49: Tests verständlich, Textreste, Vorschläge Y und Z, für alle Nutzer (8.12.)
 
-**Stand:** Version **3.35.0** – RELEASE_STAND
+**Stand:** Version **3.35.0** – veröffentlicht am 8.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3728 Unit-, 954 Browser-Tests. `main` bleibt auf 3.34.0, bis du bestätigst.
 
 ## Was vorhanden war und was geändert ist
 | Punkt | Vorher | Jetzt |
