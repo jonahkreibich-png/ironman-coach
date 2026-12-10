@@ -167,3 +167,10 @@ describe('Laufen: Runden der Uhr auf den Plan (gleiches Prinzip)', () => {
     expect(r.map.sections.map(s => s.part)).toEqual(['warm', 'cool']);
   });
 });
+
+describe('Vorschau: Tausenderpunkt', () => {
+  test('1.050 m statt 1050 m (gemeinsame Stelle für Ablauf und Vorschau)', async () => {
+    const { thousands } = await import('../../shared/ablauf');
+    expect(thousands(1050)).toBe('1.050'); expect(thousands(700)).toBe('700'); expect(thousands(12345.4)).toBe('12.345');
+  });
+});
