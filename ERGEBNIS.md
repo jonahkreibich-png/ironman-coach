@@ -1,6 +1,6 @@
 # Auftrag 50, Schritt 2: Uhrdaten richtig in den Ablauf (10.12.)
 
-**Stand:** Version **3.37.0** – Schritt 2 von 4. `main` bleibt auf 3.35.0, bis du bestätigst.
+**Stand:** Version **3.37.0** – Schritt 2 von 4, **veröffentlicht am 10.12.** (Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3774 Unit-, 966 Browser-Tests. Ein Lauf hielt vorher an einem Konto-Test an (las den Speicher während des Neuladens nach der Anmeldung; Test korrigiert, kein App-Fehler). `main` bleibt auf 3.35.0, bis du bestätigst.
 
 ## Schwimmen vom 5.12.: vorher und nachher
 Plan: 200 m Brust · 4 × 25 m Technik · 4 × 100 m Kraul · 5 × 150 m Pull Buoy · 2 × 100 m Brust · 100 m Brust. Uhr: 1.250 m in 26 Stücken.
