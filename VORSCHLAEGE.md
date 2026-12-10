@@ -1,3 +1,14 @@
+# Neue Vorschläge (Auftrag 50, 10.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| AD | **Lage je Bahn in der gespeicherten Aufzeichnung behalten** (beim Einlesen mitspeichern) | Ältere Aufzeichnungen wie die vom 5.12. haben sie nicht; „Uhrdaten neu zuordnen“ kann Brust und Kraul dort nicht trennen | klein | ja |
+| AE | **Rampentest-Wert aus dem Verlauf der Datei** (letzte volle Minute) | Bei den anderen Tests füllt die Uhr die Felder jetzt, beim Rampentest tippt man weiter selbst | mittel | ja |
+| AF | **„Test fällig“ mit Knopf „Test einplanen“** (nächster passender Tag, Vorschau, Rückgängig) | Heute erinnert der Coach nur, einplanen muss man selbst | klein | ja |
+| AG | **Verlauf der Tests als kleine Kurve** (z. B. Zeit 400 m über die Monate) | Bei mehr als 3 Tests liest sich eine Kurve schneller als die Liste | klein | vielleicht |
+
+**Stand Vorschläge AA–AC (Auftrag 49):** **alle drei eingebaut** (Version 3.39.0, Entscheidungen 783–785).
+
 # Neue Vorschläge (Auftrag 49, 8.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |
