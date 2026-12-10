@@ -7,7 +7,7 @@ import { esc } from '../util';
 import { on, openSub, srcBadge, tfData, tfHint } from '../kit';
 import { fmtTimeInput } from '../../../shared/validate';
 import { repsOf } from '../../../shared/strength';
-import { buildAblauf, type Ablauf, type AbSec, type AbSet, type AbEx } from '../../../shared/ablauf';
+import { buildAblauf, thousands, type Ablauf, type AbSec, type AbSet, type AbEx } from '../../../shared/ablauf';
 import { mainPart, mainText, plannedShape, partLabel } from '../../../shared/sections';
 import { secToPace, watchMapOn } from '../../../shared/intervals';
 import { mapWatch, applyWatchMap, confirmWatchMap, undoWatchMap, type WatchMap } from '../../../shared/watchmap';
@@ -121,7 +121,7 @@ export function ablaufBlock(tg: Tg, o: AbOpts): string {
 }
 
 /* ---------- Auftrag 50: „So habe ich deine Uhrdaten zugeordnet“ ---------- */
-const deNum = (n: number) => String(Math.round(n)).replace(/B(?=(d{3})+(?!d))/g, '.');
+const deNum = thousands;
 function wmPreview(w: Pick<WatchMap, 'lines' | 'within10' | 'done' | 'planned' | 'unit'>, attrs: string, sport: string, saved: boolean): string {
   const lines = w.lines.map(l => `<li class="wm-line"><span class="muted">${esc(l.label)}${l.soll ? ' ' + esc(l.soll) : ''}:</span> <b>${esc(l.ist)}</b>${l.note ? ` <span class="xs muted">(${esc(l.note)})</span>` : ''}</li>`).join('');
   const u = w.unit === 'm' ? ' m' : ' min'; const val = (x: number) => (w.unit === 'm' ? deNum(x) : deNum(x / 60));
