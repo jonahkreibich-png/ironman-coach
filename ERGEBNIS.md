@@ -1,3 +1,49 @@
+# Auftrag 50, Schritt 2: Uhrdaten richtig in den Ablauf (10.12.)
+
+**Stand:** Version **3.37.0** – Schritt 2 von 4. `main` bleibt auf 3.35.0, bis du bestätigst.
+
+## Schwimmen vom 5.12.: vorher und nachher
+Plan: 200 m Brust · 4 × 25 m Technik · 4 × 100 m Kraul · 5 × 150 m Pull Buoy · 2 × 100 m Brust · 100 m Brust. Uhr: 1.250 m in 26 Stücken.
+
+| Teil | Vorher (alter Weg, nur Uhr) | Nachher |
+|---|---|---|
+| Einschwimmen 200 m | leer; die 175 m galten als 1. Kraul-Wiederholung „zu hart“ | 25 + 175 m (mit kurzer Pause) |
+| Technik 4 × 25 m | leer | 25 · 25 · 25 · 25 m |
+| 4 × 100 m Kraul | 175 m „zu hart“, 100 m, 2 × 75 m „kürzer“, dazu 2 × 50 m „zusätzlich“ | 100 · 50 + 25 + 25 · 50 + 25 + 25 · 75 + 25 m |
+| 5 × 150 m Pull Buoy | 5 × „kürzer“ (75, 50, 50, 75, 50 m) | 75 + 75 · 50 + 50 + 25 + 25 · 75 + 50 + 25 m, 2 fehlen |
+| 2 × 100 m Brust | 2 × „kürzer“ (50 m) | fehlen |
+| Ausschwimmen 100 m | leer | 50 + 50 m |
+
+Nachher gilt mit Lage je Bahn aus der Datei (nachgebaut wie die Datei vom 5.12.: 300 m Brust). In deiner gespeicherten Aufzeichnung vom 5.12. fehlt die Lage je Runde. Deshalb wird sie nicht automatisch neu zugeordnet. Du hast den Ablauf dort selbst eingetragen, das bleibt. Mit dem Knopf „Uhrdaten neu zuordnen“ siehst du die Vorschau und entscheidest selbst.
+
+## Was neu ist
+- Die Runden der Uhr kommen auf den ganzen geplanten Ablauf, vom Einschwimmen bis zum Ausschwimmen.
+- Kurze Pausen (unter 30 s oder unter der geplanten Pause) gehören zur Wiederholung, zum Beispiel 50 + 25 + 25 m = 100 m.
+- Die Sätze im Hauptteil dürfen in anderer Reihenfolge geschwommen sein.
+- Was die Uhr nicht sieht (Beine mit Brett, Technik), gilt als „wie geplant“.
+- Liegt die Gesamtstrecke innerhalb von ±10 %, gilt die Einheit als wie geplant gemacht.
+- Nach dem Einlesen zeigt die Einheit „So habe ich deine Uhrdaten zugeordnet“ mit „Passt“, „Anpassen“ und „Rückgängig“.
+- Laufen und Rad funktionieren genauso: Runden der Uhr bzw. erkannte Abschnitte bei automatischen Runden.
+
+## Hinter dem Schalter
+Die neue Zuordnung hängt an einem Schalter in den Server-Einstellungen (`flag_watchmap`, Betreiber: `POST /api/admin/flags {"watchMap": false}`). Ist er aus, wird nichts Gespeichertes gelesen und alles läuft wie vorher, ohne Update.
+
+## Rückfallwege (jeder mit festem Test)
+Diese Fälle laufen wie bisher und ändern nichts:
+- Datei ohne Züge je Bahn
+- Datei ohne Pausen
+- Plan ohne Wiederholungen
+- Schalter aus
+- Fehler bei der Zuordnung (dazu ein Eintrag im Fehlerprotokoll)
+- eigene Einträge
+- nach „Rückgängig“ ordnet das Einlesen dieselbe Aufzeichnung nicht noch einmal zu
+
+## Vergleichslauf (alle echten Nutzer, Kopie)
+235 Einheiten bis heute, 3.36.0 gegen 3.37.0: **0 Unterschiede.** Das ist gewollt: Vergangene Einheiten werden nie automatisch neu zugeordnet. Die neue Zuordnung wirkt nur beim Einlesen neuer Dateien und über den Knopf „Uhrdaten neu zuordnen“ (mit Vorschau und Rückgängig).
+
+
+---
+
 # Auftrag 50, Schritt 1: Einheiten am Tag einfrieren (10.12.)
 
 **Stand:** Version **3.36.0** – Schritt 1 von 4, **veröffentlicht am 10.12.** (erst Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3751 Unit-, 954 Browser-Tests. Zwei Läufe hielten vorher an (Testdaten ohne Markierung „eigene Änderung“; Bildraten-Test unter Last, Entscheidung 777) – beides Tests, keine App-Fehler. Jeder Schritt wird einzeln getestet und veröffentlicht. `main` bleibt auf 3.35.0, bis du bestätigst.
