@@ -13,7 +13,7 @@ test('Schwimmeinheit zeigt ihre Hilfsmittel im Plan und in der Einheit', async (
   const sid = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('ec_plan') || '{"weeks":[]}'); for (const w of p.weeks) for (const d of w.days) for (const x of d.sessions || []) if (x.sport === 'swim' && d.date > '2026-10-14') return x.id; return ''; });
   expect(sid).not.toBe('');
   const st = await stored(page);
-  st.adjustments = { ...(st.adjustments || {}), 'a21-gear': { id: 'a21-gear', type: 'modify', sessionId: sid, set: { title: b.title, description: b.description, spec: b.spec }, what: 'Test', reason: 'Test', createdAt: 1, date: TODAY } };
+  st.adjustments = { ...(st.adjustments || {}), 'a21-gear': { id: 'a21-gear', type: 'modify', sessionId: sid, set: { title: b.title, description: b.description, spec: b.spec }, what: 'Test', reason: 'Test', createdAt: 1, date: TODAY, from_user: true } }; // Auftrag 50: eigene Änderung (wie Umwandeln)
   st.profile = { ...(st.profile || {}), skills: { ...((st.profile || {}).skills || {}), swimGear: ['board', 'buoy'] } };
   await writeStored(page, st); await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
   await openPlanSession(page, sid); await page.keyboard.press('Escape');

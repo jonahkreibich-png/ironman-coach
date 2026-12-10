@@ -109,10 +109,14 @@ test('Änderungs-Box: nur Netto-Unterschied, Schritte ohne Doppelte, kein Platzh
     let i = days.findIndex((d: any) => d.date === TODAY) - 1; while (i > 0 && !days[i].sessions.some((x: any) => x.sport !== 'rest' && x.sport !== 'football')) i--;
     const d = days[i]; const s = d.sessions.find((x: any) => x.sport !== 'rest' && x.sport !== 'football'); const to = TODAY; // vom Vortag auf heute verschoben: im Heute-Tab sichtbar
     const t0 = Date.parse(TODAY + 'T06:00:00Z') - 86400e3;
+    // Auftrag 50: die leeren Anpassungen entstanden vor dem Tag der Einheit (sonst wären sie eingefroren und wirkten gar nicht)
+    const pre = new Date(Date.parse(d.date + 'T12:00:00Z') - 86400e3).toISOString().slice(0, 10); const tp = Date.parse(pre + 'T06:00:00Z');
     demo.adjustments = {
-      'a-noop': { id: 'a-noop', type: 'modify', sessionId: s.id, set: { title: s.title, plannedMinutes: s.plannedMinutes, plannedKm: s.plannedKm ?? null, zone: s.zone, description: s.description, spec: s.spec }, what: `${s.title} → ${s.title}`, reason: 'Aktualisierte Schwimmnachweise (deine Werte): 100 m Kraul am Stück', createdAt: t0, date: TODAY },
-      'a-noop2': { id: 'a-noop2', type: 'modify', sessionId: s.id, set: { title: s.title }, what: `${s.title} → ${s.title}`, reason: 'Aktualisierte Schwimmnachweise (deine Werte): 100 m Kraul am Stück', createdAt: t0 + 1, date: TODAY },
-      'a-move': { id: 'a-move', type: 'move', sessionId: s.id, from: d.date, to, what: 'Trainingsangabe (Begründung nicht für die KI freigegeben): verschoben', reason: 'von dir geändert', createdAt: t0 + 2, date: TODAY }
+      'a-noop': { id: 'a-noop', type: 'modify', sessionId: s.id, set: { title: s.title, plannedMinutes: s.plannedMinutes, plannedKm: s.plannedKm ?? null, zone: s.zone, description: s.description, spec: s.spec }, what: `${s.title} → ${s.title}`, reason: 'Aktualisierte Schwimmnachweise (deine Werte): 100 m Kraul am Stück', createdAt: tp, date: pre },
+      'a-noop2': { id: 'a-noop2', type: 'modify', sessionId: s.id, set: { title: s.title }, what: `${s.title} → ${s.title}`, reason: 'Aktualisierte Schwimmnachweise (deine Werte): 100 m Kraul am Stück', createdAt: tp + 1, date: pre },
+      // eingefroren (am Tag der Einheit entstanden): wirkt nicht, erscheint nirgends, bleibt unangetastet gespeichert
+      'a-late': { id: 'a-late', type: 'modify', sessionId: s.id, set: { title: s.title }, what: `${s.title} → ${s.title}`, reason: 'Aktualisierte Schwimmnachweise (deine Werte): 100 m Kraul am Stück', createdAt: t0 + 3, date: TODAY },
+      'a-move': { id: 'a-move', type: 'move', sessionId: s.id, from: d.date, to, what: 'Trainingsangabe (Begründung nicht für die KI freigegeben): verschoben', reason: 'von dir geändert', createdAt: t0 + 2, date: TODAY, from_user: true /* Auftrag 50: eigenes Verschieben */ }
     };
   } });
   await page.goto('/?go=heute');
@@ -129,6 +133,7 @@ test('Änderungs-Box: nur Netto-Unterschied, Schritte ohne Doppelte, kein Platzh
   const st = await page.evaluate(() => JSON.parse(localStorage.getItem('ec_state_v2') || '{}').adjustments);
   expect(st['a-noop'].retired && st['a-noop'].undone).toBe(true);
   expect(st['a-noop2'].retired).toBe(true);
+  expect(st['a-late'].retired).toBeFalsy(); expect(st['a-late'].undone).toBeFalsy();
   expect(st['a-move'].undone).toBeFalsy();
   expect(st['a-move'].what).not.toMatch(/freigegeben/);
 });
