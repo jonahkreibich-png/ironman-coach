@@ -1,4 +1,5 @@
 import { appTz } from '../../shared/tz';
+import { setWatchMapOn } from '../../shared/intervals';
 import { MERGE_KINDS } from '../../shared/merge3';
 import { storage as localStorage } from "./persistence";
 /* Sync mit dem eigenen Server (Cloudflare Worker).
@@ -519,6 +520,9 @@ export async function loadFreePublic(): Promise<boolean> { if (FREE_PUBLIC != nu
 
 /* Eigenes Konto: Rolle und Freischaltungen (Admin hat immer alles) */
 let ME = readJson('ec_me', null);
+// Auftrag 50: Schalter Uhr-Zuordnung vom Server (Einstellung, ohne Update umschaltbar)
+const applyFlags = () => setWatchMapOn(!(ME && ME.flags && ME.flags.watchMap === false));
+applyFlags();
 export function me() { return ME || { role: null, entitlements: {} }; }
 export function isAdmin() { return !!ME && ME.role === 'admin'; }
 export function entitled(k: string) { return !!(ME && ME.entitlements && ME.entitlements[k]); }
@@ -527,7 +531,7 @@ export function loadMe() { if (!AUTH) return Promise.resolve(me()); return meFli
 async function loadMeOnce() {
   if (!AUTH) return me();
   try {
-    ME = await api('GET', '/api/me'); writeJson('ec_me', ME);
+    ME = await api('GET', '/api/me'); writeJson('ec_me', ME); applyFlags();
     const owner = localOwner();
     // Daten auf dem Gerät gehören zu einem anderen Konto → lokal löschen und neu vom Server holen
     if (owner != null && ME.userId != null && owner !== ME.userId) { localStorage.block(AUTH_KEY); identityReady = false; throw new Error('Konto und lokale Daten passen nicht zusammen. Es wurde nichts geloescht oder hochgeladen.'); }

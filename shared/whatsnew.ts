@@ -1,5 +1,9 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.37.0', items: [
+    'Uhrdaten im Ablauf: Die App legt die Runden deiner Uhr auf den geplanten Ablauf, vom Einschwimmen bis zum Ausschwimmen. 50 + 25 + 25 m mit kurzer Pause zählen als eine 100-m-Wiederholung.',
+    'Nach dem Einlesen zeigt die Einheit „So habe ich deine Uhrdaten zugeordnet“ mit „Passt“ oder „Anpassen“. Deine eigenen Einträge bleiben; neu zuordnen nur mit dem Knopf, mit Rückgängig.'
+  ] },
   { version: '3.36.0', items: [
     'Heutige und vergangene Einheiten bleiben, wie sie am Trainingstag geplant waren. Anpassungen an Tempo, Zonen oder Stufen gelten nur für kommende Einheiten.',
     'Eine heutige Einheit änderst nur du (Umwandeln, Verschieben, mit Rückgängig). Nur bei roter Ampel oder Schmerz passt der Coach sie morgens noch an.'

@@ -29,6 +29,7 @@ export interface IvRow {
   /** Pause nach dem Intervall: Dauer und Puls am Ende der Pause (Erholung) */
   restSec?: number | null; restHr?: number | null;
   /** von Hand: abgebrochen */ aborted?: boolean;
+  /** Auftrag 50: aus mehreren Stücken der Uhr mit kurzer Pause (z. B. [50, 25, 25] m) und die Summe dieser kurzen Pausen (s) */ parts?: (number | null)[]; inPause?: number;
   /* Auftrag 36: was wirklich gemacht wurde (je Wiederholung; der Satz setzt sie für alle seine Wiederholungen).
      title: eigener Titel; stroke: Lage bzw. Art (Schwimmen); gear: Hilfsmittel ([] = ausdrücklich keine); zone: tatsächliche Zone;
      type: Art (Laufen/Rad: bergauf, Fahrtspiel, Steigerung …); terrain: Untergrund bzw. Gelände.
@@ -616,6 +617,11 @@ export function matchRows(rows0: IvRow[], targets: IvTarget[], sport: string): I
   }).filter((_, i) => !drop.has(i));
 }
 
+/* Auftrag 50: Schalter für die neue Uhr-Zuordnung (Server-Einstellung, ohne Update umschaltbar). Aus: gespeicherte Zuordnungen werden
+   nicht gelesen, alles wie vorher (Runden der Uhr der Reihe nach). */
+let WATCH_MAP = true;
+export function setWatchMapOn(on: boolean): void { WATCH_MAP = !!on; }
+export const watchMapOn = (): boolean => WATCH_MAP;
 /* ---------- Welche Ist-Werte gelten? ---------- */
 const hasIst = (r: IvRow | null | undefined) => !!r && ['sec', 'm', 'hr', 'maxHr', 'pace', 'power', 'speed', 'pace100', 'cad', 'spl', 'rpe', 'strideLen', 'gct', 'ascent', 'np', 'swolf'].some(k => (r as any)[k] != null && (r as any)[k] !== '');
 /** Liste von Hand (metrics.intervals mit Quelle „von Hand“) oder automatisch aus der Aufzeichnung bzw. von intervals.icu. */
@@ -643,13 +649,16 @@ function actualRowsRaw(st: any, act: any): { rows: IvRow[]; source: IvSource; al
   const m = (st && st.metrics) || {};
   const manual = !!(st && ((st.metricsSrc || {}).intervals === 'manual' || (st.metricsManual || {}).intervals));
   if (manual) return { rows: Array.isArray(m.intervals) ? m.intervals : [], source: 'manual', aligned: true };
+  // Auftrag 50: Uhrdaten auf den Ablauf gelegt (shared/watchmap) – Werte der Uhr, Zuordnung schon fest
+  const wm = ((st && st.metricsSrc) || {}).intervals === 'watchmap';
+  if (wm && WATCH_MAP && Array.isArray(m.intervals)) return { rows: m.intervals, source: 'watch', aligned: true };
   if (act) {
     const d = detectedSegments(act);
     if (d.segs.length) return { rows: rowsFromSegments(d.segs, act.sport), source: d.from, aligned: false };
   }
   // Auftrag 37: „wie geplant“ – nur solange die Uhr nichts gemessen hat (Uhrdaten haben Vorrang)
   if (((st && st.metricsSrc) || {}).intervals === 'plan' && Array.isArray(m.intervals)) return { rows: m.intervals, source: 'plan', aligned: true };
-  if (Array.isArray(m.intervals) && m.intervals.length) return { rows: m.intervals, source: (st.metricsSrc || {}).intervals === 'intervals' ? 'icu' : 'watch', aligned: false };
+  if (!wm && Array.isArray(m.intervals) && m.intervals.length) return { rows: m.intervals, source: (st.metricsSrc || {}).intervals === 'intervals' ? 'icu' : 'watch', aligned: false };
   return { rows: [], source: 'none', aligned: true };
 }
 

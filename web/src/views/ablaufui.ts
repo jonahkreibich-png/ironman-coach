@@ -7,14 +7,17 @@ import { esc } from '../util';
 import { on, openSub, srcBadge, tfData, tfHint } from '../kit';
 import { fmtTimeInput } from '../../../shared/validate';
 import { repsOf } from '../../../shared/strength';
-import { buildAblauf, type Ablauf, type AbSec, type AbSet, type AbEx } from '../../../shared/ablauf';
+import { buildAblauf, thousands, type Ablauf, type AbSec, type AbSet, type AbEx } from '../../../shared/ablauf';
 import { mainPart, mainText, plannedShape, partLabel } from '../../../shared/sections';
-import { secToPace } from '../../../shared/intervals';
+import { secToPace, watchMapOn } from '../../../shared/intervals';
+import { mapWatch, applyWatchMap, confirmWatchMap, undoWatchMap, type WatchMap } from '../../../shared/watchmap';
+import { toast } from '../toast';
+import { logError } from '../errlog';
 import { diagramSvg } from '../../../shared/workoutdiagram';
 import { totals as specTotals } from '../../../shared/workouts';
 import { actualMetrics } from '../../../shared/results';
 import { HOST, attrsOf, tgOf, actOf, SUB, setSubKey, UIH, type Tg } from './ablaufstate';
-import { subOpen } from '../kit';
+import { subOpen, closeSub } from '../kit';
 import { repLine, repSheet, repTitle, setSheet, setTitle } from './intervalsui';
 import { secSheet, secTitle } from './sectionsui';
 import { undoCount, lastStepLabel, undoToast, undoOne } from '../undo';
@@ -87,6 +90,10 @@ export function ablaufBlock(tg: Tg, o: AbOpts): string {
   }
   const srcIv = ab.ivSource !== 'none' && hasSets ? SRC[ab.ivSource] : null, srcSec = ab.secSource !== 'none' ? SRC[ab.secSource] : null;
   const autoAvail = !!act && ab.ivSource === 'manual' && hasSets;
+  // Auftrag 50: Uhrdaten auf den Ablauf legen (Schalter an): Vorschau nach dem Einlesen bzw. Knopf „Uhrdaten neu zuordnen“
+  const wmOn = watchMapOn() && !!act && !!planned && hasSets && ['run', 'bike', 'swim'].includes(tg.sport) && mode === 'planned';
+  const wmBox = wmOn && st.watchMap && st.watchMap.pending && (st.metricsSrc || {}).intervals === 'watchmap' ? wmPreview(st.watchMap, attrs, tg.sport, true) : '';
+  const headBtn = wmOn && o.editable ? `<button class="link" data-act="wm-redo" ${attrs}>Uhrdaten neu zuordnen</button>` : autoAvail ? `<button class="link" data-act="iv-reset" ${attrs}>Uhrwerte verwenden</button>` : '';
   const when = planned && planned.spec && planned.spec.when ? `<div class="xs muted">${esc(planned.spec.when)}</div>` : '';
   // Auftrag 38: Summe des Ablaufs = Dauer bzw. Strecke der Einheit (geplant und gemacht)
   const sumLine = (() => {
@@ -103,8 +110,8 @@ export function ablaufBlock(tg: Tg, o: AbOpts): string {
   const canAdd = o.editable && (tg.sport === 'strength' || (mode !== 'none' && ['run', 'bike', 'swim'].includes(tg.sport)) || ab.missingParts.length > 0);
   const addBtn = !canAdd ? '' : tg.sport === 'strength' ? `<button class="btn ghost sm" data-act="fd-ex-add" ${attrs}>+ Übung hinzufügen</button>` : `<button class="btn ghost sm" data-act="ab-add" ${attrs}>+ Abschnitt / Satz hinzufügen</button>`;
   return `<div class="card flat tight stack ablauf" data-ablauf="${esc(tg.sport)}"${hasSets ? ` data-intervals="${esc(tg.sport)}"` : ''}${ab.items.some(x => x.kind === 'sec') ? ` data-sections="${esc(tg.sport)}"` : ''}${tg.sport === 'strength' ? ' data-exercises' : ''}>
-    <div class="spread ab-head"><span class="lbl">Ablauf ${srcSec ? srcBadge(srcSec) : ''}${srcIv && srcIv !== srcSec ? ' ' + srcBadge(srcIv) : ''}</span>${autoAvail ? `<button class="link" data-act="iv-reset" ${attrs}>Uhrwerte verwenden</button>` : ''}</div>
-    ${when}${diagram(tg, ab, attrs, o.editable)}
+    <div class="spread ab-head"><span class="lbl">Ablauf ${srcSec ? srcBadge(srcSec) : ''}${srcIv && srcIv !== srcSec ? ' ' + srcBadge(srcIv) : ''}</span>${headBtn}</div>
+    ${wmBox}${when}${diagram(tg, ab, attrs, o.editable)}
     ${mp ? `<div class="small" data-sec-main><b>${esc(mainText(mp, tg.sport === 'swim' ? null : lthr, tg.sport, plannedShape(planned).zone))}</b></div>` : ''}
     ${sum.length ? `<div class="xs" data-iv-sum>${sum.map(x => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
     ${list ? `<ol class="ab-list">${list}</ol>` : empty}
@@ -112,6 +119,41 @@ export function ablaufBlock(tg: Tg, o: AbOpts): string {
     ${o.extra || ''}
     ${addBtn}</div>`;
 }
+
+/* ---------- Auftrag 50: „So habe ich deine Uhrdaten zugeordnet“ ---------- */
+const deNum = thousands;
+function wmPreview(w: Pick<WatchMap, 'lines' | 'within10' | 'done' | 'planned' | 'unit'>, attrs: string, sport: string, saved: boolean): string {
+  const lines = w.lines.map(l => `<li class="wm-line"><span class="muted">${esc(l.label)}${l.soll ? ' ' + esc(l.soll) : ''}:</span> <b>${esc(l.ist)}</b>${l.note ? ` <span class="xs muted">(${esc(l.note)})</span>` : ''}</li>`).join('');
+  const u = w.unit === 'm' ? ' m' : ' min'; const val = (x: number) => (w.unit === 'm' ? deNum(x) : deNum(x / 60));
+  const tot = w.planned ? `<div class="xs" data-wm-total>Gesamt ${val(w.done)} von ${val(w.planned)}${u}${w.within10 ? ': zählt als wie geplant gemacht' : ''}.</div>` : '';
+  const btns = saved
+    ? `<button class="btn sm" data-act="wm-ok" ${attrs}>Passt</button><button class="btn ghost sm" data-act="wm-edit" ${attrs}>Anpassen</button><button class="btn ghost sm" data-act="wm-undo" ${attrs}>Rückgängig</button>`
+    : `<button class="btn sm" data-act="wm-apply" ${attrs}>Übernehmen</button><button class="btn ghost sm" data-act="sub-close">Abbrechen</button>`;
+  return `<div class="card flat tight stack wm-box" data-wm-preview="${esc(sport)}"><div class="small"><b>So habe ich deine Uhrdaten zugeordnet</b></div><ul class="wm-lines">${lines}</ul>${tot}<div class="row ab-btns">${btns}</div></div>`;
+}
+let WM_DRAFT: { id: string; map: WatchMap; act: string } | null = null;
+on('wm-redo', el => {
+  if (!HOST) return; const tg = tgOf(el); const st = HOST.rec(tg) || {}; const act = actOf(st); const planned = plannedFor(tg);
+  let r: ReturnType<typeof mapWatch>;
+  try { r = mapWatch(planned, act, HOST.thresholds(), { manual: true }); } catch (e) { reportWm(e); toast('Zuordnung nicht möglich. Es bleibt alles, wie es ist.'); return; }
+  if (!r.ok) { toast(`Zuordnung nicht möglich (${r.reason}). Es bleibt alles, wie es ist.`); return; }
+  WM_DRAFT = { id: tg.id, map: r.map, act: act.id };
+  const attrs = attrsOf(tg);
+  openSub('Uhrdaten neu zuordnen', () => (WM_DRAFT && WM_DRAFT.id === tg.id ? `<div class="stack">${wmPreview(WM_DRAFT.map, attrs, tg.sport, false)}<div class="xs muted">Deine Einträge im Ablauf werden ersetzt. Mit „Rückgängig“ kommen sie zurück.</div></div>` : ''), () => { WM_DRAFT = null; });
+});
+on('wm-apply', el => {
+  if (!HOST || !WM_DRAFT) return; const tg = tgOf(el); const st = HOST.rec(tg) || {};
+  if (WM_DRAFT.id !== tg.id) return;
+  HOST.put(tg, applyWatchMap(st, WM_DRAFT.map, WM_DRAFT.act, Date.now(), false)); WM_DRAFT = null; closeSub(true); HOST.redraw(); toast('Uhrdaten zugeordnet.');
+});
+on('wm-ok', el => { if (!HOST) return; const tg = tgOf(el); HOST.put(tg, confirmWatchMap(HOST.rec(tg))); HOST.redraw(); });
+on('wm-undo', el => { if (!HOST) return; const tg = tgOf(el); HOST.put(tg, undoWatchMap(HOST.rec(tg))); HOST.redraw(); toast('Zuordnung zurückgenommen.'); });
+on('wm-edit', el => {
+  if (!HOST) return; const tg = tgOf(el); HOST.put(tg, confirmWatchMap(HOST.rec(tg))); HOST.redraw();
+  const ab = ablaufOf(tg, HOST.rec(tg) || {}); const first = ab.items.find(x => x.kind === 'set') || ab.items[0];
+  if (first) openPart(tg, first.key);
+});
+function reportWm(e: unknown) { logError(e instanceof Error ? e.message : e, 'Uhr-Zuordnung'); }
 
 /* ---------- Fenster ---------- */
 function exSheet(tg: Tg, i: number, attrs: string): string {

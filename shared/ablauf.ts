@@ -22,6 +22,8 @@ export interface Ablauf { sport: string; /** Einheit abgehakt */ done?: boolean;
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const paceSec = (v: any): number | null => { if (typeof v === 'number') return v; const m = /^(\d+)[:.,](\d{2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };
 const de = (x: number, d = 1) => String(Math.round(x * 10 ** d) / 10 ** d).replace('.', ',');
+/** ganze Zahl mit Tausenderpunkt (1.050) – eine Stelle für Ablauf und Vorschau der Uhr-Zuordnung */
+export const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const clock = (sec: number) => secToPace(sec);
 const minTxt = (sec: number) => (sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? `${clock(sec)} min` : `${sec / 60} min`);
 
@@ -101,6 +103,7 @@ export function repIst(r: IvRow, t: IvTarget | null, sport: string, dist = false
     if (sport === 'run' && (r.pace || (r.sec && r.m))) bits.push(`${r.pace || secToPace(r.sec! / (r.m! / 1000))}/km`);
     if (sport === 'bike' && r.power) bits.push(`${r.power} W`); else if (sport === 'bike' && r.speed) bits.push(`${String(r.speed).replace('.', ',')} km/h`);
   }
+  if (Array.isArray(r.parts) && r.parts.length > 1) bits.push('mit kurzer Pause');
   if (r.hr) bits.push(`Puls ${r.hr}`);
   if (!bits.length && r.rpe) bits.push(`RPE ${r.rpe}`);
   if (r.aborted) bits.push('abgebrochen');
@@ -393,7 +396,7 @@ export function doneSummary(planned: any, st: any, act: any, thr: IvThresholds, 
   // Auftrag 41: kurzer Titel – ein Satz: „Rad 3 × 10 min Sweet Spot“; mehrere Sätze: Sportart, Gesamt und Schwerpunkt („Schwimmen 1.250 m · Kraul“),
   // ohne Gesamt der Plan-Titel. Was anders war, steht nur in „Anders als geplant“ (changes), nie als lange Liste im Titel.
   const total = swim ? (num(st && st.metrics && st.metrics.meters) ?? (act && act.totals && act.totals.distanceM) ?? null) : (num(st && st.metrics && st.metrics.min) ?? null);
-  const totTxt = total ? (swim ? `${String(Math.round(total)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} m` : `${Math.round(total)} min`) : '';
+  const totTxt = total ? (swim ? `${thousands(total)} m` : `${Math.round(total)} min`) : '';
   const one = hardDone.length === 1 ? hardDone[0] : '';
   const title = !((hardChanged || (renamed && hardDone.length === 1)) && hardDone.length) ? planTitle
     : one ? `${SPN[sport]} ${one}${word && !(swim && one.endsWith(word)) ? ' ' + word : ''}`

@@ -61,6 +61,28 @@ export function swimFit(startIso: string, sets: { lengths: number; secPerLength:
   return w.bytes();
 }
 
+/* Auftrag 50: Schwimmen wie Apple Watch (über HealthFit) bzw. Garmin: je Serie eine Runde mit ihren Bahnen (Lage, Züge), Pausen als
+   eigene Runde. garmin: Pausen-Runde ohne Strecke, als „aktiv“ gemeldet (kommt so vor), sonst „Pause“. Lage: 0 Kraul, 1 Rücken, 2 Brust, 4 Technik.
+   noStrokes: Datei ohne Züge und Lage je Bahn. */
+export function swimLapFit(startIso: string, pieces: { m: number; secPer25: number; stroke?: number; strokes?: number; rest?: number; hr?: number }[], opts: { garmin?: boolean; noStrokes?: boolean } = {}): Uint8Array {
+  const w = new FitWriter(); const t0 = FIT_TS(startIso);
+  w.msg(0, [[0, 0x00, 1, 4], [1, 0x84, 2, opts.garmin ? 1 : 255], [4, 0x86, 4, t0]]);
+  let t = t0, total = 0;
+  const lap = (st: number, sec: number, cm: number, intensity: number, hr: number | null) =>
+    w.msg(19, [[253, 0x86, 4, st + sec], [2, 0x86, 4, st], [7, 0x86, 4, sec * 1000], [8, 0x86, 4, sec * 1000], [9, 0x86, 4, cm], [15, 0x02, 1, hr], [16, 0x02, 1, hr == null ? null : hr + 6], [23, 0x00, 1, intensity]]);
+  for (const p of pieces) {
+    const st = t; const n = Math.round(p.m / 25);
+    for (let i = 0; i < n; i++) {
+      w.msg(101, [[253, 0x86, 4, t + p.secPer25], [2, 0x86, 4, t], [3, 0x86, 4, p.secPer25 * 1000], [4, 0x86, 4, p.secPer25 * 1000], [5, 0x84, 2, opts.noStrokes ? null : p.strokes ?? 14], [7, 0x00, 1, opts.noStrokes ? null : p.stroke ?? 0], [12, 0x00, 1, 1]]);
+      t += p.secPer25;
+    }
+    total += p.m; lap(st, t - st, p.m * 100, 0, p.hr ?? 125);
+    if (p.rest) { lap(t, p.rest, 0, opts.garmin ? 0 : 1, (p.hr ?? 125) - 15); t += p.rest; }
+  }
+  w.msg(18, [[253, 0x86, 4, t], [2, 0x86, 4, t0], [5, 0x00, 1, 5], [6, 0x00, 1, 17], [7, 0x86, 4, (t - t0) * 1000], [8, 0x86, 4, (t - t0) * 1000], [9, 0x86, 4, total * 100], [44, 0x84, 2, 2500]]);
+  return w.bytes();
+}
+
 /* Lauf oder Rad mit Intervall-Runden: Einlaufen, n × (Belastung, Pause), Auslaufen. Messpunkte jede Sekunde. */
 export function intervalFit(startIso: string, sport: 'run' | 'bike', opts: { warm: number; reps: { sec: number; speed: number; hr: number; restSec: number; restHr: number }[]; cool: number; easySpeed: number; easyHr: number; tempC?: number }): Uint8Array {
   const w = new FitWriter(); const t0 = FIT_TS(startIso);

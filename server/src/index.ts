@@ -2,7 +2,8 @@ import { entitlements, FEATURE_KEYS } from '../../shared/features';
 /* Server: Geräte-Login, Datensatz-Sync, Backup, Datenabruf, Coach, Mitteilungen.
    Mehrere Nutzer, aber keine offene Registrierung: neue Nutzer nur mit Einladungscode.
    Geheimnisse nur über env (Cloudflare-Secrets). */
-import { type Env, berlinDate, berlinParts, putRecords, getMeta, setMeta, activeUsers, touchRecord, gateChanges, type Change } from './store';
+import { type Env, berlinDate, berlinParts, putRecords, getMeta, setMeta, activeUsers, touchRecord, gateChanges, watchMapFlag, setWatchMapFlag, type Change } from './store';
+import { setWatchMapOn } from '../../shared/intervals';
 import { HttpError, json, corsHeaders, readJson } from './http';
 import { type Auth, authDevice, setup, createPairCode, redeemPairCode, createInvite, listInvites } from './auth';
 import { runImport, intervalsCreds } from './intervals';
@@ -162,7 +163,7 @@ async function route(req: Request, env: Env, url: URL, ctx: any): Promise<any> {
     // Posteingang: neue Meldungen (Betreiber) bzw. ungelesene Antworten (Nutzer)
     const fbNew = a.role === 'admin' ? await env.DB.prepare("SELECT COUNT(*) AS n FROM feedback WHERE status = 'neu'").first() : null;
     const fbRep = await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE user_id = ? AND reply IS NOT NULL AND reply_seen = 0').bind(uid).first();
-    return { deviceId: a.deviceId, name: a.deviceName, userId: uid, role: a.role, test: !!(u && u.test), features, entitlements: entitlements(a.role, features), resetAt: (await getMeta(env, uid, 'reset_at')) || null, feedbackNew: fbNew ? fbNew.n : 0, repliesUnseen: fbRep ? fbRep.n : 0, time: Date.now() };
+    return { deviceId: a.deviceId, name: a.deviceName, userId: uid, role: a.role, test: !!(u && u.test), features, entitlements: entitlements(a.role, features), resetAt: (await getMeta(env, uid, 'reset_at')) || null, flags: { watchMap: await watchMapFlag(env) }, feedbackNew: fbNew ? fbNew.n : 0, repliesUnseen: fbRep ? fbRep.n : 0, time: Date.now() };
   }
   // Abmelden: dieses Gerät entfernen (Nutzerwechsel auf dem Gerät)
   if (p === '/api/devices/self/logout' && M === 'POST') {
@@ -190,6 +191,9 @@ async function route(req: Request, env: Env, url: URL, ctx: any): Promise<any> {
   // Admin: Nutzer und ihre Freischaltungen (Tester kostenlos freischalten; später ersetzt ein Kauf das)
   if (p.startsWith('/api/admin/')) {
     if (a.role !== 'admin') throw new HttpError(403, 'Nur der Betreiber darf das.');
+    // Auftrag 50: Server-Einstellungen (Schalter), z. B. neue Uhr-Zuordnung aus: POST {"watchMap": false}
+    if (p === '/api/admin/flags' && M === 'GET') return { watchMap: await watchMapFlag(env) };
+    if (p === '/api/admin/flags' && M === 'POST') { const b = await readJson(req); if (typeof b.watchMap === 'boolean') await setWatchMapFlag(env, b.watchMap); return { watchMap: await watchMapFlag(env) }; }
     if (p === '/api/admin/users' && M === 'GET') {
       const rows = await env.DB.prepare('SELECT u.id, u.name, u.role, u.features, u.created_at, u.test, (SELECT COUNT(*) FROM devices d WHERE d.user_id = u.id) AS devices, (SELECT MAX(last_seen) FROM devices d WHERE d.user_id = u.id) AS last_seen, (SELECT version FROM devices d WHERE d.user_id = u.id ORDER BY last_seen DESC LIMIT 1) AS version, (SELECT COUNT(*) FROM feedback f WHERE f.user_id = u.id) AS reports FROM users u ORDER BY u.id').all();
       return { users: (rows.results || []).map((r: any) => { const f = JSON.parse(r.features || '{}'); return { id: r.id, name: r.name, role: r.role, test: !!r.test, devices: r.devices, lastSeen: r.last_seen || null, version: r.version || null, reports: r.reports || 0, features: f, entitlements: entitlements(r.role, f), createdAt: r.created_at, self: r.id === uid }; }) };
@@ -480,6 +484,7 @@ export default {
     const url = new URL(req.url);
     try {
       // Auftrag 22: Zeitzone des Geräts (App schickt sie mit), sonst Europe/Berlin
+      setWatchMapOn(await watchMapFlag(env)); // Auftrag 50: Schalter Uhr-Zuordnung
       const out = await withTz(req.headers.get('X-Time-Zone'), () => route(req, env, url, ctx));
       if (out instanceof Response) { cors && Object.entries(cors).forEach(([k, v]) => out.headers.set(k, v)); return out; }
       return json(out, 200, cors);
@@ -494,6 +499,7 @@ export default {
     // Nur ein Zeitplan nötig (kostenlos sind 5 pro Konto): der 5-Minuten-Lauf um 02:00 UTC macht auch das nächtliche Backup.
     // Der frühere eigene Zeitplan „0 2 * * *“ funktioniert weiter.
     const t = new Date(event.scheduledTime || Date.now());
+    setWatchMapOn(await watchMapFlag(env)); // Auftrag 50: Schalter Uhr-Zuordnung
     if (event.cron === '0 2 * * *') { ctx.waitUntil(nightly(env)); return; }
     if (t.getUTCHours() === 2 && t.getUTCMinutes() < 5) ctx.waitUntil(nightly(env));
     ctx.waitUntil(everyFive(env));
