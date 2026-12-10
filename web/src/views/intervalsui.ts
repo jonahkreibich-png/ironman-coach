@@ -13,7 +13,7 @@ import { esc } from '../util';
 import { on, onChange, tfData, tfHint, tfAsking } from '../kit';
 import { toast } from '../toast';
 import { suggestedM, plannedIntervals, paceToSec, secToPace, IV_LIMITS, ivLimit, ivGroups, ivAttrs, stampRows, targetOfRow, rowHasValues,
-  IV_STROKES, IV_GEAR, IV_TYPES, IV_TERRAIN, type IvRow, type IvTarget } from '../../../shared/intervals';
+  IV_LAGEN, IV_DRILLS, IM_HINT, lageOf, lagenOrder, IV_GEAR, IV_TYPES, IV_TERRAIN, type IvRow, type IvTarget } from '../../../shared/intervals';
 import { applyTotals } from '../../../shared/sections';
 import { ivRowsFor, buildAblauf, repSoll, type AbSet, type AbRep } from '../../../shared/ablauf';
 import { setSessionMetricManual } from '../../../shared/activity/merge';
@@ -68,14 +68,17 @@ const kmVal = (m: any) => String(Math.round(+m) / 1000).replace('.', ',');
 const valOf = (f: F, r: IvRow | null, sport = 'run') => { if (f.k === 'm' && f.unit === 'km') return r && r.m ? kmVal(r.m) : ''; if (f.total && r && (r as any)[f.k] != null && (r as any)[f.k] !== '' && EXTRA_KEYS.includes(String(f.k))) return inputDisplay(sport as any, f.total, (r as any)[f.k]); const v = r ? (r as any)[f.k] : null; if (v == null || v === '' || (r && r.plan && VALUE_KEYS.has(String(f.k)) && f.k !== 'm' && f.k !== 'sec')) return ''; return f.kind === 'clock' ? fmtClock(v) : String(v).replace(/^(\d+)\.(\d)$/, '$1,$2'); };
 
 /* Auswahl für Lage/Zone/Art/Untergrund und Hilfsmittel (für eine Wiederholung oder den ganzen Satz) – im Fenster immer sichtbar */
-function attrControls(sport: string, idx: number[], a: { stroke: string | null; gear: string[]; zone: number | null; type: string | null; terrain: string | null; title: string; ownTitle: boolean }, attrs: string, scope: 'row' | 'set', mixed: Record<string, boolean> = {}): string {
+function attrControls(sport: string, idx: number[], a: { stroke: string | null; drill?: string; gear: string[]; zone: number | null; type: string | null; terrain: string | null; title: string; ownTitle: boolean }, attrs: string, scope: 'row' | 'set', mixed: Record<string, boolean> = {}): string {
   const ids = idx.join(',');
   const id = (f: string) => `iv-${scope}-${idx[0]}-${f}`;
-  const sel = (f: string, label: string, opts: [string, string][], cur: string | null) => `<label class="fld" for="${id(f)}"><span class="lab">${esc(label)}</span><select class="inp" id="${id(f)}" data-ch="iv-attr" data-idx="${ids}" data-f="${f}" ${attrs} aria-label="${esc(label)}${scope === 'set' ? ' (ganzer Satz)' : ''}">${mixed[f] ? '<option value="" selected>unterschiedlich</option>' : f === 'zone' || f === 'stroke' ? '' : '<option value="">–</option>'}${opts.map(([k, l]) => `<option value="${esc(k)}" ${!mixed[f] && String(cur ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const sel = (f: string, label: string, opts: [string, string][], cur: string | null) => `<label class="fld" for="${id(f)}"><span class="lab">${esc(label)}</span><select class="inp" id="${id(f)}" data-ch="iv-attr" data-idx="${ids}" data-f="${f}" ${attrs} aria-label="${esc(label)}${scope === 'set' ? ' (ganzer Satz)' : ''}">${mixed[f] ? '<option value="" selected>unterschiedlich</option>' : f === 'zone' || f === 'stroke' || f === 'drill' ? '' : '<option value="">–</option>'}${opts.map(([k, l]) => `<option value="${esc(k)}" ${!mixed[f] && String(cur ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   const out: string[] = [];
   out.push(`<label class="fld wide" for="${id('title')}"><span class="lab">Titel${scope === 'set' ? ' des Satzes' : ''}</span><input class="inp" id="${id('title')}" type="text" data-ch="iv-attr" data-idx="${ids}" data-f="title" ${attrs} autocomplete="off" aria-label="Titel${scope === 'set' ? ' des Satzes' : ''}" value="${esc(a.ownTitle && !mixed.title ? a.title : '')}" placeholder="${esc(a.title)}"></label>`);
   if (sport === 'swim') {
-    out.push(sel('stroke', 'Lage bzw. Art', IV_STROKES, a.stroke));
+    // Auftrag 50: Lage und Übung getrennt; die selbst geschwommenen Lagen zuerst; „Lagen“ mit Erklärung
+    out.push(sel('stroke', 'Lage', lagenOrder(HOST && HOST.lagen ? HOST.lagen() : null), a.stroke));
+    out.push(sel('drill', 'Übung', IV_DRILLS, a.drill || 'normal'));
+    if (a.stroke === 'im' && !mixed.stroke) out.push(`<p class="muted small wide" data-im-hint>${esc(IM_HINT)}</p>`);
     const none = !a.gear.length && !mixed.gear;
     out.push(`<div class="fld wide"><span class="lab">Hilfsmittel${scope === 'set' ? ' (ganzer Satz)' : ''}</span><div class="chips iv-gear" role="group" aria-label="Hilfsmittel${scope === 'set' ? ' (ganzer Satz)' : ''}">${IV_GEAR.map(([k, l]) => `<button type="button" class="chip ${!mixed.gear && a.gear.includes(k) ? 'on' : ''}" data-act="iv-gear" data-g="${k}" data-idx="${ids}" ${attrs} aria-pressed="${!mixed.gear && a.gear.includes(k)}">${esc(l)}</button>`).join('')}<button type="button" class="chip ${none ? 'on' : ''}" data-act="iv-gear" data-g="" data-idx="${ids}" ${attrs} aria-pressed="${none}">keine</button></div></div>`);
   } else {
@@ -140,7 +143,7 @@ export function setTitle(tg: Tg, gi: number): string { if (!HOST) return ''; con
 /* Auftrag 38: sieht Satz gi aus wie der Satz davor (gleiche Art bzw. Zone, Schwimmen gleiche Lage und Hilfsmittel)? */
 function sigOf(rows: IvRow[], targets: IvTarget[], g: { idx: number[] }, sport: string): string {
   const a = ivAttrs(rows[g.idx[0]], targetOfRow(rows, targets, g.idx[0]), sport);
-  return sport === 'swim' ? [a.stroke, [...a.gear].sort().join('+'), a.zone].join('|') : [a.type || 'flat', a.zone].join('|');
+  return sport === 'swim' ? [a.stroke, a.drill, [...a.gear].sort().join('+'), a.zone].join('|') : [a.type || 'flat', a.zone].join('|');
 }
 export function similarToPrev(rows: IvRow[], targets: IvTarget[], sport: string, gi: number): boolean {
   const groups = ivGroups(rows, targets, sport); if (gi < 1 || !groups[gi] || !groups[gi - 1]) return false;
@@ -153,7 +156,7 @@ export function setSheet(tg: Tg, gi: number, attrs: string): string {
   const groups = ivGroups(rows, targets, sport); const grp = groups[gi]; if (!grp) return '';
   const ids = g.idx.join(','); const t0 = grp.target;
   const at = g.idx.map(i => ivAttrs(rows[i], targetOfRow(rows, targets, i), sport));
-  const mixed: Record<string, boolean> = { stroke: new Set(at.map(a => a.stroke)).size > 1, gear: new Set(at.map(a => [...a.gear].sort().join(','))).size > 1, zone: new Set(at.map(a => a.zone)).size > 1, type: new Set(at.map(a => a.type)).size > 1, terrain: new Set(at.map(a => a.terrain)).size > 1, title: new Set(at.map(a => a.ownTitle ? a.title : '')).size > 1 };
+  const mixed: Record<string, boolean> = { stroke: new Set(at.map(a => a.stroke)).size > 1, drill: new Set(at.map(a => a.drill)).size > 1, gear: new Set(at.map(a => [...a.gear].sort().join(','))).size > 1, zone: new Set(at.map(a => a.zone)).size > 1, type: new Set(at.map(a => a.type)).size > 1, terrain: new Set(at.map(a => a.terrain)).size > 1, title: new Set(at.map(a => a.ownTitle ? a.title : '')).size > 1 };
   const sameInp = (f: F, scope: number[]) => { const id = `iv-same-${g.idx[0]}-${String(f.k)}`; const vals = new Set(scope.map(i => valOf(f, rows[i], sport))); const v = vals.size === 1 ? [...vals][0] : '';
     return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}</span><input class="inp" id="${id}" data-ch="iv-same" data-idx="${scope.join(',')}" data-f="${String(f.k)}" data-kind="${f.kind}" ${ivTf(f, sport)} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Ganzer Satz: ${esc(f.label)}" value="${esc(v)}" placeholder="${esc(ph(f, t0, sport))}">${f.kind === 'clock' || f.kind === 'pace' ? tfHint() : ''}</label>`; };
   // Auftrag 38: ganz oben Wiederholungen [−] n [+], Dauer bzw. Strecke, Pause; danach die Werte für alle Wiederholungen
@@ -206,7 +209,7 @@ on('iv-mark', el => {
     const r = rows[i]; if (!r || (rowHasValues(r) && !r.plan)) return; const t = targetOfRow(rows, targets, i); if (!t) return;
     if (how === 'skip') rows[i] = { ti: t.i, set: r.set ?? t.set, skip: true, full: true };
     else if (how === 'open') rows[i] = { ti: t.i, set: r.set ?? t.set, full: true };
-    else rows[i] = { ti: t.i, set: r.set ?? t.set, plan: true, full: true, ...(tg.sport === 'swim' ? { m: t.m, stroke: t.stroke || null, gear: [...(t.gear || [])] } : { sec: t.sec }), ...(t.restSec ? { restSec: t.restSec } : {}) };
+    else rows[i] = { ti: t.i, set: r.set ?? t.set, plan: true, full: true, ...(tg.sport === 'swim' ? { m: t.m, stroke: t.stroke || null, ...(t.drill ? { drill: t.drill } : {}), gear: [...(t.gear || [])] } : { sec: t.sec }), ...(t.restSec ? { restSec: t.restSec } : {}) };
   });
   save(tg, rows); done(tg);
 });
@@ -259,7 +262,7 @@ export function readIvAttr(f: string, raw: string, sport: string): { ok: true; v
   if (f === 'title') return { ok: true, v: v ? v.slice(0, 60) : null };
   if (!v) return { ok: true, v: null };
   if (f === 'zone') { const z = Number(v); return Number.isInteger(z) && z >= 1 && z <= 5 ? { ok: true, v: z } : { ok: false, msg: 'Zone 1 bis 5 wählen.' }; }
-  const list: [string, string][] = f === 'stroke' ? IV_STROKES : f === 'type' ? (IV_TYPES as any)[sport] || [] : f === 'terrain' ? (IV_TERRAIN as any)[sport] || [] : [];
+  const list: [string, string][] = f === 'stroke' ? IV_LAGEN : f === 'drill' ? IV_DRILLS : f === 'type' ? (IV_TYPES as any)[sport] || [] : f === 'terrain' ? (IV_TERRAIN as any)[sport] || [] : [];
   return list.some(x => x[0] === v) ? { ok: true, v } : { ok: false, msg: 'Bitte aus der Liste wählen.' };
 }
 function setVal(r: IvRow, f: string, v: any, sp?: string, t?: IvTarget | null, sugM?: number | null) {
@@ -306,7 +309,11 @@ onChange('iv-attr', el => {
   const rows = rowsFor(tg); const idx = idxOf(el);
   // „unterschiedlich“ gewählt: nichts ändern
   if (res.v == null && f !== 'title' && (el as HTMLSelectElement).tagName === 'SELECT' && /unterschiedlich/.test((el as HTMLSelectElement).selectedOptions?.[0]?.textContent || '')) return;
-  idx.forEach(i => { if (rows[i]) { (rows[i] as any)[f] = res.v; if (res.v == null) delete (rows[i] as any)[f]; } });
+  // Auftrag 50: Lage und Übung getrennt speichern – die andere Angabe bleibt, wie sie gilt (alte Werte „Technikübung“/„Beine“ werden dabei umgewandelt)
+  const tgts = f === 'stroke' || f === 'drill' ? plannedIntervals(plannedIv(tg), HOST.thresholds()) : [];
+  idx.forEach(i => { const r = rows[i]; if (!r) return;
+    if (f === 'stroke' || f === 'drill') { const a = ivAttrs(r, targetOfRow(rows, tgts, i), 'swim'); if (!r.drill && a.drillSet && a.drill) r.drill = a.drill; if (r.stroke && lageOf(r.stroke) !== r.stroke) r.stroke = lageOf(r.stroke); }
+    (r as any)[f] = res.v; if (res.v == null) delete (r as any)[f]; });
   save(tg, rows); done(tg);
 });
 on('iv-gear', el => {
@@ -314,7 +321,7 @@ on('iv-gear', el => {
   const targets = plannedIntervals(plannedIv(tg), HOST.thresholds());
   const cur = idx.map(i => ivAttrs(rows[i], targetOfRow(rows, targets, i), tg.sport).gear);
   const all = g && cur.every(x => x.includes(g));
-  idx.forEach((i, k) => { if (!rows[i]) return; rows[i].gear = !g ? [] : all ? cur[k].filter(x => x !== g) : [...new Set([...cur[k], g])]; if (!rows[i].stroke && tg.sport === 'swim') rows[i].stroke = ivAttrs(rows[i], targetOfRow(rows, targets, i), 'swim').stroke || 'crawl'; });
+  idx.forEach((i, k) => { if (!rows[i]) return; rows[i].gear = !g ? [] : all ? cur[k].filter(x => x !== g) : [...new Set([...cur[k], g])]; if (!rows[i].stroke && tg.sport === 'swim') { const a = ivAttrs(rows[i], targetOfRow(rows, targets, i), 'swim'); rows[i].stroke = a.stroke || 'crawl'; if (!rows[i].drill && a.drillSet && a.drill) rows[i].drill = a.drill as any; } });
   save(tg, rows); done(tg);
 });
 /* Satz hinzufügen: neuer Satz mit einer Wiederholung (Lage wie der letzte Satz), zusätzlich zum Plan; das Fenster zeigt den neuen Satz */
@@ -325,7 +332,7 @@ on('iv-add', el => {
   // Auftrag 38: neuer Satz übernimmt Art bzw. Zone (Schwimmen: Lage, Hilfsmittel) des letzten Satzes – sieht er gleich aus, fragt das Fenster
   // „Zu Satz X hinzufügen?“
   const li = rows.length - 1; const a = li >= 0 ? ivAttrs(rows[li], targetOfRow(rows, targets, li), tg.sport) : null;
-  rows.push({ set: key, ti: null, ...(a && a.zone ? { zone: a.zone } : {}), ...(tg.sport === 'swim' ? { stroke: (a && a.stroke) || 'crawl', gear: a ? [...a.gear] : [] } : a && a.type && a.type !== 'flat' ? { type: a.type } : {}) });
+  rows.push({ set: key, ti: null, ...(a && a.zone ? { zone: a.zone } : {}), ...(tg.sport === 'swim' ? { stroke: (a && a.stroke) || 'crawl', ...(a && a.drillSet && a.drill && a.drill !== 'normal' ? { drill: a.drill } : {}), gear: a ? [...a.gear] : [] } : a && a.type && a.type !== 'flat' ? { type: a.type } : {}) });
   save(tg, rows);
   const gi = ivGroups(stampRows(rows, targets, tg.sport), targets, tg.sport).length - 1;
   HOST.redraw(); UIH.open(tg, 'set:' + gi);
@@ -345,9 +352,9 @@ on('iv-count', el => {
     // Art, Zone, Lage und Hilfsmittel wie gemacht bzw. geplant (die neue Wiederholung hat kein eigenes Soll)
     const tgs = plannedIntervals(plannedIv(tg), HOST.thresholds()); const ea = ivAttrs(last, targetOfRow(rows, tgs, lastI), sport(tg));
     const { title, terrain, sec, m, restSec } = last as any;
-    const zone = ea.zone ?? undefined, type = ea.type ?? undefined, stroke = sport(tg) === 'swim' ? ea.stroke ?? undefined : undefined, gear = sport(tg) === 'swim' ? [...ea.gear] : undefined;
+    const zone = ea.zone ?? undefined, type = ea.type ?? undefined, stroke = sport(tg) === 'swim' ? ea.stroke ?? undefined : undefined, drill = sport(tg) === 'swim' && ea.drillSet ? ea.drill : undefined, gear = sport(tg) === 'swim' ? [...ea.gear] : undefined;
     const own = rowHasValues(last);
-    const copy: IvRow = JSON.parse(JSON.stringify({ title, stroke, gear, zone, type, terrain, set: setKey, ti: null, ...(own && (sport(tg) === 'swim' ? m != null : sec != null) ? (sport(tg) === 'swim' ? { m } : { sec }) : {}) }));
+    const copy: IvRow = JSON.parse(JSON.stringify({ title, stroke, drill, gear, zone, type, terrain, set: setKey, ti: null, ...(own && (sport(tg) === 'swim' ? m != null : sec != null) ? (sport(tg) === 'swim' ? { m } : { sec }) : {}) }));
     // Pause nach der bisher letzten Wiederholung: die des Satzes (sie ist jetzt nicht mehr die letzte)
     if (last.restSec == null) { const targets = plannedIntervals(plannedIv(tg), HOST.thresholds()); const t = idx.map(i => targetOfRow(rows, targets, i)).find(x => x && x.restSec); const r0 = idx.map(i => rows[i] && rows[i].restSec).find(x => x != null); if (r0 != null) rows[lastI] = { ...last, restSec: r0 }; else if (t && t.restSec && rowHasValues(last)) rows[lastI] = { ...last, restSec: t.restSec }; }
     void restSec;

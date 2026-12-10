@@ -1,5 +1,9 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.38.0', items: [
+    'Schwimmen: Lage und Übung sind getrennt. Du wählst die Lage (Kraul, Brust, Rücken, Delfin, Lagen) und die Übung (normal, Technik, Beine, Arme).',
+    'Brust-Beine zählt als Beinarbeit, Technik nie als Kraul. Die Lagen, die du schwimmst, stehen in der Auswahl oben.'
+  ] },
   { version: '3.37.0', items: [
     'Uhrdaten im Ablauf: Die App legt die Runden deiner Uhr auf den geplanten Ablauf, vom Einschwimmen bis zum Ausschwimmen. 50 + 25 + 25 m mit kurzer Pause zählen als eine 100-m-Wiederholung.',
     'Nach dem Einlesen zeigt die Einheit „So habe ich deine Uhrdaten zugeordnet“ mit „Passt“ oder „Anpassen“. Deine eigenen Einträge bleiben; neu zuordnen nur mit dem Knopf, mit Rückgängig.'

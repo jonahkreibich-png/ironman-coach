@@ -44,7 +44,8 @@ describe('Schwimmen 5.12. (nachgebaut wie Apple Watch über HealthFit)', () => {
     // Hauptteil: 7 Wiederholungen mit Soll, Teile und Summe
     expect(r.map.rows.map(x => [x.ti, x.m])).toEqual([[0, 100], [1, 100], [2, 100], [3, 100], [4, 150], [5, 150], [6, 150]]);
     expect(r.map.rows[1].parts).toEqual([50, 25, 25]);
-    expect(r.map.sections.map(s => [s.part, s.meters, s.stroke])).toEqual([['warm', '200', 'breast'], ['tech', '100', 'drill'], ['cool', '100', 'breast']]);
+    // Schritt 3: Lage und Übung getrennt – Technik ist Kraul + Übung „Technik“
+    expect(r.map.sections.map(s => [s.part, s.meters, s.stroke, s.drill || null])).toEqual([['warm', '200', 'breast', null], ['tech', '100', 'crawl', 'tech'], ['cool', '100', 'breast', null]]);
   });
   test('Ablauf zeigt es: 7 von 11 gemacht, „mit kurzer Pause“, Einschwimmen/Technik/Ausschwimmen aus der Uhr', () => {
     const r = mapWatch(PLAN_512, a, {}); if (!r.ok) throw new Error(r.reason);

@@ -7,7 +7,7 @@
    (shared/sections totalsFromSections) und damit in Coach, Bewertung und Belastung; Schrittfrequenz der Intervalle bewertet der Coach.
    Geprüft wird jedes Feld mit derselben Regel wie das gleichnamige Gesamtfeld (shared/validate checkField). */
 import { checkField, parseInput } from './validate';
-import { IV_STROKES, IV_GEAR, IV_TERRAIN, ivLimit } from './intervals';
+import { IV_LAGEN, IV_DRILLS, IV_GEAR, IV_TERRAIN, ivLimit } from './intervals';
 
 export type PartSport = 'run' | 'bike' | 'swim';
 export type PartScope = 'iv' | 'sec';
@@ -41,11 +41,11 @@ export const PART_FIELDS: Record<PartSport, PartField[]> = {
     f('np', 'NP (Normalized Power)', 'W', 'num', true, 'np'), f('cad', 'Trittfrequenz', 'rpm', 'num', true, 'cadence'), f('ascent', 'Höhenmeter', 'm', 'num', true, 'ascent'), MAXHR(), RPE, NOTE],
   swim: [D('swim'), f('pace100', 'Pace', '/100 m', 'pace'), DUR,
     f('spl', 'Züge pro Bahn', undefined, 'num', true, 'spl'), f('swolf', 'SWOLF', undefined, 'num', true, 'swolf'),
-    f('stroke', 'Lage', undefined, 'select', true, undefined, { options: IV_STROKES }), f('gear', 'Hilfsmittel', undefined, 'select', true, undefined, { options: IV_GEAR }), { ...HR, more: true }, MAXHR(), RPE, NOTE]
+    f('stroke', 'Lage', undefined, 'select', true, undefined, { options: IV_LAGEN }), f('drill', 'Übung', undefined, 'select', true, undefined, { options: IV_DRILLS }), f('gear', 'Hilfsmittel', undefined, 'select', true, undefined, { options: IV_GEAR }), { ...HR, more: true }, MAXHR(), RPE, NOTE]
 };
 export const partFields = (sport: string): PartField[] => (PART_FIELDS as any)[sport] || [];
 /** Abschnitte: Lage nur beim Schwimmen; Wiederholungen haben Lage, Hilfsmittel, Art, Untergrund und Zone als eigene Auswahl (intervalsui) */
-export const fieldsFor = (sport: string, scope: PartScope): PartField[] => partFields(sport).filter(x => !(scope === 'iv' && ['stroke', 'gear', 'terrain'].includes(x.id)));
+export const fieldsFor = (sport: string, scope: PartScope): PartField[] => partFields(sport).filter(x => !(scope === 'iv' && ['stroke', 'drill', 'gear', 'terrain'].includes(x.id)));
 /** Zusatzwerte (alles außer Strecke, Pace/Tempo, Dauer, Puls, Watt) – gelten als Ist-Werte einer Zeile */
 export const EXTRA_KEYS = ['strideLen', 'gct', 'ascent', 'np', 'swolf'];
 

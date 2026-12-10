@@ -18,7 +18,7 @@ export type SecPart = 'warm' | 'tech' | 'main' | 'cool';
 export type SecSport = 'run' | 'bike' | 'swim';
 /** Ein Abschnitt; Werte wie die Felder der Einheit (Strings von Hand, Zahlen aus der Uhr) */
 export interface SecRow { part: SecPart; min?: any; km?: any; meters?: any; hr?: any; maxHr?: any; pace?: any; power?: any; speed?: any; pace100?: any;
-  /** Auftrag 48: weitere Werte wie bei Wiederholungen (shared/partfields) */ cad?: any; strideLen?: any; gct?: any; ascent?: any; np?: any; spl?: any; swolf?: any; rpe?: any; note?: any; stroke?: any; gear?: any; terrain?: any;
+  /** Auftrag 48: weitere Werte wie bei Wiederholungen (shared/partfields) */ cad?: any; strideLen?: any; gct?: any; ascent?: any; np?: any; spl?: any; swolf?: any; rpe?: any; note?: any; stroke?: any; /** Auftrag 50: Übung (normal, Technik, Beine, Arme) */ drill?: any; gear?: any; terrain?: any;
   /** Auftrag 46: Herkunft von Strecke, Zeit, Tempo (shared/triple), Widerspruch so lassen */ by?: Record<string, 'u' | 'c' | 'p'>; tok?: boolean;
   /** Auftrag 37: aus dem Soll gefüllt („Wie geplant gemacht“, nicht gemessen) bzw. vom Nutzer gelöscht (nicht gemacht) */ plan?: boolean; off?: boolean; /** von Hand hinzugefügt (noch ohne Werte) */ added?: boolean }
 export interface Unit { sec: number; m: number | null; hr: number | null; hx: number | null; w: number | null }

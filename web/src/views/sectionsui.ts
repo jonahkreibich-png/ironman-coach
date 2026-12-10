@@ -10,7 +10,7 @@ import { toast } from '../toast';
 import { checkField, inputDisplay, timeSpecOf } from '../../../shared/validate';
 import { sectionsOf, applySections, setBounds, SEC_PARTS, SEC_FIELDS, partLabel, type SecRow, type SecPart } from '../../../shared/sections';
 import { plannedPart, buildAblauf, type AbSec } from '../../../shared/ablauf';
-import { plannedIntervals } from '../../../shared/intervals';
+import { plannedIntervals, lageOf, legacyDrill, lagenOrder, IM_HINT } from '../../../shared/intervals';
 import { SEC_T, tripleSet, tripleResolve } from '../../../shared/triple';
 import { poolOf, calcTag, conflictAsk, moreBox } from './intervalsui';
 import { fieldsFor, readExtra } from '../../../shared/partfields';
@@ -37,7 +37,10 @@ export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
   const one = (f: typeof fields[number]) => {
     const id = `sec-${p}-${String(f.key)}`;
     const own = row && !row.plan ? (row as any)[f.key] : row && row.plan ? (row as any)[f.key] : '';
-    if (f.kind === 'select') return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}</span><select class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${attrs} aria-label="${esc(item.label)}: ${esc(f.label)}"><option value="">–</option>${(f.options || []).map(([k, l]) => `<option value="${esc(k)}" ${String(own ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+    // Auftrag 50: Lage und Übung getrennt (alte Werte „Technikübung“/„Beine“ als Kraul + Übung), die selbst geschwommenen Lagen zuerst, „Lagen“ erklärt
+    if (f.kind === 'select') { const sk = String(f.key); const ov = sk === 'stroke' ? lageOf(own) : sk === 'drill' ? (own || legacyDrill(row && row.stroke)) : own;
+      const opts = sk === 'stroke' ? lagenOrder(HOST!.lagen ? HOST!.lagen() : null) : (f.options || []);
+      return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}</span><select class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${sk}" ${attrs} aria-label="${esc(item.label)}: ${esc(f.label)}"><option value="">–</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(ov ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>${sk === 'stroke' && ov === 'im' ? `<p class="muted small wide" data-im-hint>${esc(IM_HINT)}</p>` : ''}`; }
     if (f.kind === 'text') return `<label class="fld wide" for="${id}"><span class="lab">${esc(f.label)}</span><input class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${attrs} type="text" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(own ?? '')}"></label>`;
     const ph = au && (au as any)[f.key] != null ? show(tg.sport, String(f.key), (au as any)[f.key]) : f.key === 'min' && pm && tg.sport !== 'swim' ? String(pm) : f.key === 'meters' && pm && tg.sport === 'swim' ? String(pm) : f.pace ? (tg.sport === 'swim' ? '2:10' : '5:30') : '';
     return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(row, String(f.key))}</span><input class="inp${calcTag(row, String(f.key)) ? ' calc' : ''}" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key))} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, f.total && f.more ? f.total : String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
@@ -91,6 +94,8 @@ onChange('sec', el => {
   // Auftrag 37: ein eigener Wert ersetzt „wie geplant“ in diesem Abschnitt
   delete row.added;
   if (row.plan) { delete row.plan; if (el.dataset.f !== 'min') delete row.min; if (el.dataset.f !== 'meters') delete row.meters; }
+  // Auftrag 50: alter Wert „Technikübung“/„Beine“ in der Lage → Kraul + Übung, bevor Lage oder Übung neu gesetzt wird
+  if ((el.dataset.f === 'stroke' || el.dataset.f === 'drill') && row.stroke && lageOf(row.stroke) !== row.stroke) { if (!row.drill && legacyDrill(row.stroke)) row.drill = legacyDrill(row.stroke); row.stroke = lageOf(row.stroke); }
   if (res.v == null) delete row[el.dataset.f!]; else row[el.dataset.f!] = res.v;
   // Auftrag 48: nur Pace bzw. Tempo getippt → geplante Strecke (Schwimmen) bzw. Dauer des Abschnitts als Vorschlag, das Dritte rechnet sich
   { const T = SEC_T[tg.sport]; const pm = plannedPart(tg.planned, el.dataset.p as SecPart); const e = (k: string) => row[k] == null || row[k] === '';
