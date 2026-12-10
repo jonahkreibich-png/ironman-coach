@@ -14,6 +14,7 @@ import type { EngineCtx } from '../../shared/coach/engine';
 import type { Activity } from '../../shared/activity/analyze';
 import { duplicateMsgIds, compactDecided } from '../../shared/coach/feed';
 import { foldNews } from '../../shared/coach/onemsg';
+import { testDue } from '../../shared/fields';
 import { verifyCoachText, valueFacts, claimFacts, type ClaimFacts } from '../../shared/coach/claims';
 import { valueStories } from '../../shared/coach/analysis';
 import { withWeeks } from '../../shared/coach/review';
@@ -100,6 +101,13 @@ function afterCompute(d: Derived) {
       // erst merken, wenn Daten da sind (beim ersten Öffnen vor dem Abgleich ist der Stand noch leer)
       if (had || d.today > '2026-11-21') { S.scoreModel = SCORE_MODEL; changed = true; }
     }
+    // Auftrag 50 (Vorschlag AC): „Test fällig“ – höchstens alle 14 Tage je Sportart; kommt mit den anderen Hinweisen des Tages in eine Nachricht (onemsg)
+    testDue(STATE, DAYS, d.today, (profile() as any).sports || []).forEach(x => {
+      const pre = `msg-testdue-${x.sport}-`; const id = pre + d.today; if (STATE.coachMsgs[id]) return;
+      if (Object.values(STATE.coachMsgs || {}).some((m: any) => m && String(m.id || '').startsWith(pre) && Date.now() - (m.at || 0) < 14 * 86400000)) return;
+      STATE.coachMsgs[id] = { id, at: Date.now(), date: d.today, kind: 'info', from: 'coach', title: x.title, text: x.text, unread: true };
+      changed = true;
+    });
     // Auftrag 21: doppelte Coach-Meldungen (gleicher Anlass) aufräumen; die Löschung geht per Abgleich auch an den Server
     const dups = duplicateMsgIds(Object.values(STATE.coachMsgs || {}));
     if (dups.length) { dups.forEach(id => { delete STATE.coachMsgs[id]; }); changed = true; }

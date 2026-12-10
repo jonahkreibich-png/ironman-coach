@@ -120,6 +120,14 @@ describe('Auftrag 49: Anleitungen ohne Textreste', () => {
   }, 300000);
 });
 
+describe('Auftrag 50: Vorschläge AA bis AC', () => {
+  test('Test aus der Uhr, Verlauf, Test fällig', () => {
+    const texts = ['So habe ich deine Uhrdaten zugeordnet', 'Test A · Zeit 400 m: 7:52 min', 'Test B · Wie weit am Stück: 75 m', 'Test A · Ø Pace der 30 min: 5:00/km', 'Passt', 'Anpassen', 'Nicht übernehmen', 'Test-Werte übernommen.',
+      'Verlauf: Schwimmtest 400/200 m', 'Zeit 400 m 7:52 min · Zeit 200 m 3:44 min', '18 s besser, 11 s besser', 'Lauftest fällig', 'Dein letzter Lauftest ist 11 Wochen her. Ein neuer Test hält deine Zonen aktuell.',
+      'Dein letzter Schwimmtest ist 9 Wochen her. Ein neuer Test hält deine Zonen aktuell.'];
+    for (const t of texts) expect(textIssues(t), t).toEqual([]);
+  });
+});
 describe('Auftrag 50: Lage und Übung', () => {
   test('Namen, Erklärung „Lagen“, Abweichungen und Coach-Sätze', async () => {
     const I = await import('../../shared/intervals');

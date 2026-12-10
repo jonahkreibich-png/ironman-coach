@@ -11,6 +11,8 @@
    Rückgängig). Eigene Einträge werden nie überschrieben. Hinter dem Schalter watchMapOn (Server-Einstellung): aus = alles wie vorher. */
 import { plannedIntervals, detectedSegments, secToPace, strokeLabel, lageOf, legacyDrill, type IvRow, type IvThresholds, type IvTarget } from './intervals';
 import type { SecRow } from './sections';
+import { testGuide } from './testguide';
+import { checkField } from './validate';
 
 export type WmSport = 'swim' | 'run' | 'bike';
 export interface WmPiece { k: number; m: number | null; sec: number; rest: number; stroke: string | null; spl: number | null; hr: number | null; maxHr: number | null; restHr: number | null; power: number | null; speed: number | null; cad: number | null }
@@ -171,16 +173,17 @@ function rowOf(it: WmItem, ps: WmPiece[], sport: WmSport, last: boolean): IvRow 
 const sizeTxt = (v: number | null, unit: 'm' | 'sec') => (v == null ? '' : unit === 'm' ? `${Math.round(v)} m` : v % 60 ? `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} min` : `${v / 60} min`);
 
 /** Uhrdaten auf den geplanten Ablauf legen. manual: Knopf „Uhrdaten neu zuordnen“ (auch ohne Lage je Bahn; Vorschau zeigt, was passiert). */
-export function mapWatch(planned: any, act: any, thr: IvThresholds = {}, opts: { manual?: boolean } = {}): WmResult {
+export function mapWatch(planned: any, act: any, thr: IvThresholds = {}, opts: { manual?: boolean; test?: boolean } = {}): WmResult {
   const sport = (planned && planned.sport) as WmSport;
   if (!act || !planned || !['swim', 'run', 'bike'].includes(sport) || act.sport !== sport) return { ok: false, reason: 'keine passende Aufzeichnung' };
   const { items, targets } = planItems(planned, thr, sport);
   if (!targets.length || items.length < 2) return { ok: false, reason: 'kein Ablauf mit Wiederholungen geplant' };
   const { pieces, reason } = watchPieces(act, sport);
-  if (reason) return { ok: false, reason };
+  // Auftrag 50 (Vorschlag AA): ein Test hat oft keine Pausen (Runden-Taste bei Start und Ende) – Runden reichen
+  if (reason && !(opts.test && pieces.length)) return { ok: false, reason };
   if (pieces.length < 2) return { ok: false, reason: 'zu wenige Runden' };
   // Datei ohne Züge bzw. Lage je Bahn: wie bisher übernehmen (nur der Knopf ordnet trotzdem zu, mit Vorschau)
-  if (sport === 'swim' && !opts.manual && !(act.laps || []).some((l: any) => Array.isArray(l.lens) && l.lens.some((x: any) => x && (x[0] || x[1])))) return { ok: false, reason: 'keine Züge je Bahn in der Datei' };
+  if (sport === 'swim' && !opts.manual && !opts.test && !(act.laps || []).some((l: any) => Array.isArray(l.lens) && l.lens.some((x: any) => x && (x[0] || x[1])))) return { ok: false, reason: 'keine Züge je Bahn in der Datei' };
   const { order, take } = bestOrder(items, pieces);
   const matches: WmMatch[] = order.map((it, k) => ({ item: it, pieces: take[k].map(j => pieces[j]) }));
   const used = new Set(take.flat());
@@ -275,4 +278,54 @@ export function autoWatchMap(planned: any, st: any, act: any, thr: IvThresholds,
     const r = mapWatch(planned, act, thr);
     return r.ok ? applyWatchMap(st, r.map, act.id, now, true) : st;
   } catch (e) { if (onError) onError(e); return st; }
+}
+
+/* ---------- Auftrag 50, Vorschlag AA: Test-Felder aus der Uhr ----------
+   Dieselbe Zuordnung wie oben legt die Runden auf die Test-Teile (shared/testguide); je Ergebnis-Feld ein Wert aus den Stücken des Teils
+   (Zeit der 400 m, Ø Zeit pro 25 m, Meter in 30 min, Ø Pace und Puls, Ø Watt …). Geprüft mit denselben Grenzen wie beim Eintippen
+   (checkField); was die Datei nicht hergibt, bleibt leer. Gespeichert wird erst mit „Passt“ bzw. „Anpassen“, nie über eigene Werte. */
+export interface TestFill { values: Record<string, string>; lines: { key: string; label: string; value: string }[] }
+const clk = (sec: number) => { const r = Math.round(sec); return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`; };
+const wsum = (ps: WmPiece[], k: 'hr' | 'power' | 'speed' | 'spl') => { let a = 0, w = 0; ps.forEach(p => { const v = num(p[k]); if (v != null && p.sec > 0) { a += v * p.sec; w += p.sec; } }); return w ? a / w : null; };
+export function testFromWatch(planned: any, act: any, thr: IvThresholds = {}): { ok: true; fill: TestFill; reason?: undefined } | { ok: false; reason: string; fill?: undefined } {
+  const g = testGuide(planned); if (!g) return { ok: false, reason: 'kein Test' };
+  const r = mapWatch(planned, act, thr, { manual: true, test: true }); if (!r.ok) return { ok: false, reason: r.reason };
+  const values: Record<string, string> = {}; const lines: TestFill['lines'] = [];
+  for (const p of g.parts) {
+    const ps = r.map.matches.filter(mt => mt.item.set === p.step).flatMap(mt => mt.pieces);
+    if (!ps.length) continue;
+    const m = ps.reduce((a, x) => a + (num(x.m) || 0), 0), sec = ps.reduce((a, x) => a + (x.sec || 0), 0);
+    // fester Soll-Wert (z. B. 30 min, 400 m): die Stücke müssen ihn ungefähr treffen, sonst lieber leer lassen
+    const items = r.map.matches.filter(mt => mt.item.set === p.step); const size = items.reduce((a, mt) => a + (mt.item.size || 0), 0); const unit = items[0] ? items[0].item.unit : 'm';
+    const got = unit === 'm' ? m : sec;
+    if (!p.open && size && got && Math.abs(got - size) > size * 0.2) continue;
+    const v: Record<string, number | string | null> = {
+      longestCrawl: Math.max(0, ...ps.filter(x => !x.stroke || x.stroke === 'crawl').map(x => num(x.m) || 0)) || null,
+      crawl25: m && sec ? clk(sec / (m / 25)) : null,
+      spl: wsum(ps, 'spl') != null ? Math.round(wsum(ps, 'spl')!) : null,
+      breast200: sec ? clk(sec) : null, css400: sec ? clk(sec) : null, css200: sec ? clk(sec) : null,
+      t30m: m || null,
+      testPace: m && sec && g.sport === 'run' ? clk(sec / (m / 1000)) : null,
+      testHr: (g.key === 'bike.2x8' ? wsum(ps.slice(-1), 'hr') : wsum(ps, 'hr')),
+      testPower: g.key === 'bike.ramp' ? null : wsum(ps, 'power'),
+      testSpeed: wsum(ps, 'speed')
+    };
+    for (const f of p.fields) {
+      const raw = v[f.key]; if (raw == null || raw === '' || raw === 0) continue;
+      const val = typeof raw === 'number' ? String(f.key === 'testSpeed' ? Math.round(raw * 10) / 10 : Math.round(raw)).replace('.', ',') : raw;
+      const c = checkField(g.sport, f.key, val); if (!c.ok || c.value === '') continue;
+      values[f.key] = String(c.value);
+      lines.push({ key: f.key, label: `Test ${p.letter} · ${f.label.replace(/[?:]\s*$/, '')}`, value: `${String(c.value).replace('.', ',')}${f.unit && f.unit !== 'bpm' ? (f.unit === '/km' ? '/km' : ' ' + f.unit) : ''}` });
+    }
+  }
+  if (!lines.length) return { ok: false, reason: 'keine Werte für den Test in der Datei' };
+  return { ok: true, fill: { values, lines } };
+}
+/** Werte des Tests übernehmen – nur leere Felder, als eigene Werte (bestätigt mit „Passt“); st.testWatch merkt sich die Herkunft */
+export function applyTestFill(st0: any, fill: TestFill, activityId: string, now: number): any {
+  const st = { ...(st0 || {}), metrics: { ...((st0 && st0.metrics) || {}) }, metricsSrc: { ...((st0 && st0.metricsSrc) || {}) }, metricsManual: { ...((st0 && st0.metricsManual) || {}) } };
+  const keys: string[] = [];
+  for (const [k, v] of Object.entries(fill.values)) { if (st.metrics[k] != null && st.metrics[k] !== '') continue; st.metrics[k] = v; st.metricsSrc[k] = 'manual'; if (st.metricsAuto) st.metricsManual[k] = true; keys.push(k); }
+  st.testWatch = { activityId, at: now, keys };
+  return st;
 }
