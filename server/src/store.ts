@@ -107,6 +107,19 @@ export function gateChanges<T extends { kind: string }>(changes: T[], gate: any,
   const kinds = new Set<string>(Array.isArray(gate.kinds) && gate.kinds.length ? gate.kinds : ['plan', 'profile']);
   return { keep: changes.filter(c => !kinds.has(c.kind)), dropped: changes.filter(c => kinds.has(c.kind)) };
 }
+/* Auftrag 50: Schalter der Server-Einstellungen (Tabelle meta, gilt für alle Nutzer, ohne Update umschaltbar).
+   Neue Uhr-Zuordnung (shared/watchmap): an, solange nicht '0'. Kann der Server den Schalter nicht lesen: aus (alles wie vorher). */
+let WM_FLAG: { at: number; v: boolean } | null = null;
+export async function watchMapFlag(env: Env): Promise<boolean> {
+  if (WM_FLAG && Date.now() - WM_FLAG.at < 60000) return WM_FLAG.v;
+  let v = false;
+  try { const r: any = await env.DB.prepare("SELECT v FROM meta WHERE k = 'flag_watchmap'").first(); v = !(r && String(r.v) === '0'); } catch (e) { v = false; }
+  WM_FLAG = { at: Date.now(), v }; return v;
+}
+export async function setWatchMapFlag(env: Env, on: boolean): Promise<boolean> {
+  await env.DB.prepare("INSERT INTO meta (k, v) VALUES ('flag_watchmap', ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v").bind(on ? '1' : '0').run();
+  WM_FLAG = null; return watchMapFlag(env);
+}
 export async function getMeta(env: Env, uid: number, k: string): Promise<any> {
   const r = await env.DB.prepare('SELECT v FROM user_meta WHERE user_id = ? AND k = ?').bind(uid, k).first();
   if (!r) return null;

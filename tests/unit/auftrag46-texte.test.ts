@@ -119,3 +119,19 @@ describe('Auftrag 49: Anleitungen ohne Textreste', () => {
     expect(bad).toEqual([]);
   }, 300000);
 });
+
+describe('Auftrag 50: Uhr-Zuordnung', () => {
+  test('Vorschau „So habe ich deine Uhrdaten zugeordnet“ (5.12. nachgebaut) und feste Texte', async () => {
+    const { mapWatch } = await import('../../shared/watchmap');
+    const { parseFit } = await import('../../shared/activity/fit');
+    const { analyze } = await import('../../shared/activity/analyze');
+    const { swimLapFit } = await import('../helpers/fit-encode');
+    const plan: any = { sport: 'swim', spec: { sport: 'swim', kind: 'swimlearn', ctx: { css: 161, breast100: 169, pool: 25, gear: ['buoy'] }, steps: [{ part: 'warm', m: 200, zone: 1, mode: 'breast' }, { part: 'main', reps: 4, m: 25, zone: 1, mode: 'drill', restSec: 20 }, { part: 'main', reps: 4, m: 100, zone: 2, mode: 'crawl', restSec: 25 }, { part: 'main', reps: 4, m: 50, zone: 1, mode: 'kick', restSec: 20 }, { part: 'cool', m: 100, zone: 1, mode: 'breast' }] } };
+    const a = analyze(parseFit(swimLapFit('2026-12-05T08:00:00Z', [{ m: 200, secPer25: 40, stroke: 2, rest: 30 }, { m: 25, secPer25: 40, stroke: 4, rest: 40 }, { m: 25, secPer25: 40, stroke: 4, rest: 40 }, { m: 100, secPer25: 40, rest: 30 }, { m: 50, secPer25: 40, rest: 12 }, { m: 50, secPer25: 40, rest: 30 }, { m: 100, secPer25: 40, rest: 30 }, { m: 100, secPer25: 45, stroke: 2 }])), { source: 'healthfit' });
+    const r = mapWatch(plan, a, {});
+    expect(r.ok).toBe(true);
+    const texts = [...r.map!.lines.map(l => `${l.label} ${l.soll}: ${l.ist}${l.note ? ` (${l.note})` : ''}`), 'So habe ich deine Uhrdaten zugeordnet', 'Gesamt 1.000 von 1.050 m: zählt als wie geplant gemacht.', 'Uhrdaten neu zuordnen',
+      'Deine Einträge im Ablauf werden ersetzt. Mit „Rückgängig“ kommen sie zurück.', 'Zuordnung nicht möglich (keine Pausen in der Aufzeichnung). Es bleibt alles, wie es ist.', 'Uhrdaten zugeordnet.', 'Zuordnung zurückgenommen.'];
+    for (const t of texts) expect(textIssues(t), t).toEqual([]);
+  });
+});

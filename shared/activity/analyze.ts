@@ -9,7 +9,8 @@ import { minuteSeries, type MinuteSeries } from '../sections';
 export type Source = 'healthfit' | 'file' | 'shortcut' | 'intervals' | 'oura' | 'whoop' | 'polar' | 'withings' | 'fitbit' | 'suunto' | 'coros' | 'wahoo' | 'zepp' | 'healthkit' | 'manual';
 
 export interface LapOut { n: number; sec: number; m: number | null; avgHr: number | null; maxHr: number | null; speed: number | null; power: number | null; kind: 'work' | 'rest' | 'warmup' | 'cooldown' | 'steady';
-  /** Auftrag 22: Puls am Ende der Runde (Erholung in Pausen), Kadenz, Züge pro Bahn (Schwimmen) */ endHr?: number | null; cad?: number | null; spl?: number | null }
+  /** Auftrag 22: Puls am Ende der Runde (Erholung in Pausen), Kadenz, Züge pro Bahn (Schwimmen) */ endHr?: number | null; cad?: number | null; spl?: number | null;
+  /** Auftrag 50: Schwimmen – Lage der Runde (meiste Bahnen) und je Bahn [Lage, Züge, Sekunden] aus den Bahnen der Datei */ stroke?: string | null; lens?: [string | null, number | null, number][] }
 export interface IntervalOut {
   count: number; workSec: number; avgHrWork: number | null;
   /** Puls-Anstieg vom ersten zum letzten Intervall in % (bei gleicher Leistung = Ermüdung) */
@@ -232,7 +233,20 @@ function lapExtra(raw: RawActivity, l: RawActivity['laps'][number] | undefined):
   const cads = inLap.map(r => r.cad).filter((x): x is number => x != null && x > 0);
   if (cads.length >= 5 && (raw.sport === 'run' || raw.sport === 'bike')) { const c = avg(cads)!; out.cad = Math.round(raw.sport === 'run' && c < 120 ? c * 2 : c); }
   if (raw.sport === 'swim') { const ls = raw.lengths.filter(x => x.active && x.start >= t0 - 1 && x.start < t1 && x.strokes != null && x.strokes > 0); if (ls.length) out.spl = r1(avg(ls.map(x => x.strokes!))!); }
+  if (raw.sport === 'swim') {
+    const all = raw.lengths.filter(x => x.active && x.start >= t0 - 1 && x.start < t1);
+    if (all.length) { out.lens = all.map(x => [lengthStroke(x.stroke), x.strokes != null && x.strokes > 0 ? x.strokes : null, Math.round(x.sec)] as [string | null, number | null, number]); const st = mainStroke(out.lens.map(x => x[0])); if (st) out.stroke = st; }
+  }
   return out;
+}
+/* Auftrag 50: Lage einer Bahn (FIT swim_stroke) in den Namen der App; Lage einer Runde = die meisten Bahnen (ohne Angabe: keine) */
+export function lengthStroke(x: string | null | undefined): string | null {
+  return ({ freestyle: 'crawl', breaststroke: 'breast', backstroke: 'back', butterfly: 'fly', drill: 'drill', im: 'im', mixed: 'im' } as Record<string, string>)[String(x || '')] || null;
+}
+export function mainStroke(list: (string | null)[]): string | null {
+  const n = new Map<string, number>(); list.forEach(k => { if (k) n.set(k, (n.get(k) || 0) + 1); });
+  let best: string | null = null, c = 0; n.forEach((v, k) => { if (v > c) { best = k; c = v; } });
+  return best;
 }
 function lapsBase(raw: RawActivity, L: RawActivity['laps'], usePower: boolean): LapOut[] {
   if (L.length < 2) return L.map((l, i) => lapOut(l, i, 'steady'));

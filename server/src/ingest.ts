@@ -7,6 +7,9 @@ import { analyze, streamsOf, type Activity, type Source } from '../../shared/act
 import type { RawActivity } from '../../shared/activity/types';
 import { mergeTrendValues, ingestActivity, sameWorkout } from '../../shared/activity/merge';
 import { loadState, runEngineFor } from './coach';
+import { autoWatchMap } from '../../shared/watchmap';
+import { watchMapOn } from '../../shared/intervals';
+import { logError } from './errlog';
 
 export interface IngestInput {
   source: Source;
@@ -71,6 +74,13 @@ export async function ingest(env: Env, uid: number, inp: IngestInput, opts: { ru
     for (const a of acts.sort((x, y) => x.startMs - y.startMs)) {
       if (ctx.activities[a.id] && JSON.stringify(ctx.activities[a.id].laps) === JSON.stringify(a.laps) && ctx.activities[a.id].min === a.min) { stats.duplicates++; continue; }
       const r = ingestActivity(ctx, a);
+      // Auftrag 50: Uhrdaten auf den geplanten Ablauf legen (Schalter an, keine eigenen Einträge); Fehler: Einheit bleibt, Eintrag im Protokoll
+      if (watchMapOn() && r.activity && r.activity.sessionId && r.sessions[r.activity.sessionId]) {
+        const sid = r.activity.sessionId; const planned = ctx.planDays.flatMap((d: any) => d.sessions || []).find((s: any) => s && s.id === sid);
+        const errs: unknown[] = [];
+        if (planned) r.sessions[sid] = autoWatchMap(planned, r.sessions[sid], r.activity, {}, t, e => errs.push(e));
+        for (const e of errs) await logError(env, 'server', 'Uhr-Zuordnung: ' + ((e as Error) && (e as Error).message || e), 'ingest', { uid });
+      }
       stats.activities++;
       if (r.matched === 'session') stats.matched++; else if (r.matched === 'custom') stats.extras++; else if (r.matched === 'merged') stats.merged++;
       r.activities.forEach(x => { ctx.activities[x.id] = x; changes.push({ kind: 'activity', key: x.id, data: x, updatedAt: t }); });

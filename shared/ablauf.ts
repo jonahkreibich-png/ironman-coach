@@ -101,6 +101,7 @@ export function repIst(r: IvRow, t: IvTarget | null, sport: string, dist = false
     if (sport === 'run' && (r.pace || (r.sec && r.m))) bits.push(`${r.pace || secToPace(r.sec! / (r.m! / 1000))}/km`);
     if (sport === 'bike' && r.power) bits.push(`${r.power} W`); else if (sport === 'bike' && r.speed) bits.push(`${String(r.speed).replace('.', ',')} km/h`);
   }
+  if (Array.isArray(r.parts) && r.parts.length > 1) bits.push('mit kurzer Pause');
   if (r.hr) bits.push(`Puls ${r.hr}`);
   if (!bits.length && r.rpe) bits.push(`RPE ${r.rpe}`);
   if (r.aborted) bits.push('abgebrochen');

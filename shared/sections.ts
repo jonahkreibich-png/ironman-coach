@@ -11,6 +11,7 @@
      unverändert (viele Uhren liefern sie nur für die ganze Einheit). */
 import { HR_ZONES } from './sports';
 import { fieldsFor } from './partfields';
+import { watchMapOn } from './intervals';
 import type { RawActivity } from './activity/types';
 
 export type SecPart = 'warm' | 'tech' | 'main' | 'cool';
@@ -172,7 +173,10 @@ export function plannedShape(planned: any): { zone: number | null; warm: number 
 export function sectionsOf(planned: any, st: any, act: any, thr: { lthrRun?: number | null; lthrBike?: number | null } = {}, sport?: string): SecResult {
   const sp = sport || (planned && planned.sport) || (act && act.sport) || 'run';
   const m = (st && st.metrics) || {};
-  const own = Array.isArray(m.sections) && m.sections.some((r: any) => r && Object.keys(r).some(k => k !== 'part' && k !== 'by' && k !== 'tok' && r[k] != null && r[k] !== ''));
+  // Auftrag 50: Abschnitte aus der Uhr-Zuordnung (shared/watchmap); Schalter aus: wie vorher, ohne sie
+  const wm = ((st && st.metricsSrc) || {}).sections === 'watchmap';
+  if (wm && watchMapOn() && Array.isArray(m.sections)) return { rows: m.sections.map((r: any) => ({ ...r })), source: 'watch' };
+  const own = !wm && Array.isArray(m.sections) && m.sections.some((r: any) => r && Object.keys(r).some(k => k !== 'part' && k !== 'by' && k !== 'tok' && r[k] != null && r[k] !== ''));
   // Auftrag 37: „wie geplant“ gilt nur, solange die Uhr keine Abschnitte liefert (Uhrdaten haben Vorrang)
   const planOnly = own && ((st && st.metricsSrc) || {}).sections === 'plan';
   const planRows = (): SecResult => ({ rows: m.sections.map((r: any) => ({ ...r })), source: 'plan' });
