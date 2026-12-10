@@ -1113,7 +1113,7 @@ function swimStrokePaces(state, weeks, date) {
   const lookPull = (s, st, act) => {
     if (changedOf(st)) s = null; let e = null; try { e = evaluateIntervals(s, st, act, { swim: swimThr(state, date) }, 'swim'); } catch (x) { e = null; }
     let sum = 0, w = 0;
-    (e ? e.lines : []).forEach(l => { const r = l.row, a = l.attrs; if (!r || !a || r.plan || r.aborted || a.stroke !== 'crawl' || !a.gear.includes('buoy') || a.gear.some(g => g === 'paddles' || g === 'fins' || g === 'board')) return;
+    (e ? e.lines : []).forEach(l => { const r = l.row, a = l.attrs; if (!r || !a || r.plan || r.aborted || a.stroke !== 'crawl' || a.drill === 'tech' || a.drill === 'kick' || !a.gear.includes('buoy') || a.gear.some(g => g === 'paddles' || g === 'fins' || g === 'board')) return;
       const len = toNum(r.m) || (l.target && l.target.m) || null; const p = sec(r.pace100) || (toNum(r.sec) && len ? toNum(r.sec) / (len / 100) : null);
       if (!len || len < 50 || !ok(p)) return; sum += (p - ((W.SWIM_PLUS[a.zone || 2] ?? 8) - 8)) * len; w += len; });
     if (w >= 100) pull.push(sum / w);

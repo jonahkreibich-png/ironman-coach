@@ -4,7 +4,7 @@
    Ein Modell für Anzeige und Bearbeiten: jede Zeile hat Soll (grau), Ist (fett) und ein kurzes Urteil (✓, zu hart, zu locker, anders …).
    Gespeichert wird weiter in den bestehenden Feldern (metrics.sections, metrics.intervals, metrics.exercises), damit vorhandene Daten,
    Coach, Scores, Schwimm-Stufen und Sync unverändert weiterlaufen (siehe ENTSCHEIDUNGEN.md). */
-import { plannedIntervals, evaluateIntervals, actualRows, stampRows, matchRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, strokeLabel, IV_GEAR, IV_TERRAIN, stepOrder, byDistance, likeTarget, rowSec, distTxt,
+import { plannedIntervals, evaluateIntervals, actualRows, stampRows, matchRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, artLabel, tDrill, IV_GEAR, IV_TERRAIN, stepOrder, byDistance, likeTarget, rowSec, distTxt,
   type IvRow, type IvTarget, type IvThresholds, type IvLine, type IvEval, type IvGroup } from './intervals';
 import { sectionsOf, SEC_PARTS, plannedShape, zoneOfHr, applyTotals, plannedPart, type SecRow, type SecPart, type SecResult } from './sections';
 export { plannedPart };
@@ -79,7 +79,7 @@ export function repSoll(t: IvTarget | null, sport: string): string {
   // Auftrag 49: Test-Teil ohne festen Soll-Wert
   if (t.test) return `Test ${t.test} · ${t.testSize || t.label}`;
   const size = sport === 'swim' ? (t.m ? `${t.m} m` : t.label) : t.sec ? minTxt(t.sec) : t.label;
-  const what = sport === 'swim' ? [strokeLabel(t.stroke), (t.gear || []).length ? `mit ${t.gear!.map(g => (IV_GEAR.find(x => x[0] === g) || [g, g])[1]).join(' und ')}` : ''].filter(Boolean).join(' ') : t.title ? t.title : t.hill ? 'bergauf' : `Zone ${t.zone}`;
+  const what = sport === 'swim' ? [artLabel(t.stroke, tDrill(t).raw, t.gear), (t.gear || []).length ? `mit ${t.gear!.map(g => (IV_GEAR.find(x => x[0] === g) || [g, g])[1]).join(' und ')}` : ''].filter(Boolean).join(' ') : t.title ? t.title : t.hill ? 'bergauf' : `Zone ${t.zone}`;
   const perf = sport === 'swim' && t.pace100 ? `${clock(t.pace100[0])}-${clock(t.pace100[1])}/100 m` : sport === 'run' && t.pace ? `${clock(t.pace[0])}-${clock(t.pace[1])}/km` : sport === 'bike' && t.power ? `${t.power[0]}-${t.power[1]} W` : t.hr ? `Puls ${t.hr[0]}${t.hr[1] ? '-' + t.hr[1] : '+'}` : '';
   // Auftrag 38: kurze bzw. Berg-Wiederholungen: Ausführung statt Puls bzw. Tempo
   return [[size, what].filter(Boolean).join(' '), t.cue || '', perf].filter(Boolean).join(' · ');
@@ -158,7 +158,7 @@ export function secIst(r: SecRow | null, sport: string): string {
   if (num(r.hr) != null) bits.push(`Puls ${Math.round(num(r.hr)!)}`);
   // Auftrag 48: Auswahl aus „Weitere Werte“ (Lage, Hilfsmittel, Untergrund) steht mit in der Zeile
   const lab = (L: [string, string][], k: any) => (L.find(x => x[0] === k) || [null, ''])[1];
-  if (sport === 'swim' && r.stroke) bits.push(strokeLabel(r.stroke));
+  if (sport === 'swim' && (r.stroke || r.drill)) bits.push(artLabel(r.stroke || 'crawl', r.drill || null, r.gear ? [r.gear] : []));
   if (sport === 'swim' && r.gear) bits.push('mit ' + lab(IV_GEAR, r.gear));
   if (sport === 'run' && r.terrain) bits.push(lab(IV_TERRAIN.run, r.terrain));
   return bits.filter(Boolean).join(' · ');
@@ -236,7 +236,7 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
       // Satz-Kopf: „3 × 100 m Brust · 2/3 im Ziel“ bzw. bei gemischten Lagen „3 × 100 m (2 Brust, 1 Kraul)“
       let label = g.label;
       if (sport === 'swim' && g.reps > 1 && !g.attrs.ownTitle) {
-        const cnt = new Map<string, number>(); g.idx.forEach(i => { const a = ivAttrs(rows[i], targetOfRow(rows, targets, i), sport); const k = strokeLabel(a.stroke) || '?'; cnt.set(k, (cnt.get(k) || 0) + 1); });
+        const cnt = new Map<string, number>(); g.idx.forEach(i => { const a = ivAttrs(rows[i], targetOfRow(rows, targets, i), sport); const k = artLabel(a.stroke, a.drillSet ? a.drill : null, a.gear) || '?'; cnt.set(k, (cnt.get(k) || 0) + 1); });
         if (cnt.size > 1) { const m0 = /^(\d+ × [\d,.]+ m)/.exec(g.label); if (m0) label = `${m0[1]} (${[...cnt.entries()].map(([k, n]) => `${n} ${k}`).join(', ')})`; }
       }
       const entered = reps.filter(r => r.ist).length, ok = reps.filter(r => r.verdict === VERDICT.ok).length, judged = reps.filter(r => r.verdict && ['good', 'bad', 'warn'].includes(r.verdict.cls) && r.verdict !== VERDICT.short).length;
@@ -268,7 +268,7 @@ export function fillAsPlanned(planned: any, st0: any, act: any, thr: IvThreshold
     ivRows = rows.map((r, i) => {
       if (rowHasValues(r) || r.skip) return r;
       const t = targetOfRow(rows, targets, i); if (!t) return r;
-      return { ...r, plan: true, ti: t.i, set: r.set ?? t.set, ...(sport === 'swim' ? { m: t.m, stroke: r.stroke || t.stroke || null, gear: Array.isArray(r.gear) ? r.gear : [...(t.gear || [])] } : { sec: t.sec }), ...(t.restSec ? { restSec: t.restSec } : {}) };
+      return { ...r, plan: true, ti: t.i, set: r.set ?? t.set, ...(sport === 'swim' ? { m: t.m, stroke: r.stroke || t.stroke || null, ...(!r.stroke && t.drill ? { drill: t.drill } : r.drill ? { drill: r.drill } : {}), gear: Array.isArray(r.gear) ? r.gear : [...(t.gear || [])] } : { sec: t.sec }), ...(t.restSec ? { restSec: t.restSec } : {}) };
     });
     st.metrics.intervals = ivRows;
     if (ar.source === 'manual') st.metricsSrc.intervals = 'manual'; else { st.metricsSrc.intervals = 'plan'; delete st.metricsManual.intervals; }
@@ -308,11 +308,11 @@ export interface DoneSummary { changed: boolean; title: string; planTitle: strin
   /** Wort der Belastung („Sweet Spot“, „Schwelle“, „Zone 3“) */ word: string }
 const SPN: Record<string, string> = { run: 'Lauf', bike: 'Rad', swim: 'Schwimmen' };
 const ZW: Record<number, string> = { 1: 'ganz locker', 2: 'locker', 3: 'zügig', 4: 'Schwelle', 5: 'sehr hart' };
-function wordOf(planned: any, t: IvTarget | null, zone: number | null, sport: string, a?: { stroke: any; gear: string[] } | null): string {
+function wordOf(planned: any, t: IvTarget | null, zone: number | null, sport: string, a?: { stroke: any; gear: string[]; drill?: any; drillSet?: boolean } | null): string {
   if (t && t.title) return t.title;
   if (t && t.hill) return 'bergauf';
   // Auftrag 46: Lage und Pull Buoy auch bei zusätzlichen Sätzen nennen
-  if (sport === 'swim') { const st = (a && a.stroke) || (t && t.stroke); const g = a ? a.gear : (t && t.gear) || []; return st ? strokeLabel(st) + (g.includes('buoy') ? ' mit Pull Buoy' : '') : ''; }
+  if (sport === 'swim') { const st = (a && a.stroke) || (t && t.stroke); const g = a ? a.gear : (t && t.gear) || []; const d = a ? (a.drillSet ? a.drill : null) : tDrill(t).raw; return st ? artLabel(st, d, g) + (g.includes('buoy') ? ' mit Pull Buoy' : '') : ''; }
   const z = zone ?? (t ? t.zone : null);
   if (planned && planned.spec && planned.spec.kind === 'sweetspot' && z === 3) return 'Sweet Spot';
   return z ? ZW[z] || `Zone ${z}` : '';

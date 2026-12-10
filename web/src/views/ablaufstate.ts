@@ -9,6 +9,7 @@ export interface AbHost {
   activities: () => Record<string, any>; thresholds: () => IvThresholds; /** Beckenlänge in m */ pool: () => number;
   /** geplante Einheit (nur bei geplanten Einheiten) */ planned: (tg: Tg) => any;
   /** 'free' = andere Intervalle als geplant (eigene Liste ohne Soll), 'none' = keine Sätze */ mode: (tg: Tg) => 'none' | 'free' | 'planned';
+  /** Auftrag 50: selbst geschwommene Meter je Lage (Reihenfolge der Auswahl) */ lagen?: () => Record<string, number>;
 }
 export let HOST: AbHost | null = null;
 export function registerAbHost(h: AbHost) { HOST = h; }

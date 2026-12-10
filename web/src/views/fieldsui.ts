@@ -18,7 +18,7 @@ import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../
 import { editStrengthTemplate } from './strength';
 import { poolOf } from './intervalsui';
 import { tripleTotals } from '../../../shared/triple';
-import { ivThresholds } from '../../../shared/intervals';
+import { ivThresholds, lageUsage } from '../../../shared/intervals';
 import './sectionsui';
 import { ablaufBlock } from './ablaufui';
 import { registerAbHost, UIH, SUB, setSubKey } from './ablaufstate';
@@ -189,7 +189,8 @@ const ivThr = () => ivThresholds(profile());
 registerAbHost({ rec, put, redraw, rev: (tg: Target) => rev(tg), activities: () => STATE.activities || {}, thresholds: ivThr,
   pool: () => (((profile().skills || {}) as any).poolM === 50 ? 50 : 25),
   planned: (tg: Target) => (tg.kind === 'session' ? plannedFor(tg) : null),
-  mode: (tg: Target) => (tg.kind === 'session' ? intervalsMode(rec(tg)) : 'planned') });
+  mode: (tg: Target) => (tg.kind === 'session' ? intervalsMode(rec(tg)) : 'planned'),
+  lagen: () => lageUsage([...Object.values(STATE.sessions || {}), ...Object.values(effectiveCustomWorkouts() || {}).flat()]) });
 /* Auftrag 37: Rückgängig – Stand der Einheit zurückschreiben, speichern, neu bewerten */
 registerUndoHost({ rec: (tg: any) => rec(tg), put: (tg: any, next: any) => put(tg, next), after: (tg: any) => { saveState(); refreshSheet(); nav.rerender(); rev(tg); } });
 /* Bewertung aktualisieren, wenn die Einheit erledigt ist (Auftrag 12) */

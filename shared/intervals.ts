@@ -35,6 +35,8 @@ export interface IvRow {
      type: Art (Laufen/Rad: bergauf, Fahrtspiel, Steigerung …); terrain: Untergrund bzw. Gelände.
      set: Satz-Kennung (zusammengehörende Wiederholungen); ti: Index des Soll-Intervalls (null = zusätzlich). Fehlt ti, gilt die Reihenfolge. */
   title?: string | null; stroke?: IvStroke | null; gear?: string[] | null; zone?: number | null; type?: string | null; terrain?: string | null;
+  /** Auftrag 50: Übung (Schwimmen): normal, Technik, Beine, Arme – getrennt von der Lage. Fehlt sie, gilt die alte Lage („drill“/„kick“) bzw. der Plan. */
+  drill?: IvDrill | null;
   set?: number | null; ti?: number | null;
   /** Auftrag 46: Herkunft von Strecke, Zeit und Tempo (shared/triple) und „Widerspruch so lassen“ */ by?: Record<string, 'u' | 'c' | 'p'>; tok?: boolean;
   /** Auftrag 46: vom Nutzer als „ausgelassen“ markiert (leer ohne skip heißt „nicht eingetragen“) */ skip?: boolean;
@@ -45,7 +47,65 @@ export interface IvRow {
   steady?: boolean; full?: boolean; sep?: boolean;
 }
 export type IvStroke = 'crawl' | 'breast' | 'back' | 'fly' | 'im' | 'drill' | 'kick';
+/** Alle gespeicherten Werte der Lage (bis 3.37 standen Technikübung und Beine mit in der Lage) – nur noch zum Lesen alter Einträge */
 export const IV_STROKES: [IvStroke, string][] = [['crawl', 'Kraul'], ['breast', 'Brust'], ['back', 'Rücken'], ['fly', 'Delfin'], ['im', 'Lagen'], ['drill', 'Technikübung'], ['kick', 'Beine']];
+/* Auftrag 50: Lage und Übung getrennt. Lage = wie geschwommen wird, Übung = was geübt wird. Alte Einträge werden beim Lesen umgedeutet
+   („Technikübung“ → Kraul + Technik, „Beine“ → Kraul + Beine); gespeichert bleibt, was da ist. */
+export type IvLage = 'crawl' | 'breast' | 'back' | 'fly' | 'im';
+export type IvDrill = 'normal' | 'tech' | 'kick' | 'arms';
+export const IV_LAGEN: [IvLage, string][] = [['crawl', 'Kraul'], ['breast', 'Brust'], ['back', 'Rücken'], ['fly', 'Delfin'], ['im', 'Lagen']];
+export const IV_DRILLS: [IvDrill, string][] = [['normal', 'normal'], ['tech', 'Technik'], ['kick', 'Beine'], ['arms', 'Arme']];
+export const IM_HINT = 'Lagen heißt: Delfin, Rücken, Brust und Kraul nacheinander.';
+/** Lage eines gespeicherten Werts (alte Werte „drill“/„kick“ waren Kraul) */
+export const lageOf = (s: string | null | undefined): IvLage | null => !s ? null : s === 'drill' || s === 'kick' ? 'crawl' : (IV_LAGEN.some(x => x[0] === s) ? s as IvLage : null);
+/** Übung aus einem alten Lage-Wert (null = sagt nichts) */
+export const legacyDrill = (s: string | null | undefined): IvDrill | null => s === 'drill' ? 'tech' : s === 'kick' ? 'kick' : null;
+/** Übung aus der Art im Plan (Schritt-Modus) */
+export const modeToDrill = (mode: string | null | undefined): IvDrill | null => mode === 'drill' ? 'tech' : mode === 'kick' ? 'kick' : null;
+/** Übung, die tatsächlich gilt: eigene Angabe, sonst aus den Hilfsmitteln (Kickboard → Beine, Pull Buoy → Arme), sonst normal */
+export function drillEff(drill: IvDrill | null | undefined, gear: string[] | null | undefined): IvDrill {
+  if (drill && drill !== 'normal') return drill;
+  const g = gear || [];
+  if (!drill && g.includes('board')) return 'kick';
+  if (!drill && g.includes('buoy')) return 'arms';
+  return 'normal';
+}
+/** Schlüssel für Auswertung und Tempo (wie bisher): kick, drill (Technik), pull (Kraul Arme bzw. mit Pull Buoy) oder die Lage */
+export function swimKey(lage: string | null | undefined, drill: IvDrill | null | undefined, gear: string[] | null | undefined): string {
+  const g = gear || []; const l = lageOf(lage) || 'crawl'; const d = drill || legacyDrill(lage);
+  if (d === 'kick' || g.includes('board')) return 'kick';
+  if (d === 'tech') return 'drill';
+  if (l === 'crawl' && (d === 'arms' || g.includes('buoy'))) return 'pull';
+  return l;
+}
+const LAGE_NAME: Record<string, string> = { crawl: 'Kraul', breast: 'Brust', back: 'Rücken', fly: 'Delfin', im: 'Lagen' };
+/** Name aus Lage und Übung: Kraul, Brust, „Technikübung“ bzw. „Beine“ (Kraul, wie bisher), „Brust-Beine“, „Rücken-Technik“, „Kraul Arme“.
+    Arme mit Pull Buoy und Beine mit Kickboard sagt schon das Hilfsmittel. */
+export function artLabel(lage: string | null | undefined, drill: IvDrill | null | undefined, gear?: string[] | null): string {
+  const l = lageOf(lage); const d = drill || legacyDrill(lage) || 'normal'; const g = gear || [];
+  if (!l) return d === 'tech' ? 'Technikübung' : d === 'kick' ? 'Beine' : '';
+  const n = LAGE_NAME[l];
+  if (d === 'tech') return l === 'crawl' ? 'Technikübung' : `${n}-Technik`;
+  if (d === 'kick') return l === 'crawl' ? 'Beine' : `${n}-Beine`;
+  if (d === 'arms') return g.includes('buoy') ? n : `${n} Arme`;
+  return n;
+}
+/** Auftrag 50: wie viele Meter jemand je Lage selbst eingetragen hat (Wiederholungen und Abschnitte, nie aus dem Plan) */
+export function lageUsage(recs: any[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  const add = (st: any, m: any) => { const l = lageOf(st); const v = Number(m); if (l) out[l] = (out[l] || 0) + (v > 0 && v < 20000 ? v : 25); };
+  (recs || []).forEach(rec => {
+    const mt = rec && rec.metrics; if (!mt) return;
+    (Array.isArray(mt.intervals) ? mt.intervals : []).forEach((r: any) => { if (r && !r.plan && r.stroke) add(r.stroke, r.m); });
+    (Array.isArray(mt.sections) ? mt.sections : []).forEach((r: any) => { if (r && !r.plan && r.stroke) add(r.stroke, r.meters); });
+  });
+  return out;
+}
+/** Auftrag 50: Reihenfolge der Lagen in der Auswahl – die selbst genutzten zuerst (wer nur Brust schwimmt, sieht Brust oben), sonst wie immer */
+export function lagenOrder(used: Record<string, number> | null | undefined): [IvLage, string][] {
+  const u = used || {}; const pos = (k: string) => IV_LAGEN.findIndex(x => x[0] === k);
+  return [...IV_LAGEN].sort((a, b) => (u[b[0]] || 0) - (u[a[0]] || 0) || pos(a[0]) - pos(b[0]));
+}
 export const IV_GEAR: [string, string][] = [['buoy', 'Pull Buoy'], ['board', 'Kickboard'], ['paddles', 'Paddles'], ['fins', 'Flossen']];
 export const IV_TYPES: Record<'run' | 'bike', [string, string][]> = {
   run: [['flat', 'normal'], ['hill', 'bergauf'], ['fartlek', 'Fahrtspiel'], ['strides', 'Steigerung'], ['tempo', 'Tempo/Schwelle'], ['race', 'Wettkampftempo']],
@@ -67,7 +127,7 @@ export interface IvTarget {
   /** Zielbereiche: Pace s/km [schnell, langsam], Watt [lo, hi], km/h [lo, hi], Pace s/100 m [schnell, langsam], Puls [lo, hi] */
   pace?: [number, number] | null; power?: [number, number] | null; speed?: [number, number] | null; pace100?: [number, number] | null; hr?: [number, number | null] | null;
   /** RPE-Ziel */ rpe: [number, number];
-  /** Auftrag 36: geplante Lage und Hilfsmittel (Schwimmen) */ stroke?: IvStroke | null; gear?: string[];
+  /** Auftrag 36: geplante Lage und Hilfsmittel (Schwimmen); Auftrag 50: Übung getrennt (Technik, Beine) */ stroke?: IvStroke | null; gear?: string[]; drill?: IvDrill | null;
   /** Auftrag 38: lockerer Teil des Hauptteils (kein Intervall), Ausführung statt Zahlen (kurz/bergauf), bergauf, eigener Titel */
   steady?: boolean; cue?: string; hill?: boolean; title?: string;
   /** Auftrag 49: Test-Teil (Buchstabe), Soll ohne festen Wert („max. am Stück“), offen = so weit bzw. so lange wie möglich */ test?: string; testSize?: string; open?: boolean;
@@ -178,7 +238,7 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
     // Auftrag 49: Test-Teil – kein festes Soll (Pace, Watt, Puls), offene Teile auch ohne feste Strecke bzw. Zeit; markiert mit Buchstabe
     const tp = spec.kind === 'test' ? testPartOf({ ...session, spec }, si) : null;
     if (tp) { pace = power = speed = pace100 = null; }
-    const base = { set: si, zone, mode: s.mode || null, pace, power, speed, pace100, hr: tp ? null : hr, rpe: tp ? [1, 10] as [number, number] : cueRpe || RPE_ZONE[zone], ...(spec.sport === 'swim' ? { stroke: modeToStroke(s.mode), gear: gearP } : {}),
+    const base = { set: si, zone, mode: s.mode || null, pace, power, speed, pace100, hr: tp ? null : hr, rpe: tp ? [1, 10] as [number, number] : cueRpe || RPE_ZONE[zone], ...(spec.sport === 'swim' ? { stroke: modeToStroke(s.mode), drill: modeToDrill(s.mode), gear: gearP } : {}),
       ...(steady && !tp ? { steady: true } : {}), ...(cue && !tp ? { cue } : {}), ...(hill ? { hill: true } : {}), ...(ttl ? { title: ttl } : {}), ...(tp ? { test: tp.letter, testSize: tp.size, open: tp.open } : {}) };
     if (tp) {
       const openM = tp.open && spec.sport === 'swim', openSec = tp.open && (/^run\.5k|^bike\.ramp/.test(String((testGuide({ ...session, spec }) || {}).key || '')));
@@ -211,14 +271,17 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
 
 /* ---------- Auftrag 36: tatsächlich gemachte Art, Lage, Hilfsmittel ---------- */
 export function modeToStroke(mode: string | null | undefined): IvStroke {
-  return mode === 'breast' ? 'breast' : mode === 'kick' ? 'kick' : mode === 'drill' ? 'drill' : mode === 'mixed' ? 'im' : 'crawl';
+  // Auftrag 50: Technik und Beine sind eine Übung, die Lage dazu ist Kraul (modeToDrill)
+  return mode === 'breast' ? 'breast' : mode === 'mixed' ? 'im' : 'crawl';
 }
 /** Lage + Hilfsmittel → Schwimm-Art der Pace-Rechnung (W.swimPace) */
-export function strokeToMode(stroke: IvStroke | null | undefined, gear: string[]): W.StrokeMode {
-  if (stroke === 'crawl' || !stroke) return gear.includes('buoy') ? 'pull' : 'crawl';
+export function strokeToMode(stroke: IvStroke | null | undefined, gear: string[], drill?: IvDrill | null): W.StrokeMode {
+  const d = drill || legacyDrill(stroke);
+  if (d === 'kick') return 'kick'; if (d === 'tech') return 'drill';
+  if (stroke === 'crawl' || !stroke) return gear.includes('buoy') || d === 'arms' ? 'pull' : 'crawl';
   return stroke === 'breast' ? 'breast' : stroke === 'kick' ? 'kick' : stroke === 'drill' ? 'drill' : 'mixed';
 }
-export interface IvAttrs { title: string; stroke: IvStroke | null; gear: string[]; zone: number | null; type: string | null; terrain: string | null; known: boolean; ownTitle: boolean }
+export interface IvAttrs { title: string; stroke: IvStroke | null; /** Auftrag 50: Übung, die gilt (drillEff), und ob sie ausdrücklich angegeben ist (eigene bzw. geplante) */ drill?: IvDrill; drillSet?: boolean; gear: string[]; zone: number | null; type: string | null; terrain: string | null; known: boolean; ownTitle: boolean }
 const sizeTxt = (x: { sec?: number | null; m?: number | null } | null | undefined, swim: boolean) => !x ? '' : swim ? (x.m ? x.m + ' m' : '') : x.sec ? minTxt(x.sec) : x.m ? x.m + ' m' : '';
 /* Auftrag 47: Laufen/Rad nach Strecke – „4 × 600 m“ statt „4 × 3:06 min“, die Zeit ist das Ergebnis. Nach Strecke heißt: selbst eingetragene
    oder gemessene Strecke (nie eine berechnete bzw. aus dem Plan). Gemessen zählt nur eine glatte Strecke, die gleichmäßiger ist als die Zeit;
@@ -253,24 +316,31 @@ export function rowSec(r: IvRow, t: IvTarget | null | undefined, sport: string):
 export function ivAttrs(row: IvRow | null | undefined, t: IvTarget | null | undefined, sport: string): IvAttrs {
   const r: IvRow = row || {};
   const swim = sport === 'swim';
-  const stroke = swim ? ((r.stroke as IvStroke) || (t && t.stroke) || null) : null;
+  const stroke = swim ? (lageOf(r.stroke) || lageOf(t && t.stroke) || null) : null;
   const gear = swim ? (Array.isArray(r.gear) ? r.gear.filter(Boolean) : (t && t.gear) || []) : [];
+  // Auftrag 50: Übung – eigene Angabe; ein alter Eintrag mit eigener Lage sagt sie mit („Beine“ → Beine, „Kraul“ → normal); sonst der Plan
+  const dRaw: IvDrill | null = !swim ? null : r.drill ? r.drill : r.stroke ? legacyDrill(r.stroke) : t ? (t.drill || legacyDrill(t.stroke)) : null;
   const zone = r.zone != null && r.zone >= 1 && r.zone <= 5 ? r.zone : t ? t.zone : null;
   const type = !swim ? (r.type || (t && t.hill ? "hill" : null)) : null, terrain = !swim ? (r.terrain || null) : null;
   const known = !swim || !!stroke;
   const bd = swim ? null : byDistance([r], t, sport);
   const size = bd ? bd.txt : sizeTxt(swim ? (r.m ? r : t) : (r.sec || r.m ? r : t), swim);
-  const auto = swim ? [size, strokeLabel(stroke), gear.length ? 'mit ' + gear.map(gearLabel).join(' und ') : ''].filter(Boolean).join(' ')
+  const auto = swim ? [size, artLabel(stroke, dRaw, gear), gear.length ? 'mit ' + gear.map(gearLabel).join(' und ') : ''].filter(Boolean).join(' ')
     : [size, t && t.title && !r.type && (r.zone == null || r.zone === t.zone) ? t.title : '', type && type !== 'flat' ? typeLabel(sport, type) : '', zone ? 'Zone ' + zone : ''].filter(Boolean).join(' ');
   const own = !!(r.title && String(r.title).trim());
-  return { title: own ? String(r.title).trim() : auto || (t ? t.label : ''), stroke, gear, zone, type, terrain, known, ownTitle: own };
+  return { title: own ? String(r.title).trim() : auto || (t ? t.label : ''), stroke, ...(swim ? { drill: drillEff(dRaw, gear), drillSet: !!dRaw } : {}), gear, zone, type, terrain, known, ownTitle: own };
 }
+/** Auftrag 50: Übung im Plan (ausdrücklich bzw. aus den Hilfsmitteln) */
+export const tDrill = (t: IvTarget | null | undefined): { raw: IvDrill | null; eff: IvDrill } => { const raw = t ? (t.drill || legacyDrill(t.stroke)) : null; return { raw, eff: drillEff(raw, t ? t.gear : []) }; };
 /** Was weicht vom Plan ab („mit Pull Buoy statt ohne Hilfsmittel“, „Brust statt Kraul“, „Zone 3 statt 4“, „bergauf“) */
 export function ivDiff(a: IvAttrs, t: IvTarget | null, sport: string): string[] {
   if (!t) return [];
   const out: string[] = [];
   if (sport === 'swim') {
-    if (a.stroke && t.stroke && a.stroke !== t.stroke) out.push(`${strokeLabel(a.stroke)} statt ${strokeLabel(t.stroke)}`);
+    // Auftrag 50: Lage und Übung zusammen benennen („Brust statt Kraul“, „Kraul statt Beine“, „Brust-Beine statt Beine“)
+    const tw = tDrill(t); const la = artLabel(a.stroke, a.drillSet ? a.drill : null, a.gear), lt = artLabel(t.stroke, tw.raw, t.gear);
+    const lageDiff = !!(a.stroke && t.stroke && a.stroke !== lageOf(t.stroke)), drillDiff = (!!a.drillSet || !!tw.raw) && (a.drill || 'normal') !== tw.eff;
+    if ((lageDiff || drillDiff) && la && lt && la !== lt) out.push(`${la} statt ${lt}`);
     const g0 = [...(t.gear || [])].sort().join(','), g1 = [...a.gear].sort().join(',');
     if (g0 !== g1) out.push(a.gear.length ? `mit ${a.gear.map(gearLabel).join(' und ')}${t.gear && t.gear.length ? ` statt ${t.gear.map(gearLabel).join(' und ')}` : ' statt ohne Hilfsmittel'}` : `ohne Hilfsmittel statt mit ${(t.gear || []).map(gearLabel).join(' und ')}`);
   }
@@ -285,7 +355,8 @@ function retarget(t: IvTarget, a: IvAttrs, sport: string, ctx: W.PaceCtx | null)
   const zoneChanged = a.zone != null && a.zone !== t.zone;
   if (sport === 'swim') {
     const gearChanged = [...(t.gear || [])].sort().join(',') !== [...a.gear].sort().join(',');
-    if (ctx && (zoneChanged || gearChanged || (a.stroke && a.stroke !== t.stroke))) { const z = a.zone || t.zone; const p = W.swimPace(ctx, z, strokeToMode(a.stroke, a.gear), a.gear); out = { ...out, zone: z, pace100: [p - 4, p + 4], rpe: RPE_ZONE[z] }; }
+    const tw = tDrill(t);
+    if (ctx && (zoneChanged || gearChanged || (a.stroke && a.stroke !== lageOf(t.stroke)) || (a.drill && a.drill !== tw.eff))) { const z = a.zone || t.zone; const p = W.swimPace(ctx, z, strokeToMode(a.stroke, a.gear, a.drill), a.gear); out = { ...out, zone: z, pace100: [p - 4, p + 4], rpe: RPE_ZONE[z] }; }
   } else if (zoneChanged) {
     const z = a.zone!; const hrZ = HR_ZONES[z - 1]; const lthr = ctx ? (sport === 'bike' ? ctx.lthrBike : ctx.lthrRun) : null;
     out = { ...out, zone: z, rpe: RPE_ZONE[z], hr: lthr ? [Math.round(lthr * hrZ.low / 100), hrZ.high >= 999 ? null : Math.round(lthr * hrZ.high / 100)] : out.hr,
@@ -312,7 +383,7 @@ export interface IvGroup { key: string; idx: number[]; label: string; attrs: IvA
 function groupLabel(n: number, a: IvAttrs, r: IvRow, t: IvTarget | null, sport: string, dist: string | null = null): string {
   const swim = sport === 'swim';
   const size = dist || sizeTxt(swim ? (r.m ? r : t) : (r.sec || r.m ? r : t), swim);
-  const what = swim ? [strokeLabel(a.stroke), a.gear.length ? a.gear.map(gearLabel).join(' + ') : ''].filter(Boolean).join(' · ')
+  const what = swim ? [artLabel(a.stroke, a.drillSet ? a.drill : null, a.gear), a.gear.length ? a.gear.map(gearLabel).join(' + ') : ''].filter(Boolean).join(' · ')
     : [t && t.title && !a.ownTitle && a.zone === t.zone ? t.title : '', a.type && a.type !== 'flat' ? typeLabel(sport, a.type) : '', a.zone && !(t && (t.hill || t.title) && a.zone === t.zone) ? 'Zone ' + a.zone : ''].filter(Boolean).join(' · ');
   const base = `${n > 1 ? n + ' × ' : ''}${size || 'Intervall'}`;
   if (a.ownTitle) return /\d\s*[×x]\s*\d/.test(a.title) || n < 2 ? a.title : `${a.title} (${base})`;
@@ -352,14 +423,14 @@ export function swimIvFacts(rows: IvRow[] | null | undefined, targets: IvTarget[
     const a = ivAttrs(r, t, 'swim');
     const m = num(r.m) ?? (t && t.m) ?? null;
     if (!a.known || !m) { out.unknown++; return; }
-    const kick = a.stroke === 'kick' || a.gear.includes('board');
-    const key = kick ? 'kick' : a.stroke === 'crawl' && a.gear.includes('buoy') ? 'pull' : a.stroke || 'crawl';
+    // Auftrag 50: Schlüssel aus Lage, Übung und Hilfsmitteln (Kraul-Technik und Kraul-Beine zählen nie als Kraul)
+    const key = swimKey(a.stroke, a.drill, a.gear); const kick = key === 'kick';
     out.byStroke[key] = (out.byStroke[key] || 0) + m;
     a.gear.forEach(g => { if (!out.gear.includes(g)) out.gear.push(g); });
     if (a.gear.length) out.aided = true;
     const p = r.plan ? null : paceToSec(r.pace100) ?? (num(r.sec) && m ? num(r.sec)! / (m / 100) : null);
     if (kick) { out.kickM += m; return; }
-    if (a.stroke !== 'crawl') return;
+    if (a.stroke !== 'crawl' || key === 'drill' || (a.drill === 'arms' && !a.gear.includes('buoy'))) return;
     if (!a.gear.length) { out.crawlMaxM = Math.max(out.crawlMaxM || 0, m); if (p && m >= 100) cp.push({ v: p, w: m }); }
     else if (a.gear.includes('buoy') && !a.gear.includes('fins')) { out.pullMaxM = Math.max(out.pullMaxM || 0, m); if (p && m >= 100) pp.push({ v: p, w: m }); }
   });
@@ -381,14 +452,16 @@ export function ivDiffNotes(e: IvEval | null): string[] {
   for (const g of groups) {
     const t = g.lines[0].target!; const a = g.lines[0].attrs!; const n = g.lines.length;
     const size = sport === 'swim' ? (t.m ? `${t.m} m` : t.label) : t.sec ? minTxt(t.sec) : t.label;
-    const what = `${n > 1 ? `${n} × ` : ''}${size}${sport === 'swim' && t.stroke ? ' ' + strokeLabel(t.stroke) : ''}`;
+    const what = `${n > 1 ? `${n} × ` : ''}${size}${sport === 'swim' && t.stroke ? ' ' + artLabel(t.stroke, tDrill(t).raw, t.gear) : ''}`;
     const conseq: string[] = [];
     if (sport === 'swim') {
-      const kick = a.stroke === 'kick' || a.gear.includes('board');
-      if (kick) conseq.push('zählt als Beinarbeit, nicht als Kraul');
+      const key = swimKey(a.stroke, a.drill, a.gear); const tk = swimKey(t.stroke, tDrill(t).raw, t.gear);
+      const tCrawl = lageOf(t.stroke) === 'crawl' && tk !== 'kick' && tk !== 'drill';
+      if (key === 'kick') conseq.push('zählt als Beinarbeit, nicht als Kraul');
+      else if (key === 'drill') { if (tCrawl) conseq.push('zählt nicht als Kraul'); }
       else if (a.stroke === 'crawl' && a.gear.includes('buoy')) conseq.push('zählt nicht als Kraul am Stück ohne Hilfsmittel und nur abgeschwächt fürs Kraul-Tempo');
       else if (a.stroke === 'crawl' && a.gear.includes('fins')) conseq.push('mit Flossen zählt es nicht fürs Kraul-Tempo');
-      else if (a.stroke && a.stroke !== 'crawl' && t.stroke === 'crawl') conseq.push('zählt nicht als Kraul');
+      else if (a.stroke && a.stroke !== 'crawl' && tCrawl) conseq.push('zählt nicht als Kraul');
       else if (a.stroke === 'crawl' && !a.gear.length && (t.gear || []).length) conseq.push('das zählt als Kraul ohne Hilfsmittel');
     } else {
       if (a.type === 'hill' || a.terrain === 'trail' || a.terrain === 'hilly') conseq.push('das Tempo zählt dort nicht, bewertet werden Puls' + (sport === 'bike' ? ', Watt' : '') + ' und Gefühl');
@@ -411,7 +484,7 @@ export function stampRows(rows: IvRow[], targets: IvTarget[], sport: string): Iv
     if (t && t.steady) r.steady = true; else if (t) delete r.steady;
     r.full = true;
     if (hasIst(r) && t) {
-      if (sport === 'swim') { if (r.m == null && t.m) { r.m = t.m; r.by = { ...(r.by || {}), m: 'p' }; } if (!r.stroke && t.stroke) r.stroke = t.stroke; if (!Array.isArray(r.gear)) r.gear = [...(t.gear || [])]; }
+      if (sport === 'swim') { if (r.m == null && t.m) { r.m = t.m; r.by = { ...(r.by || {}), m: 'p' }; } if (!r.stroke && t.stroke) { r.stroke = t.stroke; if (!r.drill && t.drill) r.drill = t.drill; } if (!Array.isArray(r.gear)) r.gear = [...(t.gear || [])]; }
       else if (r.sec == null && r.m == null && t.sec) { r.sec = t.sec; r.by = { ...(r.by || {}), sec: 'p' }; }
     }
     return r;
@@ -529,7 +602,10 @@ function contentCost(r: IvRow, t: IvTarget, own: IvTarget | null, sport: string)
   c += a && b ? Math.min(1.5, Math.abs(Math.log(b / a))) : t === own ? 0.1 : 0.5;
   if (swim) {
     const st = r.stroke || (own && own.stroke) || null; const g = (Array.isArray(r.gear) ? r.gear : (own && own.gear) || []).slice().sort().join();
-    if (st && t.stroke && st !== t.stroke) c += 1;
+    // Auftrag 50: Lage und Übung (Technik/Beine) vergleichen; alte Werte „drill“/„kick“ zählen als Kraul + Übung
+    const dw = (x: IvDrill | null | undefined) => (x === 'tech' || x === 'kick' ? x : 'normal');
+    const dr = dw(r.drill || (r.stroke ? legacyDrill(r.stroke) : own ? (own.drill || legacyDrill(own.stroke)) : null));
+    if (st && t.stroke && (lageOf(st) !== lageOf(t.stroke) || dr !== dw(t.drill || legacyDrill(t.stroke)))) c += 1;
     if (g !== [...(t.gear || [])].sort().join()) c += 0.5;
   } else if (r.type && (r.type === 'hill') !== !!t.hill) c += 0.5;
   if (r.zone != null) c += Math.min(0.8, Math.abs(r.zone - t.zone) * 0.3);

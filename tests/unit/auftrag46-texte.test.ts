@@ -120,6 +120,15 @@ describe('Auftrag 49: Anleitungen ohne Textreste', () => {
   }, 300000);
 });
 
+describe('Auftrag 50: Lage und Übung', () => {
+  test('Namen, Erklärung „Lagen“, Abweichungen und Coach-Sätze', async () => {
+    const I = await import('../../shared/intervals');
+    const texts: string[] = [I.IM_HINT, ...I.IV_LAGEN.map(x => x[1]), ...I.IV_DRILLS.map(x => x[1])];
+    for (const l of ['crawl', 'breast', 'back', 'fly', 'im']) for (const d of ['normal', 'tech', 'kick', 'arms'] as const) texts.push(I.artLabel(l, d), I.artLabel(l, d, ['buoy']));
+    texts.push('Brust-Beine statt Kraul', 'Die 4 × 50 m Kraul hast du Brust-Beine statt Kraul geschwommen – zählt als Beinarbeit, nicht als Kraul.', 'Die 4 × 50 m Kraul hast du Rücken-Technik statt Kraul geschwommen – zählt nicht als Kraul.');
+    for (const t of texts.filter(Boolean)) expect(textIssues(t), t).toEqual([]);
+  });
+});
 describe('Auftrag 50: Uhr-Zuordnung', () => {
   test('Vorschau „So habe ich deine Uhrdaten zugeordnet“ (5.12. nachgebaut) und feste Texte', async () => {
     const { mapWatch } = await import('../../shared/watchmap');

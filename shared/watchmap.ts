@@ -9,7 +9,7 @@
    - Gesamtstrecke (bzw. -dauer) innerhalb ±10 % des Plans: die Einheit gilt als wie geplant gemacht.
    Gespeichert wird in den vorhandenen Feldern (metrics.intervals mit ti, metrics.sections) mit Quelle „watchmap“ und st.watchMap (Vorschau,
    Rückgängig). Eigene Einträge werden nie überschrieben. Hinter dem Schalter watchMapOn (Server-Einstellung): aus = alles wie vorher. */
-import { plannedIntervals, detectedSegments, secToPace, strokeLabel, type IvRow, type IvThresholds, type IvTarget } from './intervals';
+import { plannedIntervals, detectedSegments, secToPace, strokeLabel, lageOf, legacyDrill, type IvRow, type IvThresholds, type IvTarget } from './intervals';
 import type { SecRow } from './sections';
 
 export type WmSport = 'swim' | 'run' | 'bike';
@@ -61,7 +61,7 @@ export function planItems(planned: any, thr: IvThresholds, sport: WmSport): { it
     const unseen = swim && (s.mode === 'kick' || s.mode === 'drill');
     const stroke = swim && s.mode && s.mode !== 'easy' ? (s.mode === 'pull' ? 'crawl' : s.mode === 'mixed' ? 'im' : s.mode) : null;
     if (own.length) {
-      own.forEach(t => items.push({ part: 'main', set: si, rep: t.rep, size: swim || t.m ? t.m : t.sec, unit: swim || (t.m && !t.sec) ? 'm' : 'sec', stroke: swim ? (t.stroke === 'kick' || t.stroke === 'drill' ? t.stroke : stroke) : null, restSec: t.restSec, unseen, ti: t.i, label: t.label }));
+      own.forEach(t => items.push({ part: 'main', set: si, rep: t.rep, size: swim || t.m ? t.m : t.sec, unit: swim || (t.m && !t.sec) ? 'm' : 'sec', stroke: swim ? (t.drill === 'kick' || t.stroke === 'kick' ? 'kick' : t.drill === 'tech' || t.stroke === 'drill' ? 'drill' : stroke) : null, restSec: t.restSec, unseen, ti: t.i, label: t.label }));
       return;
     }
     const part: WmItem['part'] = s.part === 'warm' ? 'warm' : s.part === 'cool' ? 'cool' : swim ? 'tech' : 'main';
@@ -155,7 +155,9 @@ function rowOf(it: WmItem, ps: WmPiece[], sport: WmSport, last: boolean): IvRow 
   if (sport === 'swim') {
     if (m && sec) r.pace100 = secToPace(sec / (m / 100));
     const spl = wavg(ps, 'spl'); if (spl != null) r.spl = spl;
-    const st = mainStroke(ps); if (st) r.stroke = st;
+    // Auftrag 50: Lage von der Uhr, Übung aus dem Plan (Beine/Technik sieht die Uhr nicht); „drill“ der Uhr = Kraul-Technik
+    const st = mainStroke(ps); const d = it.stroke === 'kick' ? 'kick' : it.stroke === 'drill' ? 'tech' : legacyDrill(st);
+    if (st || d) { r.stroke = lageOf(st) || 'crawl'; if (d) r.drill = d; }
   } else {
     if (sport === 'run' && m && sec) r.pace = secToPace(sec / (m / 1000));
     const pw = wavg(ps, 'power'); if (pw != null) r.power = Math.round(pw);
@@ -211,7 +213,7 @@ export function mapWatch(planned: any, act: any, thr: IvThresholds = {}, opts: {
     const m = ps.reduce((a, p) => a + (num(p.m) || 0), 0), sec = ps.reduce((a, p) => a + p.sec, 0);
     const row: SecRow = sport === 'swim' ? { part, meters: String(m), min: String(Math.round(sec / 60)) } : { part, min: String(Math.round(sec / 60 * 10) / 10), ...(m ? { km: String(Math.round(m / 10) / 100) } : {}) };
     const hr = wavg(ps, 'hr'); if (hr != null) row.hr = String(Math.round(hr));
-    if (sport === 'swim') { const st = mainStroke(ps); if (st) row.stroke = st; }
+    if (sport === 'swim') { const st = mainStroke(ps); const d = part === 'tech' ? 'tech' : legacyDrill(st); if (st) row.stroke = lageOf(st) || 'crawl'; if (st && d) row.drill = d; }
     sections.push(row);
   }
   // Vorschau: je Teil eine Zeile (Soll → Uhr), zusammengefasste Stücke mit „mit kurzer Pause“

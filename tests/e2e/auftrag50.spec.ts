@@ -99,3 +99,68 @@ test('schmaler Bildschirm (320 px): Vorschau ohne gequetschten Text', async ({ p
   const over = await sheet(page).locator('[data-wm-preview]').evaluate(el => el.scrollWidth - el.clientWidth);
   expect(over).toBeLessThanOrEqual(1);
 });
+
+/* ---------- Schritt 3: Lage und Übung getrennt ---------- */
+async function seedLage(page: Page, o: { legacy?: boolean; breastFan?: boolean } = {}) {
+  await seed(page, { extra: (d: any) => {
+    const day = d.plan.weeks.flatMap((w: any) => w.days).find((x: any) => x.date === TODAY);
+    day.sessions = [{ id: 'sw53', sport: 'swim', ...SWIM }];
+    const rows = o.legacy ? [{ ti: 0, set: 1, m: 100, sec: 150, stroke: 'kick' }, { ti: 1, set: 1, m: 100, sec: 150, stroke: 'drill' }] : [];
+    d.sessions = { ...(d.sessions || {}), sw53: { completed: true, metrics: { meters: 600, min: 25, ...(rows.length ? { intervals: rows } : {}) }, metricsSrc: rows.length ? { intervals: 'manual' } : {}, ...(rows.length ? { metricsManual: { intervals: true } } : {}) },
+      ...(o.breastFan ? { old1: { completed: true, metrics: { intervals: [{ m: 100, sec: 170, stroke: 'breast' }, { m: 100, sec: 170, stroke: 'breast' }] }, metricsSrc: { intervals: 'manual' } } } : {}) };
+  } });
+}
+const box3 = (p: Page) => sheet(p).locator('[data-intervals]');
+const openRep3 = async (p: Page, i: number) => { await box3(p).locator(`.ab-rep[data-iv-row="${i}"]`).click(); await expect(sub(p).locator(`[data-ab-sheet="rep"][data-iv-row="${i}"]`)).toBeVisible(); };
+const done3 = async (p: Page) => { await sub(p).locator('[data-act="sub-close"].btn').click(); await expect(p.locator('#sub')).toBeHidden(); };
+
+test('Lage und Übung: „Brust“ + „Beine“ wählen → „Brust-Beine“, bleibt nach dem Neuladen; „Lagen“ wird erklärt', async ({ page }, info) => {
+  await seedLage(page); await open(page, '/?go=plan'); await openPlanSession(page, 'sw53');
+  await openRep3(page, 0);
+  const lage = sub(page).locator('#iv-row-0-stroke'), ueb = sub(page).locator('#iv-row-0-drill');
+  await expect(lage.locator('option')).toHaveText(['Kraul', 'Brust', 'Rücken', 'Delfin', 'Lagen']);
+  await expect(ueb.locator('option')).toHaveText(['normal', 'Technik', 'Beine', 'Arme']);
+  await lage.selectOption('breast'); await ueb.selectOption('kick');
+  { const el = sub(page).locator('#iv-0-sec'); await el.click(); await el.fill(''); await el.pressSequentially('2:40', { delay: 5 }); await el.blur(); }
+  await expect(sub(page).locator('[data-im-hint]')).toHaveCount(0);
+  await done3(page);
+  await expect(box3(page).locator('[data-iv-row="0"]')).toContainText('Brust-Beine');
+  expect((await stored(page)).sessions.sw53.metrics.intervals[0]).toMatchObject({ stroke: 'breast', drill: 'kick' });
+  await page.reload(); await expect(page.locator('#app')).not.toBeEmpty(); await openPlanSession(page, 'sw53');
+  await expect(box3(page).locator('[data-iv-row="0"]')).toContainText('Brust-Beine');
+  await openRep3(page, 0);
+  await expect(sub(page).locator('#iv-row-0-stroke')).toHaveValue('breast'); await expect(sub(page).locator('#iv-row-0-drill')).toHaveValue('kick');
+  await sub(page).locator('#iv-row-0-stroke').selectOption('im');
+  await expect(sub(page).locator('[data-im-hint]')).toHaveText('Lagen heißt: Delfin, Rücken, Brust und Kraul nacheinander.');
+  expect(await narrowText(page)).toEqual([]);
+  await sub(page).locator('[data-ab-sheet="rep"]').screenshot({ path: info.outputPath('lage-uebung.png') });
+});
+
+test('alte Einträge („Beine“, „Technikübung“) erscheinen als Kraul + Übung; Lage ändern behält die Übung', async ({ page }) => {
+  await seedLage(page, { legacy: true }); await open(page, '/?go=plan'); await openPlanSession(page, 'sw53');
+  await expect(box3(page).locator('[data-iv-row="0"]')).toContainText('Beine');
+  await expect(box3(page).locator('[data-iv-row="1"]')).toContainText('Technikübung');
+  await openRep3(page, 1);
+  await expect(sub(page).locator('#iv-row-1-stroke')).toHaveValue('crawl'); await expect(sub(page).locator('#iv-row-1-drill')).toHaveValue('tech');
+  await sub(page).locator('#iv-row-1-stroke').selectOption('back');
+  await done3(page);
+  await expect(box3(page).locator('[data-iv-row="1"]')).toContainText('Rücken-Technik');
+  const rows = (await stored(page)).sessions.sw53.metrics.intervals;
+  expect(rows[1]).toMatchObject({ stroke: 'back', drill: 'tech' });
+  expect(rows[0].stroke).toBe('kick'); // nicht angefasst: bleibt gespeichert, wie es war
+});
+
+test('wer bisher Brust geschwommen ist, sieht Brust oben in der Auswahl', async ({ page }) => {
+  await seedLage(page, { breastFan: true }); await open(page, '/?go=plan'); await openPlanSession(page, 'sw53');
+  await openRep3(page, 0);
+  await expect(sub(page).locator('#iv-row-0-stroke option').first()).toHaveText('Brust');
+});
+
+test('Lage und Übung bei 320 px: nichts gequetscht', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seedLage(page); await open(page, '/?go=plan'); await openPlanSession(page, 'sw53');
+  await openRep3(page, 0); await sub(page).locator('#iv-row-0-stroke').selectOption('im');
+  expect(await narrowText(page)).toEqual([]);
+  const ov = await sub(page).locator('[data-ab-sheet="rep"]').evaluate(el => el.scrollWidth - el.clientWidth);
+  expect(ov).toBeLessThanOrEqual(1);
+});
