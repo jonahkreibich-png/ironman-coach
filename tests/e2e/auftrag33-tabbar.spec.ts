@@ -199,7 +199,8 @@ test('Bildrate: Halten, Ziehen und Antippen mit dem Finger laufen flüssig (Rech
   console.log('Bildrate', test.info().project.name, 'ohne', base.toFixed(1), 'Ziehen', drag.toFixed(1), drag2.toFixed(1), 'ms/Bild; Rechenzeit', (perf.total / perf.n).toFixed(2), 'max', perf.max.toFixed(2));
   // aufgewärmt wie ohne Leiste (60 Bilder/s); die allererste Geste nach dem Start braucht in WebKit unter Windows etwas länger (Ebenen anlegen)
   expect(drag2).toBeLessThan(Math.max(18, base * 1.12));
-  expect(drag).toBeLessThan(24);
+  // erste Geste: höchstens zwei Bilder (unter voller Rechnerlast legt WebKit unter Windows die Ebenen langsamer an, 30–31 ms bei 0,1 ms App-Rechenzeit; Entscheidung 777)
+  expect(drag).toBeLessThan(34);
   expect(perf.n).toBeGreaterThan(20);
   expect(perf.total / perf.n).toBeLessThan(3);
   // Antippen: die Animation ist vorausberechnet (läuft im Compositor), nur transform und opacity werden animiert
