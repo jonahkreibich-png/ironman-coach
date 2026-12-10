@@ -1,6 +1,6 @@
 # Auftrag 50, Schritt 1: Einheiten am Tag einfrieren (10.12.)
 
-**Stand:** Version **3.36.0** – Schritt 1 von 4. Jeder Schritt wird einzeln getestet und veröffentlicht. `main` bleibt auf 3.35.0, bis du bestätigst.
+**Stand:** Version **3.36.0** – Schritt 1 von 4, **veröffentlicht am 10.12.** (erst Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3751 Unit-, 954 Browser-Tests. Zwei Läufe hielten vorher an (Testdaten ohne Markierung „eigene Änderung“; Bildraten-Test unter Last, Entscheidung 777) – beides Tests, keine App-Fehler. Jeder Schritt wird einzeln getestet und veröffentlicht. `main` bleibt auf 3.35.0, bis du bestätigst.
 
 ## Dein Befund vom 5.12. („jetzt 1.800 m“)
 Die Daten waren nie falsch (geplant 1.750 m, gemacht 1.250 m). Die Box „angepasst“ zeigte als Original den Stand von *vor* einer Stufen-Anpassung, die schon vor dem Trainingstag kam. Jetzt gilt: Was vor dem Tag angepasst wurde, ist das Soll des Tages. Die Box zeigt nur noch eigene Änderungen und Änderungen vom Tag selbst.
@@ -33,7 +33,7 @@ Der Vergleichslauf ist jetzt fester Schritt beim Veröffentlichen: ungeklärter 
 ## Tests
 Neu: 19 feste Tests zum Einfrieren (alle Sportarten): automatische Änderungen ab dem Tag, eigene Änderungen, Morgen-Schutz, Verschieben, auf heute vorgezogen, Rückgängig/Original, Mitternacht mit offener App, Zeitumstellung März/Oktober, andere Zeitzone, nachgeholte Wochen-Auswertung, Zonen-/Tempo-Neuberechnung, Schwimm-Stufe, Plan-Pflege, Wochenumfang, Neu planen, Anzeige. Dazu Tests für den Vergleichslauf selbst.
 
-Dauer: Unit-Tests ca. 25 min (3752 Tests), Vergleichslauf unter 1 min.
+Dauer: ganzer Veröffentlichungslauf 1 h 46 min (Unit-Tests ca. 25 min, Browser-Tests 1,1 h, Vergleichslauf unter 1 min, 10 min Beobachtung).
 
 **Schalter:** Schritt 1 hat keinen eigenen Schalter (er ändert keine Daten, nur welche Anpassung wirkt). Zurück geht es mit dem normalen Zurückrollen auf 3.35.0; alle Anpassungen sind noch gespeichert. Die Uhr-Zuordnung (Schritt 2) kommt hinter einen Schalter.
 
