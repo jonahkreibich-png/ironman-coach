@@ -1,0 +1,6 @@
+[
+ {
+  "muster": "^Nutzer (1 2026-10-17 g261017w1-sa-1|1 2026-10-20 g261018w1-di-2|1 2026-10-25 g261020w1-sa-5|1 2026-10-27 g261020w3-di-2|1 2026-11-03 g261027w2-di-2|1 2026-11-08 g261027w2-sa-7|1 2026-11-10 g261027w3-di-2|1 2026-11-15 g261027w3-sa-7|1 2026-11-17 g261027w4-di-2|1 2026-11-22 g261027w4-sa-8|1 2026-11-24 g261027w5-di-2|1 2026-12-01 g261027w6-di-2|1 2026-12-05 g261027w6-sa-8|1 2026-12-08 g261027w7-sa-7|2 2026-10-20 g261018w1-di-3|2 2026-10-25 g261018w1-so-8|5 2026-10-20 g261017w2-di-2|5 2026-10-27 g261017w3-di-2) [|] Zuordnung/Bewertung Intervalle$",
+  "grund": "gewollt (Schritt 3, Lage und Übung): Die Intervall-Auswertung hat ein neues Feld „Übung“ (drill: normal, Technik, Beine, Arme; bei Pull Buoy „Arme“). Alte Angabe „Technikübung“ wird als Kraul + Technik gelesen (3 Wiederholungen bei Nutzer 1 am 24.11.). Geprüft Feld für Feld: Urteile, Strecken, Zeiten, Pace und Zuordnung sind in allen 18 Einheiten gleich; nur die neuen Felder unterscheiden sich."
+ }
+]

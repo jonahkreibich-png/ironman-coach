@@ -1,3 +1,36 @@
+# Auftrag 50, Schritt 3: Lage und Übung getrennt (10.12.)
+
+**Stand:** Version **3.38.0** – Schritt 3 von 4. `main` bleibt auf 3.35.0, bis du bestätigst.
+
+**Vorher:** Eine Auswahl „Lage bzw. Art“ mit Kraul, Brust, Rücken, Delfin, Lagen, Technikübung und Beine. Brust-Beine oder Rücken-Technik ließen sich nicht eintragen.
+
+**Jetzt:**
+- Zwei Auswahlen: **Lage** (Kraul, Brust, Rücken, Delfin, Lagen) und **Übung** (normal, Technik, Beine, Arme). Das gilt für Wiederholungen und für Abschnitte.
+- Unter „Lagen“ steht die Erklärung „Delfin, Rücken, Brust und Kraul nacheinander“.
+- Die Lagen, die jemand selbst geschwommen ist, stehen oben. Wer nur Brust schwimmt, sieht Brust zuerst.
+- Bewertung, Kraul am Stück, Pull-Tempo, Schwimm-Stufen und Scores nutzen Lage und Übung zusammen:
+  - Technik und Beine zählen nie als Kraul.
+  - Brust-Beine zählt als Beinarbeit.
+  - Kraul Arme ohne Pull Buoy zählt nicht als Kraul ohne Hilfsmittel.
+- Die Uhr-Zuordnung übernimmt die Lage von der Uhr und die Übung aus dem Plan.
+
+**Bestehende Daten:**
+- Alte Einträge werden beim Lesen umgedeutet: „Beine“ wird zu Kraul + Beine, „Technikübung“ zu Kraul + Technik.
+- In der Datenbank wird nichts geändert. Erst wer eine Wiederholung ändert, speichert sie neu.
+- Alte und neue Schreibweise ergeben dieselbe Bewertung; ein Test prüft das.
+
+**Neue Tests:**
+- Unit: tests/unit/auftrag50-lage-uebung.test.ts (8)
+- Text-Prüfer: Lage und Übung
+- Browser: 4 Tests in tests/e2e/auftrag50.spec.ts (Eingabe, Neuladen, alte Einträge, Reihenfolge, 320 px)
+- Feld-Test Auftrag 29 läuft automatisch mit dem neuen Feld „Übung“
+
+## Vergleichslauf = Probelauf der Umwandlung (alle echten Nutzer, Kopie)
+235 Einheiten bis heute, 3.37.0 gegen 3.38.0. **18 Unterschiede, alle erklärt:** Die Intervall-Auswertung von 18 Schwimmeinheiten hat das neue Feld „Übung“. Bei Nutzer 1 am 24.11. wurden 3 Wiederholungen „Technikübung“ zu Kraul + Technik. Feld für Feld geprüft: Urteile, Strecken, Zeiten, Pace und Zuordnung sind gleich. Scores, Prognosen, Schwimm-Stufen und Bestwerte sind unverändert.
+
+
+---
+
 # Auftrag 50, Schritt 2: Uhrdaten richtig in den Ablauf (10.12.)
 
 **Stand:** Version **3.37.0** – Schritt 2 von 4, **veröffentlicht am 10.12.** (Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3774 Unit-, 966 Browser-Tests. Ein Lauf hielt vorher an einem Konto-Test an (las den Speicher während des Neuladens nach der Anmeldung; Test korrigiert, kein App-Fehler). `main` bleibt auf 3.35.0, bis du bestätigst.
