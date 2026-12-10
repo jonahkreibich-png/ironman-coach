@@ -20,7 +20,7 @@ function plan() {
   return [mk('2026-11-16', 1), mk('2026-11-23', 2)];
 }
 const sessOf = (weeks: any[], id: string) => C.planDays(weeks).flatMap((d: any) => d.sessions).find((s: any) => s.id === id);
-const adj = (id: string, x: any, t: number) => ({ id, createdAt: t, date: '2026-11-20', ...x });
+const adj = (id: string, x: any, t: number) => ({ id, createdAt: t, date: '2026-11-15', ...x }); // Auftrag 50: vor der Woche entstanden (spätere automatische wirken nicht mehr)
 
 describe('Punkt 1: Anpassungen ohne Unterschied', () => {
   const s = plan()[0].days[1].sessions[0];

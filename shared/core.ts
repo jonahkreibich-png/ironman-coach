@@ -13,6 +13,7 @@ import { hardBlocked } from './trainingrules';
 import { zoneSeconds } from './activity/analyze';
 import { LIB } from './workoutlib';
 import { runQualitySpec, bikeQualitySpec, runEasyForm, bikeEasyForm, swimQuality } from './workoutbuild';
+import { localDate } from './tz';
 /* ---------- Datum ---------- */
 /* Auftrag 30: gemerkt (reine Funktion, wird beim Neuzeichnen tausendfach mit denselben Werten gerufen – Ampel-Verlauf, Belastung) */
 const ADD_DAYS = new Map<string, string>();
@@ -422,11 +423,56 @@ function flatStatt(t) {
   let inner = m[2]; for (let k = 0; k < 6 && STATT.test(inner); k++) inner = STATT.exec(inner)[2];
   return m[1] + inner;
 }
-function applyAdjustments(weeks, adjustments, noop = null) {
+/* ---------- Auftrag 50: Soll am Tag der Einheit eingefroren ----------
+   Ab dem Tag einer Einheit (Ortszeit, 0 Uhr) gilt ihr Soll so, wie es zu Tagesbeginn war: Titel, Anleitung, Ablauf und Zielwerte.
+   Automatische Anpassungen (Stufen, Tempo, Zonen, Plan-Pflege, Wochenumfang …), die am Tag der Einheit oder später entstanden sind,
+   gelten nur noch für künftige Einheiten. Eine Stelle für alle: App, Coach und Server lesen den Plan über applyAdjustments.
+   Ausnahmen: eigene Änderungen (Umwandeln, Verschieben, Coach-Chat, angenommene Vorschläge) und der Tages-Schutz am Morgen
+   (Ampel, Schmerz, Lauf-Intervall-Schutz, Wiedereinstieg: sichtbar mit Original und Rückgängig, nur am selben Tag).
+   Automatisches Verschieben einer verpassten Einheit (gestern → heute) bleibt erlaubt, eine heutige Einheit verschiebt nur der Nutzer.
+   Nichts wird gelöscht: Die späte Anpassung bleibt gespeichert und wirkt weiter auf andere (künftige) Einheiten ihrer Gruppe. */
+const OWN_ADJ = /^(user|chat|ai|plan-edit|edit|neck)-/;
+function isOwnAdjustment(a) { return !!a && (!!a.override || !!a.from_user || !!a.from_ai || !!a.accepted || OWN_ADJ.test(String(a.group || a.id || '')) || OWN_ADJ.test(String(a.id || ''))); }
+/* Entstehungstag: das gespeicherte „heute“ beim Anlegen (date), sonst der Zeitstempel in Ortszeit. Neue, noch ungespeicherte Vorschläge
+   ohne beides (_free) gelten als vor dem Tag entstanden (sie prüfen ihr Datum selbst). */
+function adjustmentDay(a) {
+  if (!a || a._free) return null;
+  const d = typeof a.date === 'string' && /^\d{4}-\d\d-\d\d$/.test(a.date) ? a.date : null;
+  const t = +a.createdAt; const c = t > 0 && isFinite(t) ? localDate(t) : null;
+  if (!d || !c) return d || c;
+  // später entstanden als der gespeicherte Tag (z. B. Wochen-Auswertung vom Sonntag erst am Dienstag nachgeholt): der echte Tag zählt.
+  // Weit auseinander (simulierte Uhr, Import): der gespeicherte Tag.
+  return c > d && c <= addDays(d, 7) ? c : d;
+}
+function lateAdjustment(a, date) {
+  if (!a || !date || a.type === 'add' || a.type === 'note' || isOwnAdjustment(a)) return false;
+  const c = adjustmentDay(a); if (!c || c < date) return false;
+  if (a.type === 'move') return c === date;                                    // heutige Einheit verschiebt nur der Nutzer; verpasste (gestern) darf nachrücken
+  // Tages-Schutz am Morgen: Ampel/Schmerz/Wiedereinstieg, „nie zwei harte Tage“ nach „härter als geplant“, Platz für eine nachrückende verpasste Einheit
+  if (c === date && typeof a.group === 'string' && (a.group === 'daily-' + date || a.group === 'pause-' + date || /^(harder|move)-/.test(a.group))) return false;
+  return true;
+}
+/* Auftrag 50: Box „angepasst“ bei heutigen und vergangenen Einheiten. Automatische Änderungen VOR dem Trainingstag gehören zum Soll
+   des Tages (Jonah sah beim Schwimmen vom 5.12. „1.800 m“ – das alte Original einer Stufen-Anpassung vom 24.11. – und hielt es für
+   eine nachträgliche Änderung). Für die Anzeige gilt deshalb als „Original“ der Stand zu Tagesbeginn (_dayOrig) mit den Änderungen
+   vom Tag selbst (_dayAdj, z. B. Umwandeln, Ampel). Eigene Änderungen vor dem Tag bleiben sichtbar (dann wie bisher). _orig/_adj bleiben unverändert. */
+function daySnap(s, date) { const o: any = {}; ADJ_FIELDS.forEach(k => { o[k] = s[k] == null ? null : s[k]; }); o.date = date; return o; }
+function finishFrozen(out) {
+  out.forEach(w => (w.days || []).forEach(d => (d.sessions || []).forEach(s => {
+    const pre = s._pre; delete s._pre; const start = s._dayStart; delete s._dayStart;
+    if (!pre || !pre.length || pre.some(x => x.own)) return;
+    const ids = new Set(pre.map(x => x.id));
+    s._dayOrig = start || daySnap(s, (s._orig && s._orig.date) || d.date);
+    s._dayAdj = (s._adj || []).filter(id => !ids.has(id));
+  })));
+}
+function applyAdjustments(weeks, adjustments, noop = null, late = null) {
   const out = clone(weeks || []);
   const dayByDate = {}; const where = {};
   out.forEach(w => (w.days || []).forEach(d => { dayByDate[d.date] = d; (d.sessions || []).forEach(s => { where[s.id] = d; }); }));
   for (const a of activeAdjustments(adjustments)) {
+    // Auftrag 50: am Tag der Einheit oder später entstandene automatische Anpassung → gilt für diese Einheit nicht (nicht „ohne Änderung“)
+    if (a.type !== 'add' && where[a.sessionId] && lateAdjustment(a, where[a.sessionId].date)) { if (late) late.push(a.id); continue; }
     // Neue Einheit (vom Nutzer hinzugefügt)
     if (a.type === 'add') {
       const to = dayByDate[a.to]; if (!to || !a.session || where[a.session.id]) { if (noop && to && a.session && where[a.session.id]) noop.push(a.id); continue; }
@@ -436,12 +482,15 @@ function applyAdjustments(weeks, adjustments, noop = null) {
     const d = where[a.sessionId]; if (!d) continue;
     const s = d.sessions.find(x => x.id === a.sessionId); if (!s) continue;
     if (!s._orig) { s._orig = {}; ADJ_FIELDS.forEach(k => { s._orig[k] = s[k] == null ? null : s[k]; }); s._orig.date = d.date; }
+    // Auftrag 50: heutige/vergangene Einheit – Stand zu Tagesbeginn merken, bevor die erste Änderung vom Tag selbst kommt
+    if (!s._dayStart && (adjustmentDay(a) || '') >= d.date) s._dayStart = daySnap(s, d.date);
     const before = visSnap(s, d.date);
     applyOne(a, s, d);
     // Auftrag 41: nur Anpassungen mit sichtbarem Unterschied zählen (Abzeichen, Box, Liste der Schritte)
-    if (visSnap(s, where[s.id].date) !== before) s._adj = (s._adj || []).concat(a.id);
+    if (visSnap(s, where[s.id].date) !== before) { s._adj = (s._adj || []).concat(a.id); if ((adjustmentDay(a) || '') < d.date) (s._pre = s._pre || []).push({ id: a.id, own: isOwnAdjustment(a) }); }
     else if (noop) noop.push(a.id);
   }
+  finishFrozen(out);
   return finishAdjusted(out, where, dayByDate);
   function applyOne(a, s, d) {
     // bewusste Ausnahme von einer harten Regel: gilt nur für diese eine Einheit (Auftrag 5 A4)
@@ -482,10 +531,15 @@ function realAdjustments(weeks, existing, list) {
   if (!list || !list.length) return list || [];
   const t0 = Math.max(Date.now(), ...Object.values(existing || {}).map(a => (a && a.createdAt) || 0)) + 1;
   const all = Object.assign({}, existing || {});
-  list.forEach((a, i) => { all[a.id] = Object.assign({}, a, { createdAt: a.createdAt || t0 + i, undone: false }); });
-  const noop = new Set(noopAdjustmentIds(weeks, all));
-  return list.filter(a => !noop.has(a.id));
+  list.forEach((a, i) => { all[a.id] = Object.assign({}, a, { createdAt: a.createdAt || t0 + i, undone: false }, a.date || a.createdAt ? {} : { _free: true }); });
+  const noop = []; const late = [];
+  applyAdjustments(weeks, all, noop, late);
+  // Auftrag 50: was heutige oder vergangene Einheiten treffen würde, wird gar nicht erst gespeichert
+  const drop = new Set([...noop, ...late]);
+  return list.filter(a => !drop.has(a.id));
 }
+/* Auftrag 50: Anpassungen, die wegen des eingefrorenen Solls (heute/vergangen) nicht wirken */
+function lateAdjustmentIds(weeks, adjustments) { const late = []; applyAdjustments(weeks, adjustments, null, late); return late; }
 /* Auftrag 41: Aufräumen beim Laden (über den normalen Sync, nie direkt auf dem Server). Liefert nur geänderte Datensätze.
    - leere bzw. doppelte Anpassungen (nichts Sichtbares geändert) → stillgelegt (undone + retired, wie nach dem Neu-Planen)
    - interne Platzhalter im Text („Trainingsangabe (Begründung nicht für die KI freigegeben)“) → Name der Einheit */
@@ -510,7 +564,8 @@ function adjustmentCleanup(weeks, adjustments) {
   return out;
 }
 /* Auftrag 41: Netto-Unterschied Original → jetzt (nur Felder, die sich wirklich unterscheiden). moved = anderer Tag. */
-function netChange(s) {
+function netChange(s, today = null) {
+  if (s && s._dayOrig && today && (s.date || (s._orig && s._orig.date) || '9') <= today) { if (!(s._dayAdj && s._dayAdj.length)) return null; s = Object.assign({}, s, { _orig: s._dayOrig, _adj: s._dayAdj }); } // Auftrag 50
   if (!s || !s._orig || !(s._adj && s._adj.length)) return s && s.added ? { moved: false, adjusted: false, added: true, fields: [] } : null;
   const o = s._orig; const fields = [];
   const same = (a, b) => JSON.stringify(a == null || a === '' ? null : a) === JSON.stringify(b == null || b === '' ? null : b);
@@ -815,9 +870,9 @@ function dailyAdjustments(state, baseWeeks, date, opts) {
   let weeks = applyAdjustments(baseWeeks, Object.assign({}, existing));
   const dayOf = d => planDays(weeks).find(x => x.date === d) || null;
   const live = d => { const x = dayOf(d); return x ? x.sessions.filter(s => s.sport !== 'rest' && !s.cancelled) : []; };
-  const push = a => { if (has(a.id)) return false; if (a.sessionId && isLocked(weeks, a.sessionId)) return false; a.createdAt = now + res.length; a.date = date; if (R.sources.includes('oura')) a.aiExcluded = true; res.push(a); const noop = []; weeks = applyAdjustments(baseWeeks, Object.assign({}, existing, Object.fromEntries(res.map(x => [x.id, x]))), noop);
-    // Auftrag 41: nichts Sichtbares geändert → nicht speichern
-    if (noop.includes(a.id)) { res.pop(); weeks = applyAdjustments(baseWeeks, Object.assign({}, existing, Object.fromEntries(res.map(x => [x.id, x])))); return false; }
+  const push = a => { if (has(a.id)) return false; if (a.sessionId && isLocked(weeks, a.sessionId)) return false; a.createdAt = now + res.length; a.date = date; if (R.sources.includes('oura')) a.aiExcluded = true; res.push(a); const noop = []; const late = []; weeks = applyAdjustments(baseWeeks, Object.assign({}, existing, Object.fromEntries(res.map(x => [x.id, x]))), noop, late);
+    // Auftrag 41: nichts Sichtbares geändert → nicht speichern (Auftrag 50: ebenso, was eine heutige/vergangene Einheit träfe)
+    if (noop.includes(a.id) || late.includes(a.id)) { res.pop(); weeks = applyAdjustments(baseWeeks, Object.assign({}, existing, Object.fromEntries(res.map(x => [x.id, x])))); return false; }
     return true; };
   const pain = painFlag(state, weeks, date);
   const rules = rulesOf(state.profile, parseFor(date));
@@ -1573,7 +1628,7 @@ export {
   ruleOk, hashOf,
   sessionTime, isEarly, zoneBpm, nutritionKcalLow, perfEntries, bests,
   addDays, illnessAt, hasRecovery, readinessInputs, readinessSnapshot, readinessFor, readinessHistory, readinessLine, levelOfScore, READY_WORDS, READY_GREEN, READY_YELLOW, baselineOf, BASE_DAYS, MIN_DAYS,
-  isGame, isIntervals, isLong, isKey, isHard, isTestOrRace, sessionLoad, plannedLoad, applyAdjustments, activeAdjustments, noopAdjustmentIds, realAdjustments, netChange, flatStatt, adjustmentCleanup, planDays, titleIssue as sessionTitleIssue, titleWithoutNumbers,
+  isGame, isIntervals, isLong, isKey, isHard, isTestOrRace, sessionLoad, plannedLoad, applyAdjustments, activeAdjustments, noopAdjustmentIds, realAdjustments, lateAdjustmentIds, isOwnAdjustment, lateAdjustment, netChange, flatStatt, adjustmentCleanup, planDays, titleIssue as sessionTitleIssue, titleWithoutNumbers,
   recordedActivities, dailyLoadEntries, dailyLoads, ownLoadSeries, loadBaseline, groinFlag, groinComplaint, painFlag, painInfo, thrOf, ladderIndex, LADDER, dailyAdjustments, weeklyAdjustments, weekSummary, weekRange, returnStageActive, trainingGap, pauseFactor, returnAfterPause,
   isLocked, stageVerdict, stageSession, ladderVerdict as ladderVerdictOf, libStatus, canonicalActivityId, swimProofs, confirmedOf, swimStageVerdict, swimRate, swimPace100, swimStrokePaces, ownDoneMinutes, recentOwnMinutes, recentLongest, actualTraining
 };

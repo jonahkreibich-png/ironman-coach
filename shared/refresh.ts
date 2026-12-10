@@ -17,7 +17,8 @@ export function refreshFuture(weeks: any[], profile: any, today: string, state?:
   const protectedSession = (s: any) => s && (s.race || s.fixed || s.locked || s.pinned || s.frozen || s._done || s.completed || s.cancelled);
   if (state) {
     C.planDays(C.applyAdjustments(weeks, state.adjustments || {})).forEach((d: any) => (d.sessions || []).forEach((s: any) => {
-      if (protectedSession(s) || state.sessions?.[s.id]?.completed) protectedIds.add(s.id);
+      // Auftrag 50: heute oder vorbei – nach dem Tag, an dem die Einheit wirklich liegt (auch nach Verschieben), nicht nach dem Basisplan
+      if (protectedSession(s) || state.sessions?.[s.id]?.completed || d.date <= today) protectedIds.add(s.id);
     }));
     for (const a of C.activeAdjustments(state.adjustments || {}) as any[]) {
       if (a.from_user && (a.sessionId || a.session?.id)) protectedIds.add(a.sessionId || a.session.id);
@@ -53,6 +54,8 @@ export function refreshFuture(weeks: any[], profile: any, today: string, state?:
 export function refreshAdjustments(weeks: any[], adjustments: any, profile: any, today: string): any[] {
   const dateOf: Record<string, string> = {};
   C.planDays(weeks || []).forEach((d: any) => (d.sessions || []).forEach((s: any) => { dateOf[s.id] = d.date; }));
+  // Auftrag 50: der Tag, an dem die Einheit wirklich liegt (nach Verschieben): eine auf heute vorgezogene Einheit bleibt, wie sie ist
+  C.planDays(C.applyAdjustments(weeks || [], adjustments || {})).forEach((d: any) => (d.sessions || []).forEach((s: any) => { if (s && s.id && (!dateOf[s.id] || d.date < dateOf[s.id])) dateOf[s.id] = d.date; }));
   const out: any[] = [];
   for (const a of C.activeAdjustments(adjustments || {}) as any[]) {
     const set = a && a.set; const date = a.toDate || dateOf[a.sessionId];

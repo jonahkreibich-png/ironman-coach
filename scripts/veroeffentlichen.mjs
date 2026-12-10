@@ -37,6 +37,9 @@ export function execute(step) {
     if (step.target === 'test') args.push('--env', 'test');
     // Auftrag 34: Cloudflare meldete beim Export einmal kurz „Authentication error“ (gleich danach ging es) – bis zu 3 Versuche
     for (let i = 1; ; i++) { try { runNode(args, path.join(ROOT, 'server')); break; } catch (e) { if (i >= 3) throw e; console.log('Sicherung fehlgeschlagen, neuer Versuch in 20 s'); spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},20000)']); } }
+  } else if (step.kind === 'compare') {
+    // Auftrag 50: Vergleichslauf alter (veröffentlichter) gegen neuen Stand mit der Kopie aller echten Daten; ungeklärte Abweichung = Stopp
+    runNode([path.join(ROOT, 'scripts', 'vergleichslauf.mjs'), step.file, '--bericht', step.file.replace(/.sql$/, '-vergleich.txt')]);
   } else if (step.kind === 'realdata') {
     // Auftrag 22: Umstellung und Laden aller Nutzer an einer Kopie der echten Daten (die Sicherung von eben)
     runNode([path.join(ROOT, 'node_modules', 'vite-node', 'vite-node.mjs'), path.join(ROOT, 'scripts', 'release-check-cli.ts'), step.file]);
@@ -126,6 +129,7 @@ export async function publishRelease({ run = execute, checkBackup = verifyBackup
     const prev = path.join(ROOT, 'scratch', 'vorversion-' + target);
     if (target === 'production') {
       await run({ kind: 'realdata', target, file });
+      await run({ kind: 'compare', target, file });
       await run({ kind: 'livebuild', target, dir: prev });
       await run({ kind: 'startcheck', target, file, prev });
       try { await run({ kind: 'bookmark', target, file: file.replace(/\.sql$/, '-rueckweg.txt') }); } catch (e) { console.log('Hinweis: ' + e.message); }
@@ -148,7 +152,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) {
     console.log('Aufruf: node scripts/veroeffentlichen.mjs — Tests, Sicherungen, Testumgebung und echte App.');
     console.log('--plan zeigt den Ablauf ohne Netzwerkaufrufe.');
   } else if (args[0] === '--plan') {
-    console.log('Version ' + VERSION + ': alle Tests → Testsicherung prüfen → Testdeploy prüfen → Produktionssicherung prüfen → Kopie echter Daten → Vorversion sichern → Start-Test aller Nutzer im Browser → Produktionsdeploy prüfen → Startfehler beobachten (sonst zurück).');
+    console.log('Version ' + VERSION + ': alle Tests → Testsicherung prüfen → Testdeploy prüfen → Produktionssicherung prüfen → Kopie echter Daten → Vergleichslauf alt/neu → Vorversion sichern → Start-Test aller Nutzer im Browser → Produktionsdeploy prüfen → Startfehler beobachten (sonst zurück).');
     console.log('Plananzeige: keine Netzwerkaufrufe und keine Veröffentlichung.');
   } else if (process.env.STAMIO_RELEASE_READY !== '1') {
     // CA-Konfiguration muss bereits beim Start des Prozesses gesetzt sein.

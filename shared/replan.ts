@@ -19,7 +19,13 @@ import { rulesOf, evaluate, dayLimit, allowedHard } from './constraints';
 import { parseFor } from './ruleparse';
 
 /* Ab wann gilt eine Änderung? Heute, ab 18 Uhr morgen. */
-export function replanStart(today: string, hour: number): string { return hour >= 18 ? C.addDays(today, 1) : today; }
+/* Auftrag 50: Steht heute schon eine Einheit im Plan, bleibt der heutige Tag, wie er ist (Soll eingefroren): neu geplant wird ab morgen. */
+export function replanStart(today: string, hour: number, todayPlanned = false): string { return hour >= 18 || todayPlanned ? C.addDays(today, 1) : today; }
+/* Auftrag 50: Hat der (effektive) Plan heute eine Einheit? */
+export function plannedOn(weeks: any[], adjustments: any, date: string): boolean {
+  const d = C.planDays(C.applyAdjustments(weeks || [], adjustments || {})).find((x: any) => x.date === date);
+  return !!d && (d.sessions || []).some((s: any) => s && s.sport !== 'rest' && !s.cancelled);
+}
 
 export interface ReplanOpts { stages?: any; recentHours?: number | null; adjustments?: any; /** Zustand (Trend, Krankheit, Einheiten) für die Belastung */ state?: any; needTests?: Partial<Record<'run' | 'bike' | 'swim', boolean>>;
   /** ab diesem Tag gilt der neue Plan (Standard: heute) */ from?: string | null; /** gemessener Wochenumfang (Minuten) für die Kalibrierung */ measuredStartMin?: number | null }

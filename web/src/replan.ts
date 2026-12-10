@@ -4,7 +4,7 @@ import { storage as localStorage } from "./persistence";
    Die Änderung erscheint mit Begründung im Coach-Chat. */
 import { STATE, PLAN, BASE_WEEKS, PLAN_KEY, readPlan, saveState, profile, goals, replacePlanInPlace, rebuildPlanIndex } from './store';
 import { todayStr, addDays } from './util';
-import { replanPlan, replanStart, calibrationDue } from '../../shared/replan';
+import { replanPlan, replanStart, calibrationDue, plannedOn } from '../../shared/replan';
 import * as C from '../../shared/core';
 import { D } from './data';
 import { repairWeek } from '../../shared/repair';
@@ -47,7 +47,8 @@ export function repairNow(rules?: Rule[]): string[] {
   return adj.map(a => a.what);
 }
 /* Ab wann gilt eine Änderung? Heute, ab 18 Uhr morgen (Auftrag 11) */
-export const replanFrom = () => replanStart(todayStr(), new Date().getHours());
+// Auftrag 50: steht heute schon eine Einheit im Plan, gilt der neue Plan ab morgen (das heutige Soll bleibt)
+export const replanFrom = () => replanStart(todayStr(), new Date().getHours(), plannedOn(BASE_WEEKS, STATE.adjustments || {}, todayStr()));
 export const fromText = () => replanFrom() === todayStr() ? 'heute' : 'morgen';
 /* Vorschau ohne Speichern (Auftrag 6, Punkt 1): was ändert sich in dieser und der nächsten Woche, wenn Profil/Ziele so übernommen werden?
    Rechnet genau wie replanFuture: neuer Plan ab nächster Woche, laufende Woche nach den Regeln repariert. */

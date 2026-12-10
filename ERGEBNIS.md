@@ -1,3 +1,44 @@
+# Auftrag 50, Schritt 1: Einheiten am Tag einfrieren (10.12.)
+
+**Stand:** Version **3.36.0** – Schritt 1 von 4. Jeder Schritt wird einzeln getestet und veröffentlicht. `main` bleibt auf 3.35.0, bis du bestätigst.
+
+## Dein Befund vom 5.12. („jetzt 1.800 m“)
+Die Daten waren nie falsch (geplant 1.750 m, gemacht 1.250 m). Die Box „angepasst“ zeigte als Original den Stand von *vor* einer Stufen-Anpassung, die schon vor dem Trainingstag kam. Jetzt gilt: Was vor dem Tag angepasst wurde, ist das Soll des Tages. Die Box zeigt nur noch eigene Änderungen und Änderungen vom Tag selbst.
+
+## Stellen, die heutige oder vergangene Einheiten ändern konnten, und wie sie jetzt geschützt sind
+| Stelle | Vorher | Jetzt |
+|---|---|---|
+| Wochen-Deckel und Sonntags-Umfang (Plan-Pflege) | konnten am Montag bzw. Sonntag die Einheit desselben Tages kürzen | wirken erst ab morgen |
+| Schwimm-Stufen-Anpassung | konnte die heutige Einheit ändern | erst ab morgen |
+| Zonen-/Tempo-Neuberechnung | nach dem Basisplan-Datum: eine auf heute vorgezogene Einheit galt als „Zukunft“ | nach dem echten Tag der Einheit (auch nach Verschieben) |
+| Coach-Analyse „Puls-Grenze“ | änderte auch heutige Läufe | erst ab morgen |
+| Neu planen | begann heute, auch wenn heute schon eine Einheit stand | dann erst ab morgen |
+| Anzeige „angepasst“ | Original von vor dem Trainingstag | Soll des Tages als Original |
+
+**Eine Stelle für alles:** `applyAdjustments` (App, Coach und Server lesen den Plan darüber). Eine automatische Änderung, die am Tag der Einheit (0 Uhr Ortszeit) oder später entstand, wirkt auf diese Einheit nicht. Sie bleibt gespeichert, nichts wird gelöscht – ein Zurückrollen bleibt möglich.
+
+**Ausnahmen:** deine eigenen Änderungen (Umwandeln, Verschieben, Kürzen, Original wiederherstellen, Rückgängig, Coach-Chat, angenommene Vorschläge) und der Tages-Schutz am Morgen (Ampel, Schmerz, Wiedereinstieg). Eine verpasste Einheit darf weiter automatisch nachrücken. Extra-Einheiten und Einheiten, die du auf heute verschiebst, funktionieren wie bisher.
+
+**Heute** = Ortszeit, auch wenn die App über Mitternacht offen ist und bei der Zeitumstellung.
+
+**Vergangene Einheiten wiederherstellen:** Seit 29.10. wurde der Basisplan bei keiner vergangenen Einheit umgeschrieben. Das Soll vom Trainingstag ist also erhalten; eine Datenkorrektur war nicht nötig.
+
+## Vergleichslauf (alle echten Nutzer, Kopie)
+235 Einheiten bis heute, alter Stand (3.35.0) gegen neuen: Soll, Anleitung, Ablauf, Intervall-Zuordnung und -Bewertung, Coach-Bewertung, Gemacht/Soll, Scores, Prognosen, Stufen, Bestwerte.
+
+**1 Unterschied, erklärt:** Nutzer 2, Schwimmen am 24.11. Die Wochen-Auswertung vom Sonntag wurde erst am Dienstag um 6:10 Uhr nachgeholt und kürzte die Einheit desselben Tages von 800 auf 700 m. Neu gilt das Soll zu Tagesbeginn (800 m). Die Einheit wurde nicht gemacht: keine Bewertung, kein Score betroffen. Sonst keine Unterschiede (Scores, Prognosen, Stufen, Bewertungen gleich).
+
+Der Vergleichslauf ist jetzt fester Schritt beim Veröffentlichen: ungeklärter Unterschied = kein Release.
+
+## Tests
+Neu: 19 feste Tests zum Einfrieren (alle Sportarten): automatische Änderungen ab dem Tag, eigene Änderungen, Morgen-Schutz, Verschieben, auf heute vorgezogen, Rückgängig/Original, Mitternacht mit offener App, Zeitumstellung März/Oktober, andere Zeitzone, nachgeholte Wochen-Auswertung, Zonen-/Tempo-Neuberechnung, Schwimm-Stufe, Plan-Pflege, Wochenumfang, Neu planen, Anzeige. Dazu Tests für den Vergleichslauf selbst.
+
+Dauer: Unit-Tests ca. 25 min (3752 Tests), Vergleichslauf unter 1 min.
+
+**Schalter:** Schritt 1 hat keinen eigenen Schalter (er ändert keine Daten, nur welche Anpassung wirkt). Zurück geht es mit dem normalen Zurückrollen auf 3.35.0; alle Anpassungen sind noch gespeichert. Die Uhr-Zuordnung (Schritt 2) kommt hinter einen Schalter.
+
+---
+
 # Auftrag 49: Tests verständlich, Textreste, Vorschläge Y und Z, für alle Nutzer (8.12.)
 
 **Stand:** Version **3.35.0** – veröffentlicht am 8.12. (erst Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok, auch vom alten Stand aus; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3728 Unit-, 954 Browser-Tests. `main` bleibt auf 3.34.0, bis du bestätigst.

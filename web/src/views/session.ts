@@ -83,10 +83,13 @@ export function doneLineOf(st: any, sport: string): string {
    Ohne echten Unterschied keine Box und kein Abzeichen. Interne Platzhalter erscheinen nie (KI-Sperre bleibt auf dem Server). */
 const INTERNAL_TXT = /Trainingsangabe \(Begründung nicht für die KI freigegeben\)/g;
 const isTestLike = (x: any) => !!x && C.isTestOrRace(x) && !x.race && !/statt: /.test(String(x.title || ''));
+/* Auftrag 50: heutige/vergangene Einheit – „Original“ ist der Stand zu Tagesbeginn (frühere automatische Änderungen gehören zum Soll) */
+const dayView = (s: any) => (s && s._dayOrig && (s.date || '9') <= todayStr() ? { ...s, _orig: s._dayOrig, _adj: s._dayAdj } : s);
 export function adjLabel(s: any): string {
-  const nc = C.netChange(s); if (!nc) return '';
+  const nc = C.netChange(s, todayStr()); if (!nc) return '';
+  s = dayView(s);
   if (nc.added) return t('st.added');
-  if (s._orig && isTestLike({ title: s._orig.title }) && !isTestLike(s) && !s.cancelled) return t('st.testChanged');
+  const o0 = s._orig; if (o0 && isTestLike({ title: o0.title }) && !isTestLike(s) && !s.cancelled) return t('st.testChanged');
   return nc.moved && nc.adjusted ? t('st.movedAdjusted') : nc.moved ? t('st.moved') : t('st.adjusted');
 }
 const dayTxt = (d: string) => (d ? `${dowShort(d)} ${fmtDate(d)}` : '');
@@ -99,7 +102,8 @@ function stepText(a: any, s: any): string {
 }
 function amountTxt(x: any): string { return x.plannedKm ? (x.sport === 'swim' ? `${Math.round(x.plannedKm * 1000)} m` : dist(x.plannedKm)) : ''; }
 export function adjBox(s: any): string {
-  const nc = C.netChange(s); if (!nc) return '';
+  const nc = C.netChange(s, todayStr()); if (!nc) return '';
+  s = dayView(s);
   const list = (s._adj || []).map((aid: string) => STATE.adjustments[aid]).filter(Boolean);
   const o = s._orig || {};
   const rows: [string, string, string, string][] = [];

@@ -1,5 +1,9 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.36.0', items: [
+    'Heutige und vergangene Einheiten bleiben, wie sie am Trainingstag geplant waren. Anpassungen an Tempo, Zonen oder Stufen gelten nur für kommende Einheiten.',
+    'Eine heutige Einheit änderst nur du (Umwandeln, Verschieben, mit Rückgängig). Nur bei roter Ampel oder Schmerz passt der Coach sie morgens noch an.'
+  ] },
   { version: '3.35.0', items: [
     'Tests verständlich: oben „So läuft der Test“ mit Teil A, B, C. Im Ablauf hat jeder Test-Teil eigene Felder (z. B. „Wie weit am Stück?“). Danach zeigt eine Karte deine Werte, den Vergleich mit dem letzten Test und was sich ändert, mit „Rückgängig“.',
     'Coach: Hinweise ohne Einheit kommen gesammelt in einer Nachricht pro Tag. Etappenziele gelten erst als erreicht, wenn auch deine Zonen so weit sind. Anleitungen ohne doppelte Klammern.',
