@@ -1,6 +1,6 @@
 # Auftrag 50, Schritt 3: Lage und Übung getrennt (10.12.)
 
-**Stand:** Version **3.38.0** – Schritt 3 von 4. `main` bleibt auf 3.35.0, bis du bestätigst.
+**Stand:** Version **3.38.0** – Schritt 3 von 4, **veröffentlicht am 11.12.** (Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3783 Unit-, 974 Browser-Tests. `main` bleibt auf 3.35.0, bis du bestätigst.
 
 **Vorher:** Eine Auswahl „Lage bzw. Art“ mit Kraul, Brust, Rücken, Delfin, Lagen, Technikübung und Beine. Brust-Beine oder Rücken-Technik ließen sich nicht eintragen.
 
@@ -26,7 +26,7 @@
 - Feld-Test Auftrag 29 läuft automatisch mit dem neuen Feld „Übung“
 
 ## Vergleichslauf = Probelauf der Umwandlung (alle echten Nutzer, Kopie)
-235 Einheiten bis heute, 3.37.0 gegen 3.38.0. **18 Unterschiede, alle erklärt:** Die Intervall-Auswertung von 18 Schwimmeinheiten hat das neue Feld „Übung“. Bei Nutzer 1 am 24.11. wurden 3 Wiederholungen „Technikübung“ zu Kraul + Technik. Feld für Feld geprüft: Urteile, Strecken, Zeiten, Pace und Zuordnung sind gleich. Scores, Prognosen, Schwimm-Stufen und Bestwerte sind unverändert.
+237 Einheiten bis heute (Stand 11.12.), 3.37.0 gegen 3.38.0. **18 Unterschiede, alle erklärt:** Die Intervall-Auswertung von 18 Schwimmeinheiten hat das neue Feld „Übung“. Bei Nutzer 1 am 24.11. wurden 3 Wiederholungen „Technikübung“ zu Kraul + Technik. Feld für Feld geprüft: Urteile, Strecken, Zeiten, Pace und Zuordnung sind gleich. Scores, Prognosen, Schwimm-Stufen und Bestwerte sind unverändert.
 
 
 ---
