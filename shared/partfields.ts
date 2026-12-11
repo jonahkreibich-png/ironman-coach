@@ -6,7 +6,7 @@
    „more“ = unter „Weitere Werte“ zum Aufklappen. Nur Werte, die die App zeigt bzw. auswertet: sie fließen in die Gesamtwerte der Einheit
    (shared/sections totalsFromSections) und damit in Coach, Bewertung und Belastung; Schrittfrequenz der Intervalle bewertet der Coach.
    Geprüft wird jedes Feld mit derselben Regel wie das gleichnamige Gesamtfeld (shared/validate checkField). */
-import { checkField, parseInput } from './validate';
+import { checkField, parseInput, sessionInputSpec } from './validate';
 import { IV_LAGEN, IV_DRILLS, IV_GEAR, IV_TERRAIN, ivLimit } from './intervals';
 
 export type PartSport = 'run' | 'bike' | 'swim';
@@ -49,6 +49,13 @@ export const fieldsFor = (sport: string, scope: PartScope): PartField[] => partF
 /** Zusatzwerte (alles außer Strecke, Pace/Tempo, Dauer, Puls, Watt) – gelten als Ist-Werte einer Zeile */
 export const EXTRA_KEYS = ['strideLen', 'gct', 'ascent', 'np', 'swolf'];
 
+/** Auftrag 51: Grenzen eines Zusatz-Zahlenfelds – genau die, mit denen readExtra liest (für Tastatur, ±-Knopf und Feld-Prüfer) */
+export function partNumLim(sport: string, pf: PartField): { min: number; max: number; int?: boolean } | null {
+  if (pf.kind !== 'num') return null;
+  if (pf.id === 'rpe') return { min: 1, max: 10, int: true };
+  if (pf.total) { const s = sessionInputSpec(sport, pf.total); return s ? { min: s.min, max: s.max, int: s.int } : null; }
+  const lim = ivLimit(pf.iv, sport) || [0, 1e6]; return { min: lim[0], max: lim[1] };
+}
 /** Zusatzwert lesen (Zahl, Text, Auswahl). Strecke, Pace und Dauer prüfen weiter die bisherigen Leser der Listen. */
 export function readExtra(sport: string, pf: PartField, raw: string): { ok: true; v: any } | { ok: false; msg: string } {
   const v = String(raw ?? '').trim(); if (!v) return { ok: true, v: null };

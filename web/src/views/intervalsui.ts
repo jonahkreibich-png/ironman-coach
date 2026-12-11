@@ -10,7 +10,7 @@
    Soll-Werte nur als Platzhalter. Werte der Uhr stehen drin (mit Quelle); wer etwas ändert, bekommt eine eigene Liste (Hand gewinnt),
    „Uhrwerte verwenden“ holt sie zurück. Enter springt zum nächsten Feld im Fenster. */
 import { esc } from '../util';
-import { on, onChange, tfData, tfHint, tfAsking } from '../kit';
+import { on, onChange, tfData, tfHint, tfAsking, limData, type NumLim } from '../kit';
 import { toast } from '../toast';
 import { suggestedM, plannedIntervals, paceToSec, secToPace, IV_LIMITS, ivLimit, ivGroups, ivAttrs, stampRows, targetOfRow, rowHasValues,
   IV_LAGEN, IV_DRILLS, IM_HINT, lageOf, lagenOrder, IV_GEAR, IV_TYPES, IV_TERRAIN, type IvRow, type IvTarget } from '../../../shared/intervals';
@@ -20,7 +20,7 @@ import { setSessionMetricManual } from '../../../shared/activity/merge';
 import { parseInput, readTimeInput, type TimeKind } from '../../../shared/validate';
 import { IV_T, tripleSet, tripleConflict, tripleResolve } from '../../../shared/triple';
 import { HOST, tgOf, plannedIv, actOf, SUB, setSubKey, UIH, type Tg } from './ablaufstate';
-import { fieldsFor, readExtra, EXTRA_KEYS, type PartField } from '../../../shared/partfields';
+import { fieldsFor, readExtra, EXTRA_KEYS, partNumLim, type PartField } from '../../../shared/partfields';
 import { inputDisplay } from '../../../shared/validate';
 import { ic } from '../kit';
 
@@ -45,7 +45,15 @@ export function ivTime(k: string, sport: string): { kind: TimeKind; lim: [number
   if (k === 'restSec') return { kind: 'sec', lim: IV_LIMITS.restSec, unit: '' };
   return { kind: 'ms', lim: IV_LIMITS.sec, unit: '' };
 }
-const ivTf = (f: { k: any; kind: string }, sport: string) => { if (f.kind !== 'clock' && f.kind !== 'pace') return ''; const x = ivTime(String(f.k), sport); return tfData(x.kind, x.lim, x.unit); };
+// Auftrag 51: Zahlenfelder tragen ihre Grenzen (dieselben wie readIvValue) – Tastatur und Feld-Prüfer
+const ivTf = (f: { k: any; kind: string }, sport: string) => { if (f.kind === 'num') return limData(ivNum(String(f.k), sport)); if (f.kind !== 'clock' && f.kind !== 'pace') return ''; const x = ivTime(String(f.k), sport); return tfData(x.kind, x.lim, x.unit); };
+/** Grenzen eines Zahlenfelds einer Wiederholung, genau wie readIvValue liest */
+export function ivNum(f: string, sport: string): NumLim | null {
+  if (EXTRA_KEYS.includes(f)) { const pf = fieldsFor(sport, 'iv').find(x => x.iv === f); return pf ? partNumLim(sport, pf) : null; }
+  const lim = ivLimit(f, sport); if (!lim) return null;
+  if (f === 'm' && sport === 'bike') return { min: lim[0] / 1000, max: lim[1] / 1000 };
+  return { min: lim[0], max: lim[1], int: f === 'rpe' || f === 'm' };
+}
 const fmtClock = (sec: any) => (sec == null || sec === '' ? '' : secToPace(+sec));
 function ph(f: { k: keyof IvRow }, t: IvTarget | null, sport: string): string {
   if (!t) return '';

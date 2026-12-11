@@ -4,7 +4,7 @@ import { storage as localStorage } from "../persistence";
 import { STATE, UI, saveState, saveUi, profile, saveProfile } from '../store';
 import { esc, fmtDate, parseNum, paceToSec, secToPace, todayStr, addDays } from '../util';
 import { INPUTS } from '../../../shared/validate';
-import { readNumberInput } from '../kit';
+import { readNumberInput, numAttrs } from '../kit';
 import { t, num } from '../../../shared/i18n';
 import { on, onChange, sec, ic, pill, field, select, toggle, armed, more, refreshSheet, openSheet, closeSheet, sportLabel, timeField, readTime, tfInvalid } from '../kit';
 import { hrZonesFor, powerZonesFor, swimZonesFor } from '../../../shared/sports';
@@ -159,10 +159,10 @@ function zonesCard(): string {
   const hasRun = p.sports.includes('run'), hasBike = p.sports.includes('bike'), hasSwim = p.sports.includes('swim');
   const est = (k: ThresholdKey) => isEstimated(p, k) ? ' ' + t('set.estShort') : '';
   return `<div class="card stack">${estimatedNote(p)}<div class="fgrid">
-    ${hasRun ? field('z-lr', t('set.lthrRun') + est('lthrRun'), th.lthrRun, { inputmode: 'numeric', data: 'data-ch="thr" data-k="lthrRun"' }) + timeField('z-tp', t('set.paceRun') + est('thresholdPaceRunSec'), th.thresholdPaceRunSec, 'pace', 'data-ch="thr" data-k="thresholdPaceRunSec"', { lim: [150, 600], unit: 'pro km' }) : ''}
-    ${hasBike ? field('z-lb', t('set.lthrBike') + est('lthrBike'), th.lthrBike, { inputmode: 'numeric', data: 'data-ch="thr" data-k="lthrBike"' }) + field('z-ftp', t('set.ftp'), th.ftp ?? '', { inputmode: 'numeric', data: 'data-ch="thr" data-k="ftp"' }) + bikeSpeedFields(p) : ''}
+    ${hasRun ? field('z-lr', t('set.lthrRun') + est('lthrRun'), th.lthrRun, { lim: INPUTS.thr.lthrRun, data: 'data-ch="thr" data-k="lthrRun"' }) + timeField('z-tp', t('set.paceRun') + est('thresholdPaceRunSec'), th.thresholdPaceRunSec, 'pace', 'data-ch="thr" data-k="thresholdPaceRunSec"', { lim: [150, 600], unit: 'pro km' }) : ''}
+    ${hasBike ? field('z-lb', t('set.lthrBike') + est('lthrBike'), th.lthrBike, { lim: INPUTS.thr.lthrBike, data: 'data-ch="thr" data-k="lthrBike"' }) + field('z-ftp', t('set.ftp'), th.ftp ?? '', { lim: INPUTS.thr.ftp, data: 'data-ch="thr" data-k="ftp"' }) + bikeSpeedFields(p) : ''}
     ${hasSwim ? timeField('z-css', t('set.css') + est('cssSec'), th.cssSec, 'pace', 'data-ch="thr" data-k="cssSec"', { lim: [50, 240], unit: 'pro 100 m' }) : ''}
-    ${field('z-max', t('set.maxHr') + est('maxHr'), th.maxHr ?? '', { inputmode: 'numeric', data: 'data-ch="thr" data-k="maxHr"' })}</div>
+    ${field('z-max', t('set.maxHr') + est('maxHr'), th.maxHr ?? '', { lim: INPUTS.thr.maxHr, data: 'data-ch="thr" data-k="maxHr"' })}</div>
     ${hasRun ? `<div class="lbl">${esc(sportLabel('run'))}</div>` + tbl(run.map((z, i) => `<tr><td><b style="color:${zc[i]}">Z${z.zone}</b></td><td>${esc(z.label)}</td><td class="num">${z.lo}${z.hi ? '–' + z.hi : '+'} bpm</td><td class="num">${paceRange(i)}/km</td></tr>`)) : ''}
     ${hasBike ? `<div class="lbl">${esc(sportLabel('bike'))}</div>` + tbl(bike.map((z, i) => { const pw = th.ftp ? powerZonesFor(th.ftp)[i] : null; return `<tr><td><b style="color:${zc[i]}">Z${z.zone}</b></td><td>${esc(z.label)}</td><td class="num">${z.lo}${z.hi ? '–' + z.hi : '+'} bpm</td><td class="num">${pw ? `${pw.lo}${pw.hi ? '–' + pw.hi : '+'} W` : ''}</td></tr>`; })) + bikeSpeedTable(p) : ''}
     ${hasSwim && th.cssSec ? `<div class="lbl">${esc(sportLabel('swim'))}</div>` + tbl(swimZonesFor(th.cssSec).map((z, i) => `<tr><td><b style="color:${zc[i]}">Z${z.zone}</b></td><td>${esc(z.label)}</td><td class="num">${secToPace(z.fast)}–${secToPace(z.slow)} /100 m</td></tr>`)) : ''}
@@ -196,7 +196,7 @@ on('hr-suggest-dismiss', () => { const s = hrZoneSuggest(STATE, BASE_WEEKS, prof
 /* Rad-Tempo je Rad (Auftrag 12): Schwellen-Geschwindigkeit flach als Feld, Zonen in km/h als Tabelle, Hinweis auf Wind und Steigung */
 function bikeSpeedFields(p: any): string {
   const bs = bikeSpeedsOf(p);
-  return kindsOf(p).map(k => field('z-bs-' + k, t('set.bikeSpeed', { bike: BIKE_KIND_LABEL[k] }) + (bs.measured[k] ? '' : ' ' + t('set.derivedShort')), num(bs[k], 1), { inputmode: 'decimal', data: `data-ch="bspeed" data-k="${k}"` })).join('');
+  return kindsOf(p).map(k => field('z-bs-' + k, t('set.bikeSpeed', { bike: BIKE_KIND_LABEL[k] }) + (bs.measured[k] ? '' : ' ' + t('set.derivedShort')), num(bs[k], 1), { lim: INPUTS.thr.bikeSpeed, data: `data-ch="bspeed" data-k="${k}"` })).join('');
 }
 function bikeSpeedTable(p: any): string {
   const bs = bikeSpeedsOf(p); const kinds = kindsOf(p);
@@ -430,17 +430,19 @@ export function shoeCard(): string {
     <span class="lab">${esc(t('set.shoe'))}</span><div class="fgrid">
       <div class="fld"><label for="shoe-name">${esc(t('set.shoeName'))}</label><input id="shoe-name" class="inp" data-ch="care" data-g="shoe" data-k="name" value="${esc(sh.name || '')}"></div>
       <div class="fld"><label for="shoe-since">${esc(t('set.shoeSince'))}</label><input id="shoe-since" class="inp" type="date" data-ch="care" data-g="shoe" data-k="since" value="${esc(sh.since || '')}"></div>
-      <div class="fld"><label for="shoe-km0">${esc(t('set.shoeKm0'))}</label><input id="shoe-km0" class="inp" inputmode="numeric" data-ch="care" data-g="shoe" data-k="km0" value="${sh.km0 ?? ''}"></div></div></div>`;
+      <div class="fld"><label for="shoe-km0">${esc(t('set.shoeKm0'))}</label><input id="shoe-km0" class="inp" ${numAttrs(INPUTS.care.km0)} data-ch="care" data-g="shoe" data-k="km0" value="${sh.km0 ?? ''}"></div></div></div>`;
 }
 export function cycleCard(): string {
   const cy = STATE.settings.cycle || {};
   return `<div class="card stack" data-cycle><div class="hint">${esc(t('set.cycleHint'))}</div><label class="row"><input type="checkbox" data-ch="care" data-g="cycle" data-k="on" ${cy.on ? 'checked' : ''}> ${esc(t('set.cycleOn'))}</label>
     ${cy.on ? `<div class="fgrid"><div class="fld"><label for="cy-start">${esc(t('set.cycleStart'))}</label><input id="cy-start" class="inp" type="date" data-ch="care" data-g="cycle" data-k="start" value="${esc(cy.start || '')}"></div>
-      <div class="fld"><label for="cy-len">${esc(t('set.cycleLen'))}</label><input id="cy-len" class="inp" inputmode="numeric" data-ch="care" data-g="cycle" data-k="length" value="${cy.length ?? 28}"></div></div>` : ''}</div>`;
+      <div class="fld"><label for="cy-len">${esc(t('set.cycleLen'))}</label><input id="cy-len" class="inp" ${numAttrs(INPUTS.care.length)} data-ch="care" data-g="cycle" data-k="length" value="${cy.length ?? 28}"></div></div>` : ''}</div>`;
 }
 onChange('care', el => {
   const g = el.dataset.g!, k = el.dataset.k!; const inp = el as HTMLInputElement;
-  const v: any = inp.type === 'checkbox' ? inp.checked : k === 'km0' || k === 'length' ? (parseNum(inp.value) ?? null) : (inp.value || null);
+  // Auftrag 51: Zahlen mit Grenzen und Meldung aus shared/validate (INPUTS.care)
+  let v: any = inp.type === 'checkbox' ? inp.checked : inp.value || null;
+  if (inp.type !== 'checkbox' && INPUTS.care[k]) { const n = readNumberInput(el, INPUTS.care[k]); if (n === undefined) return; v = n; }
   STATE.settings[g] = { ...(STATE.settings[g] || {}), [k]: v }; saveState(); invalidate(); if (inp.type === 'checkbox') nav.rerender(); toast(t('common.saved'));
 });
 
@@ -448,13 +450,14 @@ onChange('care', el => {
 function readyCard(): string {
   const R = STATE.settings.readiness || {};
   return `<div class="card stack"><div class="hint">${esc(t('set.readyHint'))}</div><div class="fgrid">
-    ${field('r-rhr', t('set.rhrMax'), R.rhrMax ?? '', { inputmode: 'numeric', data: 'data-ch="rdy" data-k="rhrMax"' })}
-    ${field('r-hrv', t('set.hrvMin'), R.hrvMin ?? '', { inputmode: 'numeric', data: 'data-ch="rdy" data-k="hrvMin"' })}
-    ${field('r-temp', t('set.tempMax'), R.tempMax ?? '', { inputmode: 'decimal', data: 'data-ch="rdy" data-k="tempMax"' })}</div>
+    ${field('r-rhr', t('set.rhrMax'), R.rhrMax ?? '', { lim: INPUTS.readiness.rhrMax, data: 'data-ch="rdy" data-k="rhrMax"' })}
+    ${field('r-hrv', t('set.hrvMin'), R.hrvMin ?? '', { lim: INPUTS.readiness.hrvMin, data: 'data-ch="rdy" data-k="hrvMin"' })}
+    ${field('r-temp', t('set.tempMax'), R.tempMax ?? '', { lim: INPUTS.readiness.tempMax, data: 'data-ch="rdy" data-k="tempMax"' })}</div>
     <div class="hint">${esc(t('set.sleepNeed', { a: num(D().fallback.sleepNeed[0], 1), b: num(D().fallback.sleepNeed[1], 1) }))}</div></div>`;
 }
 onChange('rdy', el => {
-  const v = parseNum((el as HTMLInputElement).value); if (v == null) { toast(t('common.invalidNumber')); return; }
+  // Auftrag 51: Grenzen und Meldung aus shared/validate (INPUTS.readiness); leer bleibt wie bisher nicht erlaubt
+  const spec = INPUTS.readiness[el.dataset.k!]; const v = spec ? readNumberInput(el, spec) : parseNum((el as HTMLInputElement).value); if (v === undefined) return; if (v == null) { toast(t('common.invalidNumber')); return; }
   STATE.settings.readiness = { ...(STATE.settings.readiness || {}), [el.dataset.k!]: v }; saveState(); invalidate(); toast(t('common.saved'));
 });
 

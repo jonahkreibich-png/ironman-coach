@@ -21,21 +21,24 @@ async function check(page: Page, where: string, found: string[]) {
   const m = BAD.exec(r.t); if (m) found.push(`${where}: „${m[0]}“ …${r.t.slice(Math.max(0, m.index - 40), m.index + 30).replace(/\s+/g, ' ')}…`);
 }
 
-for (const who of ['demo', 'frisch'] as const) {
-  test(`Knöpfe: jeder sichtbare Knopf auf jedem Bildschirm (${who === 'demo' ? 'Demo mit Uhr-Daten' : 'wenig Daten'})`, async ({ page, browserName }) => {
+/* Auftrag 51: ein Test je Bildschirm (vorher zwei Tests mit je über 5 min) – dieselben Klicks und Prüfungen, aber parallel ausführbar.
+   Abfolgen über mehrere Bildschirme hinweg prüft der Zufalls-Tester (auftrag51-zufall.spec.ts). */
+for (const who of ['demo', 'frisch'] as const) for (const sc of SCREENS) {
+  test(`Knöpfe: jeder sichtbare Knopf auf ${sc} (${who === 'demo' ? 'Demo mit Uhr-Daten' : 'wenig Daten'})`, async ({ page, browserName }) => {
     // WebKit: der Rundgang (auftrag39-rundgang) deckt die Bildschirme ab; 650 Klicks dauern in WebKit unter Last über 10 min
     test.skip(browserName === 'webkit', 'Knopf-Roboter nur Chromium');
-    test.setTimeout(600000);
+    test.setTimeout(180000);
     const errors: string[] = []; const found: string[] = [];
     page.on('pageerror', e => errors.push('Fehler: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|ERR_CONNECTION|404|status of 40[0-9]/i.test(m.text())) errors.push('Konsole: ' + m.text().slice(0, 160)); });
     page.on('dialog', d => d.dismiss().catch(() => {}));
     await seed(page, who === 'frisch' ? { extra: (d: any) => { d.sessions = {}; d.activities = {}; d.trend = []; d.customWorkouts = {}; } } : {});
-    let clicks = 0;
-    for (const sc of SCREENS) {
+    let clicks = 0; let offered = 0;
+    {
       await go(page, sc);
       const acts = await page.evaluate((skip) => [...new Set([...document.querySelectorAll('#app [data-act]')].filter(e => (e as HTMLElement).offsetParent !== null && !(e as HTMLButtonElement).disabled)
         .map(e => (e as HTMLElement).dataset.act + '|' + Object.entries((e as HTMLElement).dataset).filter(([k]) => k !== 'act').map(([k, v]) => k + '=' + v).join('&')))].filter(a => !new RegExp(skip, 'i').test(a.split('|')[0])).slice(0, 25), SKIP.source);
+      offered = acts.length;
       for (const a of acts) {
         const [act, rest] = a.split('|'); const sel = `#app [data-act="${act}"]` + (rest ? rest.split('&').filter(Boolean).slice(0, 2).map(kv => { const [k, v] = kv.split('='); return `[data-${k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${(v || '').replace(/"/g, '\\"')}"]`; }).join('') : '');
         const el = page.locator(sel).first();
@@ -67,8 +70,7 @@ for (const who of ['demo', 'frisch'] as const) {
         if (!page.url().includes('go=' + sc)) await go(page, sc);
       }
     }
-    console.log('KLICKS', clicks);
-    expect(clicks).toBeGreaterThan(40);
+    if (offered) expect(clicks).toBeGreaterThan(0);
     expect([...new Set([...found, ...errors.map(e => 'allgemein: ' + e)])]).toEqual([]);
   });
 }

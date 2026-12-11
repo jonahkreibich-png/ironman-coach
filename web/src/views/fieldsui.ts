@@ -5,7 +5,7 @@ import {customDraft} from './custom-draft27';
 import { findCustomRecord, STATE, BASE_WEEKS, saveSoon, saveState, profile, effectiveCustomWorkouts } from '../store';
 import { esc } from '../util';
 import { t, duration } from '../../../shared/i18n';
-import { on, onChange, onInput, CHANGE, srcBadge, more, refreshSheet, timeField, readTime, tfRead, tfInvalid, tfAsking, tfData, tfHint, durHint, secToMmss, termLink, ic } from '../kit';
+import { on, onChange, onInput, CHANGE, srcBadge, more, refreshSheet, timeField, readTime, tfRead, tfInvalid, tfAsking, tfData, tfHint, durHint, secToMmss, termLink, ic, numAttrs, withSign } from '../kit';
 import { SPORT_FIELDS, FEEL, zoneVerdict, loadOn, type FieldDef } from '../../../shared/fields';
 import { setSessionMetricManual, resetSessionMetrics } from '../../../shared/activity/merge';
 import { nav } from '../nav';
@@ -25,7 +25,7 @@ import './sectionsui';
 import { ablaufBlock } from './ablaufui';
 import { registerAbHost, UIH, SUB, setSubKey } from './ablaufstate';
 import { registerUndoHost } from '../undo';
-import { checkField, crossCheck, applyDoubtFix, parseNum, parseInput, inputDisplay, timeSpecOf, paceLimits } from '../../../shared/validate';
+import { checkField, crossCheck, applyDoubtFix, parseNum, parseInput, inputDisplay, timeSpecOf, paceLimits, sessionInputSpec } from '../../../shared/validate';
 import { actualMetrics, CHANGE_KINDS, CHANGE_REASONS, changedOf, intervalsMode } from '../../../shared/results';
 
 export type Target = { kind: 'session' | 'custom'; id: string; date: string; sport: string; planned?: any };
@@ -64,7 +64,9 @@ function oneField(tg: Target, f: FieldDef, st: any): string {
   if (f.kind === 'exercises') return '';
   // Auftrag 39: Dauer wie eine Zeit (90 = 90 min, 4530 = 45:30, 45,30 = 45 min 30 s), darunter die verstandene Dauer
   const dur = f.key === 'min';
-  return `<div class="fld"><label for="${id}">${lab}</label><input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" inputmode="decimal" data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, m[f.key]))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">${dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
+  // Auftrag 51: Tastatur und ±-Knopf aus den Grenzen (Temperatur, Entkopplung dürfen negativ sein)
+  const lim = dur ? null : sessionInputSpec(tg.sport, f.key);
+  return `<div class="fld"><label for="${id}">${lab}</label>${withSign(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, m[f.key]))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`, lim)}${dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
 }
 function splitsHtml(tg: Target, list: any[]): string {
   return `<div class="fld wide" data-splits><span class="lab">${esc(t('fd.splits'))}</span>${list.length ? `<div class="splits">${list.map((s: any, i: number) => `<div class="split-row"><b class="xs">${s.km} km</b>

@@ -47,15 +47,15 @@ export function renderProfil(): string {
     <button class="btn ghost block" data-act="goal-new" style="margin-top:var(--s2)">${ic('plus')} ${esc(t('prof.addGoal'))}</button>`, t('prof.goalsAside'));
   h += sec(t('prof.person'), `<div class="card"><div class="row" data-photo style="gap:var(--s3);margin-bottom:var(--s3);align-items:center">${avatarHtml(64)}<div class="stack" style="gap:4px"><div class="row" style="gap:8px;flex-wrap:wrap"><label class="btn ghost sm" for="pf-photo">${esc(t((p as any).photo ? 'prof.photoChange' : 'prof.photoPick'))}</label><input type="file" id="pf-photo" data-ch="pf-photo" accept="image/*" hidden>${(p as any).photo ? `<button class="btn ghost sm" data-act="pf-photo-del">${esc(t('prof.photoRemove'))}</button>` : ''}</div><span class="xs muted">${esc(t('prof.photoHint'))}</span></div></div><div class="fgrid">
     ${field('pf-name', t('prof.name'), p.name, { data: 'data-ch="pf" data-k="name"' })}
-    ${field('pf-birth', t('prof.birthYear'), p.birthYear ?? '', { inputmode: 'numeric', data: 'data-ch="pf" data-k="birthYear" data-num="1"' })}
+    ${field('pf-birth', t('prof.birthYear'), p.birthYear ?? '', { lim: INPUTS.profile.birthYear, data: 'data-ch="pf" data-k="birthYear" data-num="1"' })}
     ${select('pf-sex', t('prof.sex'), p.sex || '', [['', t('prof.sexNone')], ['f', t('prof.sexF')], ['m', t('prof.sexM')], ['d', t('prof.sexD')]], 'data-ch="pf" data-k="sex"')}
-    ${field('pf-h', t('prof.height'), p.heightCm ?? '', { inputmode: 'numeric', data: 'data-ch="pf" data-k="heightCm" data-num="1"' })}
-    ${field('pf-w', t('prof.weight'), p.weightKg ?? '', { inputmode: 'decimal', data: 'data-ch="pf" data-k="weightKg" data-num="1"' })}
+    ${field('pf-h', t('prof.height'), p.heightCm ?? '', { lim: INPUTS.profile.heightCm, data: 'data-ch="pf" data-k="heightCm" data-num="1"' })}
+    ${field('pf-w', t('prof.weight'), p.weightKg ?? '', { lim: INPUTS.profile.weightKg, data: 'data-ch="pf" data-k="weightKg" data-num="1"' })}
     ${select('pf-pal', t('prof.pal'), String(p.pal), [['1.2', t('prof.pal12')], ['1.4', t('prof.pal14')], ['1.6', t('prof.pal16')], ['1.8', t('prof.pal18')]], 'data-ch="pf" data-k="pal" data-num="1"')}
     </div>${ageOf(p, todayStr()) != null ? `<div class="hint">${esc(t('prof.age', { n: ageOf(p, todayStr()) }))}${isMinor(p, todayStr()) ? ' · ' + esc(t('prof.minorHint')) : ''}</div>` : ''}</div>`);
   h += sec(t('prof.training'), `<div class="card"><div class="lbl">${esc(t('prof.sports'))}</div><div class="chips" style="margin:6px 0 var(--s3)">${SPORT_KEYS.filter(s => s !== 'football' || dp.teamSport || dp.sports.includes('football')).map(s => `<button class="chip ${dp.sports.includes(s) ? 'on' : ''}" data-act="pf-sport" data-s="${s}" aria-pressed="${dp.sports.includes(s)}">${esc(s === 'football' && dp.teamSportName ? dp.teamSportName : sportLabel(s))}</button>`).join('')}</div>
     <div class="fgrid">${dp.sports.includes('football') ? field('pf-team', t('prof.teamSport'), dp.teamSportName, { data: 'data-ch="pf" data-k="teamSportName"' }) : ''}
-    ${field('pf-exp', t('prof.experience'), dp.experienceYears ?? '', { inputmode: 'numeric', data: 'data-ch="pf" data-k="experienceYears" data-num="1"' })}</div>
+    ${field('pf-exp', t('prof.experience'), dp.experienceYears ?? '', { lim: INPUTS.profile.experienceYears, data: 'data-ch="pf" data-k="experienceYears" data-num="1"' })}</div>
     <div class="fld wide" data-week-link><span class="lab">${esc(t('prof.timeTitle'))}</span><span class="small">${esc(t('prof.timeSummary', { h: String(dp.weeklyHours).replace('.', ','), d: String(dp.maxDayHours).replace('.', ',') }))}</span><button class="btn ghost sm" data-act="go-sub" data-sub="beruecksichtigungen" style="margin-top:6px">${esc(t('prof.timeEdit'))}</button></div>
     <div class="fld wide"><label for="pf-inj">${esc(t('prof.injuries'))}</label><input class="inp" id="pf-inj" data-ch="pf" data-k="injuries" value="${esc(dp.injuries)}" placeholder="${esc(t('prof.injuriesPh'))}"></div>
     <div class="hint">${esc(t('stage.profHint'))}</div>
@@ -133,11 +133,11 @@ function courseFields(g: Goal): string {
   const c: any = g.course || {};
   const yn = (v: any) => v === true ? 'yes' : v === false ? 'no' : '';
   return more(t('goal.course'), `<div class="fgrid" data-course>
-    ${sp.has('bike') ? field('gc-ba', t('goal.bikeAscent'), c.bikeAscentM ?? '', { inputmode: 'numeric', data: 'data-ch="gc" data-k="bikeAscentM"' }) : ''}
-    ${sp.has('run') ? field('gc-ra', t('goal.runAscent'), c.runAscentM ?? '', { inputmode: 'numeric', data: 'data-ch="gc" data-k="runAscentM"' }) : ''}
+    ${sp.has('bike') ? field('gc-ba', t('goal.bikeAscent'), c.bikeAscentM ?? '', { lim: INPUTS.goal.bikeAscentM, data: 'data-ch="gc" data-k="bikeAscentM"' }) : ''}
+    ${sp.has('run') ? field('gc-ra', t('goal.runAscent'), c.runAscentM ?? '', { lim: INPUTS.goal.runAscentM, data: 'data-ch="gc" data-k="runAscentM"' }) : ''}
     ${sp.has('swim') ? select('gc-sv', t('goal.swimVenue'), c.swimVenue || '', [['', t('goal.unknown')], ['open', t('goal.open')], ['pool', t('goal.pool')]], 'data-ch="gc" data-k="swimVenue"') + select('gc-ws', t('goal.wetsuit'), yn(c.wetsuit), [['', t('goal.unknown')], ['yes', t('common.yes')], ['no', t('common.no')]], 'data-ch="gc" data-k="wetsuit"') : ''}
-    ${field('gc-t', t('goal.temp'), c.tempC ?? '', { inputmode: 'numeric', data: 'data-ch="gc" data-k="tempC"' })}
-    ${field('gc-st', 'Startzeit (Uhrzeit)', c.startTime ?? '', { inputmode: 'numeric', placeholder: 'z. B. 07:30', data: 'data-ch="gc" data-k="startTime"' })}</div><div class="hint">${esc(t('goal.courseHint'))}</div>`);
+    ${field('gc-t', t('goal.temp'), c.tempC ?? '', { lim: INPUTS.goal.tempC, data: 'data-ch="gc" data-k="tempC"' })}
+    ${field('gc-st', 'Startzeit (Uhrzeit)', c.startTime ?? '', { inputmode: 'numeric', placeholder: 'z. B. 07:30', data: 'data-kb="clock" data-ch="gc" data-k="startTime"' })}</div><div class="hint">${esc(t('goal.courseHint'))}</div>`);
 }
 onChange('gc', el => {
   if (!G) return; const k = el.dataset.k!; const v = (el as HTMLInputElement).value.trim();
@@ -149,7 +149,8 @@ onChange('gc', el => {
     if (!v) c.startTime = null;
     else { const m = /^(\d{1,2})[:.]?(\d{2})$/.exec(v.replace(/\s*uhr$/i, '')); if (!m || +m[1] > 23 || +m[2] > 59) { toast('Bitte eine Uhrzeit wie 07:30 eintragen.'); (el as HTMLInputElement).value = c.startTime || ''; return; } c.startTime = `${m[1].padStart(2, '0')}:${m[2]}`; (el as HTMLInputElement).value = c.startTime; }
   }
-  else { const n = v === '' ? null : parseFloat(v.replace(',', '.')); if (n != null && (!isFinite(n) || n < (k === 'tempC' ? -10 : 0) || n > (k === 'tempC' ? 45 : 10000))) { toast(t('common.invalidNumber')); return; } c[k] = n == null ? null : Math.round(n); }
+  // Auftrag 51: Grenzen und Meldung aus shared/validate (INPUTS.goal), wie bei allen Zahlenfeldern
+  else { const spec = INPUTS.goal[k]; const n = spec ? readNumberInput(el, spec) : null; if (n === undefined) return; c[k] = n == null ? null : k === 'tempC' ? Math.round(n * 10) / 10 : Math.round(n); }
   G.course = c;
 });
 const parseHm = (s: string): number | null => { const m = /^(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/.exec(String(s).trim()); if (!m) return null; return m[3] != null ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 3600 + +m[2] * 60; };

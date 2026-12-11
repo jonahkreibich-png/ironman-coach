@@ -8,9 +8,10 @@ const PORT = Number(process.env.PW_PORT || 4185);
 const ws: any = base.webServer;
 export default defineConfig({
   ...base,
-  testIgnore: ['**/zz-*.spec.ts'],
+  // Auftrag 51: der Pflichtlauf lässt zeitkritische Tests (Bildrate, Gesten) hier aus und führt sie danach allein aus (PW_IGNORE, durch Komma getrennt)
+  testIgnore: ['**/zz-*.spec.ts', ...String(process.env.PW_IGNORE || '').split(',').filter(Boolean).map(f => '**/' + f)],
   outputDir: `test-results/par-${PORT}`,
-  reporter: [['list'], ['json', { outputFile: `test-results/par-${PORT}.json` }]],
+  reporter: [['list'], ['json', { outputFile: process.env.PW_JSON || `test-results/par-${PORT}.json` }]],
   use: { ...base.use, baseURL: `http://localhost:${PORT}` },
   webServer: { ...ws, command: `node scripts/test-server.mjs ${PORT}`, port: PORT }
 });

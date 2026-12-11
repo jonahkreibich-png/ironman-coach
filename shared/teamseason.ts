@@ -15,7 +15,8 @@ export const validMd = (s: any): s is string => { const m = MD.exec(String(s || 
 export function parseDayMonth(s: any): string | null {
   const t = String(s ?? '').trim().replace(/\s+/g, '');
   if (!t) return null;
-  let m = /^(\d{1,2})[./-](\d{1,2})\.?$/.exec(t);
+  // Auftrag 51: iPhone-Zahlentastatur hat nur das Komma („15,12“)
+  let m = /^(\d{1,2})[./,-](\d{1,2})[.,]?$/.exec(t);
   if (!m && /^\d{3,4}$/.test(t)) m = t.length === 4 ? [t, t.slice(0, 2), t.slice(2)] as any : [t, t.slice(0, 1), t.slice(1)] as any;
   if (!m) return null;
   const md = `${pad(+m[2])}-${pad(+m[1])}`;

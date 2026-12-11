@@ -1,0 +1,102 @@
+// Auftrag 51, Test-Prüfer (Mutationstests): baut in die wichtigsten Rechen-Teile absichtlich kleine Fehler ein (je einen) und prüft,
+// ob die Tests sie finden. Läuft in einer eigenen Arbeitskopie (git worktree unter scratch/), der echte Ordner bleibt unberührt.
+//   node scripts/mutation.mjs [--n 24] [--nur Plan,Felder] [--ref HEAD]
+// Ergebnis: scratch/mutation-<zeit>.json und eine Tabelle (gefunden / eingebaut je Teil, überlebende Fehler mit Stelle).
+// Einmal pro Auftrag bzw. nachts (nicht im Pflichtlauf: dauert je nach Zahl 20–60 min).
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { transformSync } from 'esbuild';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
+const N = Number(arg('--n', 24));
+const ONLY = arg('--nur', '');
+const REF = arg('--ref', 'HEAD');
+/** wichtigste Teile: Datei und Tests, die sie prüfen (direkte Importe, ohne lange Simulationen) */
+export const TARGETS = [
+  { name: 'Plan', file: 'shared/plangen.ts' },
+  { name: 'Ablauf', file: 'shared/ablauf.ts' },
+  { name: 'Zuordnung', file: 'shared/watchmap.ts' },
+  { name: 'Scores', file: 'shared/scores.ts' },
+  { name: 'Prognose', file: 'shared/prognosis.ts' },
+  { name: 'Zwei-von-drei', file: 'shared/triple.ts' },
+  { name: 'Felder', file: 'shared/validate.ts' }
+];
+const SLOW = /longterm|longitudinal|gross|many|sim36|push43|fuzz|chat\.test|coach-quality21|auftrag15-many|auftrag17-many/;
+export function testsFor(file, root = ROOT) {
+  const mod = path.basename(file, '.ts');
+  const dir = path.join(root, 'tests', 'unit');
+  return fs.readdirSync(dir).filter(f => f.endsWith('.test.ts') && !SLOW.test(f)).filter(f => new RegExp(`shared/${mod}['"]`).test(fs.readFileSync(path.join(dir, f), 'utf8'))).map(f => 'tests/unit/' + f);
+}
+/* Fehler-Arten (je eine kleine Änderung) */
+const OPS = [
+  [/ <= /, ' < '], [/ < /, ' <= '], [/ >= /, ' > '], [/ > /, ' >= '], [/ === /, ' !== '], [/ !== /, ' === '],
+  [/ && /, ' || '], [/ \|\| /, ' && '], [/ \+ /, ' - '], [/ - /, ' + '], [/ \* /, ' / '], [/ \/ /, ' * '],
+  [/Math\.max\(/, 'Math.min('], [/Math\.min\(/, 'Math.max('], [/\btrue\b/, 'false'], [/\bfalse\b/, 'true'],
+  [/(?<![\w.])(\d+)(?![\w.])/, m => String(+m + 1)], [/return !/, 'return ']
+];
+/** alle möglichen Fehler einer Datei (ohne Kommentare und Import-Zeilen) */
+export function candidates(src) {
+  const out = []; const lines = src.split('\n'); let inBlock = false;
+  lines.forEach((line, i) => {
+    const t = line.trim();
+    if (inBlock) { if (t.includes('*/')) inBlock = false; return; }
+    if (t.startsWith('/*') && !t.includes('*/')) { inBlock = true; return; }
+    if (!t || t.startsWith('//') || t.startsWith('*') || t.startsWith('import ') || t.startsWith('export type') || t.startsWith('export interface') || /^\w+\??:\s/.test(t)) return;
+    const code = line.replace(/\/\/.*$/, '').replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, s => ' '.repeat(s.length));
+    OPS.forEach(([re, rep], k) => {
+      const g = new RegExp(re.source, 'g'); let m;
+      while ((m = g.exec(code))) { out.push({ line: i, col: m.index, len: m[0].length, op: k, from: m[0], to: typeof rep === 'function' ? m[0].replace(re, rep) : m[0].replace(re, rep) }); if (!m[0].length) g.lastIndex++; }
+    });
+  });
+  return out;
+}
+export function apply(src, c) { const lines = src.split('\n'); const l = lines[c.line]; lines[c.line] = l.slice(0, c.col) + c.to + l.slice(c.col + c.len); return lines.join('\n'); }
+/** gleichmäßig verteilt, reproduzierbar (je Fehler-Art reihum, damit nicht nur Zahlen geändert werden) */
+export function sample(list, n) {
+  const byOp = new Map(); for (const c of list) { if (!byOp.has(c.op)) byOp.set(c.op, []); byOp.get(c.op).push(c); }
+  const groups = [...byOp.values()]; const pick = []; let r = 0;
+  while (pick.length < n && groups.some(g => g.length)) { for (const g of groups) { if (!g.length || pick.length >= n) continue; const idx = Math.floor(((r * 7919) % 9973) / 9973 * g.length); pick.push(g.splice(idx, 1)[0]); } r++; }
+  return pick.sort((a, b) => a.line - b.line || a.col - b.col);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  const WT = path.join(ROOT, 'scratch', 'mutation-wt');
+  if (fs.existsSync(WT)) { try { fs.unlinkSync(path.join(WT, 'node_modules')); } catch { /* keine Verknüpfung */ } spawnSync('git', ['worktree', 'remove', '--force', WT], { cwd: ROOT }); }
+  const add = spawnSync('git', ['worktree', 'add', '--detach', WT, REF], { cwd: ROOT, encoding: 'utf8' });
+  if (add.status !== 0) { console.error(add.stderr); process.exit(1); }
+  fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(WT, 'node_modules'), 'junction');
+  const vitest = path.join(ROOT, 'node_modules', 'vitest', 'vitest.mjs');
+  const runTests = files => { const t0 = Date.now(); const r = spawnSync(process.execPath, [vitest, 'run', '--bail=1', ...files], { cwd: WT, encoding: 'utf8', env: { ...process.env, VITEST_WORKERS: '6', FORCE_COLOR: '0' }, timeout: 600000 }); return { ok: r.status === 0, s: (Date.now() - t0) / 1000, out: (r.stdout || '') + (r.stderr || '') }; };
+  const report = { ref: REF, n: N, teile: [] };
+  try {
+    for (const t of TARGETS.filter(x => !ONLY || ONLY.split(',').includes(x.name))) {
+      const tests = testsFor(t.file, WT); const abs = path.join(WT, t.file); const orig = fs.readFileSync(abs, 'utf8');
+      const base = runTests(tests);
+      if (!base.ok) { console.error(`${t.name}: Tests ohne eingebauten Fehler schon rot – übersprungen`); report.teile.push({ ...t, tests, fehler: 'Basis rot' }); continue; }
+      const picks = sample(candidates(orig), N); const res = [];
+      for (const c of picks) {
+        const mutated = apply(orig, c);
+        try { transformSync(mutated, { loader: 'ts' }); } catch { res.push({ ...c, status: 'ungültig' }); continue; }
+        fs.writeFileSync(abs, mutated);
+        const r = runTests(tests);
+        res.push({ line: c.line + 1, from: c.from.trim(), to: c.to.trim(), code: orig.split('\n')[c.line].trim().slice(0, 140), status: r.ok ? 'überlebt' : 'gefunden', s: Math.round(r.s) });
+        fs.writeFileSync(abs, orig);
+        process.stdout.write(r.ok ? 'x' : '.');
+      }
+      const valid = res.filter(x => x.status !== 'ungültig'); const killed = valid.filter(x => x.status === 'gefunden').length;
+      console.log(`\n${t.name} (${t.file}): ${killed}/${valid.length} gefunden (${valid.length ? Math.round(killed / valid.length * 100) : 0} %), Tests: ${tests.length} Dateien, Basis ${Math.round(base.s)} s`);
+      report.teile.push({ name: t.name, file: t.file, tests, gefunden: killed, eingebaut: valid.length, ueberlebt: valid.filter(x => x.status === 'überlebt') });
+    }
+  } finally {
+    // erst die Verknüpfung auf node_modules lösen (sonst würde das Entfernen der Arbeitskopie hineinlaufen), dann die Kopie
+    try { fs.unlinkSync(path.join(WT, 'node_modules')); } catch (e) { console.error('Verknüpfung node_modules nicht gelöst – Arbeitskopie bleibt stehen: ' + WT); process.exit(1); }
+    spawnSync('git', ['worktree', 'remove', '--force', WT], { cwd: ROOT });
+  }
+  const all = report.teile.filter(x => x.eingebaut); report.gesamt = { gefunden: all.reduce((a, x) => a + x.gefunden, 0), eingebaut: all.reduce((a, x) => a + x.eingebaut, 0) };
+  fs.writeFileSync(path.join(ROOT, 'scratch', `mutation-${stamp}.json`), JSON.stringify(report, null, 2));
+  console.log(`\nGesamt: ${report.gesamt.gefunden}/${report.gesamt.eingebaut} gefunden (${Math.round(report.gesamt.gefunden / Math.max(1, report.gesamt.eingebaut) * 100)} %) → scratch/mutation-${stamp}.json`);
+}

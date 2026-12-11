@@ -128,12 +128,18 @@ button.li:active, a.li:active { background: var(--surface-2); }
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: var(--s3); }
 .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fld.wide { grid-column: 1 / -1; }
+/* Auftrag 51: Feld mit ±-Knopf (iPhone-Zahlentastatur hat kein Minus) */
+.sign-wrap { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.sign-wrap > .inp { flex: 1 1 auto; min-width: 0; }
+.sign-wrap > .sign-btn { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: var(--t-lg); font-weight: 700; }
 .fld label { font-size: var(--t-xs); font-weight: 600; color: var(--ink-2); }
 .inp { width: 100%; min-width: 0; min-height: var(--tap); padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-size: max(16px, min(0.9412rem, 32px)); font-variant-numeric: tabular-nums; }
 /* Auftrag 35: Platzhalter (Soll-Werte, Beispiele) lesbar: --ink-2 deckend statt Browser-Grau (vorher 2,3:1) */
 ::placeholder { color: var(--ink-2); opacity: 1; }
 ::-webkit-input-placeholder { color: var(--ink-2); opacity: 1; }
 .inp:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+/* Auftrag 51: ungültige Eingabe bleibt sichtbar markiert (vorher nur 2 s Meldung, danach sah der Wert gespeichert aus) */
+.inp[aria-invalid="true"] { border-color: var(--bad); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bad) 22%, transparent); background: var(--bad-soft); }
 textarea.inp { resize: vertical; line-height: 1.4; }
 select.inp { appearance: auto; }
 /* Auftrag 15: Datums- und Zeitfelder haben in Safari auf dem iPhone eine eigene Mindestbreite und ragten aus dem Fragebogen.

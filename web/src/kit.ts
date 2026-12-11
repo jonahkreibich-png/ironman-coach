@@ -110,14 +110,41 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 export function more(summary: string, body: string, open = false): string {
   return `<details class="more" ${open ? 'open' : ''}><summary>${esc(summary)}<span class="chev">${ic('down')}</span></summary><div class="body">${body}</div></details>`;
 }
-export function field(id: string, label: string, value: any, o: { type?: string; step?: string; placeholder?: string; wide?: boolean; inputmode?: string; data?: string; min?: string; max?: string; dur?: boolean } = {}): string {
+export function field(id: string, label: string, value: any, o: { type?: string; step?: string; placeholder?: string; wide?: boolean; inputmode?: string; data?: string; min?: string; max?: string; dur?: boolean; /** Auftrag 51: Grenzen aus shared/validate (Tastatur, ±) */ lim?: NumLim | null } = {}): string {
   // Auftrag 39: o.dur = Dauer in Minuten (90 = 90 min, 4530 = 45:30, 45,30 = 45 min 30 s), darunter die verstandene Dauer
   const dur = o.dur ? ` ${tfData('min', [0, 86400])}` : '';
-  const im = o.dur ? 'decimal' : o.inputmode;
+  const im = o.dur ? 'inputmode="decimal"' : o.lim ? numAttrs(o.lim, o.inputmode) : o.inputmode ? `inputmode="${o.inputmode}"` : '';
   // Auftrag 40 (Vorschlag 15): gespeicherte Dauer als Zeit zeigen (45,25 → „45:15“), damit sie beim Ändern genauso gelesen wird
   const nv = o.dur && value !== '' && value != null ? parseNum(value) : null;
-  const shown = nv != null && Number.isFinite(nv) ? fmtDurInput(nv) : (value ?? '');
-  return `<div class="fld ${o.wide ? 'wide' : ''}"><label for="${id}">${esc(label)}</label><input class="inp" id="${id}" type="${o.type || 'text'}" ${o.step ? `step="${o.step}"` : ''} ${im ? `inputmode="${im}"` : ''} ${o.min ? `min="${o.min}"` : ''} ${o.max ? `max="${o.max}"` : ''}${dur} ${o.data || ''} value="${esc(shown)}" placeholder="${esc(o.placeholder || '')}">${o.dur ? tfHint(durHint(value)) : ''}</div>`;
+  // Auftrag 51: Kommazahlen deutsch zeigen (10,4 statt 10.4), so wie sie eingetippt werden
+  const shown = nv != null && Number.isFinite(nv) ? fmtDurInput(nv) : typeof value === 'number' && o.lim ? String(value).replace('.', ',') : (value ?? '');
+  const input = `<input class="inp" id="${id}" type="${o.type || 'text'}" ${o.step ? `step="${o.step}"` : ''} ${im} ${o.min ? `min="${o.min}"` : ''} ${o.max ? `max="${o.max}"` : ''}${dur} ${o.data || ''} value="${esc(shown)}" placeholder="${esc(o.placeholder || '')}">`;
+  return `<div class="fld ${o.wide ? 'wide' : ''}"><label for="${id}">${esc(label)}</label>${withSign(input, o.lim)}${o.dur ? tfHint(durHint(value)) : ''}</div>`;
+}
+/* ---------- Auftrag 51: Tastatur passend zu den erlaubten Werten (eine Regel für alle Zahlenfelder) ----------
+   iPhone: inputmode „decimal“ = Ziffern und Komma, „numeric“ = nur Ziffern – beide OHNE Minus. Deshalb bekommt jedes Feld, dessen
+   Minimum unter 0 liegt (Grenzen aus shared/validate.ts), einen „±“-Knopf. Grenzen stehen als data-lo/data-hi am Feld, damit der
+   Feld-Prüfer (tests/e2e/auftrag51-feldpruefer.spec.ts) jedes Zahlenfeld ohne eigene Liste findet und gegen die Tastatur prüft. */
+export type NumLim = { min: number; max: number; int?: boolean };
+/** inputmode und Grenzen als Attribute; Kommazahlen brauchen „decimal“ (numeric hat kein Komma) */
+export function numAttrs(lim: NumLim | null | undefined, inputmode?: string): string {
+  const im = lim && !lim.int ? 'decimal' : (inputmode || 'decimal');
+  return `inputmode="${im}"${limData(lim)}`;
+}
+/** nur die Grenzen (für Felder, die ihr inputmode selbst setzen) */
+export const limData = (lim: NumLim | null | undefined): string => (lim ? ` data-lo="${lim.min}" data-hi="${lim.max}"${lim.int ? ' data-int="1"' : ''}` : '');
+/** Feld mit „±“-Knopf, wenn negative Werte erlaubt sind (sonst unverändert) */
+export function withSign(inputHtml: string, lim: NumLim | null | undefined): string {
+  if (!lim || !(lim.min < 0)) return inputHtml;
+  return `<span class="sign-wrap">${inputHtml}<button type="button" class="btn ghost sm sign-btn" data-act="sign-flip" aria-label="${esc(t('common.signFlip'))}">±</button></span>`;
+}
+/** Vorzeichen umdrehen: leeres Feld → „-“ und Tastatur auf, sonst Wert umdrehen und wie eine Eingabe speichern */
+export function flipSign(inp: HTMLInputElement) {
+  const v = inp.value.trim();
+  if (v === '' || v === '-') { inp.value = v === '-' ? '' : '-'; inp.focus(); return; }
+  inp.value = v.startsWith('-') ? v.slice(1) : '-' + v;
+  inp.dispatchEvent(new Event('input', { bubbles: true }));
+  inp.dispatchEvent(new Event('change', { bubbles: true }));
 }
 /** „= 1 h 30 min“ unter einem Minuten-Feld, wenn die Zahl allein nicht klar ist */
 export function durHint(v: any): string { const n = typeof v === 'number' ? v : parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 && (n >= 60 || !Number.isInteger(n)) ? '= ' + timeWords(n * 60) : ''; }
@@ -225,6 +252,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
     if (TF_LAST.get(el) !== el.value) el.dispatchEvent(new Event('change', { bubbles: true }));
   }, true);
 }
+on('sign-flip', el => { const inp = el.parentElement && el.parentElement.querySelector('input'); if (inp) flipSign(inp as HTMLInputElement); });
 on('tf-pick', el => {
   const inp = document.getElementById(el.dataset.for || '') as HTMLInputElement | null; if (!inp) return;
   inp.value = el.dataset.v || ''; delete inp.dataset.tfask;

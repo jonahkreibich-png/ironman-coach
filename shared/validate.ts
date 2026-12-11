@@ -363,6 +363,17 @@ export const INPUTS: Record<string, Record<string, InputSpec>> = {
     maxHr: { label: 'max. Puls', unit: 'bpm', min: 120, max: 230, int: true }, ftp: { label: 'FTP', unit: 'W', min: 50, max: 600 },
     thresholdSpeedBikeKmh: { label: 'Schwellentempo Rad', unit: 'km/h', min: 10, max: 60 }, bikeSpeed: { label: 'Tempo', unit: 'km/h', min: 10, max: 60 }
   },
+  /* Auftrag 51: Ampel-Rückfallwerte und Pflege (vorher ohne Grenzen) */
+  readiness: {
+    rhrMax: { label: 'Ruhepuls höchstens', unit: 'bpm', min: 30, max: 120, int: true }, hrvMin: { label: 'HFV mindestens', unit: 'ms', min: 5, max: 300 }, tempMax: { label: 'Temperatur höchstens', unit: '°C', min: 0, max: 3 }
+  },
+  care: {
+    km0: { label: 'km vorher', unit: 'km', min: 0, max: 100000 }, length: { label: 'Zykluslänge', unit: 'Tage', min: 15, max: 60, int: true }
+  },
+  /* Auftrag 51: Strecke eines Wettkampfs (vorher eigene Grenzen in profil.ts) */
+  goal: {
+    tempC: { label: 'Temperatur', unit: '°C', min: -10, max: 45 }, bikeAscentM: { label: 'Höhenmeter Rad', unit: 'm', min: 0, max: 10000, int: true }, runAscentM: { label: 'Höhenmeter Laufen', unit: 'm', min: 0, max: 10000, int: true }
+  },
   skills: {
     swimCrawlM: { label: 'Kraul am Stück', unit: 'm', min: 0, max: 10000, int: true }, runContinuousMin: { label: 'Laufen am Stück', unit: 'min', min: 0, max: 600, hm: 'min', units: { h: 60 } },
     bikeLongestMin: { label: 'Längste Ausfahrt', unit: 'min', min: 0, max: 1440, hm: 'min', units: { h: 60 } },

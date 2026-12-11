@@ -1,0 +1,136 @@
+// Auftrag 51: Pflichtlauf schneller, ohne weniger zu prüfen.
+//   node scripts/pflichtlauf.mjs          voll (Pflicht vor jeder Veröffentlichung der echten App): alles
+//   node scripts/pflichtlauf.mjs --schnell während der Arbeit: alle Logik-Tests + Browser-Tests der geänderten Teile
+// Ablauf voll:
+//   1. gleichzeitig: Typprüfung, alle Logik-Tests (vitest, mehrere Arbeiter), Build
+//   2. Browser-Tests in mehreren Teilen gleichzeitig (je Teil eigener Test-Server mit eigener Datenbank im Speicher, playwright.par.config.ts)
+//   3. zeitkritische Tests (Bildrate, Gesten, Antwortzeit) danach allein – wie bisher ohne fremde Last
+//   4. was in Schritt 2 unter Last scheiterte, läuft einmal allein nach (so wie früher alles lief); scheitert es auch allein = rot
+// Ergebnis: scratch/pflichtlauf-<zeit>.json (Dauer je Schritt, Zahl der Prüfungen, die 20 langsamsten Dateien). Rot = Ausgang 1.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../', import.meta.url));
+const args = process.argv.slice(2);
+const FAST = args.includes('--schnell');
+const CORES = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
+const SHARDS = Number(process.env.PW_SHARDS || Math.max(2, Math.min(10, Math.floor(CORES / 2))));
+const VITEST_WORKERS = String(process.env.VITEST_WORKERS || Math.max(2, Math.min(8, Math.floor(CORES / 2))));
+/** zeitkritische Browser-Tests (messen Bildabstände bzw. Antwortzeiten): laufen allein */
+export const QUIET = ['auftrag33-tabbar.spec.ts', 'tabbar.spec.ts', 'auftrag35-tabtipp.spec.ts', 'auftrag30-rueckkehr.spec.ts', 'auftrag31-coach.spec.ts'];
+const STAMP = new Date().toISOString().replace(/[:.]/g, '-');
+const OUT = path.join(ROOT, 'scratch', `pflichtlauf-${STAMP}`);
+fs.mkdirSync(OUT, { recursive: true });
+const NODE = process.execPath;
+const bin = rel => path.join(ROOT, 'node_modules', ...rel.split('/'));
+const env = extra => ({ ...process.env, VITE_APP_ENV: process.env.VITE_APP_ENV || 'test', FORCE_COLOR: '0', ...extra });
+
+function run(name, cmd, argv, extra = {}) {
+  const t0 = Date.now(); const log = path.join(OUT, name + '.log');
+  return new Promise(resolve => {
+    const out = fs.createWriteStream(log);
+    const p = spawn(cmd, argv, { cwd: ROOT, env: env(extra), stdio: ['ignore', 'pipe', 'pipe'] });
+    p.stdout.pipe(out, { end: false }); p.stderr.pipe(out, { end: false });
+    p.on('close', code => { out.end(); const s = Math.round((Date.now() - t0) / 1000); console.log(`${code === 0 ? 'ok  ' : 'ROT '} ${name} (${s} s)`); resolve({ name, code, s, log }); });
+  });
+}
+const pw = (name, files, extra, more = []) => run(name, NODE, [bin('@playwright/test/cli.js'), 'test', '--config', 'playwright.par.config.ts', ...more, ...files], { PW_JSON: path.join(OUT, name + '.json'), ...extra });
+
+/** geänderte Dateien gegenüber main (und noch nicht gespeichert) → Browser-Tests, die sie betreffen */
+function changedSpecs() {
+  const g = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.split(/\r?\n/).filter(Boolean);
+  const files = [...new Set([...g('diff', '--name-only', 'main...HEAD'), ...g('diff', '--name-only'), ...g('diff', '--name-only', '--cached'), ...g('ls-files', '--others', '--exclude-standard')])];
+  const specs = fs.readdirSync(path.join(ROOT, 'tests', 'e2e')).filter(f => f.endsWith('.spec.ts'));
+  const pick = new Set(['app.spec.ts']);
+  for (const f of files) {
+    if (f.startsWith('tests/e2e/') && f.endsWith('.spec.ts')) pick.add(path.basename(f));
+    const base = path.basename(f).replace(/\.(ts|mjs|css)$/, '');
+    if (!/^(web|shared)\//.test(f) || base.length < 3) continue;
+    for (const s of specs) { const src = fs.readFileSync(path.join(ROOT, 'tests', 'e2e', s), 'utf8'); if (src.includes(base)) pick.add(s); }
+    if (f.startsWith('web/src/') && /\.css$|kit\.ts$|main\.ts$/.test(f)) ['layout.spec.ts', 'auftrag29-ueberlauf.spec.ts', 'auftrag35-kontrast.spec.ts'].forEach(x => pick.add(x));
+  }
+  return [...pick].filter(s => specs.includes(s));
+}
+function readJson(file) { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } }
+function pwResults(file) {
+  const j = readJson(file); const res = []; if (!j) return res;
+  const walk = (suite, fileName) => {
+    for (const s of suite.suites || []) walk(s, s.file || fileName);
+    for (const sp of suite.specs || []) for (const t of sp.tests || []) {
+      const last = (t.results || [])[t.results.length - 1] || {};
+      res.push({ file: sp.file || fileName, title: sp.title, line: sp.line, project: t.projectName, status: t.status === 'skipped' ? 'skipped' : last.status === 'passed' ? 'passed' : last.status || t.status, ms: (t.results || []).reduce((a, r) => a + (r.duration || 0), 0) });
+    }
+  };
+  for (const s of j.suites || []) walk(s, s.file);
+  return res;
+}
+function vitestCounts(log) {
+  const txt = fs.readFileSync(log, 'utf8').replace(/\x1b\[[0-9;]*m/g, '');
+  const m = /Tests\s+(?:(\d+) failed \| )?(\d+) passed(?: \| (\d+) skipped)?/.exec(txt);
+  const per = [...txt.matchAll(/^\s*[✓×❯]\s+(\S+\.test\.ts)\s+\((\d+) tests?[^)]*\)\s+(\d+)ms/gm)].map(x => ({ file: x[1], ms: +x[3] }));
+  return { failed: m && m[1] ? +m[1] : 0, passed: m ? +m[2] : 0, skipped: m && m[3] ? +m[3] : 0, per };
+}
+
+const T0 = Date.now();
+console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${SHARDS} Browser-Teile, ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
+// 1. Typprüfung, Logik-Tests und Build gleichzeitig
+const step1 = await Promise.all([
+  run('typpruefung', NODE, [bin('typescript/bin/tsc'), '--noEmit', '-p', 'tsconfig.json']),
+  run('logik', NODE, [bin('vitest/vitest.mjs'), 'run'], { VITEST_WORKERS, ...(process.env.STAMIO_LONG === '1' ? { LT_LONG: '1', FUZZ_N: '5000' } : {}) }),
+  run('build', NODE, [bin('vite/bin/vite.js'), 'build'])
+]);
+const summary = { art: FAST ? 'schnell' : 'voll', kerne: CORES, teile: SHARDS, schritte: {}, logik: null, browser: { passed: 0, failed: 0, skipped: 0, flaky: [] } };
+for (const r of step1) summary.schritte[r.name] = r.s;
+summary.logik = vitestCounts(path.join(OUT, 'logik.log'));
+let red = step1.filter(r => r.code !== 0).map(r => r.name);
+if (step1.find(r => r.name === 'build').code !== 0) { console.error('Build rot – Browser-Tests nicht möglich.'); finish(); }
+
+// 2. Browser-Tests in Teilen
+const specs = FAST ? changedSpecs() : [];
+if (FAST) console.log('Browser-Tests der geänderten Teile: ' + specs.join(', '));
+const quietHere = FAST ? QUIET.filter(q => specs.includes(q)) : QUIET;
+const t2 = Date.now();
+const shardFiles = FAST ? specs.filter(s => !QUIET.includes(s)).map(s => 'tests/e2e/' + s) : [];
+const parts = [];
+if (!FAST || shardFiles.length) for (let i = 1; i <= SHARDS; i++) parts.push(pw(`browser-${i}`, shardFiles, { PW_PORT: String(4300 + i), PW_IGNORE: QUIET.join(',') }, [`--shard=${i}/${SHARDS}`]));
+const shardRes = await Promise.all(parts);
+summary.schritte.browser_parallel = Math.round((Date.now() - t2) / 1000);
+let results = shardRes.flatMap(r => pwResults(path.join(OUT, r.name + '.json')));
+// 3. zeitkritische Tests allein
+const t3 = Date.now();
+if (quietHere.length) { const q = await pw('browser-ruhig', quietHere.map(f => 'tests/e2e/' + f), { PW_PORT: '4299' }); results = results.concat(pwResults(path.join(OUT, q.name + '.json'))); }
+summary.schritte.browser_ruhig = Math.round((Date.now() - t3) / 1000);
+// 4. unter Last gescheitert → einmal allein nachprüfen
+const failed = results.filter(r => r.status !== 'passed' && r.status !== 'skipped');
+if (failed.length && failed.length <= 25) {
+  const t4 = Date.now();
+  const again = await pw('browser-nachpruefung', failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`), { PW_PORT: '4298' });
+  const ok = new Set(pwResults(path.join(OUT, again.name + '.json')).filter(r => r.status === 'passed').map(r => `${r.file}|${r.line}|${r.project}`));
+  for (const f of failed) if (ok.has(`${f.file}|${f.line}|${f.project}`)) { f.status = 'passed'; summary.browser.flaky.push(`${path.basename(f.file)}:${f.line} [${f.project}] ${f.title}`); }
+  summary.schritte.browser_nachpruefung = Math.round((Date.now() - t4) / 1000);
+}
+for (const r of results) summary.browser[r.status === 'passed' ? 'passed' : r.status === 'skipped' ? 'skipped' : 'failed']++;
+summary.browser.rot = results.filter(r => r.status !== 'passed' && r.status !== 'skipped').map(r => `${path.basename(r.file)}:${r.line} [${r.project}] ${r.title}`);
+if (summary.browser.failed || (!results.length && (!FAST || specs.length))) red.push('browser');
+// langsamste Dateien
+const perFile = new Map();
+for (const r of results) { const k = `e2e ${r.project.replace('-iphone', '')} ${path.basename(r.file)}`; perFile.set(k, (perFile.get(k) || 0) + r.ms); }
+for (const u of summary.logik.per) perFile.set('unit ' + u.file, u.ms);
+summary.langsamste = [...perFile].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, ms]) => `${Math.round(ms / 1000)} s  ${k}`);
+finish();
+
+function finish() {
+  summary.dauer_s = Math.round((Date.now() - T0) / 1000);
+  summary.pruefungen = (summary.logik ? summary.logik.passed : 0) + summary.browser.passed;
+  summary.rot = red;
+  fs.writeFileSync(OUT + '.json', JSON.stringify(summary, null, 2));
+  const mm = s => `${Math.floor(s / 60)} min ${s % 60} s`;
+  console.log(`\nPflichtlauf ${summary.art}: ${mm(summary.dauer_s)} · Logik ${summary.logik ? summary.logik.passed : 0} bestanden${summary.logik && summary.logik.failed ? `, ${summary.logik.failed} ROT` : ''} · Browser ${summary.browser.passed} bestanden${summary.browser.failed ? `, ${summary.browser.failed} ROT` : ''}, ${summary.browser.skipped} übersprungen`);
+  if (summary.browser.flaky.length) console.log('Unter Last gescheitert, allein bestanden: ' + summary.browser.flaky.join(' | '));
+  if (summary.browser.rot && summary.browser.rot.length) console.log('ROT: ' + summary.browser.rot.join('\n     '));
+  console.log(red.length ? `ROT: ${red.join(', ')}` : 'GRÜN');
+  process.exit(red.length ? 1 : 0);
+}

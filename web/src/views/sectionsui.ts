@@ -5,15 +5,15 @@
    „+ Abschnitt / Satz hinzufügen“ wieder anlegen. Gespeichert und geprüft wie alle Felder (shared/validate checkField); die Gesamtwerte zieht
    shared/sections applySections aus dem ganzen Ablauf nach. */
 import { esc } from '../util';
-import { on, onChange, srcBadge, tfData, tfHint, tfAsking, durHint } from '../kit';
+import { on, onChange, srcBadge, tfData, tfHint, tfAsking, durHint, limData, type NumLim } from '../kit';
 import { toast } from '../toast';
-import { checkField, inputDisplay, timeSpecOf } from '../../../shared/validate';
+import { checkField, inputDisplay, timeSpecOf, sessionInputSpec } from '../../../shared/validate';
 import { sectionsOf, applySections, setBounds, SEC_PARTS, SEC_FIELDS, partLabel, type SecRow, type SecPart } from '../../../shared/sections';
 import { plannedPart, buildAblauf, type AbSec } from '../../../shared/ablauf';
 import { plannedIntervals, lageOf, legacyDrill, lagenOrder, IM_HINT } from '../../../shared/intervals';
 import { SEC_T, tripleSet, tripleResolve } from '../../../shared/triple';
 import { poolOf, calcTag, conflictAsk, moreBox } from './intervalsui';
-import { fieldsFor, readExtra } from '../../../shared/partfields';
+import { fieldsFor, readExtra, partNumLim } from '../../../shared/partfields';
 import { HOST, tgOf, actOf, plannedIv, setSubKey, UIH, type Tg } from './ablaufstate';
 
 const SRC: Record<string, string> = { manual: 'manual', watch: 'file', series: 'file', splits: 'file' };
@@ -22,7 +22,14 @@ const resOf = (tg: Tg, st: any) => sectionsOf(tg.planned || { sport: tg.sport },
 const verdictPill = (v: { word: string; cls: string } | null) => (v ? `<span class="pill ${v.cls}">${esc(v.word)}</span>` : '');
 
 /* Auftrag 39: Dauer eines Abschnitts wie eine Zeit („5:30“ = 5 min 30 s, „1230“ = 12:30), Pace wie überall */
-const secTf = (k: string) => { if (k === 'min') return tfData('minShort', [6, 86400]); const ts = timeSpecOf(k); return ts ? tfData(ts.kind, ts.lim, k === 'pace100' ? 'pro 100 m' : 'pro km') : ''; };
+const secTf = (k: string, sport?: string) => { if (k === 'min') return tfData('minShort', [6, 86400]); const ts = timeSpecOf(k); return ts ? tfData(ts.kind, ts.lim, k === 'pace100' ? 'pro 100 m' : 'pro km') : sport ? limData(secNum(sport, k)) : ''; };
+/** Auftrag 51: Grenzen eines Zahlenfelds im Abschnitt – dieselben wie beim Lesen (Zusatzwert: readExtra, sonst checkField) */
+function secNum(sport: string, k: string): NumLim | null {
+  const pf = fieldsFor(sport, 'sec').find(x => x.sec === k);
+  const extra = pf && !['dist', 'dur', 'pace', 'pace100', 'speed', 'hr', 'maxHr', 'power'].includes(pf.id);
+  if (extra) return partNumLim(sport, pf!);
+  const s = sessionInputSpec(sport, k); return s ? { min: s.min, max: s.max, int: s.int } : null;
+}
 export function secTitle(tg: Tg, p: SecPart): string { return partLabel(tg.sport, p); }
 export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
   if (!HOST || !['run', 'bike', 'swim'].includes(tg.sport)) return '';
@@ -43,7 +50,7 @@ export function secSheet(tg: Tg, p: SecPart, attrs: string): string {
       return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}</span><select class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${sk}" ${attrs} aria-label="${esc(item.label)}: ${esc(f.label)}"><option value="">–</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${String(ov ?? '') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>${sk === 'stroke' && ov === 'im' ? `<p class="muted small wide" data-im-hint>${esc(IM_HINT)}</p>` : ''}`; }
     if (f.kind === 'text') return `<label class="fld wide" for="${id}"><span class="lab">${esc(f.label)}</span><input class="inp" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${attrs} type="text" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(own ?? '')}"></label>`;
     const ph = au && (au as any)[f.key] != null ? show(tg.sport, String(f.key), (au as any)[f.key]) : f.key === 'min' && pm && tg.sport !== 'swim' ? String(pm) : f.key === 'meters' && pm && tg.sport === 'swim' ? String(pm) : f.pace ? (tg.sport === 'swim' ? '2:10' : '5:30') : '';
-    return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(row, String(f.key))}</span><input class="inp${calcTag(row, String(f.key)) ? ' calc' : ''}" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key))} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, f.total && f.more ? f.total : String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
+    return `<label class="fld" for="${id}"><span class="lab">${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''}${calcTag(row, String(f.key))}</span><input class="inp${calcTag(row, String(f.key)) ? ' calc' : ''}" id="${id}" data-ch="sec" data-p="${p}" data-f="${String(f.key)}" ${secTf(String(f.key), tg.sport)} ${attrs} type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${esc(item.label)}: ${esc(f.label)}" value="${esc(show(tg.sport, f.total && f.more ? f.total : String(f.key), own))}" placeholder="${esc(ph)}">${f.key === 'min' || f.pace ? tfHint(f.key === 'min' ? durHint(own) : '') : ''}</label>`;
   };
   const inputs = fields.filter(f => !f.more).map(one).join('');
   const moreHtml = moreBox('sec-more-' + p, fields.filter(f => f.more).map(one).join(''), fields.some(f => f.more && row && (row as any)[f.key] != null && (row as any)[f.key] !== ''));

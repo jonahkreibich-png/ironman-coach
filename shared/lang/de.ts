@@ -30,7 +30,7 @@ export const de: Record<string, string> = {
   "lexicon.sources": "Quellen und Vertiefung",
   /* ---------- Allgemein ---------- */
   'common.back': 'Zurück', 'common.close': 'Schließen', 'common.save': 'Speichern', 'common.saved': 'Gespeichert',
-  'common.delete': 'Löschen', 'common.remove': 'Entfernen', 'common.copy': 'Kopieren', 'common.copied': 'Kopiert',
+  'common.delete': 'Löschen', 'common.signFlip': 'Plus oder Minus', 'common.remove': 'Entfernen', 'common.copy': 'Kopieren', 'common.copied': 'Kopiert',
   'common.copyManual': 'Kopieren ging nicht. Bitte Text markieren und von Hand kopieren.', 'common.sure': 'Sicher? Nochmal tippen',
   'common.reallyDelete': 'Wirklich löschen? Nochmal tippen', 'common.reallyRemove': 'Wirklich entfernen? Nochmal tippen',
   'common.loading': 'Wird geladen …', 'common.next': 'Weiter', 'common.yes': 'Ja', 'common.no': 'Nein', 'common.done': 'Fertig',

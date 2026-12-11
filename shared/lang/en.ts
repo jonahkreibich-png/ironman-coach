@@ -38,7 +38,7 @@ export const en: Record<string, string> = {
   "lexicon.empty": "No matching term. Try another spelling or all topics.",
   "lexicon.sources": "Sources and further reading",
   'tab.heute': 'Today', 'tab.plan': 'Plan', 'tab.coach': 'Coach', 'tab.fortschritt': 'Progress', 'tab.mehr': 'More',
-  'common.back': 'Back', 'common.close': 'Close', 'common.save': 'Save', 'common.saved': 'Saved', 'common.delete': 'Delete',
+  'common.back': 'Back', 'common.close': 'Close', 'common.save': 'Save', 'common.saved': 'Saved', 'common.delete': 'Delete', 'common.signFlip': 'Plus or minus',
   'common.next': 'Next', 'common.yes': 'Yes', 'common.no': 'No', 'common.loading': 'Loading …', 'common.today': 'today',
   'sport.swim': 'Swim', 'sport.bike': 'Bike', 'sport.run': 'Run', 'sport.strength': 'Strength', 'sport.football': 'Team sport', 'sport.rest': 'Rest',
   'dow.0': 'Sun', 'dow.1': 'Mon', 'dow.2': 'Tue', 'dow.3': 'Wed', 'dow.4': 'Thu', 'dow.5': 'Fri', 'dow.6': 'Sat',

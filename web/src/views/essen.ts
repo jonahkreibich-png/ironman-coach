@@ -86,7 +86,7 @@ export function renderEssen(): string {
 function editSheet(): string {
   const date = UI.foodDate || D().today; const e = (STATE.nutrition || {})[date] || {};
   return `<div class="stack"><div class="hint">${esc(dowLong(date))}, ${fmtDate(date)}</div><div class="fgrid">
-    ${[['kcal', t('food.kcal')], ['carbs', t('food.carbs') + ' g'], ['protein', t('food.protein') + ' g'], ['fat', t('food.fat') + ' g'], ['weight', t('food.weight') + ' kg']].map(([k, l]) => field('fe-' + k, l, e[k] ?? '', { inputmode: 'decimal', data: `data-ch="food-field" data-k="${k}"` })).join('')}</div>
+    ${[['kcal', t('food.kcal')], ['carbs', t('food.carbs') + ' g'], ['protein', t('food.protein') + ' g'], ['fat', t('food.fat') + ' g'], ['weight', t('food.weight') + ' kg']].map(([k, l]) => field('fe-' + k, l, e[k] ?? '', { lim: INPUTS.food[k], data: `data-ch="food-field" data-k="${k}"` })).join('')}</div>
     <button class="btn block" data-act="sheet-close">${esc(t('common.done'))}</button></div>`;
 }
 
