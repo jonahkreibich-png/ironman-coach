@@ -3,7 +3,7 @@
    angelegt (z. B. „Auch in der Schule ruhig“ an → Schulzeiten mit Standardwerten gespeichert) und die zweite änderte genau dieses Feld,
    sah der Server einen Konflikt, behielt seinen Wert und schickte ihn zurück: die eingetippte Uhrzeit war weg (in WebKit ~1 von 10 Läufen).
    Hier wird der Abgleich künstlich verzögert, damit es jedes Mal passiert. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open, stored } from './helpers';
 import { account, api, fakePush, connect } from './push-helpers';
 

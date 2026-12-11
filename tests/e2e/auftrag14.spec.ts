@@ -1,6 +1,6 @@
 /* Auftrag 14: Ampel auf „Heute“ zeigt einen Wert (Ring, Wort, Satz und Farbe gleich), Einzelwerte mit eigener Farbe,
    „unsicher“ ohne Morgenwerte; Morgen-Eingabe mit Gefühl und Muskelkater. Erfundene Daten. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open, TODAY } from './helpers';
 
 const LEVEL_CLASS: Record<string, string> = { Bereit: 'l0', Locker: 'l1', Ruhe: 'l2', Unsicher: 'l3' };

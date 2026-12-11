@@ -1,4 +1,5 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, stored, TODAY } from './helpers';
 
 /* Auftrag 48, Punkt 1: Start wie eine echte App. Nach Neustart bzw. langer Pause → Heute, Plan auf der aktuellen Woche, Fenster zu.

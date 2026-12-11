@@ -1,6 +1,6 @@
 /* Auftrag 27: Design B + C greift überall (hell und dunkel): Hintergrund aus theme.css, Verlauf oben (dezentes Petrol) hinter allem,
    Kopfzeile in der Verlaufsfarbe – auch im Fragebogen, auf Unterseiten von Mehr und im geöffneten Blatt. Farben aus scripts/palettes.mjs. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed } from './helpers';
 // @ts-ignore reines JS
 import { THEME } from '../../scripts/palettes.mjs';

@@ -1,6 +1,7 @@
 /* Auftrag 19, Punkt 3 (Jonahs Wahl: Variante C): oben Balken je Tag, darunter jeder Tag als Zeile; heute ist aufgeklappt,
    ein Tipp klappt einen Tag auf (nochmal: zu). Im aufgeklappten Tag steht unter jeder Einheit kurz, was man tun soll. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, TODAY as T0 } from './helpers';
 // ein Tag im neu geplanten Abschnitt (ab 19.10.), damit jede Einheit ihren Aufbau hat
 const TODAY = '2026-10-21';

@@ -8,7 +8,8 @@ import { type Page } from '@playwright/test';
 import fs from 'node:fs';
 // @ts-ignore – reines JS ohne Typen
 import { makeDemo } from '../../fixtures/demo.mjs';
-import { TODAY, narrowText, longBikeSession, seed, open, openPlanSession } from './helpers';
+import { TODAY, longBikeSession, seed, open, openPlanSession } from './helpers';
+import { overflow } from './pruefer';
 
 const MAIN = fs.readFileSync('web/src/main.ts', 'utf8');
 const TABS = [...MAIN.matchAll(/\{ id: '(\w+)', icon: '\w+', render: /g)].map(m => m[1]);
@@ -45,40 +46,7 @@ async function prepare(page: Page, dark: boolean, px: number) {
   await page.clock.setFixedTime(new Date(`${TODAY}T07:30:00+02:00`));
   await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
 }
-/* Prüfung wie layout.spec.ts: Bildschirm, Karte, eigener Kasten, Abschneiden, Wortbruch in Knöpfen/Zahlen */
-async function overflow(page: Page): Promise<string[]> {
-  const found = await page.evaluate(() => {
-    const W = document.documentElement.clientWidth; const out: string[] = [];
-    const desc = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''} „${(el.textContent || '').trim().slice(0, 40)}“`;
-    if (document.documentElement.scrollWidth > W + 1) out.push(`Seite scrollt seitlich (${document.documentElement.scrollWidth} > ${W})`);
-    const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) { if (!(d as HTMLDetailsElement).open) { const sm = el.closest('summary'); if (!sm || sm.parentElement !== d) return true; } } return false; };
-    const scroller = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === 'auto' || ox === 'scroll') return p; } return null; };
-    for (const el of Array.from(document.querySelectorAll('body *'))) {
-      const cs = getComputedStyle(el);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]') || (el.closest('[aria-hidden="true"]') && el.tagName !== 'svg')) continue;
-      if (hiddenIn(el)) continue;
-      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
-      if (cs.position === 'fixed' && (r.top > window.innerHeight || r.bottom < 0)) continue;
-      if (scroller(el)) continue;
-      if (r.right > W + 1 || r.left < -1) out.push(`${desc(el)} ragt heraus`);
-      const card = el.parentElement && el.parentElement.closest('.card, .plan-dashboard, .plan-metric');
-      if (card && cs.position !== 'fixed' && cs.position !== 'absolute') { const cr = card.getBoundingClientRect(); if (r.bottom > cr.bottom + 2 || r.top < cr.top - 2 || r.right > cr.right + 2 || r.left < cr.left - 2) out.push(`${desc(el)} ragt aus seinem Feld`); }
-      if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2 && cs.textOverflow !== 'ellipsis' && el.children.length === 0 && (el.textContent || '').trim()) out.push(`${desc(el)} schneidet Text ab`);
-    }
-    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-      const par = n.parentElement; if (!par || !(n.textContent || '').trim()) continue;
-      const pcs = getComputedStyle(par); if (pcs.display === 'none' || pcs.visibility === 'hidden' || par.closest('[hidden]') || hiddenIn(par)) continue;
-      if (scroller(par) || pcs.overflowX !== 'visible') continue;
-      const pr = par.getBoundingClientRect(); if (pr.width < 1) continue;
-      const rg = document.createRange(); rg.selectNodeContents(n);
-      for (const b of Array.from(rg.getClientRects())) if (b.width > 0 && (b.right > pr.right + 2 || b.right > W + 1)) { out.push(`${desc(par)} Text läuft aus seinem Kasten`); break; }
-    }
-    return [...new Set(out)].slice(0, 12);
-  });
-  // Fix 3.23.0: auch zu schmale Textbereiche (ragen nirgends heraus, brechen aber nach fast jedem Buchstaben um)
-  return [...found, ...await narrowText(page)];
-}
+/* Auftrag 51: die Prüfung steht jetzt in pruefer.ts (gemeinsam mit dem Anzeige-Prüfer) */
 const SCREENS = [...TABS.map(x => '/?go=' + x), ...SUBS.map(x => '/?go=' + x)];
 
 for (const w of [320, 430]) for (const dark of [false, true]) {

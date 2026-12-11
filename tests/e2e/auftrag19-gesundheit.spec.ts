@@ -1,6 +1,6 @@
 /* Auftrag 19: „Krank oder verletzt?“ sichtbar auf Heute. Krank: Plan pausiert sofort (Einheiten als krank markiert), „Wieder gesund“
    beendet es. Schmerzen: der Coach fragt wo und wie stark und plant danach schonender (ohne KI, feste Gesprächsführung). */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open, stored, TODAY } from './helpers';
 
 test('Krank: ein Tipp auf Heute trägt die Krankheit ein, Wieder gesund beendet sie', async ({ page }) => {

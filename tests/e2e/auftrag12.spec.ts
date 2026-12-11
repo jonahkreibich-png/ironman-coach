@@ -1,6 +1,7 @@
 /* Auftrag 12: Coach schreibt wie im Chat (Punkte, Text baut sich auf, Antippen zeigt alles, Knöpfe danach, „Bewegung reduzieren“),
    Bewertung von Trainings, Scores mit drei Marken, Prognose heute und am Renntag, Rad-Zonen in km/h, hell und dunkel ohne Überstand. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, stored } from './helpers';
 
 const send = async (page: Page, text: string) => { await page.fill('#coach-in', text); await page.locator('[data-act="coach-send"]').click(); };

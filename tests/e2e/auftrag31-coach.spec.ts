@@ -3,7 +3,8 @@
    (verifyCoachText baute für jede Nachricht den ganzen Plan neu auf). Mit Nutzer 1 ~500 ms bis zum ersten Bild, mit 1.000 Nachrichten über 3 s.
    Jetzt: Berechnungen bleiben beim Tab-Wechsel erhalten, Prüf-Grundlagen je Datenstand einmal, nur die letzten 30 Nachrichten werden gezeichnet,
    ältere beim Hochscrollen. Dieser Test hält das mit einem großen Verlauf (1.000 Nachrichten) fest. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, TODAY } from './helpers';
 
 const N = 1000;

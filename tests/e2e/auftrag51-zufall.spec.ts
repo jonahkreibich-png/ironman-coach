@@ -11,6 +11,7 @@ import { manyUsers, MANY_TODAY } from '../../fixtures/manyusers';
 import { simulate } from '../helpers/many-sim';
 import { seed } from './helpers';
 import { badText } from '../helpers/anzeige-regeln';
+import { screenText } from './pruefer';
 
 const FALL_DATEI = 'tests/e2e/zufall-faelle.json';
 const USERS = ['demo', 'frisch', 'n28-tri-long', 'n57-mama', 'n60-team-tri'];
@@ -64,12 +65,14 @@ async function pick(page: Page, r: () => number): Promise<Step> {
   if (o.acts.length) return { a: 'tap', sel: one(o.acts) };
   return { a: 'tab', v: one(TABS) };
 }
+/** nach Neuladen: warten, bis der Start fertig ist (startup.ts: loading → ready/error); vorher ist #app noch leer */
+const started = (page: Page) => page.waitForFunction(() => (document.getElementById('app') as HTMLElement | null)?.dataset.appState !== 'loading', null, { timeout: 20000 }).catch(() => {});
 async function doStep(page: Page, s: Step) {
   const el = s.sel ? page.locator(s.sel).first() : null;
   if (el && !(await el.count())) return;
   switch (s.a) {
-    case 'reload': await page.reload(); break;
-    case 'tab': await page.goto('/?go=' + s.v); break;
+    case 'reload': await page.reload(); await started(page); break;
+    case 'tab': await page.goto('/?go=' + s.v); await started(page); break;
     case 'esc': await page.keyboard.press('Escape'); break;
     case 'scroll': await page.mouse.wheel(0, +s.v!); break;
     case 'swipe': { const y = 400, x0 = s.v === 'links' ? 330 : 60, x1 = s.v === 'links' ? 60 : 330; await page.mouse.move(x0, y); await page.mouse.down(); await page.mouse.move(x1, y, { steps: 6 }); await page.mouse.up(); break; }
@@ -82,31 +85,36 @@ async function doStep(page: Page, s: Step) {
 /** Prüfung nach jedem Schritt */
 async function look(page: Page): Promise<string[]> {
   const r = await page.evaluate(() => {
-    const app = document.getElementById('app'); const vis = (s: string) => { const e = document.querySelector(s) as HTMLElement | null; return e && e.offsetParent !== null ? e.innerText : ''; };
-    return { empty: !app || !app.innerText.trim(), failed: document.querySelector('[data-failed]')?.getAttribute('data-failed') || null, text: [vis('#app'), vis('#sheetPanel'), vis('#subPanel'), vis('#toast')].join('\n') };
+    const app = document.getElementById('app');
+    return { state: app ? app.dataset.appState || '' : '', startError: app ? app.dataset.appError || '' : '', empty: !app || !app.innerText.trim(), failed: document.querySelector('[data-failed]')?.getAttribute('data-failed') || null };
   }).catch(() => null);
   if (!r) return [];
+  const text = await screenText(page).catch(() => '');
   const out: string[] = [];
-  if (r.empty) out.push('Z3 leere Seite');
+  if (r.state === 'error') out.push('Z3 Start fehlgeschlagen (' + r.startError + ')');
+  else if (r.state === 'loading') out.push('Z3 App startet nicht (nach 20 s noch „lädt“)');
+  else if (r.empty) out.push('Z3 leere Seite');
   if (r.failed) out.push('Z3 Bereich „' + r.failed + '“ konnte nicht geladen werden');
-  out.push(...badText(r.text).map(x => 'Z4 ' + x));
+  out.push(...badText(text).map(x => 'Z4 ' + x));
   return out;
 }
 function watch(page: Page, errors: string[]) {
   page.on('pageerror', e => { if (!/api\/health due to access control checks/.test(e.message)) errors.push('Z1 Absturz: ' + e.message.slice(0, 200)); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|ERR_CONNECTION|404|status of 40[0-9]|access control/i.test(m.text())) errors.push('Z2 Konsole: ' + m.text().slice(0, 200)); });
-  page.on('dialog', d => d.dismiss().catch(() => {}));
+  // Fenster („Seite verlassen?“ bestätigen, sonst ablehnen): storage-harness.ts für alle Tests
 }
 async function replay(page: Page, steps: Step[]): Promise<string[]> {
   const errors: string[] = []; watch(page, errors); const found: string[] = [];
   for (const [i, s] of steps.entries()) {
     const n = errors.length;
-    await doStep(page, s).catch(e => found.push(`Schritt ${i + 1}: ${String(e.message || e).split('\n')[0]}`));
-    for (const p of [...errors.slice(n), ...await look(page)]) found.push(`Schritt ${i + 1} (${s.a}${s.sel ? ' ' + s.sel : ''}${s.v != null ? ' „' + s.v + '“' : ''}): ${p}`);
+    const hung = await Promise.race([doStep(page, s).then(() => false, e => { found.push(`Schritt ${i + 1}: ${String(e.message || e).split('\n')[0]}`); return false; }), new Promise<boolean>(res => setTimeout(() => res(true), 45000))]);
+    for (const p of hung ? ['Z5 App reagiert über 45 s nicht'] : [...errors.slice(n), ...await look(page)]) found.push(`Schritt ${i + 1} (${s.a}${s.sel ? ' ' + s.sel : ''}${s.v != null ? ' „' + s.v + '“' : ''}): ${p}`);
   }
   return [...new Set(found)];
 }
 
+// Zeitgrenze für die ganze Datei (gilt auch für den Browser-Start, der unter Last länger dauern kann)
+test.describe.configure({ timeout: PER_USER_MS + 180000 });
 const runSeed = (who: string) => Number(process.env.ZUFALL_SEED || 0) || (Date.now() % 1e9) + USERS.indexOf(who);
 for (const who of USERS) {
   test(`Zufalls-Tester (${who})`, async ({ page, browserName }) => {
@@ -118,11 +126,15 @@ for (const who of USERS) {
     const errors: string[] = []; watch(page, errors);
     await page.goto('/?go=heute'); await expect(page.locator('#app')).not.toBeEmpty();
     const steps: Step[] = []; const found: string[] = []; const t0 = Date.now();
+    console.log(`Zufalls-Tester ${who}: Startwert ${seedNo}`);
     while (Date.now() - t0 < PER_USER_MS && found.length === 0) {
-      const s = await pick(page, r).catch(() => ({ a: 'esc' } as Step)); steps.push(s);
+      const s = await Promise.race([pick(page, r).catch(() => ({ a: 'esc' } as Step)), new Promise<null>(res => setTimeout(() => res(null), 45000))]);
+      if (!s) { found.push(`nach Schritt ${steps.length}: Z5 App reagiert über 45 s nicht`); break; }
+      steps.push(s);
       const n = errors.length;
-      await doStep(page, s).catch(() => {});
-      const p = [...errors.slice(n), ...await look(page)];
+      // Wächter: ein Schritt samt Prüfung über 45 s = App hängt (Fehlerart Z5)
+      const hung = await Promise.race([doStep(page, s).catch(() => {}).then(() => false), new Promise<boolean>(res => setTimeout(() => res(true), 45000))]);
+      const p = hung ? ['Z5 App reagiert über 45 s nicht'] : [...errors.slice(n), ...await look(page)];
       if (p.length) found.push(...p.map(x => `Schritt ${steps.length} (${s.a}${s.sel ? ' ' + s.sel : ''}${s.v != null ? ' „' + s.v + '“' : ''}): ${x}`));
     }
     console.log(`Zufalls-Tester ${who}: ${steps.length} Schritte, Startwert ${seedNo}`);

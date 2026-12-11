@@ -27,11 +27,11 @@ for (const who of ['demo', 'frisch'] as const) for (const sc of SCREENS) {
   test(`Knöpfe: jeder sichtbare Knopf auf ${sc} (${who === 'demo' ? 'Demo mit Uhr-Daten' : 'wenig Daten'})`, async ({ page, browserName }) => {
     // WebKit: der Rundgang (auftrag39-rundgang) deckt die Bildschirme ab; 650 Klicks dauern in WebKit unter Last über 10 min
     test.skip(browserName === 'webkit', 'Knopf-Roboter nur Chromium');
-    test.setTimeout(180000);
+    test.setTimeout(480000); // heute, plan, coach, fortschritt mit Uhr-Daten: viele Knöpfe (unter Last bis ~4 min)
     const errors: string[] = []; const found: string[] = [];
     page.on('pageerror', e => errors.push('Fehler: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|ERR_CONNECTION|404|status of 40[0-9]/i.test(m.text())) errors.push('Konsole: ' + m.text().slice(0, 160)); });
-    page.on('dialog', d => d.dismiss().catch(() => {}));
+    // Fenster (confirm, „Seite verlassen?“) behandelt storage-harness.ts für alle Tests
     await seed(page, who === 'frisch' ? { extra: (d: any) => { d.sessions = {}; d.activities = {}; d.trend = []; d.customWorkouts = {}; } } : {});
     let clicks = 0; let offered = 0;
     {

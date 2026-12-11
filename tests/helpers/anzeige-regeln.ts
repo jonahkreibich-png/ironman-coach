@@ -4,8 +4,8 @@
 const UNIT = '(?:min|Minuten|km|m|h|s|W|bpm|kcal|g|kg|km\\/h|°C|%|Schläge)';
 export const BAD_TEXT: Array<[string, RegExp]> = [
   ['A1 Platzhalter-Rest', /\bNaN\b|\bundefined\b|\bnull\b|\bInfinity\b|\[object |\{\{|\}\}/],
-  // „ min“ ohne Zahl davor: Anfang, Leerzeichen, Doppelpunkt, Klammer oder „Ø“ direkt vor der Einheit
-  ['A2 leere Einheit', new RegExp(`(?:^|[(:·,=Ø–]\\s*|\\s{2,})${UNIT}(?![\\wäöüÄÖÜß])`, 'm')],
+  // Zahl fehlt: Zeile besteht nur aus der Einheit (Wert leer, z. B. „Dauer“ / „ min“) oder „Ø“ direkt vor der Einheit („Ø  W“)
+  ['A2 leere Einheit', new RegExp(`^\\s*(?:Ø\\s*)?${UNIT}\\s*$|Ø\\s+${UNIT}(?![\\w/äöüÄÖÜß])`, 'm')],
   ['A3 negative Dauer oder Strecke', /(?<![\w\-+−±])-\d+(?:[.,]\d+)? ?(?:min|Minuten|km|m)\b(?![\wäöü])/],
   ['A3 Puls 0', /\b(?:Puls|Ø Puls|Ruhepuls|max\. Puls)\s*:?\s*0\b(?![,.]\d)/],
   ['A3 Dauer 0 min', /\b(?:Dauer|von)\s*:?\s*0 (?:min|km)\b/],

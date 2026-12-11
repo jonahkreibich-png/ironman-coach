@@ -1,5 +1,5 @@
 /* Auftrag 8 in der App: unter jeder Woche Umfang und Steigerung zur letzten Aufbauwoche, Testfelder nur bei Tests. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open, TODAY, openPlanSession } from './helpers';
 
 test('Plan: Wochenkopf rechts kurz „erledigt/geplant · Stunden“, Steigerung als eigene Zeile links', async ({ page }) => {

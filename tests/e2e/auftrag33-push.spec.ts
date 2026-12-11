@@ -2,7 +2,8 @@
    Vorher: Der Mehr-Tab zeigte immer „Aus auf diesem Gerät“ (er las einen Stand, der erst auf der Seite „Mitteilungen“ geladen wurde), und
    jeder Fehler der Prüfung (kein Netz, Zeitüberschreitung) führte zu „nicht aktiv – erneut erlauben“. Der Test-Knopf meldete „unterwegs“,
    ohne zu wissen, ob die Mitteilung auf dem Gerät ankommt. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open } from './helpers';
 import { account, api, pushLog, fakePush, connect, decrypt } from './push-helpers';
 

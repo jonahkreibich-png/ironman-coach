@@ -1,7 +1,8 @@
 /* Auftrag 25: Gesamttest. Für jede Funktion in docs/FUNKTIONEN.md mindestens ein Ablauf im echten Browser (Chromium und WebKit),
    mit den erfundenen Demo-Daten. Wo es schon einen ausführlichen Test gibt, steht er in FUNKTIONEN.md; hier liegen die Lücken
    und je ein kurzer Durchlauf pro Bereich, damit kein Bildschirm ohne Test bleibt. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, stored, writeStored, TODAY } from './helpers';
 import { PERSONAS } from '../../fixtures/personas';
 

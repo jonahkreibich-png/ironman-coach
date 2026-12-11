@@ -1,6 +1,7 @@
 /* Auftrag 18, Punkt 3: Plan-Tab. Wochenleiste bleibt bei der gewählten Woche (mittig), öffnet bei der aktuellen Woche,
    Knopf „Heute“, kompakte Woche (eine Zeile oben, 7 Tage mit Ruhetag), Details beim Antippen. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, TODAY } from './helpers';
 
 /* Abstand der gewählten Woche zur Mitte der Leiste (in px) und ob sie ganz sichtbar ist */

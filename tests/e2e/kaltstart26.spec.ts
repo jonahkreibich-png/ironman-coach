@@ -3,7 +3,7 @@
    Zahl der kompletten Neuaufbauten, Seiten-Neuladen, doppelte Server-Aufrufe. Vor dem zweiten Start legt „ein anderes Gerät“
    eine erledigte Einheit und einen geänderten Plan auf den Server: Beides muss sanft erscheinen, ohne Neuaufbau und ohne Neuladen.
    Vorher (3.13.2, echte Daten): 4 Neuaufbauten, CLS 0,16, weißer Blitz, Plan vom Server lud die Seite neu. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 // @ts-ignore reines JS
 import { makeDemo } from '../../fixtures/demo.mjs';
 // @ts-ignore reines JS

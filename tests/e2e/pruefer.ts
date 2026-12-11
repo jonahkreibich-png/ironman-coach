@@ -5,7 +5,7 @@
    - Text-Regeln für kaputte Anzeigen (undefined, NaN, leere Einheit, unmögliche Werte) – dieselbe Regel für Bildschirme und Simulationen. */
 import { type Page, expect } from '@playwright/test';
 import fs from 'node:fs';
-import { seed, openPlanSession, TODAY } from './helpers';
+import { seed, openPlanSession, TODAY, narrowText } from './helpers';
 export { BAD_TEXT, badText } from '../helpers/anzeige-regeln';
 
 const MAIN = fs.readFileSync('web/src/main.ts', 'utf8');
@@ -156,4 +156,75 @@ export async function watchErrors(page: Page): Promise<{ errors: string[]; toast
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
   });
   return { errors, toasts: () => page.evaluate(() => [...new Set((window as any).__toasts || [])] as string[]), clearToasts: () => page.evaluate(() => { (window as any).__toasts = []; }) };
+}
+
+/** sichtbarer Text der offenen Ebenen (App, Fenster, Unterfenster, Hinweis) für die Text-Regeln – ohne Beschriftungen von Eingabefeldern
+ *  (ein Feld „Minuten“ über dem Eingabefeld ist keine leere Einheit; die Zahl steht im Feld). Gemeinsam für Anzeige-Prüfer und Zufalls-Tester. */
+export function screenText(page: Page): Promise<string> {
+  return page.evaluate(() => ['#app', '#sheetPanel', '#subPanel', '#toast'].map(s => {
+    const e = document.querySelector(s) as HTMLElement | null; if (!e || e.offsetParent === null) return '';
+    const labels = [...e.querySelectorAll('label[for]')] as HTMLElement[]; const keep = labels.map(l => l.style.display);
+    labels.forEach(l => { l.style.display = 'none'; });
+    try { return e.innerText; } finally { labels.forEach((l, i) => { l.style.display = keep[i]; }); }
+  }).join('\n'));
+}
+
+/* ---------- Anzeige: Überlauf (aus auftrag29-ueberlauf.spec.ts hierher verschoben, dort und im Anzeige-Prüfer genutzt) ---------- */
+/* Prüfung wie layout.spec.ts: Bildschirm, Karte, eigener Kasten, Abschneiden, Wortbruch in Knöpfen/Zahlen */
+export async function overflow(page: Page): Promise<string[]> {
+  const found = await page.evaluate(() => {
+    const W = document.documentElement.clientWidth; const out: string[] = [];
+    const desc = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''} „${(el.textContent || '').trim().slice(0, 40)}“`;
+    if (document.documentElement.scrollWidth > W + 1) out.push(`Seite scrollt seitlich (${document.documentElement.scrollWidth} > ${W})`);
+    const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) { if (!(d as HTMLDetailsElement).open) { const sm = el.closest('summary'); if (!sm || sm.parentElement !== d) return true; } } return false; };
+    const scroller = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === 'auto' || ox === 'scroll') return p; } return null; };
+    for (const el of Array.from(document.querySelectorAll('body *'))) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]') || (el.closest('[aria-hidden="true"]') && el.tagName !== 'svg')) continue;
+      if (hiddenIn(el)) continue;
+      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      if (cs.position === 'fixed' && (r.top > window.innerHeight || r.bottom < 0)) continue;
+      if (scroller(el)) continue;
+      if (r.right > W + 1 || r.left < -1) out.push(`${desc(el)} ragt heraus`);
+      const card = el.parentElement && el.parentElement.closest('.card, .plan-dashboard, .plan-metric');
+      if (card && cs.position !== 'fixed' && cs.position !== 'absolute') { const cr = card.getBoundingClientRect(); if (r.bottom > cr.bottom + 2 || r.top < cr.top - 2 || r.right > cr.right + 2 || r.left < cr.left - 2) out.push(`${desc(el)} ragt aus seinem Feld`); }
+      if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2 && cs.textOverflow !== 'ellipsis' && el.children.length === 0 && (el.textContent || '').trim()) out.push(`${desc(el)} schneidet Text ab`);
+    }
+    const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const par = n.parentElement; if (!par || !(n.textContent || '').trim()) continue;
+      const pcs = getComputedStyle(par); if (pcs.display === 'none' || pcs.visibility === 'hidden' || par.closest('[hidden]') || hiddenIn(par)) continue;
+      if (scroller(par) || pcs.overflowX !== 'visible') continue;
+      const pr = par.getBoundingClientRect(); if (pr.width < 1) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      for (const b of Array.from(rg.getClientRects())) if (b.width > 0 && (b.right > pr.right + 2 || b.right > W + 1)) { out.push(`${desc(par)} Text läuft aus seinem Kasten`); break; }
+    }
+    return [...new Set(out)].slice(0, 12);
+  });
+  // Fix 3.23.0: auch zu schmale Textbereiche (ragen nirgends heraus, brechen aber nach fast jedem Buchstaben um)
+  return [...found, ...await narrowText(page)];
+}
+/** Auftrag 51 (Fehlerart A5): sichtbare Bedien- und Textelemente, die einander überdecken (ohne Eltern/Kind, ohne fest stehende Leisten) */
+export async function overlaps(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const fixedUp = (el: Element) => { for (let p: Element | null = el; p && p !== root; p = p.parentElement) { const pos = getComputedStyle(p).position; if (pos === 'fixed' || pos === 'sticky') return true; } return false; };
+    const scroller = (el: Element) => { for (let p = el.parentElement; p && p !== root; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === 'auto' || ox === 'scroll') return true; } return false; };
+    const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!(d as HTMLDetailsElement).open && !(el.closest('summary') && el.closest('summary')!.parentElement === d)) return true; return false; };
+    const els = (Array.from(root.querySelectorAll('button, a, input, select, textarea, h1, h2, h3, .pill, .chip')) as HTMLElement[]).filter(e => {
+      const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+      return r.width > 2 && r.height > 2 && cs.visibility !== 'hidden' && cs.display !== 'none' && +cs.opacity > 0.05 && !e.closest('[hidden], [aria-hidden="true"], svg') && !hiddenIn(e) && !fixedUp(e) && !scroller(e);
+    }).slice(0, 400);
+    const out: string[] = []; const name = (e: Element) => `${e.tagName.toLowerCase()}${(e as HTMLElement).dataset.act ? '[' + (e as HTMLElement).dataset.act + ']' : ''} „${(e.textContent || (e as HTMLInputElement).value || '').trim().slice(0, 24)}“`;
+    const R = els.map(e => e.getBoundingClientRect());
+    for (let i = 0; i < els.length; i++) for (let j = i + 1; j < els.length; j++) {
+      if (els[i].contains(els[j]) || els[j].contains(els[i])) continue;
+      const a = R[i], b = R[j]; const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (w <= 2 || h <= 2) continue;
+      const small = Math.min(a.width * a.height, b.width * b.height);
+      if (w * h > 0.15 * small) out.push(`${name(els[i])} überdeckt ${name(els[j])} (${Math.round(w)}×${Math.round(h)} px)`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
 }

@@ -1,7 +1,7 @@
 {
   "name": "endurance-coach",
   "private": true,
-  "version": "3.39.0",
+  "version": "3.40.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,8 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "test:all": "npm run typecheck && npm test && npm run build && npm run e2e",
+    "pflicht": "node scripts/pflichtlauf.mjs",
+    "pflicht:schnell": "node scripts/pflichtlauf.mjs --schnell",
     "serve:test": "node scripts/test-server.mjs 4180",
     "icons": "node scripts/make-icons.mjs",
     "e2e:storage": "playwright test --config playwright.storage.config.ts"

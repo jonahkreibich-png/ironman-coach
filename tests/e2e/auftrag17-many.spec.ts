@@ -3,7 +3,8 @@
    Geprüft wie in auftrag15-many.spec.ts: nichts ragt heraus, keine Konsolen-Fehler, keine Betreiber-Infos, nur gewählte Sportarten;
    dazu: der Coach-Verlauf zeigt nie „geschafft“ für mehr, als eingetragen ist (Bewertungen nach Korrektur mit „Korrigiert“),
    keine fremden Daten (Name/Ziel eines anderen Test-Nutzers). Dass der Server nur eigene Daten liefert: server/test/isolation.test.ts. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { manyUsers17, MANY_TODAY } from '../../fixtures/manyusers';
 import { simulate17 } from '../helpers/many17';
 import * as C from '../../shared/core';

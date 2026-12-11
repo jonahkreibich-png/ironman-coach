@@ -1,0 +1,70 @@
+# Fehlerarten und Prüfer
+
+Regel (CLAUDE.md, Auftrag 51): Jeder gefundene Fehler bekommt eine **Fehlerart** und, wo möglich, einen **automatischen Prüfer**, der die ganze Art in der App sucht – nicht nur einen Einzeltest. Neue Funde: Zeile ergänzen.
+
+Alle Prüfer laufen im vollen Pflichtlauf (`node scripts/pflichtlauf.mjs`, steckt in `node scripts/veroeffentlichen.mjs`). Ausnahme: Mutationstests (`node scripts/mutation.mjs`, einmal pro Auftrag bzw. nachts).
+
+## Eingabe (Feld-Prüfer)
+
+Prüfer: `tests/e2e/auftrag51-feldpruefer.spec.ts` (Bausteine `tests/e2e/pruefer.ts`). Findet alle Eingabefelder selbst: alle Bildschirme aus `web/src/main.ts`, dazu die Fenster zum Eintragen. In WebKit (iPhone) und Chromium (Android).
+
+| Art | Was schiefgeht | Prüfer prüft | Beispiel |
+|---|---|---|---|
+| F1 Tastatur passt nicht | Erlaubter Wert lässt sich mit der Bildschirmtastatur nicht tippen | je Feld: Tastatur (inputmode/type) gegen erlaubte Werte; Minus → ±-Knopf, Kommazahl → Komma, Zeit → Ziffern genügen | Temperatur −3 °C auf dem iPhone (A51); Doppelpunkt bei Zeiten (A39); Pause „15,12“ (A51) |
+| F2 Zahlenfeld ohne Grenzen | Feld nimmt jeden Wert, Tastatur kann nicht passend gewählt werden | jedes Zahlenfeld trägt Grenzen aus `shared/validate.ts` (`data-lo`/`data-hi`) | 21 Felder in Profil, Zonen, Ausrüstung, Essen, Satz/Wiederholung (A51) |
+| F3 Wert geht verloren oder ändert sich still | Gültige Eingabe ist nach dem Neuladen weg oder anders | echte Eingabe, Neuladen, gleicher Wert; deutsche Schreibweise (Komma) | Wettkampf-Temperatur 10,4 → 10 (A51) |
+| F4 Ungültig ohne Meldung | Falscher Wert wird still gespeichert oder steht unmarkiert da | leer, Grenzen, knapp außerhalb, negativ, Komma/Punkt, sehr groß, Buchstaben, Leerzeichen, Einfügen → Meldung bzw. rote Markierung | Satz-/Wiederholungsfelder: Fehlermarkierung war unsichtbar (A51) |
+
+## Anzeige (Anzeige-Prüfer)
+
+Regel für Texte an einer Stelle: `tests/helpers/anzeige-regeln.ts` (`badText`) – für Bildschirme, Simulationstage und Coach-Texte.
+
+| Art | Was schiefgeht | Prüfer | Beispiel |
+|---|---|---|---|
+| A1 Platzhalter-Rest | „undefined“, „NaN“, „null“, „Infinity“, „[object Object]“ | `auftrag51-anzeige.spec.ts` (alle Bildschirme, iPhone SE und groß, hell/dunkel), `auftrag51-anzeige.test.ts` (Simulationstage), Zufalls-Tester | – |
+| A2 leere Einheit | Zahl fehlt vor der Einheit („ min“, „Ø W“) | wie A1 | – |
+| A3 unmöglicher Wert | negative Dauer, Puls 0, „0 min“ als Dauer | wie A1 | – |
+| A4 Text abgeschnitten / gequetscht | Text ragt heraus, bricht nach jedem Buchstaben um | `layout.spec.ts`, `auftrag29-ueberlauf.spec.ts`, `squeezedText`/`narrowText` (helpers.ts), `auftrag51-anzeige.spec.ts` | gequetschter Text in Karten (A46/A47) |
+| A5 überlappend / außerhalb | Elemente liegen übereinander oder außerhalb des Bildschirms | `auftrag51-anzeige.spec.ts` (Überlappung von Knöpfen, Feldern, Überschriften) | – |
+| A6 Kontrast zu schwach | Schrift oder Symbol schlecht lesbar (WCAG AA) | `auftrag35-kontrast.spec.ts` (gemessen, inkl. ausgewählter Zustände), `contrast26.test.ts` (Farben) | Haken auf ausgewählten Chips (A35) |
+
+## Ablauf (Zufalls-Tester)
+
+Prüfer: `tests/e2e/auftrag51-zufall.spec.ts` – tippt, wischt, trägt ein, öffnet und schließt zufällig (feste Zeit, WebKit, 5 Testnutzer, nur lokal). Jeder Fund wird mit Startwert und Schritten in `tests/e2e/zufall-faelle.json` gespeichert und läuft danach als fester Test.
+
+| Art | Was schiefgeht |
+|---|---|
+| Z1 Absturz | Fehler im Programm (pageerror) |
+| Z2 Konsolen-Fehler | Fehlermeldung in der Konsole |
+| Z3 leere Seite / Bereich nicht geladen | `#app` leer oder „konnte nicht geladen werden“ |
+| Z4 kaputter Text | wie A1–A3 nach einer Aktion |
+| Z5 App hängt | ein Schritt samt Prüfung dauert über 45 s (Wächter im Zufalls-Tester) |
+
+## Test-Umgebung
+
+| Art | Was schiefgeht | Prüfer / Abhilfe |
+|---|---|---|
+| T1 Test hängt an „Seite verlassen?“ | Wechsel der Seite, während die App noch speichert → Fenster „Seite verlassen?“; abgelehnt bleibt WebKit bis zum Zeitlimit stehen (50–110 s, unter Last häufiger) | `storage-harness.ts` bestätigt es für alle Browser-Tests (Auftrag 51) |
+| T2 Fehlalarm durch zu frühes Prüfen | Prüfung, bevor die App fertig gestartet ist (`data-app-state="loading"`) | Zufalls-Tester wartet auf „ready“/„error“ |
+| T3 Fehlalarm durch Feld-Beschriftung | „Minuten“ über einem Eingabefeld gilt nicht als leere Einheit | `screenText` in `pruefer.ts` lässt Beschriftungen weg |
+
+## Rechnen (Test-Prüfer)
+
+Prüfer: `scripts/mutation.mjs` – baut in Plan, Ablauf, Zuordnung, Scores, Prognose, Zwei-von-drei und Felder je einen kleinen Fehler ein (Vergleich, Rechenzeichen, Zahl, und/oder …) und prüft, ob die Tests ihn finden. Überlebende Fehler = schwache Stelle → Test ergänzen. Ergebnis in ERGEBNIS.md.
+
+| Art | Was schiefgeht |
+|---|---|
+| M1 Rechenfehler unbemerkt | eine Änderung an der Rechnung lässt alle Tests grün |
+
+## Frühere Fehler (Auftrag 31–50) und ihre Prüfer
+
+| Fehler | Art | Prüfer (ganze Art) |
+|---|---|---|
+| Doppelpunkt-Eingabe: iPhone-Zahlentastatur hat keinen Doppelpunkt (A39) | F1 | Feld-Prüfer: jede Zeit braucht nur Ziffern (`autoColon`), alle Zeitfelder; `auftrag39-zeit.test.ts` |
+| Gequetschter Text (A46/A47) | A4 | `squeezedText`/`narrowText` in `layout.spec.ts`, `auftrag29-ueberlauf.spec.ts` und Anzeige-Prüfer, alle Bildschirme |
+| Schwacher Kontrast beim Haken (A35) | A6 | `auftrag35-kontrast.spec.ts`: jede sichtbare Schrift und jedes Symbol gegen den echten Hintergrund, ausgewählte Zustände inbegriffen |
+| Doppelte Coach-Nachrichten (A41/A46) | C1 Wiederholung | `auftrag46-texte.test.ts` (Text-Prüfer `textIssues`, „nichts doppelt“), `auftrag43.test.ts` (Mitteilungs-Simulation: jede höchstens einmal, keine gleiche Botschaft an Folgetagen, `shared/repeatcheck.ts`), Coach-Labor |
+| Rückwirkend geänderter Plan (A50) | P1 Vergangenheit geändert | `auftrag50-einfrieren.test.ts`: Hintergrund-Änderungen ändern nie heutige oder vergangene Einheiten, alle Sportarten; Vergleichslauf (`scripts/vergleichslauf.mjs`) mit allen echten Nutzern vor jedem Release |
+| Falsche Uhr-Zuordnung (A50) | P2 Zuordnung | `auftrag50-uhrzuordnung.test.ts`, Vergleichslauf (jede Abweichung in der Zuordnung stoppt das Release), Mutationstests „Zuordnung“/„Ablauf“ |
+| Mitteilungen bzw. Uhrzeit (A43/A46/A49) | N1 Zeit/Inhalt | `auftrag43.test.ts` mit `tests/helpers/push43-sim.ts`: 30 Testnutzer × 8 Wochen, Uhrzeit nur mit bekannter Trainingszeit, Ruhezeit, höchstens 3 pro Tag, kein gleicher Text in 7 Tagen |
+| Getauschte Intervalle (A46) | P2 Zuordnung | `auftrag46.test.ts` (getauschte Sätze gelten als wie geplant, alle Sportarten), `auftrag46.spec.ts` |

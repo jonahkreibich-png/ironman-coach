@@ -27,10 +27,9 @@ function runNode(args, cwd = ROOT, extra = {}) {
 }
 export function execute(step) {
   if (step.kind === 'checks') {
-    const npm = process.env.npm_execpath || path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
-    if (!fs.existsSync(npm)) throw new Error('npm-cli.js wurde nicht gefunden. Node.js-Installation prüfen.');
-    // Auftrag 22: vor großen Releases (STAMIO_LONG=1) die lange Langzeit-Simulation (52 Wochen) und 5.000 Zufallsfälle
-    runNode([npm, 'run', 'test:all'], ROOT, { VITE_APP_ENV: 'test', ...(process.env.STAMIO_LONG === '1' ? { LT_LONG: '1', FUZZ_N: '5000' } : {}) });
+    // Auftrag 51: voller Pflichtlauf (alles wie test:all, aber parallel; zeitkritische Tests allein; unter Last Gescheitertes allein nachgeprüft).
+    // Auftrag 22: vor großen Releases (STAMIO_LONG=1) zusätzlich die lange Langzeit-Simulation und 5.000 Zufallsfälle (reicht pflichtlauf.mjs weiter)
+    runNode([path.join(ROOT, 'scripts', 'pflichtlauf.mjs')], ROOT, { VITE_APP_ENV: 'test' });
   } else if (step.kind === 'backup') {
     fs.mkdirSync(path.dirname(step.file), { recursive: true });
     const args = [path.join(ROOT, 'server', 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'export', TARGETS[step.target].db, '--remote', '--output', step.file, '--skip-confirmation'];

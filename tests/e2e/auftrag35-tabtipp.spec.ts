@@ -1,7 +1,7 @@
 /* Auftrag 35 (Fund beim Release 3.23.0): Die Tab-Leiste führt einen Tipp zwei Bilder später aus (Glas-Animation bleibt flüssig).
    Wurde in dieser Lücke schon eine Unterseite geöffnet, kam der alte Tab-Tipp danach an und warf die Unterseite wieder hinaus bzw. löste
    den Knopf „Zurück“ unter dem Finger ab (app.spec, auch in 3.22.0 etwa jeder zweite Lauf). Jetzt verfällt ein verspäteter Tab-Tipp. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open } from './helpers';
 
 // Auftrag 43: Sprache und Einheiten sind in Mehr ausgeblendet (Vorschlag A/B)

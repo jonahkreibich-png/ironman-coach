@@ -3,7 +3,8 @@
    hochgeladen war; (b) jeder Aussetzer zeigte sofort die Meldung; (c) ein vom Server abgelehnter Datensatz blockierte für immer alles.
    Jetzt: kurze Aussetzer still nachholen, abgelehnte Einträge bleiben auf dem Gerät und blockieren den Rest nicht, Meldung nur bei echten
    Problemen, verständlich und mit „Erneut versuchen“. Keine lokalen Einträge gehen verloren. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, TODAY } from './helpers';
 
 async function account(request: any) {

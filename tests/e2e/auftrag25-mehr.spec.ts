@@ -1,6 +1,6 @@
 /* Auftrag 25: Mehr-Tab wie die iOS-Einstellungen. Profilkarte, Suche, Gruppen in fester Reihenfolge, jede Zeile öffnet eine Seite
    (höchstens 2 Ebenen), nichts von den alten Seiten „Einstellungen“ und „Daten und Geräte“ ist verloren. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open, stored } from './helpers';
 
 test.beforeEach(async ({ page }) => { await seed(page); });

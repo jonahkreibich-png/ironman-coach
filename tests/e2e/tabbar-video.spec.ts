@@ -3,7 +3,8 @@
    nebeneinander verglichen werden können: Ruhe → Halten auf dem linken Tab und zurückziehen → Antippen, Antippen → Halten und lange hin
    und her ziehen → Scrollen (Leiste bleibt) → Antippen. Dunkler Modus wie im Video. SLOW=4 spielt alles in Zeitlupe.
    Auftrag 34: TOUCH=1 – mit Touch wie am iPhone (Antippen über den Touchscreen, Halten/Ziehen als Touch-Zeiger). */
-import { test, type Page } from '@playwright/test';
+import { test } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open } from './helpers';
 
 test.skip(!process.env.RECORD, 'nur für Aufnahmen');

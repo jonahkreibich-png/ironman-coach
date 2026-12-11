@@ -1,7 +1,8 @@
 /* Auftrag 23: Prognose für jedes Ziel (nach Datum, Platzhalter gekennzeichnet, weite Ziele als gerundeter Bereich), Wunschzeit je Disziplin
    ohne Plan-Änderung, Fortschritt einklappbar (Zustand gemerkt), Tab-Leiste mit Glas-Linse (Halten, Wischen, Loslassen öffnet, Antippen sofort,
    „Bewegung reduzieren“ ohne Animation, hell und dunkel ohne Überstand). Läuft in Chromium und WebKit. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, TODAY } from './helpers';
 
 const addDays = (s: string, n: number) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };

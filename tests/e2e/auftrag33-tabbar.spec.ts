@@ -4,7 +4,8 @@
    3. Flackern bei schnellen Wechseln (Hochspringen/Neu-Ausmessen löste Zusammenklappen aus, Größe sprang)
    4. „Fortschritt“ ragte aus der Linse
    Dazu: Bildrate beim Ziehen und Antippen (WebKit = Safari-Engine), mit Touch. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open } from './helpers';
 
 const TABS = ['heute', 'plan', 'coach', 'fortschritt', 'mehr'];

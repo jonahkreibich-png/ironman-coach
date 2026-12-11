@@ -1,7 +1,8 @@
 /* Auftrag 19, Punkt 4: neue Test-Nutzer (fixtures/users19.ts) nach 3 Wochen mit Abweichungen, Messdaten passend zur Ausstattung
    (Uhr, von Hand, Watt, nur Puls) und Verlängerung des Plans in der App: nichts ragt heraus, keine Konsolen-Fehler, keine Betreiber-Infos,
    nur gewählte Sportarten, Scores mit Bereich (±), Plan-Tab mit aufklappbaren Tagen. Jeder vierte Nutzer und die zwei Sonderfälle. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { manyUsers19, MANY19_TODAY } from '../../fixtures/users19';
 import { simulate19 } from '../helpers/many19';
 import * as C from '../../shared/core';

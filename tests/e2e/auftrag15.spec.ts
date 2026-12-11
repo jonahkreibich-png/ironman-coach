@@ -1,7 +1,8 @@
 /* Auftrag 15: Fragebogen auf iPhone-Breite (WebKit wie Safari): kein Eingabefeld (Datum, Zahl, Auswahl, Text) ragt aus dem
    Bildschirm, seiner Karte oder seinem Feld – auf allen Seiten, mit allen Feldern sichtbar (mehrere Ziele, alle Sportarten, Teamsport
    mit Saison-Datum, Freiwasser). Dazu: nur gewählte Sportarten im Plan nach dem Fragebogen. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { TODAY } from './helpers';
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';

@@ -1,7 +1,7 @@
 /* Auftrag 26: sanftes Angleichen der Ansicht (web/src/morph.ts) im echten Browser (Chromium und WebKit).
    Geprüft: unveränderte Knoten bleiben dieselben Objekte, eine neue Zeile wird eingefügt statt alle folgenden umzuschreiben,
    Eingaben im Fokus bleiben, offene „Mehr“-Bereiche bleiben offen, Attribute und Texte werden angeglichen. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import fs from 'node:fs';
 import { transform } from 'esbuild';
 

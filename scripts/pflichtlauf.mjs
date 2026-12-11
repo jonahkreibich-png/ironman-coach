@@ -17,7 +17,10 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
 const FAST = args.includes('--schnell');
 const CORES = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
-const SHARDS = Number(process.env.PW_SHARDS || Math.max(2, Math.min(10, Math.floor(CORES / 2))));
+const SHARDS = Number(process.env.PW_SHARDS || Math.max(2, Math.min(8, Math.floor(CORES / 2))));
+// WebKit (iPhone-Browser) unter Windows: ab 4 gleichzeitigen WebKit-Prozessen hängen Seitenaufrufe bis zu 110 s
+// („page.goto: Timeout was reached“), mit 2 nicht (gemessen Auftrag 51) → WebKit eigene, kleinere Teilung.
+const WK_SHARDS = Number(process.env.PW_WK_SHARDS || 2);
 const VITEST_WORKERS = String(process.env.VITEST_WORKERS || Math.max(2, Math.min(8, Math.floor(CORES / 2))));
 /** zeitkritische Browser-Tests (messen Bildabstände bzw. Antwortzeiten): laufen allein */
 export const QUIET = ['auftrag33-tabbar.spec.ts', 'tabbar.spec.ts', 'auftrag35-tabtipp.spec.ts', 'auftrag30-rueckkehr.spec.ts', 'auftrag31-coach.spec.ts'];
@@ -75,14 +78,14 @@ function vitestCounts(log) {
 }
 
 const T0 = Date.now();
-console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${SHARDS} Browser-Teile, ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
+console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${SHARDS}+${WK_SHARDS} Browser-Teile (Chromium+WebKit), ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
 // 1. Typprüfung, Logik-Tests und Build gleichzeitig
 const step1 = await Promise.all([
   run('typpruefung', NODE, [bin('typescript/bin/tsc'), '--noEmit', '-p', 'tsconfig.json']),
   run('logik', NODE, [bin('vitest/vitest.mjs'), 'run'], { VITEST_WORKERS, ...(process.env.STAMIO_LONG === '1' ? { LT_LONG: '1', FUZZ_N: '5000' } : {}) }),
   run('build', NODE, [bin('vite/bin/vite.js'), 'build'])
 ]);
-const summary = { art: FAST ? 'schnell' : 'voll', kerne: CORES, teile: SHARDS, schritte: {}, logik: null, browser: { passed: 0, failed: 0, skipped: 0, flaky: [] } };
+const summary = { art: FAST ? 'schnell' : 'voll', kerne: CORES, teile: `${SHARDS} Chromium + ${WK_SHARDS} WebKit`, schritte: {}, logik: null, browser: { passed: 0, failed: 0, skipped: 0, flaky: [] } };
 for (const r of step1) summary.schritte[r.name] = r.s;
 summary.logik = vitestCounts(path.join(OUT, 'logik.log'));
 let red = step1.filter(r => r.code !== 0).map(r => r.name);
@@ -95,7 +98,10 @@ const quietHere = FAST ? QUIET.filter(q => specs.includes(q)) : QUIET;
 const t2 = Date.now();
 const shardFiles = FAST ? specs.filter(s => !QUIET.includes(s)).map(s => 'tests/e2e/' + s) : [];
 const parts = [];
-if (!FAST || shardFiles.length) for (let i = 1; i <= SHARDS; i++) parts.push(pw(`browser-${i}`, shardFiles, { PW_PORT: String(4300 + i), PW_IGNORE: QUIET.join(',') }, [`--shard=${i}/${SHARDS}`]));
+if (!FAST || shardFiles.length) {
+  for (let i = 1; i <= SHARDS; i++) parts.push(pw(`chromium-${i}`, shardFiles, { PW_PORT: String(4300 + i), PW_IGNORE: QUIET.join(',') }, ['--project=chromium-iphone', `--shard=${i}/${SHARDS}`]));
+  for (let i = 1; i <= WK_SHARDS; i++) parts.push(pw(`webkit-${i}`, shardFiles, { PW_PORT: String(4320 + i), PW_IGNORE: QUIET.join(',') }, ['--project=webkit-iphone', `--shard=${i}/${WK_SHARDS}`]));
+}
 const shardRes = await Promise.all(parts);
 summary.schritte.browser_parallel = Math.round((Date.now() - t2) / 1000);
 let results = shardRes.flatMap(r => pwResults(path.join(OUT, r.name + '.json')));

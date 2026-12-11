@@ -1,7 +1,7 @@
 /* Auftrag 24: Prognose nur für Ziele, die zu den gewählten Sportarten passen (sonst ein kurzer Hinweis beim Ziel und im Fortschritt),
    keine fremde Sportart in Scores und Prognose; „Warum?“ nennt, woraus die Hochrechnung stammt; heute ≠ Wettkampftag.
    Läuft in Chromium und WebKit. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed, open, TODAY } from './helpers';
 
 const addDays = (s: string, n: number) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };

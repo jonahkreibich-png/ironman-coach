@@ -3,7 +3,8 @@
    (Chromium: PerformanceObserver „longtask“), Anzahl kompletter Neuzeichnungen und ob die Ansicht neu aufgebaut wurde (anderes Element).
    Szenario wie im Alltag: verbundenes Gerät, auf dem Server liegt inzwischen etwas Neues (z. B. Werte der Uhr), die Ansicht ist gescrollt.
    Erwartet: erst der gespeicherte Stand ruhig, Abgleich und Neuberechnung im Hintergrund, nur Geändertes wird angeglichen, kein Neuaufbau. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import fs from 'node:fs';
 import { seed, TODAY } from './helpers';
 

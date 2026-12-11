@@ -11,6 +11,14 @@ const root=path.resolve('dist');
 function database(){const db=new D1Shim();for(const name of fs.readdirSync('server/migrations').filter(x=>x.endsWith('.sql')).sort())db.execFile('server/migrations/'+name);return db;}
 const types:any={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'};
 export const test=base.extend<{memoryServer:any;memoryRoutes:void}>({
+ /* Auftrag 51: „Seite verlassen?“ (beforeunload, solange die App noch speichert, store.ts) wie ein Mensch bestätigen. Abgelehnt (Playwright-
+    Standard) bleibt page.goto in WebKit bis zum Zeitlimit hängen – unter Last (längeres Speichern) Ursache der 50–110-s-Seitenaufrufe.
+    Andere Fenster (confirm, alert) weiter wie bisher ablehnen. Nur WebKit: in Chromium bricht das Bestätigen den Seitenaufruf ab
+    (net::ERR_ABORTED), dort hing page.goto auch vorher nicht. */
+ page:async({page,browserName},use)=>{
+  if(browserName==='webkit')page.on('dialog',d=>(d.type()==='beforeunload'?d.accept():d.dismiss()).catch(()=>{}));
+  await use(page);
+ },
  memoryServer:async({},use)=>{
   if(!enabled){await use(null);return;}
   const env:any={DB:database(),ALLOWED_ORIGINS:'http://localhost:4180',ALLOW_TEST_ROUTES:'1',TOKEN_KEY:'synthetic-in-process-storage-key-0123456789',PUBLIC_URL:'http://localhost:4180',SIGNUP_PER_IP:'100000',SIGNUP_PER_HOUR:'100000'};

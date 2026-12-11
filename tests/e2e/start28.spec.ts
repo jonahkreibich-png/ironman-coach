@@ -2,7 +2,8 @@
    Nachgestellt mit einer Kopie der echten Daten: alte, entschiedene Coach-Vorschläge (älter als 7 Tage, schon verkleinert) ließen D()
    bei jedem Start null liefern. Dieser Test hält den Zustand dauerhaft fest – zusammen mit dem, was Jonah vermutet hatte:
    Krankheitsphase auf dem Server beendet (Korrektur), das Gerät mit altem Stand (Phase offen) und Änderungen in der Warteschlange. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, TODAY } from './helpers';
 
 const addDays = (s: string, n: number) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };

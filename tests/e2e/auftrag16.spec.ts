@@ -2,7 +2,8 @@
    Einmal kurz fragen (ohne Konto legt die App eins an), Antwort als Strom mit Kennzeichnung, Zähler „KI-Fragen heute“,
    „Nein, ohne KI“ → Regel-Coach, unter 16 nur mit Eltern, Planänderung nur als Vorschlag, Rückfall bei Fehler, Verbrauch für den Betreiber.
    Außerdem Punkt 1: ein lockerer langer Lauf mit automatischen Runden wird in der Bewertung nicht als Intervall bezeichnet. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, TODAY } from './helpers';
 
 const send = async (page: Page, text: string) => { await page.fill('#coach-in', text); await page.locator('[data-act="coach-send"]').click(); };

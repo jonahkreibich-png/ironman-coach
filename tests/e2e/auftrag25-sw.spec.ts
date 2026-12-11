@@ -1,5 +1,5 @@
 /* Auftrag 25: echter Service Worker (sonst im Test abgeschaltet): registriert, aktiv, App startet offline, Server-Anfragen bleiben frisch. */
-import { test, expect } from '@playwright/test';
+import { test, expect } from './storage-harness';
 import { seed } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });

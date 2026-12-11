@@ -2,7 +2,8 @@
    Feder statt fester Animation (Gleiten mit leichtem Überschwingen, Dehnen in Bewegungsrichtung), weiches Einrasten am nächsten Tab,
    flüssig (Rechenzeit je Frame, Gleiten läuft als Web-Animation weiter, während der neue Tab aufgebaut wird), „Bewegung reduzieren“.
    Läuft in Chromium und WebKit (Safari-Engine). */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open } from './helpers';
 
 const TABS = ['heute', 'plan', 'coach', 'fortschritt', 'mehr'];

@@ -4,7 +4,8 @@
    (/__push) durch: Erlauben → Test kommt an → neue Geräte-Kennung (wie nach Neu-Verbinden/Neuinstallation) → App meldet sich beim nächsten
    Start selbst neu an → abgelaufene Anmeldung (410) wird erkannt, ehrlich angezeigt und mit „Erneut erlauben“ ersetzt.
    Dazu: Ruhezeit in der Schule (neue Felder) eintippen, neu laden, gleicher Wert; ungültige Uhrzeit wird abgelehnt. */
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from './storage-harness';
+import { type Page } from '@playwright/test';
 import { seed, open, stored } from './helpers';
 import { BASE, account, pairNew, api, pushLog, fakePush, connect } from './push-helpers';
 
