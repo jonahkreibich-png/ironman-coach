@@ -25,6 +25,7 @@ import { TEST_VARIANT_LABEL, TEST_SAME, testVariantSwaps } from '../../../shared
 import * as C from '../../../shared/core';
 import { effStatus } from '../domain';
 import { isTestS } from '../../../shared/trainingrules';
+import { testHistory } from '../../../shared/fields';
 import { hrZoneSuggest, applyHrSuggestion, dismissHrSuggestion, originText, HR_LABEL, suggestVal } from '../../../shared/hrzones';
 import { refreshFuture } from '../../../shared/refresh';
 import { BASE_WEEKS, PLAN, replacePlanInPlace, rebuildPlanIndex } from '../store';
@@ -108,7 +109,12 @@ function testsCard(): string {
   const done = all.filter((s: any) => effStatus(s) === 'done').slice(-3).reverse();
   const row = (s: any, label: string) => `<button class="li" data-act="sess-open" data-sid="${esc(s.id)}"><span class="ic" style="--c:var(--${esc(s.sport)})">${ic(s.sport)}</span><span class="grow"><span class="t">${esc(s.title)}</span><br><span class="s">${esc(label)} · ${esc(fmtDate(s.date))}</span></span><span class="chev">${ic('right')}</span></button>`;
   const rows = [...next.map((s: any) => row(s, t('set.testNext'))), ...done.map((s: any) => row(s, t('set.testDone')))].join('');
-  return `<div class="stack" data-tests>${rows ? `<div class="list">${rows}</div>` : `<div class="card"><div class="hint">${esc(t('set.testsNone'))}</div></div>`}<div class="hint">${esc(t('set.testsHint'))}</div>${testKindCard()}</div>`;
+  return `<div class="stack" data-tests>${rows ? `<div class="list">${rows}</div>` : `<div class="card"><div class="hint">${esc(t('set.testsNone'))}</div></div>`}<div class="hint">${esc(t('set.testsHint'))}</div>${testHistoryCard()}${testKindCard()}</div>`;
+}
+/* Auftrag 50, Vorschlag AB: Verlauf der Tests gleicher Art (neueste zuerst, mit Unterschied zum vorigen Test); Antippen öffnet den Test */
+function testHistoryCard(): string {
+  const h = testHistory(STATE, [{ days: DAYS }], todayStr());
+  return h.map(x => `<div class="card flat stack" data-test-history="${esc(x.key)}"><div class="lbl">Verlauf: ${esc(x.name)}</div><div class="list">${x.rows.map(r => `<button class="li" data-act="sess-open" data-sid="${esc(r.sid)}"><span class="grow"><span class="t">${esc(fmtDate(r.date))}</span><br><span class="s">${esc(r.values.map(v => `${v.label} ${v.value}`).join(' · '))}</span>${r.vs.length ? `<br><span class="xs muted" data-test-vs>${esc(r.vs.join(', '))}</span>` : ''}</span><span class="chev">${ic('right')}</span></button>`).join('')}</div></div>`).join('');
 }
 /* Auftrag 43: Test-Art je Sportart wählen; dieselbe Art kommt jedes Mal wieder (gleiche Bedingungen, vergleichbare Werte) */
 function testKindCard(): string {

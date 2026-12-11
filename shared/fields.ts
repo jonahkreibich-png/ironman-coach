@@ -496,6 +496,52 @@ const LOWER_BETTER = new Set(['crawl25', 'breast200', 'css400', 'css200', 'testP
 const NEUTRAL = new Set(['testHr']);
 function fieldVal(f: { kind: string; unit?: string }, v: any): string { if (v == null || v === '') return ''; return f.kind === 'pace' ? `${v}${f.unit === '/km' ? '/km' : f.unit === 'min' ? ' min' : ''}` : `${String(v).replace('.', ',')}${f.unit ? (f.unit === 'bpm' ? '' : ' ' + f.unit) : ''}`; }
 const valNum = (f: { kind: string }, v: any): number | null => (f.kind === 'pace' ? secOf(v) : num(v));
+/* Auftrag 50, Vorschlag AB: Verlauf der Tests gleicher Art (Zonen und Tests) – dieselben Felder und dieselbe Schreibweise wie die Ergebnis-Karte.
+   Je Art die erledigten Tests mit Werten, neueste zuerst; Unterschied zum vorigen Test derselben Art. */
+/* Auftrag 50, Vorschlag AC: „Test fällig“ – der letzte erledigte Test einer Sportart liegt mehr als 8 Wochen zurück und keiner ist geplant.
+   Nur für Sportarten, in denen schon einmal getestet wurde (ohne Test gibt es keinen Vergleich). Text: eine Kernaussage + ein Satz. */
+export interface TestDue { sport: 'run' | 'bike' | 'swim'; last: string; weeks: number; title: string; text: string }
+const SPORT_TEST: Record<string, string> = { run: 'Lauftest', bike: 'Radtest', swim: 'Schwimmtest' };
+export function testDue(state: any, days: any[], today: string, sports: string[]): TestDue[] {
+  const out: TestDue[] = [];
+  for (const sp of ['run', 'bike', 'swim'] as const) {
+    if (!(sports || []).includes(sp)) continue;
+    const tests = (days || []).flatMap((d: any) => (d.sessions || []).filter((x: any) => !x.cancelled && x.sport === sp && testKeyOf(x)).map((x: any) => ({ d: d.date, x })));
+    if (tests.some(t => t.d >= today && !((state.sessions || {})[t.x.id] || {}).completed)) continue;
+    const done = tests.filter(t => t.d <= today && ((state.sessions || {})[t.x.id] || {}).completed).map(t => t.d).sort();
+    const last = done[done.length - 1]; if (!last) continue;
+    const days0 = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(last + 'T12:00:00Z')) / 86400000);
+    if (days0 <= 56) continue;
+    const weeks = Math.floor(days0 / 7);
+    out.push({ sport: sp, last, weeks, title: `${SPORT_TEST[sp]} fällig`, text: `Dein letzter ${SPORT_TEST[sp]} ist ${weeks} Wochen her. Ein neuer Test hält deine Zonen aktuell.` });
+  }
+  return out;
+}
+export interface TestHistoryRow { date: string; sid: string; values: { label: string; value: string }[]; vs: string[] }
+export interface TestHistory { key: string; name: string; rows: TestHistoryRow[] }
+export function testHistory(state: any, weeks: any[], today: string, max = 6): TestHistory[] {
+  const by = new Map<string, { name: string; fields: any[]; list: { date: string; sid: string; m: any }[] }>();
+  C.planDays(weeks).filter((d: any) => d.date <= today).forEach((d: any) => (d.sessions || []).forEach((x: any) => {
+    const g = testGuide(x); if (!g || x.cancelled) return; const st = (state.sessions || {})[x.id]; if (!st || !st.completed) return;
+    const fields = g.parts.flatMap(p => p.fields); const m = st.metrics || {};
+    if (!fields.some(f => m[f.key] != null && m[f.key] !== '')) return;
+    const e = by.get(g.key) || { name: g.name, fields, list: [] }; e.list.push({ date: d.date, sid: x.id, m }); by.set(g.key, e);
+  }));
+  const out: TestHistory[] = [];
+  for (const [key, e] of by) {
+    const rows = e.list.map((t, i) => {
+      const prev = i > 0 ? e.list[i - 1].m : null; const vs: string[] = [];
+      if (prev) for (const f of e.fields) {
+        const a = valNum(f, prev[f.key]), b = valNum(f, t.m[f.key]); if (a == null || b == null || a === b || NEUTRAL.has(f.key)) continue;
+        const better = LOWER_BETTER.has(f.key) ? b < a : b > a; const d = Math.abs(b - a);
+        vs.push(`${f.kind === 'pace' ? Math.round(d) + ' s' : String(Math.round(d * 10) / 10).replace('.', ',') + (f.unit && f.unit !== 'bpm' ? ' ' + f.unit : '')} ${better ? 'besser' : 'schwächer'}`);
+      }
+      return { date: t.date, sid: t.sid, values: e.fields.filter(f => t.m[f.key] != null && t.m[f.key] !== '').map(f => ({ label: f.label.replace(/[?:]\s*$/, ''), value: fieldVal(f, t.m[f.key]) })), vs };
+    });
+    out.push({ key, name: e.name, rows: rows.reverse().slice(0, max) });
+  }
+  return out;
+}
 export function testResult(state: any, weeks: any[], profile: any, s: any, date: string): TestResultCard | null {
   const g = testGuide(s); if (!g) return null;
   const st = (state.sessions || {})[s.id]; if (!st || !st.completed) return null;

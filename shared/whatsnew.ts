@@ -1,5 +1,9 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.39.0', items: [
+    'Tests: Nach dem Einlesen schlägt die App die Test-Werte aus deiner Uhr vor (zum Beispiel die Zeit der 400 m). Mit „Passt“ stehen sie in den Feldern.',
+    'Unter Zonen und Tests siehst du alle Tests derselben Art mit dem Unterschied zum letzten Mal. Ist dein letzter Test länger als 8 Wochen her, erinnert dich der Coach.'
+  ] },
   { version: '3.38.0', items: [
     'Schwimmen: Lage und Übung sind getrennt. Du wählst die Lage (Kraul, Brust, Rücken, Delfin, Lagen) und die Übung (normal, Technik, Beine, Arme).',
     'Brust-Beine zählt als Beinarbeit, Technik nie als Kraul. Die Lagen, die du schwimmst, stehen in der Auswahl oben.'

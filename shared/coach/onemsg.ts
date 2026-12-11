@@ -8,18 +8,18 @@ import { localDate } from '../tz';
 export interface News { id: string; /** Zeile beim Antippen */ t: string; /** gehört in die Kernaussage (ein Satz) */ lead?: string }
 const MIN = 60000, DAY = 86400000;
 /** Texte, die zum Training gehören, aber keine eigene Nachricht sind */
-const RATE = /^msg-swimrate-/, STAGE = /^msg-swim-(?!legacy)/, TEST = /^msg-test-/, TREND = /^msg-trend-/, GOAL = /^msg-stage-/, ANA = /^msg-ana-(?!prop-|test-)/, BEST = /^msg-ana-(?:swim-crawl|swim-pull|best-)/;
+const DUE = /^msg-testdue-/, RATE = /^msg-swimrate-/, STAGE = /^msg-swim-(?!legacy)/, TEST = /^msg-test-/, TREND = /^msg-trend-/, GOAL = /^msg-stage-/, ANA = /^msg-ana-(?!prop-|test-)/, BEST = /^msg-ana-(?:swim-crawl|swim-pull|best-)/;
 const sentence = (t: string) => String(t || '').trim().replace(/[.\s]*$/, '.');
 const isReview = (m: any) => !!m && !m.deleted && m.kind === 'session' && /^msg-review-/.test(m.id || '');
 const candidate = (m: any) => !!m && !m.deleted && !m.folded && !m.aiExcluded && !m.pinned && m.from !== 'user' && !m.chat && !m.proposal && !(m.options || []).length && !(m.actions || []).length
-  && (RATE.test(m.id) || STAGE.test(m.id) || TEST.test(m.id) || TREND.test(m.id) || GOAL.test(m.id) || (ANA.test(m.id) && m.kind !== 'warning'));
+  && (RATE.test(m.id) || STAGE.test(m.id) || TEST.test(m.id) || TREND.test(m.id) || GOAL.test(m.id) || DUE.test(m.id) || (ANA.test(m.id) && m.kind !== 'warning'));
 function newsOf(m: any): News | null {
   if (BEST.test(m.id)) return null;   // steht schon in der Bewertung (sessionNews, immer mit den aktuellen Werten)
   const title = String(m.title || '').replace(/[.\s]*$/, ''), text = sentence(m.text);
   if (RATE.test(m.id)) return { id: m.id, t: `Plan: ${text}` };
   if (STAGE.test(m.id)) return { id: m.id, t: `${title}: ${text}` };
   if (TEST.test(m.id) || TREND.test(m.id)) return { id: m.id, t: text, lead: sentence(title) };
-  if (GOAL.test(m.id)) return { id: m.id, t: text, lead: sentence(title) };
+  if (GOAL.test(m.id) || DUE.test(m.id)) return { id: m.id, t: text, lead: sentence(title) };
   if (m.kind === 'adjust') return { id: m.id, t: `Plan: ${text}` };
   return { id: m.id, t: `${title}: ${text}` };
 }

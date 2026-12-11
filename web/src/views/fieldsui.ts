@@ -18,7 +18,9 @@ import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../
 import { editStrengthTemplate } from './strength';
 import { poolOf } from './intervalsui';
 import { tripleTotals } from '../../../shared/triple';
-import { ivThresholds, lageUsage } from '../../../shared/intervals';
+import { ivThresholds, lageUsage, watchMapOn } from '../../../shared/intervals';
+import { testFromWatch, applyTestFill, type TestFill } from '../../../shared/watchmap';
+import { logError } from '../errlog';
 import './sectionsui';
 import { ablaufBlock } from './ablaufui';
 import { registerAbHost, UIH, SUB, setSubKey } from './ablaufstate';
@@ -132,8 +134,34 @@ function testFieldsHtml(tg: Target, st: any, editable: boolean): string {
       : `<div class="small">${p.fields.map((f: any) => m[f.key] != null && m[f.key] !== '' ? `${esc(f.label)}: <b class="num">${esc(String(m[f.key]))}${f.unit && f.unit !== 'bpm' ? ' ' + esc(f.unit) : ''}</b>` : '').filter(Boolean).join(' · ') || '–'}</div>`;
     return `<div class="test-part" data-test-fields="${esc(p.letter)}"><div class="small"><b>Test ${esc(p.letter)} · ${esc(p.size)}</b></div>${body}</div>`;
   };
-  return `<div class="stack test-results" data-test-results><div class="lbl">Test-Ergebnisse</div>${g.parts.map(part).join('')}</div>`;
+  return `<div class="stack test-results" data-test-results><div class="lbl">Test-Ergebnisse</div>${editable ? twPreview(tg, st) : ''}${g.parts.map(part).join('')}</div>`;
 }
+/* Auftrag 50, Vorschlag AA: Test-Felder aus der Uhr-Datei – Vorschau wie bei der Uhr-Zuordnung, gespeichert erst mit „Passt“ bzw. „Anpassen“,
+   nur leere Felder. Hinter demselben Schalter (Server-Einstellung). Fehler: nichts ändert sich, Eintrag im Fehlerprotokoll. */
+function twFill(tg: Target, st: any): { fill: TestFill; act: string } | null {
+  if (!watchMapOn() || !st || !st.activityId || st.testWatchOff === st.activityId || !tg.planned) return null;
+  const act = (STATE.activities || {})[st.activityId]; if (!act) return null;
+  let r: ReturnType<typeof testFromWatch>;
+  try { r = testFromWatch(tg.planned, act, ivThr()); } catch (e) { logError(e instanceof Error ? e.message : e, 'Test aus der Uhr'); return null; }
+  if (!r.ok) return null;
+  const m = st.metrics || {}; const free = (k: string) => m[k] == null || m[k] === '';
+  const lines = r.fill.lines.filter(l => free(l.key)); if (!lines.length) return null;
+  return { fill: { values: Object.fromEntries(Object.entries(r.fill.values).filter(([k]) => free(k))), lines }, act: act.id };
+}
+function twPreview(tg: Target, st: any): string {
+  const tw = twFill(tg, st); if (!tw) return '';
+  return `<div class="card flat tight stack wm-box" data-tw-preview><div class="small"><b>So habe ich deine Uhrdaten zugeordnet</b></div><ul class="wm-lines">${tw.fill.lines.map(l => `<li class="wm-line" data-tw-line="${esc(l.key)}"><span class="muted">${esc(l.label)}:</span> <b>${esc(l.value)}</b></li>`).join('')}</ul><div class="row ab-btns"><button class="btn sm" data-act="tw-ok" ${attrs(tg)}>Passt</button><button class="btn ghost sm" data-act="tw-edit" ${attrs(tg)}>Anpassen</button><button class="btn ghost sm" data-act="tw-no" ${attrs(tg)}>Nicht übernehmen</button></div></div>`;
+}
+function twApply(el: HTMLElement): string | null {
+  const t0 = tgOf(el); const tg = { ...t0, planned: t0.kind === 'session' ? plannedFor(t0) : null }; const st = rec(tg); const tw = twFill(tg, st); if (!tw) return null;
+  put(tg, applyTestFill(st, tw.fill, tw.act, Date.now()));
+  if (!customDraft(tg.id) && checkTestResult()) saveState();
+  if (!customDraft(tg.id) && tw.fill.values.longestCrawl && checkSwimSkill()) saveState();
+  redraw(); rev(tg); return Object.keys(tw.fill.values)[0] || null;
+}
+on('tw-ok', el => { if (twApply(el)) toast('Test-Werte übernommen.'); });
+on('tw-edit', el => { const k = twApply(el); if (k) setTimeout(() => { const f = document.getElementById('fd-' + k) as HTMLInputElement | null; if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } }, 50); });
+on('tw-no', el => { const tg = tgOf(el); const st = rec(tg); if (!st || !st.activityId) return; put(tg, { ...st, testWatchOff: st.activityId }); redraw(); });
 /** Gesamtwerte: eingeklappt, wenn sie von der Uhr kommen (dann stimmen sie meist); selten genutzte unter „Weitere Werte“ */
 export function totalsBlock(tg: Target, after = ''): string {
   const st = rec(tg) || {};
