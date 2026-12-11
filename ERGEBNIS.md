@@ -1,3 +1,26 @@
+# Auftrag 50, Schritt 4: Vorschläge AA bis AC (11.12.)
+
+**Stand:** Version **3.39.0** – Schritt 4 von 4. `main` bleibt auf 3.35.0, bis du bestätigst.
+
+- **AA Test-Werte aus der Uhr:** Nach dem Einlesen eines Tests zeigt der Ablauf „So habe ich deine Uhrdaten zugeordnet“ mit den Test-Werten (z. B. Zeit 400 m, Ø Pace der 30 min). „Passt“ trägt sie ein, „Anpassen“ springt ins Feld, „Nicht übernehmen“ lässt alles leer. Nur leere Felder, eigene Werte bleiben. Hinter demselben Schalter wie Schritt 2 (`flag_watchmap`). Rampentest bleibt zum Eintippen.
+- **AB Verlauf:** Unter „Zonen und Tests“ steht je Test-Art der Verlauf (neueste zuerst, höchstens 6) mit „besser/schwächer“ zum vorigen Test.
+- **AC Test fällig:** Ist der letzte Test einer Sportart über 8 Wochen her und keiner geplant, steht „Lauftest fällig“ (Rad, Schwimmen) im Hinweis des Tages. Höchstens alle 14 Tage je Sportart, nur für Sportarten mit früherem Test.
+- **Rückfallwege mit Test:** Datei ohne passende Runden, Wert außerhalb der Grenzen, Schalter aus, Fehler (Eintrag im Fehlerprotokoll, Einheit bleibt).
+- **Tests:** tests/unit/auftrag50-vorschlaege.test.ts (6), tests/e2e/auftrag50-vorschlaege.spec.ts (7), Text-Prüfer „Vorschläge AA bis AC“.
+
+## Vergleichslauf (alle echten Nutzer, Kopie)
+237 Einheiten bis heute, 3.38.0 gegen 3.39.0: **0 Unterschiede.** Gewollt: Test-Werte aus der Uhr kommen nur nach „Passt“ und nur in leere Felder; Verlauf und „Test fällig“ ändern keine Einheit.
+
+## Auftrag 50 im Überblick
+- **Hinter dem Schalter `flag_watchmap`:** die neue Uhr-Zuordnung (Schritt 2), der Knopf „Uhrdaten neu zuordnen“ und die Test-Werte aus der Uhr (AA). Schalter aus = alles wie vorher.
+- **Ohne Schalter:** Einfrieren (Schritt 1, Zurückrollen über die Vorversion; alle Anpassungen bleiben gespeichert), Lage und Übung (Schritt 3, nur beim Lesen umgedeutet), Verlauf (AB) und „Test fällig“ (AC).
+- **Schwimmen vom 5.12. vorher/nachher:** siehe Schritt 2. **Stellen, die heutige oder vergangene Einheiten ändern konnten:** siehe Schritt 1.
+- **Vergleichsläufe:** 3.36.0 3 erklärt, 3.37.0 0, 3.38.0 18 erklärt, 3.39.0 0 – nie ungeklärt.
+- **Neue Ideen:** VORSCHLAEGE.md (AD–AG).
+
+
+---
+
 # Auftrag 50, Schritt 3: Lage und Übung getrennt (10.12.)
 
 **Stand:** Version **3.38.0** – Schritt 3 von 4, **veröffentlicht am 11.12.** (Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3783 Unit-, 974 Browser-Tests. `main` bleibt auf 3.35.0, bis du bestätigst.
