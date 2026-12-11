@@ -1,6 +1,6 @@
 # Auftrag 50, Schritt 4: Vorschläge AA bis AC (11.12.)
 
-**Stand:** Version **3.39.0** – Schritt 4 von 4. `main` bleibt auf 3.35.0, bis du bestätigst.
+**Stand:** Version **3.39.0** – Schritt 4 von 4, **veröffentlicht am 11.12.** (Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3790 Unit-, 988 Browser-Tests, Dauer 1 h 47 min. **Auftrag 50 ist damit fertig.** `main` bleibt auf 3.35.0, bis du bestätigst.
 
 - **AA Test-Werte aus der Uhr:** Nach dem Einlesen eines Tests zeigt der Ablauf „So habe ich deine Uhrdaten zugeordnet“ mit den Test-Werten (z. B. Zeit 400 m, Ø Pace der 30 min). „Passt“ trägt sie ein, „Anpassen“ springt ins Feld, „Nicht übernehmen“ lässt alles leer. Nur leere Felder, eigene Werte bleiben. Hinter demselben Schalter wie Schritt 2 (`flag_watchmap`). Rampentest bleibt zum Eintippen.
 - **AB Verlauf:** Unter „Zonen und Tests“ steht je Test-Art der Verlauf (neueste zuerst, höchstens 6) mit „besser/schwächer“ zum vorigen Test.
