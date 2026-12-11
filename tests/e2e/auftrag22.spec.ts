@@ -12,7 +12,7 @@ async function sweetSpotToday(page: Page): Promise<string> {
   const sid = await page.evaluate(today => { const p = JSON.parse(localStorage.getItem('ec_plan') || '{"weeks":[]}'); for (const w of p.weeks) for (const d of w.days) for (const x of d.sessions || []) if (x.sport === 'bike' && d.date <= today) return x.id; return ''; }, TODAY);
   expect(sid).not.toBe('');
   const st = await stored(page);
-  st.adjustments = { ...(st.adjustments || {}), 'a22-ss': { id: 'a22-ss', type: 'modify', sessionId: sid, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes }, what: 'Test', reason: 'Test', createdAt: 1, date: TODAY } };
+  st.adjustments = { ...(st.adjustments || {}), 'a22-ss': { id: 'a22-ss', type: 'modify', sessionId: sid, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes }, what: 'Test', reason: 'Test', createdAt: 1, date: TODAY, from_user: true } }; // Auftrag 50: eigene Änderung (wie Umwandeln) – eine automatische am Tag der Einheit bliebe eingefroren
   st.sessions = { ...(st.sessions || {}), [sid]: { completed: true, notes: '', metrics: { min: '70' } } };
   await writeStored(page, st); await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
   await openPlanSession(page, sid);

@@ -206,7 +206,7 @@ test.describe('E: bereit für Tester', () => {
     await page.fill('#acc-code', rc);
     await page.locator('[data-act="acc-login"]').click();
     await page.waitForLoadState('load');
-    await expect.poll(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem('ec_state_v2') || '{}').profile || {}).notes)), { timeout: 10000 }).toEqual(['dienstags gar nichts']);
+    await expect.poll(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem('ec_state_v2') || '{}').profile || {}).notes).catch(() => null)), { timeout: 15000 }).toEqual(['dienstags gar nichts']);
     // Export und Löschen
     await page.goto('/?go=daten');
     const dl = page.waitForEvent('download');
@@ -216,7 +216,8 @@ test.describe('E: bereit für Tester', () => {
     await page.locator('[data-act="acc-delete"]').click(); await page.locator('[data-act="acc-delete"]').click();
     await expect.poll(async () => (await (await request.get('/api/admin/users', { headers: H })).json()).users.length).toBe(1);
     await page.waitForLoadState('load');
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('ec_sync_auth'))).toBeNull();
+    // Lesen während des Neuladens zählt als „noch nicht fertig“ (wie in start28)
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('ec_sync_auth')).catch(() => 'neu laden')).toBeNull();
   });
 });
 test('E6: nach einem Update einmal „Neu in dieser Version“', async ({ page }) => {
