@@ -40,6 +40,15 @@ export function prognosisFor(goal: Goal, date: string): Prognosis | null {
     return prognosis(goal, estimatesAt(inp, date), { profile: lastInp.profile, today: date, history: trendHistory(x => estimatesAt(inp, x), date), plan: planFacts(goal, date), correction: correctionFromGoals(goals().filter(g => g.id !== goal.id && (!g.date || g.date < date))) });
   } catch (e) { return null; }
 }
+/* Auftrag 51: Vorschau „frühere Fahrten neu bewerten“ (Watt-Messung): Rad-Score und FTP-Schätzung mit einem anderen Profil, sonst gleiche Daten */
+export function bikePreview(prof: any): { score: number | null; ftp: number | null } {
+  D(); if (!lastInp) return { score: null, ftp: null };
+  try {
+    const inp = { ...lastInp, profile: prof };
+    const s = sportScores(inp, ['bike'])[0]; const e: any = estimatesAt(inp, inp.today);
+    return { score: s ? s.score : null, ftp: e && e.ftp ? Math.round(e.ftp) : null };
+  } catch (e) { return { score: null, ftp: null }; }
+}
 export function invalidate() { cache = null; }
 // Auftrag 27: nach jedem Austausch des Zustands (Abgleich, anderer Tab, Wiederherstellung) neu rechnen
 onStateReplaced(invalidate);

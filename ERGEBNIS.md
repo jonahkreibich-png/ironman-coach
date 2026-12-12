@@ -1,3 +1,26 @@
+# Auftrag 51, Schritt 4: Watt-Messung je Rad (12.12.)
+
+**Stand:** Version **3.41.0**, Veröffentlichung folgt.
+
+## Was sich ändert
+- Unter **Ausrüstung** gibt es je Rad bzw. Rolle eine Auswahl: **genau** (Wattmesser, Smart-Trainer), **ungenau** (nur geschätzt), **keine**. Das ersetzt „Wattmesser am Rad“ und „Smart-Trainer oder einfache Rolle“. Dieselbe Frage steht im Fragebogen.
+- Genau: Watt zählen für Bewertung, Scores, FTP und Prognose. Ungenau: Watt nur als Hinweis („ca. 206 W (ungenau)“). Keine: keine Watt, auch keine Watt-Felder in der Einheit.
+- Eine Umstellung gilt **ab heute**. Frühere Fahrten nur über „Auch frühere Fahrten neu bewerten“: erst Vorschau (wie viele Fahrten, Rad-Score und FTP vorher → nachher), dann bestätigen.
+- Eine FIT-Datei mit Wattmesser oder Smart-Trainer zählt als gemessen, außer du hast „ungenau“ selbst gewählt. Das gilt für neu eingelesene Dateien.
+- Bestehende Nutzer: nichts umgeschrieben. Ohne eigene Wahl gilt der bisherige Stand. **Nutzer 1 bleibt ungenau**, bis er umstellt.
+
+## Geprüft
+- Vergleichslauf mit Kopien der echten Daten (242 Einheiten, alle Nutzer): 12 Abweichungen, alle bei Nutzer 1 und nur das Wort „(geschätzt, ohne Wattmessung)“ → „(ungenau)“. Das ist mit genauer Ersetzung geprüft. Scores, Plan, Prognose, Stufen und Bestwerte sind gleich.
+- Neue Tests: 33 Logik-Tests (alte Angaben, FIT-Gerät, Umstellen, rückwirkend, Plan, Bewertung, Fragebogen) und 6 Browser-Tests in Chromium und WebKit (auswählen, übernehmen, neu laden, gleicher Wert; Vorschau, Abbrechen, Bestätigen; nur E-Bike; Watt-Felder bei genau bzw. keine). Dazu Text-Prüfer für alle neuen Texte.
+
+## Gefundene Fehler
+| Prüfer | Fehler | Fehlerart | Behoben |
+|---|---|---|---|
+| Watt-Test (neu) | eigener Code: ein Kommentar mitten in der Zeile schaltete im Plan die Schwimm-Grundlage, „drinnen“ und den Rad-Namen ab, die Typprüfung war grün | K1 (neu) | korrigiert, Prüfer über den ganzen Code |
+| Watt-Test (neu) | E-Bike stand in der Gravel-Zeile, gerechnet wurde es als Hauptrad: die Einstellung hätte nicht gewirkt | – | dieselbe Zuordnung wie die Rechnung |
+| Vergleichslauf | eine Erklärung hätte alle Änderungen einer Bewertung freigegeben, nicht nur das eine Wort | V1 (neu) | Erklärung mit genauer Ersetzung, ganzer Text |
+
+
 # Auftrag 51, Schritte 1 bis 3: Eingabefelder, feste Prüfer, schnellerer Pflichtlauf (12.12.)
 
 **Stand:** Version **3.40.0**, **veröffentlicht am 12.12.** (Test-App, dann echte App mit Sicherung; Vergleichslauf 242 Einheiten, 0 Abweichungen; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler).

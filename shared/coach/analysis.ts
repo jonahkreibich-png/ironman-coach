@@ -10,6 +10,7 @@ import * as W from '../workouts';
 import type { EngineCtx, CoachMsg } from './engine';
 import { fieldsOf, hrZone, plannedZone } from '../fields';
 import { sleepNeed, isMinor } from '../profile';
+import { hasWattMeter } from '../bikespeed';
 import { rulesOf } from '../constraints';
 import { parseFor } from '../ruleparse';
 import { doneItems } from './review';
@@ -296,7 +297,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
         .sort((a: any, b: any) => (C.isHard(b.s) ? 1 : 0) - (C.isHard(a.s) ? 1 : 0) || a.d.date.localeCompare(b.d.date))[0];
       if (!cand) continue;
       const pctx = { ...((cand.s.spec && cand.s.spec.ctx) || {}), lthrRun: prof.thresholds.lthrRun || null, lthrBike: prof.thresholds.lthrBike || null, ftp: prof.thresholds.ftp || null, runThrSec: prof.thresholds.thresholdPaceRunSec || null, cssSec: prof.thresholds.cssSec || null };
-      const b = W.build(W.testFor(x.sp as any, pctx as any, prof.testVariants, { watts: !!prof.powerMeter || prof.trainerType === 'smart' }));
+      const b = W.build(W.testFor(x.sp as any, pctx as any, prof.testVariants, { watts: hasWattMeter(prof) }));
       const a = { id: `test-due-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} → ${b.title}`, reason: x.last ? 'Letzter Test vor über 8 Wochen' : 'Zonen noch geschätzt' };
       const SPN: Record<string, string> = { run: 'Lauf', bike: 'Rad', swim: 'Schwimm' };
       const why = x.last ? `Dein letzter ${SPN[x.sp]}test war am ${+x.last.slice(8, 10)}.${+x.last.slice(5, 7)}. – seitdem hat sich deine Form verändert.` : `Deine ${SPN[x.sp]}-Zonen sind noch geschätzt.`;
@@ -339,7 +340,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
       const key = race || x.d.date;
       if (cand) {
         const pctx = { ...((cand.s.spec && cand.s.spec.ctx) || {}), lthrRun: prof.thresholds.lthrRun || null, lthrBike: prof.thresholds.lthrBike || null, ftp: prof.thresholds.ftp || null, runThrSec: prof.thresholds.thresholdPaceRunSec || null, cssSec: prof.thresholds.cssSec || null };
-        const b = W.build(W.testFor(sp as any, pctx as any, prof.testVariants, { watts: !!prof.powerMeter || prof.trainerType === 'smart' }));
+        const b = W.build(W.testFor(sp as any, pctx as any, prof.testVariants, { watts: hasWattMeter(prof) }));
         const a = { id: `test-moved-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, group: `test-moved-${sp}-${key}`, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} (${fmtDm(cand.d.date)}) → ${b.title}`, reason: race ? 'Neuer Termin für den Test nach dem Wettkampf' : `Neuer Termin für den ${SPN[sp]}test vom ${fmtDm(x.d.date)}` };
         if (x.user) proposals.push({ id: `test-moved-${sp}-${key}`, title: `Vorschlag: ${b.title} am ${fmtDm(cand.d.date)}`, text: `${was} Soll ich ihn neu einplanen? „${cand.s.title}“ am ${fmtDm(cand.d.date)} würde zum ${b.title}.`, changes: [{ kind: 'adjust', key: a.id, data: a }] });
         // Tests verschwinden nicht still – neuer Termin gleich eingeplant (rückgängig machbar), deutliche Nachricht

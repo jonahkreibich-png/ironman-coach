@@ -1,0 +1,12 @@
+[
+ {
+  "muster": "Coach-Bewertung$",
+  "grund": "gewollt: Schritt 4 (Watt-Messung genau / ungenau / keine). Ungenaue Watt heißen in der Bewertung „(ungenau)“ statt „(geschätzt, ohne Wattmessung)“, wie die Einstellung. Nur dieses Wort, sonst gleich (geprüft mit genauer Ersetzung).",
+  "ersetze": [
+   [
+    "\\(geschätzt, ohne Wattmessung\\)",
+    "(ungenau)"
+   ]
+  ]
+ }
+]

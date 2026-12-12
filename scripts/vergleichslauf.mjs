@@ -41,8 +41,11 @@ export function diffRuns(a, b) {
   }
   return out;
 }
+/* Auftrag 51: eine Erklärung kann „ersetze“ angeben ([[Regex, Ersatz], …]): dann gilt sie nur, wenn der alte Text nach genau diesen Ersetzungen
+   dem neuen gleicht (ohne den Prüfwert vorn) – so ist eine Textänderung erklärt, aber keine andere Änderung im selben Wert. */
+const textOf = (v) => String(v ?? '').replace(/^[0-9a-f]{12} /, '');
 export function explain(diffs, rules) {
-  return diffs.map(d => { const r = (rules || []).find(x => { const s = `Nutzer ${d.user} ${d.key}`; try { return new RegExp(x.muster).test(s); } catch { return s.includes(x.muster); } }); return { ...d, grund: r ? r.grund : null }; });
+  return diffs.map(d => { const r = (rules || []).find(x => { const s = `Nutzer ${d.user} ${d.key}`; let hit; try { hit = new RegExp(x.muster).test(s); } catch { hit = s.includes(x.muster); } if (!hit || !x.ersetze) return hit; return x.ersetze.reduce((t, [a, b]) => t.replace(new RegExp(a, 'g'), b), textOf(d.alt)) === textOf(d.neu); }); return { ...d, grund: r ? r.grund : null }; });
 }
 export async function vergleichslauf(src, { ref = null, day = localDay(), oldVersion = null, log = console.log } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vergleich-'));
@@ -60,7 +63,7 @@ export async function vergleichslauf(src, { ref = null, day = localDay(), oldVer
     const list = explain(diffRuns(alt, neu), rules);
     const open = list.filter(d => !d.grund);
     log(`Vergleichslauf ${sha.slice(0, 7)} → ${VERSION} (Stand ${day}): ${n} Einheiten bis heute, ${list.length} Abweichungen, davon ${open.length} ungeklärt.`);
-    for (const d of list) log(`  ${d.grund ? 'erklärt' : 'UNGEKLÄRT'} · Nutzer ${d.user} · ${d.key}\n      alt: ${d.alt}\n      neu: ${d.neu}${d.grund ? '\n      Grund: ' + d.grund : ''}`);
+    for (const d of list) log(`  ${d.grund ? 'erklärt' : 'UNGEKLÄRT'} · Nutzer ${d.user} · ${d.key}\n      alt: ${String(d.alt).slice(0, 200)}\n      neu: ${String(d.neu).slice(0, 200)}${d.grund ? '\n      Grund: ' + d.grund : ''}`);
     return { ok: open.length === 0, sessions: n, diffs: list, open, ref: sha };
   } finally {
     try { git('worktree', 'remove', '--force', wt); } catch { /* egal */ }

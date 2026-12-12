@@ -20,7 +20,7 @@ import { HR_ZONES, chosenSports, requirementFor } from './sports';
 import { pickQuality, LIB } from './workoutlib';
 import { swimQuality, noFast } from './workoutbuild';
 import * as W from './workouts';
-import { speedFor, kindFromName } from './bikespeed';
+import { speedFor, kindFromName, wattSetting } from './bikespeed';
 import { tipFor } from './considerations';
 import { rulesOf, effectsOf, evaluate, allowedHard, dayLimit, prefers, describe as ruleText, daysText, SPORT_NAME, type Rule, type Effects, type RuleSport } from './constraints';
 import { parseFor } from './ruleparse';
@@ -224,7 +224,7 @@ export function paceCtx(p: Profile, indoor: boolean, bikeName: string | null, to
   const th = p.thresholds;
   const pos = (v: any) => (typeof v === 'number' && v > 0 ? v : null);
   return { runThrSec: pos(th.thresholdPaceRunSec), lthrRun: pos(th.lthrRun), lthrBike: pos(th.lthrBike), // Auftrag 21: drinnen kein Tempo (auf der einfachen Rolle nur geschätzt, beim Smart-Trainer zählen die Watt): Puls, Watt, Gefühl
-    bikeKmh: pos(th.thresholdSpeedBikeKmh) && !indoor ? speedFor(p, kindFromName(bikeName, indoor)) : null, ftp: p.powerMeter || (indoor && p.trainerType === 'smart') ? pos(th.ftp) : null, ...swimBase(p, today), indoor, bikeName,
+    bikeKmh: pos(th.thresholdSpeedBikeKmh) && !indoor ? speedFor(p, kindFromName(bikeName, indoor)) : null, /* Auftrag 51: Watt-Zonen nur, wenn dieses Rad bzw. die Rolle genau misst */ ftp: wattSetting(p, kindFromName(bikeName, indoor)).mode === 'exact' ? pos(th.ftp) : null, ...swimBase(p, today), indoor, bikeName,
     pool: (p.skills || {}).poolM === 50 ? 50 : 25, gear: Array.isArray((p.skills || {}).swimGear) ? ((p.skills || {}).swimGear as string[]).filter(g => g !== 'paddles' || !shoulderOf(p, today)) : [],
     swimMPerMin: pos((p.skills || {}).swimMPerMin),
   };

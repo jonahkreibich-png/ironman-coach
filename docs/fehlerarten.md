@@ -60,6 +60,8 @@ Prüfer: `scripts/mutation.mjs` – baut in Plan, Ablauf, Zuordnung, Scores, Pro
 | Art | Was schiefgeht |
 |---|---|
 | M1 Rechenfehler unbemerkt | eine Änderung an der Rechnung lässt alle Tests grün |
+| K1 Code im Kommentar verschluckt | ein `//` mitten in der Zeile schaltet den Rest ab; die Typprüfung merkt nichts, wenn die Felder optional sind (A51: `paceCtx` ohne Schwimm-Grundlage, „drinnen“ und Rad-Name). Prüfer: `tests/unit/auftrag51-kommentare.test.ts` (ganzer Code: kein Spread, Aufruf mit Komma oder „Feld: Wert,“ hinter `//`) |
+| V1 Vergleich zu grob erklärt | eine Erklärung im Vergleichslauf deckt alle Änderungen eines Werts, obwohl nur ein Wort gewollt war. Prüfer: Erklärung mit `ersetze` (genaue Ersetzung, sonst ungeklärt), ganzer Text im Vergleich; Test in `auftrag50-vergleichslauf.test.ts` |
 
 ## Frühere Fehler (Auftrag 31–50) und ihre Prüfer
 

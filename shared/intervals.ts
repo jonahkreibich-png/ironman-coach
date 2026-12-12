@@ -15,6 +15,7 @@ import type { LapOut, IntervalOut } from './activity/analyze';
 import { isAutoLaps, lapKinds } from './activity/structure';
 import { swimBase, type Profile } from './profile';
 import { localDate } from './tz';
+import { hasWattMeter } from './bikespeed';
 
 export type IvSport = 'run' | 'bike' | 'swim';
 /** Ein eingetragenes bzw. gemessenes Intervall (mit der Pause danach). Alle Werte optional. */
@@ -169,7 +170,7 @@ export interface IvThresholds { lthrRun?: number | null; lthrBike?: number | nul
     nahmen, während die Anleitung mit dem eigenen Kraul-Tempo rechnete: 2:54–3:02 statt 2:39). */
 export function ivThresholds(p: Profile | any, today: string = localDate()): IvThresholds {
   const th: any = (p && p.thresholds) || {}; const swim = p && p.thresholds ? swimBase(p, today) : null;
-  return { lthrRun: th.lthrRun, lthrBike: th.lthrBike, ftp: p && (p.powerMeter || p.trainerType === 'smart') ? th.ftp : null, runThrSec: th.thresholdPaceRunSec, css: swim ? swim.css : null, swim };
+  return { lthrRun: th.lthrRun, lthrBike: th.lthrBike, ftp: p && p.thresholds && hasWattMeter(p) ? th.ftp : null, runThrSec: th.thresholdPaceRunSec, css: swim ? swim.css : null, swim };
 }
 function liveCtx(spec: W.Spec, thr: IvThresholds): W.PaceCtx {
   const ctx: W.PaceCtx = { ...(spec.ctx || {}) };

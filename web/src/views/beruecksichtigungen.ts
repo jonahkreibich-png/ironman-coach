@@ -2,7 +2,7 @@
    „So habe ich es verstanden“, Können (Kraul, Laufen am Stück, längste Radfahrt), Krankheitsphasen und Zyklus. Räder, Hilfsmittel und Schuhe: Ausrüstung.
    Alles landet im Regel-Modell (shared/constraints.ts). Änderungen werden erst vorgemerkt (Auftrag 6): „X Änderungen übernehmen“
    zeigt, was sich im Plan ändert, dann werden die kommenden Wochen neu geplant und die laufende Woche an die Regeln angepasst. */
-import { profile, saveProfile, HAS_PLAN } from '../store';
+import { profile, saveProfile, HAS_PLAN, STATE } from '../store';
 import { stage, draftProfile, stageBarHtml, lastApplied } from '../staged';
 import { esc } from '../util';
 import { t } from '../../../shared/i18n';
@@ -22,6 +22,10 @@ import { registerTeamTarget, teamEditor, newTeam } from './teamui';
 import { teamsOf, setTeams } from '../../../shared/teamseason';
 import { COUNTRIES, DE_STATES } from '../../../shared/holidays';
 import { geocodePlace } from '../weather';
+import * as C from '../../../shared/core';
+import { bikePreview } from '../data';
+import { kindOf, kindsOf, wattSetting, setWattMode, type BikeKind } from '../../../shared/bikespeed';
+import type { Profile, WattMode } from '../../../shared/profile';
 
 const SCREEN = 'beruecksichtigungen';
 const MONTH_OPTS = (): [string, string][] => Array.from({ length: 12 }, (_, i) => [String(i + 1), t('month.' + (i + 1))]);
@@ -79,7 +83,7 @@ export function renderAusruestung(): string {
   const p = draftProfile(GEAR); const sk = p.skills || {};
   const LAST = lastApplied(GEAR);
   let h = LAST ? `<div class="banner good" data-replanned style="margin-bottom:var(--s3)">${esc(LAST)}</div>` : '';
-  const bike = p.sports.includes('bike') ? `<div class="card stack" data-gear-bike><div class="lbl">${esc(t('cons.bikes'))}</div><div class="chips" style="flex-wrap:wrap">${BIKE_OPTIONS.map(([k, l]) => `<button class="chip ${(p.bikes || []).includes(k) ? 'on' : ''}" aria-pressed="${(p.bikes || []).includes(k)}" data-act="cs-bike" data-v="${k}">${esc(l)}</button>`).join('')}</div>${toggle('cs-pm', t('cons.powerMeter'), !!p.powerMeter, 'data-ch="cs-pm"')}${(p.bikes || []).some(b => b === 'trainer' || b === 'spin') ? `<div>${select('cs-tt', t('cons.trainer'), p.trainerType || '', [['', '–'], ['smart', t('cons.trainerSmart')], ['basic', t('cons.trainerBasic')]], 'data-ch="cs-tt"')}</div><div class="hint">${esc(t('cons.trainerHint'))}</div>` : ''}</div>` : '';
+  const bike = p.sports.includes('bike') ? `<div class="card stack" data-gear-bike><div class="lbl">${esc(t('cons.bikes'))}</div><div class="chips" style="flex-wrap:wrap">${BIKE_OPTIONS.map(([k, l]) => `<button class="chip ${(p.bikes || []).includes(k) ? 'on' : ''}" aria-pressed="${(p.bikes || []).includes(k)}" data-act="cs-bike" data-v="${k}">${esc(l)}</button>`).join('')}</div>${wattCard(p)}</div>` : '';
   const swim = p.sports.includes('swim') ? `<div class="card stack" data-gear-swim><div class="lbl">${esc(t('cons.swimGear'))}</div><div class="chips" style="flex-wrap:wrap" data-swimgear>${SWIM_GEAR_OPTIONS.map(([k, l]) => `<button class="chip ${((sk.swimGear || []) as string[]).includes(k) ? 'on' : ''}" aria-pressed="${((sk.swimGear || []) as string[]).includes(k)}" data-act="cs-gear" data-v="${k}">${esc(l)}</button>`).join('')}</div><div class="hint">${esc(t(sk.swimGear == null ? 'cons.swimGearNone' : 'cons.swimGearHint'))}</div></div>` : '';
   if (bike) h += sec(t('gear.bike'), bike);
   if (swim) h += sec(t('gear.swim'), swim);
@@ -100,8 +104,45 @@ onChange('cs', el => {
 onChange('cs-meno', el => { const v = (el as HTMLInputElement).checked; stage(SCREEN, (p: any) => { p.menopause = v; }); });
 on('cs-gear', el => { const v = el.dataset.v!; stage(GEAR, (p: any) => { const cur: string[] = (p.skills || {}).swimGear || []; p.skills = { ...(p.skills || {}), swimGear: cur.includes(v) ? cur.filter(x => x !== v) : [...cur, v] }; }); });
 on('cs-terrain', el => { const v = el.dataset.v as 'hills' | 'track'; stage(SCREEN, (p: any) => { const cur = { ...(p.terrain || {}) }; cur[v] = !cur[v]; p.terrain = cur; }); });
-onChange('cs-pm', el => { const v = (el as HTMLInputElement).checked; stage(GEAR, p => { p.powerMeter = v; }); });
-onChange('cs-tt', el => { const v = (el as HTMLSelectElement).value; stage(GEAR, p => { p.trainerType = v === 'smart' || v === 'basic' ? v : null; }); });
+/* ---------- Auftrag 51: Watt-Messung je Rad bzw. Rolle: genau / ungenau / keine (ersetzt „Wattmesser am Rad“ und „Rolle“) ----------
+   Gilt ab heute (wird wie andere Ausrüstung vorgemerkt und übernommen). Frühere Fahrten nur nach Bestätigung mit Vorschau. */
+// dieselbe Zuordnung wie die Rechnung (bikespeed.ts kindsOf; z. B. E-Bike zählt zum Hauptrad draußen)
+export const wattKinds = (p: Pick<Profile, 'bikes'>): BikeKind[] => kindsOf(p);
+// „Rennrad, Zeitfahrrad“ nur, wenn es eins gibt; sonst „Rad draußen“
+const wattLabel = (p: Pick<Profile, 'bikes'>, k: BikeKind) => t(k === 'road' && !(p.bikes || []).some(b => b === 'road' || b === 'tt') ? 'gear.watt.out' : 'gear.watt.' + k);
+export const WATT_OPTIONS = (): [WattMode, string][] => [['exact', t('gear.wattExact')], ['rough', t('gear.wattRough')], ['none', t('gear.wattNone')]];
+let PW: BikeKind | null = null;
+function wattCard(p: Profile): string {
+  const today = todayStr(); const saved = profile();
+  const rows = wattKinds(p).map(k => {
+    const cur = (saved.power || {})[k] || []; const last = cur[cur.length - 1];
+    // nach einer Umstellung (gilt ab einem Tag): frühere Fahrten auf Wunsch neu bewerten – erst Vorschau
+    const past = last && !last.auto && last.from && last.from <= today && pastRides(saved, k, last.from).length ? (PW === k ? pastPreview(saved, k, last.mode, last.from) : `<button class="btn ghost sm" data-act="pw-past" data-k="${k}">${esc(t('gear.wattPast'))}</button>`) : '';
+    return `<div data-watt="${k}">${select('cs-pw-' + k, wattLabel(p, k), wattSetting(p, k, today).mode, WATT_OPTIONS(), `data-ch="cs-pw" data-k="${k}"`)}${past}</div>`;
+  }).join('');
+  return `<div class="stack" data-watt-card><div class="lbl">${esc(t('gear.watt'))}</div>${rows}<div class="hint">${esc(t('gear.wattHint'))}</div></div>`;
+}
+function pastRides(p: Profile, k: BikeKind, before: string) {
+  return C.recordedActivities(STATE).filter((a: any) => a && !a.mergedInto && a.sport === 'bike' && (a.avgPower || a.np) && a.date < before && kindOf(a, p) === k);
+}
+function pastPreview(p: Profile, k: BikeKind, mode: WattMode, from: string): string {
+  const n = pastRides(p, k, from).length;
+  const next = JSON.parse(JSON.stringify(p)); setWattMode(next, k, mode, todayStr(), true);
+  const a = bikePreview(p), b = bikePreview(next);
+  const lines = [t('gear.wattPastText', { n, kind: wattLabel(p, k), mode: (WATT_OPTIONS().find(x => x[0] === mode) || ['', ''])[1] })];
+  if (a.score != null && b.score != null) lines.push(t('gear.wattPastScore', { a: a.score, b: b.score }));
+  if (a.ftp !== b.ftp) lines.push(t('gear.wattPastFtp', { a: a.ftp ?? '–', b: b.ftp ?? '–' }));
+  return `<div class="card flat stack" data-watt-preview>${lines.map(l => `<div>${esc(l)}</div>`).join('')}<div class="row" style="gap:var(--s2)"><button class="btn sm" data-act="pw-past-go" data-k="${k}">${esc(t('gear.wattPastGo'))}</button><button class="btn ghost sm" data-act="pw-past-no">${esc(t('common.cancel'))}</button></div></div>`;
+}
+onChange('cs-pw', el => { const k = el.dataset.k as BikeKind; const v = (el as HTMLSelectElement).value as WattMode; stage(GEAR, p => { setWattMode(p, k, v, todayStr()); }); });
+on('pw-past', el => { PW = el.dataset.k as BikeKind; nav.rerender(); });
+on('pw-past-no', () => { PW = null; nav.rerender(); });
+on('pw-past-go', el => {
+  const k = el.dataset.k as BikeKind; const p: Profile = JSON.parse(JSON.stringify(profile()));
+  const cur = (p.power || {})[k] || []; const last = cur[cur.length - 1]; if (!last) return;
+  setWattMode(p, k, last.mode, todayStr(), true);
+  PW = null; saveProfile(p); invalidate(); toast(t('gear.wattPastDone')); nav.rerender();
+});
 on('cs-bike', el => { const v = el.dataset.v!; stage(GEAR, p => { p.bikes = (p.bikes || []).includes(v) ? p.bikes.filter(x => x !== v) : [...(p.bikes || []), v]; }); });
 
 /* Auftrag 44: Teamsport und Gruppentermine über den gemeinsamen Baustein (web/src/views/teamui.ts): mehrere Teams, Saison und Pausen

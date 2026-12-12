@@ -10,6 +10,7 @@ import { GOALS, legsOf } from './goals';
 import { vdot, timeForVdot } from './vdot';
 import { testGuide, testKeyOf } from './testguide';
 import { OFF_BIKE_BASE, TRI_BIKE_IF, OPEN_WATER_F, wetsuitF, swimRaceAdd } from './prognosis';
+import { wattsTrusted } from './scores';
 
 export type FieldKind = 'num' | 'pace' | 'text' | 'select' | 'splits' | 'exercises';
 export interface FieldDef { key: string; label: string; unit?: string; kind: FieldKind; options?: [string, string][]; ph?: string; more?: boolean; /** nur bei Tests */ test?: boolean }
@@ -310,7 +311,8 @@ export function testUpdateFor(state: any, profile: any, s: any, date: string, o:
     if (hr && th.lthrBike && (hr < th.lthrBike * 0.85 || hr > th.lthrBike * 1.1) && !o.force) return null;
     // Auftrag 20: Watt nur von Wattmesser (draußen) oder Smart-Trainer (drinnen); die einfache Rolle schätzt sie nur
     const indoorT = !!((act && act.indoor) || m.indoor === 'in' || /rolle|trainer|indoor|zwift/i.test(`${(act && act.name) || ''} ${s.title || ''}`));
-    const trusted = indoorT ? (profile.trainerType === 'smart' || (profile.trainerType == null && !!profile.powerMeter)) : !!profile.powerMeter;
+    // Auftrag 51: eine Regel (scores.ts wattsTrusted: Einstellung genau/ungenau/keine je Radart, Gerät in der Datei)
+    const trusted = wattsTrusted({ indoor: indoorT, bikeType: m.bikeType || (act && act.bikeType) || null, name: `${(act && act.name) || ''} ${s.title || ''}`, date: (act && act.date) || null, powerDevice: (act && act.powerDevice) || null }, profile);
     const ftpF = tk === '2x8' ? 0.9 : tk === 'ramp' ? 0.75 : 0.95;
     const ftp = trusted && watt && watt > 50 && watt < (tk === 'ramp' ? 900 : 600) ? Math.round(watt * ftpF) : null;
     if (tk === 'ramp' && !ftp) return null;
@@ -413,7 +415,7 @@ export function raceTestUpdate(state: any, weeks: any[], profile: any, today: st
             text: `Dein ${name} (${when(g.date)}): der Schwimm-Teil (${fmtH(sec)}) zählt als Schwimmtest${how}: Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
         }
         if (sport === 'bike') {
-          if (!profile.powerMeter) continue;
+          if (!wattsTrusted({ indoor: !!(act && act.indoor), bikeType: (act && act.bikeType) || null, name: (act && act.name) || '', date: g.date, powerDevice: (act && act.powerDevice) || null }, profile)) continue;
           const w = num(st && st.metrics && (st.metrics.np || st.metrics.power)) || (act && (act.np || act.avgPower)) || null;
           const f = TRI_BIKE_IF[g.type]; if (!w || w <= 50 || !f) continue;
           const ftp = Math.round(w / f);
@@ -440,7 +442,7 @@ export function raceTestUpdate(state: any, weeks: any[], profile: any, today: st
         return { label: name, sport: 'swim', sessionId: key, date: g.date, title: 'Schwimm-Schwelle aus dem Wettkampf', thresholds: { cssSec: css },
           text: `Dein ${name} (${when(g.date)}) zählt als Schwimmtest: Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
     }
-    if (g.type === 'bike_event' && res.timeSec && profile.powerMeter) {
+    if (g.type === 'bike_event' && res.timeSec && wattsTrusted({ indoor: !!(act && act.indoor), bikeType: (act && act.bikeType) || null, name: (act && act.name) || '', date: g.date, powerDevice: (act && act.powerDevice) || null }, profile)) {
       const w = num(st && st.metrics && (st.metrics.np || st.metrics.power)) || (act && (act.np || act.avgPower)) || null; const h = res.timeSec / 3600;
       const f = h <= 1.1 ? 0.95 : h <= 2.5 ? 0.88 : h <= 5 ? 0.8 : 0.72;
       const ftp = w && w > 50 ? Math.round(w / f) : null;

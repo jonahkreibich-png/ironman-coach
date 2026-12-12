@@ -36,5 +36,7 @@ export interface RawActivity {
   laps: RawLap[];
   lengths: RawLength[];
   device?: { manufacturer: number | null; product: number | null } | null;
+  /** Auftrag 51: Wattmesser (meter) bzw. Smart-Trainer (trainer) als Gerät in der Datei */
+  powerDevice?: 'meter' | 'trainer' | null;
   sessions?: { sport: ActSport; start: number; sec: number; distanceM: number | null }[];
 }

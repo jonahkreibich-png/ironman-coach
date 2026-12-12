@@ -24,7 +24,7 @@ import { requirementFor, type Requirement } from './sports';
 import { addDays, illnessAt, planDays, isIntervals } from './core';
 import { vdotFromThreshold, vdot as vdotOf } from './vdot';
 import { loadSeriesFromDaily } from './load';
-import { bikeSpeedsOf, kindOf, powerFracFromHr, thrSpeedFromRide, GRAVEL_F, BIKE_KIND_LABEL, type BikeKind } from './bikespeed';
+import { bikeSpeedsOf, kindOf, powerFracFromHr, thrSpeedFromRide, GRAVEL_F, BIKE_KIND_LABEL, type BikeKind, wattSetting, hasWattMeter, isSmartTrainer, wattsTrusted, wattsShown } from './bikespeed';
 import { runFilter, obsSd, rpeFrac, zForPts, type FObs, type FResult, type FOpts20 } from './scorefilter';
 
 export type ScoreSport = 'run' | 'bike' | 'swim' | 'strength';
@@ -209,12 +209,8 @@ export function runWalkParts(laps: { sec: number; m: number | null; avgHr: numbe
   const hr = hrSec ? Math.round(hrL.reduce((s, l) => s + l.avgHr! * l.sec, 0) / hrSec) : null;
   return { paceSec: Math.round(sec * 1000 / m), hr, runMin: Math.round(sec / 60), walkMin: Math.round(walk.reduce((s, l) => s + l.sec, 0) / 60), runs: run.length };
 }
-export const isSmartTrainer = (p: Pick<Profile, 'trainerType' | 'powerMeter'>) => p.trainerType === 'smart' || (p.trainerType == null && !!p.powerMeter);
-/* Stammen die Watt dieser Fahrt von einem Messgerät? */
-export function wattsTrusted(a: Pick<Activity, 'indoor' | 'bikeType' | 'name'>, p: Pick<Profile, 'trainerType' | 'powerMeter' | 'bikes'>): boolean {
-  const k = kindOf({ indoor: a.indoor, bikeType: a.bikeType, name: a.name }, p);
-  return k === 'indoor' ? isSmartTrainer(p) : !!p.powerMeter;
-}
+// Auftrag 51: Watt-Messung (genau/ungenau/keine) steht in bikespeed.ts (unterste Ebene, von Plan, Intervallen und Scores genutzt)
+export { legacyWattMode, wattSetting, hasWattMeter, isSmartTrainer, wattsTrusted, wattsShown, setWattMode } from './bikespeed';
 /* realistische Grenzen (Durchschnitt) */
 const GPS_MAX: Record<string, number> = { run: 23, bike: 52 };
 function gpsBad(a: Activity): string | null {
@@ -343,7 +339,7 @@ function bikeObs(c: Ctx, lthr: number, power: boolean, ign: Ignored[] = []): FOb
         why: isSmartTrainer(p) ? 'Geschwindigkeit auf der Rolle ist nur virtuell' : 'Rolle ohne Watt – Geschwindigkeit und Watt nicht aussagekräftig', key: 'trainer' });
       return;
     }
-    if (v20 && a.avgPower && !wattsTrusted(a, p)) ign.push({ date: a.date, title: titleOf(a), value: `${Math.round(a.avgPower)} W`, why: 'Watt ohne Wattmesser sind nur geschätzt und zählen nicht', key: 'watts' });
+    if (v20 && a.avgPower && !wattsTrusted(a, p)) ign.push({ date: a.date, title: titleOf(a), value: `${Math.round(a.avgPower)} W`, why: wattsShown(a, p) ? 'ungenaue Watt (ohne Wattmesser) zählen nicht' : 'Watt-Messung „keine“: Watt zählen nicht', key: 'watts' });
     if (!a.speedKmh && !(v20 && (a.laps || []).some(l => l.speed))) return;
     if (v20 && a.speedKmh) { const g = gpsBad(a); if (g) { ign.push({ date: a.date, title: titleOf(a), value: `${de(a.speedKmh)} km/h`, why: `GPS-Fehler: ${g}`, key: 'gps' }); return; } }
     const roadEq = (kmh: number) => k === 'gravel' ? kmh / GRAVEL_F : kmh;
@@ -550,7 +546,8 @@ function bikeRaw(c: Ctx): Raw {
   const rides = v20 ? rides0.filter(a => !gpsBad(a)) : rides0;
   // Auftrag 20: Watt nur von Wattmesser oder Smart-Trainer
   const pw = (a: Activity) => !a.avgPower ? null : !v20 || wattsTrusted(a, p) ? a.avgPower : null;
-  const powerOK = !v20 || !!p.powerMeter || isSmartTrainer(p);
+  // Auftrag 51: genau gemessen (Einstellung) oder Fahrten mit Wattmesser/Smart-Trainer in der Datei
+  const powerOK = !v20 || hasWattMeter(p, end) || rides.some(a => !!a.avgPower && wattsTrusted(a, p));
   const lthr = p.thresholds.lthrBike || 165;
   const weight = p.weightKg || 70;
   const counted: Counted[] = [];

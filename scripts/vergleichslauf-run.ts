@@ -43,7 +43,7 @@ for (const uid of ids) {
     const items: any[] = (await safe(() => review.doneItems(ctx, C.addDays(today, -60), today))) as any[] || [];
     if (Array.isArray(items)) for (const d of items) {
       const r: any = await safe(() => review.reviewItem(ctx, d)); const key = `${d.date} ${d.key} | `;
-      u[key + 'Coach-Bewertung'] = typeof r === 'string' ? r : `${h(r && r.text)} ${String((r && r.text) || '').replace(/\s+/g, ' ').slice(0, 110)}`;
+      u[key + 'Coach-Bewertung'] = typeof r === 'string' ? r : `${h(r && r.text)} ${String((r && r.text) || '').replace(/\s+/g, ' ')}`; // ganzer Text (Auftrag 51: Erklärung mit genauer Ersetzung prüfbar)
       u[key + 'Gemacht gegenüber Soll'] = d.done ? `${h(d.done)} ${String(d.done.title || '')} ${JSON.stringify(d.done.changes || d.done.diff || '').slice(0, 110)}` : 'ohne';
     }
     const acts = [...scores.namedFromPlan(L.state, L.baseWeeks, C.recordedActivities(L.state)), ...scores.legacyActivities(L.state, L.baseWeeks, L.profile)];

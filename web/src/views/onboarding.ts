@@ -1,4 +1,5 @@
 import { storage as localStorage } from "../persistence";
+import { wattSetting } from '../../../shared/bikespeed';
 /* Start ohne Daten und Fragebogen (Onboarding): Blöcke mit Fortschritt, überspringbar, Vorbefüllung aus verbundenen Daten,
    Pflichtfragen mit *. Am Ende „Das habe ich verstanden“ mit „Ändern“ (F2), erst dann wird der Plan gebaut.
    Auftrag 4: Zeit pro Tag statt Uhrzeiten, Häufigkeit je Sportart, Teamsport, Wunschzeit je Ziel mit Realismus-Check,
@@ -106,6 +107,8 @@ function fromProfile(): Answers {
   const sk = p.skills || {}; Object.assign(a, { swimCrawl: sk.swimCrawl ?? a.swimCrawl, swimCrawlM: sk.swimCrawlM ?? a.swimCrawlM, swimBreast: sk.swimBreast ?? a.swimBreast, swimGear: sk.swimGear ?? a.swimGear, runContinuousMin: sk.runContinuousMin ?? a.runContinuousMin, bikeLongestMin: sk.bikeLongestMin ?? a.bikeLongestMin });
   if (sk.poolM) a.poolM = String(sk.poolM); if (sk.openWater != null) { a.openWater = sk.openWater; a.openWaterFrom = sk.openWaterFrom != null ? String(sk.openWaterFrom) : a.openWaterFrom; a.openWaterTo = sk.openWaterTo != null ? String(sk.openWaterTo) : a.openWaterTo; }
   if ((p.bikes || []).length) a.bikes = p.bikes; a.powerMeter = p.powerMeter; if (p.trainerType) a.trainerType = p.trainerType;
+  // Auftrag 51: Watt-Messung (heute gültiger Stand)
+  a.wattOut = wattSetting(p, 'road').mode; if ((p.bikes || []).some(b => b === 'trainer' || b === 'spin')) a.wattIn = wattSetting(p, 'indoor').mode;
   if (Object.keys(p.bests || {}).length) a.bests = p.bests;
   if ((p.notes || []).length) a.notes = p.notes.join('\n');
   if (a.injuries == null) a.injuries = p.injuries || '';

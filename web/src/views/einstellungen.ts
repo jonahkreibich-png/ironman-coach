@@ -1,4 +1,5 @@
 import { storage as localStorage } from "../persistence";
+import { hasWattMeter } from '../../../shared/bikespeed';
 /* Einstellungen: Darstellung, Heute-Ansicht, Zonen und Schwellen, Ampel-Rückfallwerte, Mitteilungen, Krankheitsphasen,
    KI-Coach (Schalter, Einwilligung, Budget, Kosten) und die manuelle Score-Korrektur. */
 import { STATE, UI, saveState, saveUi, profile, saveProfile } from '../store';
@@ -119,7 +120,7 @@ function testHistoryCard(): string {
 /* Auftrag 43: Test-Art je Sportart wählen; dieselbe Art kommt jedes Mal wieder (gleiche Bedingungen, vergleichbare Werte) */
 function testKindCard(): string {
   const p: any = profile(); const v = p.testVariants || {}; const sp: string[] = p.sports || [];
-  const watts = !!p.powerMeter || p.trainerType === 'smart';
+  const watts = hasWattMeter(p);
   const opt: [string, string, string[]][] = [['run', t('set.testKindRun'), ['30min', '5k']], ['bike', t('set.testKindBike'), watts ? ['20min', '2x8', 'ramp'] : ['20min', '2x8']], ['swim', t('set.testKindSwim'), ['400-200', 't30']]];
   const rows = opt.filter(([k]) => sp.includes(k)).map(([k, label, list]) => select('tk-' + k, label, v[k] || list[0], list.map(x => [x, TEST_VARIANT_LABEL[x]]), `data-ch="test-kind" data-k="${k}"`)).join('');
   return rows ? `<div class="card stack" data-test-kind><div class="lbl">${esc(t('set.testKind'))}</div><div class="fgrid">${rows}</div><div class="xs muted">${esc(TEST_SAME)} ${esc(t('set.testKindHint'))}</div></div>` : '';
@@ -131,7 +132,7 @@ onChange('test-kind', el => {
   const tv = { ...(p.testVariants || {}), [k]: v };
   saveProfile({ ...p, testVariants: tv }); invalidate();
   const days = C.planDays(C.applyAdjustments(BASE_WEEKS, STATE.adjustments || {}));
-  const swaps = testVariantSwaps(days, k, tv, todayStr(), STATE.sessions || {}, { watts: !!p.powerMeter || p.trainerType === 'smart' });
+  const swaps = testVariantSwaps(days, k, tv, todayStr(), STATE.sessions || {}, { watts: hasWattMeter(p) });
   if (!swaps.length) { toast(t('common.saved')); return; }
   TK = { sport: k, swaps };
   openSheet(t('set.tkTitle'), () => TK ? `<div class="stack" data-tk-preview><div class="hint">${esc(t('set.tkHint', { n: TK.swaps.length }))}</div><div class="list">${TK.swaps.map(x => `<div class="li"><span class="t">${esc(`${fmtDate(x.date)}: ${x.from} → ${x.to}`)}</span></div>`).join('')}</div>

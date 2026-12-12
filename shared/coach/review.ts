@@ -16,7 +16,7 @@ import { valueStory, storyText, STORY_METRICS, shownNewBest } from '../valuestor
 import { storySeries } from './analysis';
 import { actualMetrics, effectiveActivity, crawlOf, actualStrength, STRENGTH_AREA_LABEL, type StrengthArea, changedOf, actualSport, actualTitle, plannedLoadDropped, intervalsMode, changeZone, changeParts, placeLabel, omitLabel } from '../results';
 import { HR_ZONES } from '../sports';
-import { wattsTrusted, runWalkParts, RUNWALK_RE } from '../scores';
+import { wattsTrusted, wattsShown, runWalkParts, RUNWALK_RE } from '../scores';
 import { paceCtx } from '../plangen';
 import { speedRange, kindOf, bikeSpeedsOf } from '../bikespeed';
 import { de, mmss, dowName, joinDe } from './texts';
@@ -38,7 +38,7 @@ export function withWeeks<T extends EngineCtx>(ctx: T): T { return (ctx as any).
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 
 /* ---------- Erledigte Einheiten finden ---------- */
-export interface Done { key: string; date: string; sport: string; title: string; planned: any | null; st: any; act: any | null; custom: boolean; /** Auftrag 34: false = Watt ohne Messgerät (geschätzt) */ powerOk?: boolean; /** Auftrag 29: anders gemacht – die geplante Einheit und die Art der Änderung */ changedFrom?: any; change?: any;
+export interface Done { key: string; date: string; sport: string; title: string; planned: any | null; st: any; act: any | null; custom: boolean; /** Auftrag 34: false = Watt ohne Messgerät (geschätzt) */ powerOk?: boolean; /** Auftrag 51: false = Watt-Messung „keine“, Watt nicht zeigen */ powerShown?: boolean; /** Auftrag 29: anders gemacht – die geplante Einheit und die Art der Änderung */ changedFrom?: any; change?: any;
   /** Auftrag 38: was laut Ablauf wirklich gemacht wurde (Titel, Änderungen gegenüber dem Plan) */ done?: DoneSummary | null;
   /** Auftrag 43: Minute des Tages (Ortszeit) zum Sortieren */ minute?: number }
 export function doneItems(ctx: EngineCtx, from: string, to: string): Done[] {
@@ -67,7 +67,7 @@ export function doneItems(ctx: EngineCtx, from: string, to: string): Done[] {
     if (!a || a.mergedInto || usedActs.has(a.id) || a.date < from || a.date > to || a.sessionId) return;
     out.push({ key: a.id, date: a.date, sport: a.sport, title: a.sport === 'strength' ? actualStrength({}, a).title : a.name || SPORT[a.sport] || 'Einheit', planned: null, st: {}, act: a, custom: true });
   });
-  out.forEach(d => { if (d.sport === 'bike') d.powerOk = powerOkOf(ctx.profile, d); });
+  out.forEach(d => { if (d.sport === 'bike') { d.powerOk = powerOkOf(ctx.profile, d); d.powerShown = powerShownOf(ctx.profile, d); } });
   // Auftrag 43: innerhalb eines Tages nach Uhrzeit (Start der Aufzeichnung, eingetragene Uhrzeit, sonst Zeitpunkt des Abhakens)
   out.forEach(d => { d.minute = doneMinute(d); });
   return out.sort((a, b) => a.date.localeCompare(b.date) || (a.minute! - b.minute!));
@@ -88,11 +88,19 @@ export function lastDoneItem(ctx: EngineCtx, today: string, days = 60): (Done & 
 }
 /* Auftrag 34: Stammen die Watt von einem Messgerät? Einfache Rolle oder Rad ohne Wattmesser: geschätzt (z. B. 224 W auf einer Rolle ohne
    Wattmessung). Gleiche Regel wie die Scores (wattsTrusted). */
-export function powerOkOf(p: any, d: Pick<Done, 'sport' | 'st' | 'act' | 'title'>): boolean {
+export function powerOkOf(p: any, d: Pick<Done, 'sport' | 'st' | 'act' | 'title'> & { date?: string }): boolean {
   if (d.sport !== 'bike' || !p) return true;
+  return wattsTrusted(rideOf(d), p);
+}
+/* Auftrag 51: Watt-Messung „keine“ → Watt gar nicht zeigen */
+export function powerShownOf(p: any, d: Pick<Done, 'sport' | 'st' | 'act' | 'title'> & { date?: string }): boolean {
+  if (d.sport !== 'bike' || !p) return true;
+  return wattsShown(rideOf(d), p);
+}
+function rideOf(d: Pick<Done, 'st' | 'act' | 'title'> & { date?: string }) {
   const m: any = actualMetrics(d.st || {}, d.act) || {};
   const indoor = !!((d.act && d.act.indoor) || m.indoor === 'in' || m.indoor === true);
-  return wattsTrusted({ indoor, bikeType: m.bikeType || (d.act && d.act.bikeType) || null, name: d.title || (d.act && d.act.name) || '' } as any, p);
+  return { indoor, bikeType: m.bikeType || (d.act && d.act.bikeType) || null, name: d.title || (d.act && d.act.name) || '', date: d.date || (d.act && d.act.date) || null, powerDevice: (d.act && d.act.powerDevice) || null } as any;
 }
 
 /* Werte einer Einheit: Uhr/Datei zuerst, sonst die Felder */
@@ -109,7 +117,7 @@ export function valsOf(d: Done): Vals {
     area: strength.area, areaSource: strength.source, exercises: strength.exercises, longestPull: num(actualMetrics(d.st, d.act).longestPull),
     conflicts: actualMetrics(d.st, d.act)._issues || [],
     min: a.min ?? f.min, km: d.sport === 'swim' ? null : (a.km ?? f.km), meters: d.sport === 'swim' ? (a.km ? Math.round(a.km * 1000) : f.meters) : null,
-    hr: a.avgHr ?? f.hr, pace: d.sport === 'run' ? (a.paceSecKm ?? f.paceSec) : null, speed: sp ? Math.round(sp * 10) / 10 : null, power: d.powerOk === false ? null : (a.avgPower ?? f.power), powerEst: d.powerOk === false ? (a.avgPower ?? f.power ?? null) : null, cadence: a.avgCadence ?? f.cadence, dec: a.decouplingPct ?? f.decoupling,
+    hr: a.avgHr ?? f.hr, pace: d.sport === 'run' ? (a.paceSecKm ?? f.paceSec) : null, speed: sp ? Math.round(sp * 10) / 10 : null, power: d.powerOk === false ? null : (a.avgPower ?? f.power), powerEst: d.powerOk === false && d.powerShown !== false ? (a.avgPower ?? f.power ?? null) : null, cadence: a.avgCadence ?? f.cadence, dec: a.decouplingPct ?? f.decoupling,
     splits: (a.splits && a.splits.length ? a.splits : f.splits) || [], hrZones: a.hrZones || null, intervals: d.act ? intervalsOf(a) : (['run', 'bike', 'swim'].includes(d.sport) ? evalToIntervalOut(evaluateIntervals(d.planned || { sport: d.sport }, d.st, null, {}, d.sport)) : null), pattern: d.act ? patternOf(a) : null,
     spl: sw.strokesPerLength ?? f.spl, dps: sw.metersPerStroke ?? f.dps, longest: d.act ? crawlOf(a) : f.longestCrawl, pace100: sw.pace100 ?? f.pace100, crawlShare: f.crawlShare,
     rpe: f.rpe ?? num(a.rpe), feel: f.feel, deviation: f.deviation, notes: f.notes, technique: f.technique, tempC: a.tempC ?? null, ascent: a.ascentM ?? f.ascent ?? null /* Auftrag 48: auch eingetippt bzw. aus dem Ablauf */,
@@ -167,7 +175,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   const facts: string[] = [];
   if (v.min) facts.push(`${Math.round(v.min)} min`);
   if (v.km) facts.push(`${de(v.km)} km`); if (v.meters) facts.push(`${v.meters} m`);
-  if (v.pace) facts.push(`${mmss(v.pace)}/km`); if (v.speed && d.sport === 'bike') facts.push(`${de(v.speed)} km/h`); if (v.power) facts.push(`${Math.round(v.power)} W`); else if (v.powerEst) facts.push(`ca. ${Math.round(v.powerEst)} W (geschätzt, ohne Wattmessung)`);
+  if (v.pace) facts.push(`${mmss(v.pace)}/km`); if (v.speed && d.sport === 'bike') facts.push(`${de(v.speed)} km/h`); if (v.power) facts.push(`${Math.round(v.power)} W`); else if (v.powerEst) facts.push(`ca. ${Math.round(v.powerEst)} W (ungenau)`);
   if (v.hr && d.sport !== 'strength') facts.push(`Puls ${Math.round(v.hr)}`);
   const head = `${d.sport === 'strength' && !d.change ? actualStrength(d.st, d.act).title : d.title} (${fmtD(d.date)})${facts.length ? ': ' + facts.join(', ') : ''}.`;
   // Auftrag 38: anders gemacht laut Ablauf („3 × 10 min statt 2 × 8 min – mehr Sweet-Spot-Zeit, gut“)
@@ -239,7 +247,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     if (paceJ < rg[0] - 10 && !(hrJ && lthr && hrZoneOf(hrJ, lthr) <= z)) better.push(`Mit ${mmss(paceJ)}/km${inMain} schneller als die Vorgabe (${mmss(rg[0])}-${mmss(rg[1])}/km).`);
   }
   const powJ = mp && mp.power && v.power ? mp.power : v.power;
-  if (d.sport === 'bike' && powJ && th.ftp && p.powerMeter) {
+  if (d.sport === 'bike' && powJ && th.ftp && d.powerOk !== false) {
     const pz = [0, 0.55, 0.75, 0.9, 1.05, 1.2][z]; const lo = [0, 0, 0.56, 0.76, 0.91, 1.06][z];
     if (powJ >= th.ftp * lo && powJ <= th.ftp * pz) good.push(`${Math.round(powJ)} W${inMain}, genau im Zielbereich (${Math.round(th.ftp * lo)}-${Math.round(th.ftp * pz)} W).`);
     else if (powJ > th.ftp * pz && !hard) better.push(`${Math.round(powJ)} W${inMain} lagen über Zone ${z} (bis ${Math.round(th.ftp * pz)} W).`);

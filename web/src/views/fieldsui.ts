@@ -19,6 +19,7 @@ import { editStrengthTemplate } from './strength';
 import { poolOf } from './intervalsui';
 import { tripleTotals } from '../../../shared/triple';
 import { ivThresholds, lageUsage, watchMapOn } from '../../../shared/intervals';
+import { wattsTrusted, wattsShown } from '../../../shared/bikespeed';
 import { testFromWatch, applyTestFill, type TestFill } from '../../../shared/watchmap';
 import { logError } from '../errlog';
 import './sectionsui';
@@ -46,12 +47,21 @@ const tgOf = (el: HTMLElement): Target => ({ kind: el.dataset.tk as any, id: el.
 const paceSecOf = (v: any): number | null => { const m = /^(\d+)[:.,](\d{1,2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };
 
 /* Auftrag 29: Normalized Power nur mit echten Wattdaten (Leistungsmesser, Smart Trainer oder Watt aus der Aufzeichnung), nie auf einer einfachen Rolle */
-function realWatts(st: any): boolean {
+function realWatts(st: any, tg: Target): boolean {
   const m = st.metrics || {}; if (m.indoor === 'basic') return false;
   if (m.np != null && m.np !== '') return true;
   const p: any = profile(); const act = st.activityId ? (STATE.activities || {})[st.activityId] : null;
-  return !!(p.powerMeter || (m.indoor === 'in' && p.trainerType === 'smart') || (act && (act.avgPower || act.np)) || (st.metricsSrc && st.metricsSrc.power && st.metricsSrc.power !== 'manual'));
+  // Auftrag 51: Einstellung „genau“ für dieses Rad bzw. die Rolle (statt Wattmesser/Smart-Trainer getrennt)
+  return !!(wattsTrusted(rideOf(tg, st), p) || (act && (act.avgPower || act.np)) || (st.metricsSrc && st.metricsSrc.power && st.metricsSrc.power !== 'manual'));
 }
+/* Auftrag 51: Rad bzw. Rolle dieser Einheit für die Watt-Messung (genau / ungenau / keine) */
+function rideOf(tg: Target, st: any) {
+  const m = st.metrics || {}; const act = st.activityId ? (STATE.activities || {})[st.activityId] : null;
+  return { indoor: !!((act && act.indoor) || m.indoor === 'in' || m.indoor === 'basic'), bikeType: m.bikeType || (act && act.bikeType) || null, name: `${(act && act.name) || ''} ${(tg.planned && tg.planned.title) || ''}`, date: tg.date || null, powerDevice: (act && act.powerDevice) || null };
+}
+/** Watt-Felder (Ø Watt, max. Watt, NP) bei Watt-Messung „keine“ nicht zeigen */
+const POWER_KEYS = ['power', 'maxPower', 'np'];
+const powerHidden = (tg: Target, st: any, key: string) => tg.sport === 'bike' && POWER_KEYS.includes(key) && !wattsShown(rideOf(tg, st), profile() as any);
 function oneField(tg: Target, f: FieldDef, st: any): string {
   const m = st.metrics || {}; const src = (st.metricsSrc || {})[f.key] || (st.metricsManual && st.metricsManual[f.key] ? 'manual' : null);
   const lab = `${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''} ${srcBadge(src)}${f.key === 'np' ? ' ' + termLink('Normalized Power', '?') : ''}`;
@@ -99,8 +109,8 @@ function defsOf(tg: Target, st: any): FieldDef[] {
   const isTest = /test/i.test(String((tg.planned && tg.planned.title) || ''));
   // Auftrag 49: Ergebnis-Felder eines Tests stehen im Ablauf beim jeweiligen Test-Teil, nicht noch einmal unter Gesamtwerte
   const inTest = tg.planned ? testFieldKeys(tg.planned) : [];
-  if (inTest.length) return (SPORT_FIELDS[tg.sport] || []).filter(f => !f.test && !inTest.includes(f.key) && (f.key !== 'np' || realWatts(st)) && f.kind !== 'exercises');
-  return (SPORT_FIELDS[tg.sport] || [{ key: 'min', label: t('m.min'), unit: 'min', kind: 'num' as const }]).filter(f => (!f.test || isTest) && (f.key !== 't30m' || /T30/.test(String((tg.planned && tg.planned.title) || ''))) && (f.key !== 'np' || realWatts(st)) && f.kind !== 'exercises');
+  if (inTest.length) return (SPORT_FIELDS[tg.sport] || []).filter(f => !f.test && !inTest.includes(f.key) && (f.key !== 'np' || realWatts(st, tg)) && !powerHidden(tg, st, f.key) && f.kind !== 'exercises');
+  return (SPORT_FIELDS[tg.sport] || [{ key: 'min', label: t('m.min'), unit: 'min', kind: 'num' as const }]).filter(f => (!f.test || isTest) && (f.key !== 't30m' || /T30/.test(String((tg.planned && tg.planned.title) || ''))) && (f.key !== 'np' || realWatts(st, tg)) && !powerHidden(tg, st, f.key) && f.kind !== 'exercises');
 }
 /** Urteil zur Pulszone der Einheit (für den Kopf) */
 export function zonePill(tg: Target): string {

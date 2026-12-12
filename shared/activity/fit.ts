@@ -196,8 +196,25 @@ export function parseFit(buf: ArrayBuffer | Uint8Array): RawActivity {
     totals: tot,
     records, laps, lengths,
     device: fileId ? { manufacturer: fileId.f[1] ?? null, product: fileId.f[2] ?? null } : null,
+    powerDevice: sport === 'bike' ? powerDeviceOf(msgs) : null,
     sessions: sessions.map(s => ({ sport: SPORT[s.f[5]] || 'other', start: (s.f[2] ?? t0) - t0, sec: sc(s.f[8], 1000) ?? sc(s.f[7], 1000) ?? 0, distanceM: sc(s.f[9], 100) }))
   };
+}
+
+/* Auftrag 51: Wattmesser bzw. Smart-Trainer in der Datei (Nachricht device_info = 23). Gerätetyp (Feld 1) je nach Quelle (Feld 25):
+   ANT+ (1 bzw. ohne Angabe): 11 = Wattmesser, 17 = Fitnessgerät (Smart-Trainer); Bluetooth (2, 3): 2 = Wattmesser, 7 = Rolle.
+   Geräte der Uhr selbst (Quelle 5 = lokal, 4 = WLAN) zählen nicht. */
+export function powerDeviceOf(msgs: FitMessage[]): 'meter' | 'trainer' | null {
+  let meter = false, trainer = false;
+  for (const m of msgs) {
+    if (m.global !== 23) continue;
+    const type = m.f[1], src = m.f[25];
+    if (type == null || src === 4 || src === 5) continue;
+    const ble = src === 2 || src === 3;
+    if (ble ? type === 7 : type === 17) trainer = true;
+    else if (ble ? type === 2 : type === 11) meter = true;
+  }
+  return trainer ? 'trainer' : meter ? 'meter' : null;
 }
 
 /* Mehrere Sitzungen (Multisport): Summen und Durchschnitte über alle */

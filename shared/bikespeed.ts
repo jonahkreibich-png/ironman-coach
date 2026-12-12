@@ -3,7 +3,7 @@
    Grundlage ist die Schwellen-Geschwindigkeit auf flacher Strecke (etwa 1 Stunde haltbar). Puls bzw. Watt bleiben die Hauptvorgabe,
    das Tempo ist nur ein Anhalt: Wind und Steigung machen langsamer.
    Zonen: Tempo wächst etwa mit der dritten Wurzel der Leistung, daher Z2 (56-75 % FTP) ≈ 80-90 % der Schwellen-Geschwindigkeit. */
-import type { Profile } from './profile';
+import type { Profile, WattMode, PowerEntry } from './profile';
 import { intervalsOf } from './activity/structure';
 
 export type BikeKind = 'road' | 'gravel' | 'indoor';
@@ -109,4 +109,52 @@ export function speedTrend(acts: any[], lthrBike: number, p: Pick<Profile, 'bike
   const out: Partial<Record<BikeKind, { kmh: number; n: number }>> = {};
   (Object.keys(by) as BikeKind[]).forEach(k => { const v = by[k]!.sort((x, y) => x - y); if (v.length >= 3) out[k] = { kmh: r1(v[Math.floor(v.length / 2)]), n: v.length }; });
   return out;
+}
+
+/* ---------- Auftrag 51: Watt-Messung je Radart (eine Stelle für alle: Bewertung, Scores, FTP/Zonen, Prognose, Anzeige) ----------
+   Einstellung profile.power (genau / ungenau / keine). Ohne Einstellung wie bisher aus powerMeter/trainerType:
+   Rolle: Smart-Trainer = genau, einfache Rolle = ungenau, ohne Angabe wie der Wattmesser; draußen: Wattmesser = genau, sonst ungenau. */
+type PowerProfile = Pick<Profile, 'trainerType' | 'powerMeter'> & { power?: Profile['power'] };
+export function legacyWattMode(p: PowerProfile, kind: BikeKind): WattMode {
+  if (kind === 'indoor') return p.trainerType === 'smart' ? 'exact' : p.trainerType === 'basic' ? 'rough' : p.powerMeter ? 'exact' : 'rough';
+  return p.powerMeter ? 'exact' : 'rough';
+}
+/** Watt-Messung einer Radart an einem Tag (ohne Tag: heute bzw. künftig). chosen = vom Nutzer gewählt (nicht aus alten Angaben abgeleitet). */
+export function wattSetting(p: PowerProfile, kind: BikeKind, date?: string | null): { mode: WattMode; chosen: boolean } {
+  const list = (p.power && p.power[kind]) || [];
+  let cur: PowerEntry | null = null;
+  for (const e of list) if (!e.from || !date || e.from <= date) cur = e;
+  return cur ? { mode: cur.mode, chosen: !cur.auto } : { mode: legacyWattMode(p, kind), chosen: false };
+}
+/** misst irgendein Rad bzw. die Rolle genau? (für Test-Auswahl mit Watt, Watt-Zonen im Plan) */
+export const hasWattMeter = (p: PowerProfile, date?: string | null) => BIKE_KINDS.some(k => wattSetting(p, k, date).mode === 'exact');
+export const isSmartTrainer = (p: PowerProfile) => wattSetting(p, 'indoor').mode === 'exact';
+/* Stammen die Watt dieser Fahrt von einem Messgerät? genau = ja, keine = nein. Ungenau: nein – außer der Stand ist nur aus alten Angaben
+   abgeleitet und die Datei nennt einen Wattmesser bzw. Smart-Trainer (dann gemessen). Wer „ungenau“ selbst wählt, bleibt bei ungenau. */
+export function wattsTrusted(a: { indoor?: boolean | null; bikeType?: string | null; name?: string | null } & { date?: string | null; powerDevice?: 'meter' | 'trainer' | null }, p: PowerProfile & Pick<Profile, 'bikes'>): boolean {
+  const s = wattSetting(p, kindOf({ indoor: a.indoor, bikeType: a.bikeType, name: a.name }, p), a.date);
+  return s.mode === 'exact' || (s.mode === 'rough' && !s.chosen && !!a.powerDevice);
+}
+/** Watt dieser Fahrt zeigen? (keine = nie) */
+export function wattsShown(a: { indoor?: boolean | null; bikeType?: string | null; name?: string | null } & { date?: string | null }, p: PowerProfile & Pick<Profile, 'bikes'>): boolean {
+  return wattSetting(p, kindOf({ indoor: a.indoor, bikeType: a.bikeType, name: a.name }, p), a.date).mode !== 'none';
+}
+/** Umstellen (Ausrüstung, Fragebogen): gilt ab heute; past = auch für frühere Fahrten (nach Bestätigung mit Vorschau).
+ *  Beim ersten Umstellen wird der alte Stand als „auto“-Eintrag davor festgehalten, damit Vergangenes unverändert bleibt.
+ *  powerMeter/trainerType werden für ältere App-Stände mitgeschrieben. */
+export function setWattMode(p: Profile, kind: BikeKind, mode: WattMode, today: string, past = false): void {
+  const all = { ...(p.power || {}) };
+  // alte Angaben für alle Radarten festhalten, bevor powerMeter/trainerType neu geschrieben werden
+  for (const k of BIKE_KINDS) if (!(all[k] || []).length) all[k] = [{ mode: legacyWattMode(p, k), from: '', auto: true }];
+  let list = [...(all[kind] || [])];
+  if (past) list = [{ mode, from: '' }];
+  else {
+    list = list.filter(e => !(e.from === today && e.from !== ''));
+    if (!list.length) list.push({ mode, from: '' });
+    else if (list[list.length - 1].mode !== mode || list[list.length - 1].auto) list.push({ mode, from: today });
+  }
+  all[kind] = list; p.power = all;
+  p.powerMeter = wattSetting(p, 'road').mode === 'exact' || wattSetting(p, 'gravel').mode === 'exact';
+  const ind = (all.indoor || []).length ? wattSetting(p, 'indoor').mode : null;
+  if (ind) p.trainerType = ind === 'exact' ? 'smart' : 'basic';
 }

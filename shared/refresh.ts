@@ -6,7 +6,7 @@ import * as W from './workouts';
 import * as K from './keysessions';
 import { paceCtx } from './plangen';
 import { estimatesAt, legacyActivities, namedFromPlan } from './scores';
-import { speedTrend, bikeSpeedsOf, mainKind, BIKE_KIND_LABEL, type BikeKind } from './bikespeed';
+import { speedTrend, bikeSpeedsOf, mainKind, BIKE_KIND_LABEL, hasWattMeter, type BikeKind } from './bikespeed';
 
 const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
@@ -89,7 +89,7 @@ export function trendThresholds(state: any, weeks: any[], profile: any, goal: an
     const pace = Math.round(1000 / est.runThrSpeed);
     if (ok(th.thresholdPaceRunSec, pace, true)) { t.thresholdPaceRunSec = pace; s.thresholdPaceRunSec = pace; parts.push(`Schwellen-Pace ${mmss(th.thresholdPaceRunSec)} → ${mmss(pace)}/km${gain(th.thresholdPaceRunSec, pace, true)}`); }
   }
-  if (profile.powerMeter && est.nBike >= 4 && est.ftp && th.ftp && ok(th.ftp, est.ftp, false)) { t.ftp = Math.round(est.ftp); parts.push(`FTP (Rad-Schwelle) ${th.ftp} → ${t.ftp} W${gain(th.ftp, t.ftp, false)}`); }
+  if (hasWattMeter(profile) && est.nBike >= 4 && est.ftp && th.ftp && ok(th.ftp, est.ftp, false)) { t.ftp = Math.round(est.ftp); parts.push(`FTP (Rad-Schwelle) ${th.ftp} → ${t.ftp} W${gain(th.ftp, t.ftp, false)}`); }
   if (est.nSwim >= 4 && est.swimCss && th.cssSec && ok(th.cssSec, est.swimCss, true)) { t.cssSec = Math.round(est.swimCss); parts.push(`Schwimm-Schwelle (CSS) ${mmss(th.cssSec)} → ${mmss(t.cssSec)}/100 m${gain(th.cssSec, t.cssSec, true)}`); }
   // Auftrag 12: Schwellen-Geschwindigkeit je Rad aus lockeren, flachen Fahrten (mindestens 3 je Rad)
   if (th.lthrBike > 0 && (profile.sports || []).includes('bike')) {

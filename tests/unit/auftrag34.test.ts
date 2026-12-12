@@ -178,7 +178,14 @@ describe('Geschätzte Watt nie wie gemessene', () => {
     const { w, day } = ride(); const ctx = w.ctx() as any;
     const d = doneItems(ctx, day, day).find(x => x.key === 'r1')!;
     const v = valsOf(d); expect(v.power).toBeNull(); expect(v.powerEst).toBe(225);
-    const text = autoReview(ctx, d, 'full'); expect(text).toMatch(/ca\. 225 W \(geschätzt/); expect(text).not.toMatch(/(^|[^.] )225 W[,.]/);
+    const text = autoReview(ctx, d, 'full'); expect(text).toMatch(/ca\. 225 W \(ungenau\)/); expect(text).not.toMatch(/(^|[^.] )225 W[,.]/);
+  });
+  // Auftrag 51: Watt-Messung „keine“: Watt gar nicht im Text, auch nicht als Schätzung
+  test('Watt-Messung keine: keine Watt im Text', () => {
+    const { w, day } = ride(); w.profile = { ...w.profile, power: { indoor: [{ mode: 'none', from: '' }] } } as any;
+    const d = doneItems(w.ctx() as any, day, day).find(x => x.key === 'r1')!;
+    const v = valsOf(d); expect(v.power).toBeNull(); expect(v.powerEst).toBeNull();
+    expect(autoReview(w.ctx() as any, d, 'full')).not.toMatch(/225 W/);
   });
   test('mit Wattmesser zählen die Watt', () => {
     const { w, day } = ride(); w.profile = { ...w.profile, powerMeter: true, trainerType: 'smart' } as any;

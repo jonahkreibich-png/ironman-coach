@@ -44,6 +44,7 @@ export interface Activity {
   km: number | null;
   avgHr: number | null; maxHr: number | null; avgPower: number | null;
   /** Auftrag 21: Normalized Power (Rad) */ np?: number | null;
+  /** Auftrag 51: Watt kamen laut Datei von einem Wattmesser (meter) bzw. Smart-Trainer (trainer) */ powerDevice?: 'meter' | 'trainer' | null;
   speedKmh: number | null; paceSecKm: number | null;
   ascentM: number | null; kcal: number | null; tempC: number | null;
   /** Sekunden in Pulszonen 1-5 (nach Schwellenpuls) */
@@ -211,6 +212,7 @@ export function analyze(raw: RawActivity, o: AnalyzeOpts): Activity {
     laps, intervals, swim, ...(segments ? { segments } : {}),
     pattern: withTrend(pattern, sport === 'run' ? paceTrend(splits) : null),
     hasStreams: recs.length > 0,
+    ...(raw.powerDevice ? { powerDevice: raw.powerDevice } : {}),
     ...(((): any => { const ms = minuteSeries(raw); return ms ? { series: ms } : {}; })()),
     createdAt: Date.now()
   };

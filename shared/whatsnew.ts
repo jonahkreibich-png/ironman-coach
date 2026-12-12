@@ -1,5 +1,9 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.41.0', items: [
+    'Watt: Unter Ausrüstung wählst du je Rad und Rolle, wie genau deine Watt sind: genau, ungenau oder keine. Gilt ab heute.',
+    'Frühere Fahrten kannst du danach neu bewerten lassen. Vorher siehst du, was sich ändert.'
+  ] },
   { version: '3.40.0', items: [
     'Minuswerte: Neben Feldern, die unter null gehen können (zum Beispiel Temperatur), gibt es einen ±-Knopf. Die iPhone-Tastatur hat kein Minus.',
     'Ungültige Eingaben sind jetzt rot markiert. Datum mit Komma (15,12) geht auch.'

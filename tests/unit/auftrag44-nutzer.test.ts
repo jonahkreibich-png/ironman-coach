@@ -62,7 +62,7 @@ describe('Jede Antwort wirkt (anders beantwortet → anderes Profil)', () => {
   const SKIP = new Set(['connect']); // Verbinden ist eine Aktion, keine Antwort
   const ALT: Record<string, any> = { goals: [{ id: 'g1', type: 'run_10k', date: '2027-05-02', priority: 'A' }], why: 'Erste Medaille', birthYear: 1980, sex: 'f', heightCm: 170, weightKg: 62, injuries: 'Achillessehne zwickt',
     sports: ['run'], teamYes: false, experienceYears: 12, weeklyHoursNow: 9, bests: { run10k: '45:00' }, swimCrawl: 'no', swimCrawlM: 900, swimBreast: false, poolM: 'both', swimGear: ['fins'], openWater: true, openWaterFrom: '5', openWaterTo: '8',
-    runContinuousMin: 120, bikeLongestMin: 300, bikes: ['mtb'], powerMeter: true, trainerType: 'basic', terrain: ['hills', 'track'], teams: [{ name: 'Rugby', trainingDays: [1], trainingMinutes: 75, gameDays: [], gameMinutes: 0, breaks: [{ from: '07-01', to: '07-31' }] }],
+    runContinuousMin: 120, bikeLongestMin: 300, bikes: ['mtb'], powerMeter: true, trainerType: 'basic', wattOut: 'exact', wattIn: 'none', terrain: ['hills', 'track'], teams: [{ name: 'Rugby', trainingDays: [1], trainingMinutes: 75, gameDays: [], gameMinutes: 0, breaks: [{ from: '07-01', to: '07-31' }] }],
     dayLoad: { 1: 3, 2: 0, 3: 0, 4: 3, 5: 0, 6: 0, 0: 3 }, trainTime: { timeOfDay: 'noon' }, region: { country: 'AT', place: 'Wien', lat: 48.2, lon: 16.4 }, holidayMode: 'off', notes: 'mittwochs kein Laufen',
     strengthPlace: 'none', strengthExp: 'experienced', diet: 'vegan', nutritionGoal: 'gain', wantTests: !base.wantTests };
   for (const b of BLOCKS) for (const q of b.questions) {

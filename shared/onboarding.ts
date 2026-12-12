@@ -13,6 +13,7 @@ import { addDays } from './core';
 import { rulesOf, describe as ruleText } from './constraints';
 import { parseFor } from './ruleparse';
 import { weekSummary } from './weekgrid';
+import { setWattMode, hasWattMeter, wattSetting } from './bikespeed';
 
 export type QType = 'week' | 'hoursnow' | 'grid' | 'goals' | 'select' | 'multi' | 'number' | 'text' | 'notes' | 'yesno' | 'dayload' | 'freq' | 'days' | 'date' | 'bests' | 'windows' | 'fixed' | 'connect' | 'info' | 'teams' | 'traintimes' | 'region';
 export interface Question { id: string; label: string; type: QType; required?: boolean; options?: [string, string][]; unit?: string; hint?: string; min?: number; max?: number; show?: (a: Answers) => boolean }
@@ -67,9 +68,9 @@ export const BLOCKS: Block[] = [
     { id: 'runContinuousMin', label: 'Laufen: Wie lange kannst du am Stück locker laufen?', type: 'number', unit: 'min', min: 0, max: 400, show: a => has(a, 'run') },
     { id: 'bikeLongestMin', label: 'Rad: Längste Fahrt in letzter Zeit?', type: 'number', unit: 'min', min: 0, max: 900, show: a => has(a, 'bike') },
     { id: 'bikes', label: 'Welche Räder hast du?', type: 'multi', options: BIKE_OPTIONS, show: a => has(a, 'bike') },
-    { id: 'powerMeter', label: 'Hast du einen Wattmesser am Rad?', type: 'yesno', hint: 'Pedale, Kurbel oder Nabe mit Wattmessung. Die Rolle fragen wir extra. Im Zweifel: Nein.', show: a => has(a, 'bike') },
-    // Auftrag 20: Watt von der Rolle zählen nur beim Smart-Trainer; bei der einfachen Rolle sind Watt und Geschwindigkeit geschätzt
-    { id: 'trainerType', label: 'Rolle: Smart-Trainer mit Watt oder einfache Rolle?', type: 'select', options: [['smart', 'Smart-Trainer mit Watt'], ['basic', 'einfache Rolle (ohne Watt)']], show: a => has(a, 'bike') && Array.isArray(a.bikes) && (a.bikes.includes('trainer') || a.bikes.includes('spin')), hint: 'Bei einer einfachen Rolle schätzt die App Watt und Geschwindigkeit nur. Dann zählen für den Score Puls, Dauer und Gefühl.' },
+    // Auftrag 51: Watt-Messung je Rad bzw. Rolle: genau / ungenau / keine (ersetzt „Wattmesser am Rad?“ und „Smart-Trainer oder einfache Rolle?“)
+    { id: 'wattOut', label: 'Watt beim Radfahren draußen?', type: 'select', options: [['exact', 'genau (Wattmesser am Rad)'], ['rough', 'ungenau (nur geschätzt)'], ['none', 'keine Watt']], show: a => has(a, 'bike') && (!Array.isArray(a.bikes) || !a.bikes.length || a.bikes.some((b: string) => b !== 'trainer' && b !== 'spin')), hint: 'Genau: Wattmesser an Pedal, Kurbel oder Nabe. Im Zweifel: ungenau.' },
+    { id: 'wattIn', label: 'Watt auf der Rolle?', type: 'select', options: [['exact', 'genau (Smart-Trainer)'], ['rough', 'ungenau (einfache Rolle, geschätzt)'], ['none', 'keine Watt']], show: a => has(a, 'bike') && Array.isArray(a.bikes) && (a.bikes.includes('trainer') || a.bikes.includes('spin')), hint: 'Bei ungenau zählen für den Score Puls, Dauer und Gefühl.' },
     { id: 'terrain', label: 'Was hast du in der Nähe?', type: 'multi', options: TERRAIN_OPTIONS, show: a => has(a, 'run') || has(a, 'bike'), hint: 'Für Berg- und Bahn-Einheiten. Ohne Angabe gibt es Ersatz (z. B. Steigerungen in der Ebene, Rolle mit hohem Widerstand). Die Rolle wählst du oben bei den Rädern.' }
   ] },
   // Auftrag 44: mehrere Teams bzw. Gruppentermine, je mit Saison (Monate, jedes Jahr), Pausen, Ende und Feiertagen
@@ -108,7 +109,7 @@ export const OPTIONAL_BLOCKS = BLOCKS.filter(b => b.optional).map(b => b.id);
 /* Welche Profil-Felder ein Block ändert (Ändern einzelner Teile: nur diese werden übernommen, der Rest bleibt) */
 export const BLOCK_FIELDS: Record<string, string[]> = {
   goal: [], person: ['birthYear', 'sex', 'heightCm', 'weightKg', 'injuries', 'medicalCaution', 'health'],
-  background: ['sports', 'experienceYears', 'bests', 'teamSport', 'moreTeams', 'teamSportName'], skills: ['skills', 'bikes', 'powerMeter', 'trainerType', 'terrain'],
+  background: ['sports', 'experienceYears', 'bests', 'teamSport', 'moreTeams', 'teamSportName'], skills: ['skills', 'bikes', 'powerMeter', 'trainerType', 'power', 'terrain'],
   team: ['teamSport', 'moreTeams', 'teamSportName', 'sports'], time: ['dayLoad', 'weeklyHours', 'maxDayHours', 'freq', 'rules', 'sports'],
   alltag: ['timeOfDay', 'trainTimes', 'region', 'holidayMode', 'notes', 'rules'], strength: ['strengthSetup'], food: ['vegetarian', 'nutritionGoal'], devices: [], test: []
 };
@@ -277,6 +278,12 @@ export function profileFromAnswers(a: Answers, today: string, base?: Profile): {
   if (Array.isArray(a.bikeSetup)) { p.bikes = [...new Set([...(p.bikes || []), ...a.bikeSetup.filter((x: string) => x !== 'power' && x !== 'clip' && x !== 'group')])]; if (a.bikeSetup.includes('power')) p.powerMeter = true; }
   if (a.powerMeter != null) p.powerMeter = !!a.powerMeter;
   if (a.trainerType === 'smart' || a.trainerType === 'basic') p.trainerType = a.trainerType;
+  // Auftrag 51: neue Antworten (genau/ungenau/keine). Neu angelegt: gilt schon immer; später geändert: ab heute (frühere Fahrten bleiben)
+  const WM = ['exact', 'rough', 'none'];
+  // nur bei echter Änderung (erneutes Speichern des Fragebogens ändert nichts)
+  const setW = (k: 'road' | 'gravel' | 'indoor', m: any) => { if (wattSetting(p, k, today).mode !== m || !base) setWattMode(p, k, m, today, !base); };
+  if (WM.includes(a.wattOut)) { setW('road', a.wattOut); setW('gravel', a.wattOut); }
+  if (WM.includes(a.wattIn)) setW('indoor', a.wattIn);
   if (a.bests && typeof a.bests === 'object') { const b: any = {}; Object.entries(a.bests).forEach(([k, v]) => { const s = parseDur(v, k === 'runHalf' || k === 'runMarathon' ? 'hm' : 'ms'); if (s) b[k] = s; }); p.bests = b; }
   if (a.notes !== undefined || !base) { const notes = Array.isArray(a.notes) ? a.notes : String(a.notes || '').split(/\n+/); p.notes = notes.map((x: string) => String(x).trim()).filter(Boolean); }
   if (a.poolDays) p.notes.push('Schwimmbad nur ' + a.poolDays);
@@ -359,7 +366,7 @@ export function understood(a: Answers, today: string): Understood[] {
   if (p.sports.includes('swim') && sk.openWater) can.push(`Freiwasser ${sk.openWaterFrom || 6}/${sk.openWaterTo || 9} (Monate)`);
   if (p.sports.includes('run') && sk.runContinuousMin != null) can.push(`${sk.runContinuousMin} min am Stück laufen`);
   if (p.sports.includes('bike') && sk.bikeLongestMin != null) can.push(`längste Radfahrt ${sk.bikeLongestMin} min`);
-  if ((p.bikes || []).length) can.push('Räder: ' + p.bikes.map(b => (BIKE_OPTIONS.find(x => x[0] === b) || [b, b])[1]).join(', ') + (p.powerMeter ? ', mit Wattmessung' : ''));
+  if ((p.bikes || []).length) can.push('Räder: ' + p.bikes.map(b => (BIKE_OPTIONS.find(x => x[0] === b) || [b, b])[1]).join(', ') + (hasWattMeter(p) ? ', mit Wattmessung' : ''));
   if (p.terrain && (p.terrain.hills || p.terrain.track)) can.push('in der Nähe: ' + [p.terrain.hills ? 'Hügel (oder Laufband)' : '', p.terrain.track ? 'Laufbahn' : ''].filter(Boolean).join(', '));
   out.push({ block: 'skills', label: 'Können', text: can.join('; ') || 'keine Angaben' });
   const rs = rulesOf(p, parseFor(today)).filter(r => !r.hidden && r.kind !== 'info');

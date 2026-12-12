@@ -14,6 +14,7 @@ import { buildJobs, prefsOf } from '../../server/src/notify';
 import * as W from '../../shared/workouts';
 import { structureOf } from '../../shared/coach/explain';
 import { de as DE } from '../../shared/lang/de';
+import { BLOCKS } from '../../shared/onboarding';
 
 const PICK = ['n20-run-5k', 'n31-bike-event', 'n32-swim-goal', 'n26-tri-olympic', 'n28-tri-long', 'n25-tri-sprint', 'n23-run-marathon', 'n21-run-10k', 'n08-fitness', 'n57-mama', 'n60-team-tri', 'n45-swim-goal'];
 describe('Text-Prüfer', () => {
@@ -92,6 +93,19 @@ describe('Auftrag 48: neue Texte', () => {
   test('feste Texte der neuen Bildschirme', () => {
     for (const t of ['Dein Entwurf ist wieder da.', 'Ziel aus deinem Schwimmtest, gemessen aus den letzten 6 Wochen.', 'Weitere Werte', 'aus dem Plan', 'Tempo je Lage', 'Mehr: Titel, Uhrzeit, Entfernen', DE['err.badDate']])
       expect(textIssues(t), t).toEqual([]);
+  });
+  // Auftrag 51, Schritt 4: Watt-Messung (Ausrüstung, Vorschau, Fragebogen)
+  test('Watt-Messung: alle Texte', () => {
+    const keys = Object.keys(DE).filter(k => k.startsWith('gear.watt'));
+    expect(keys.length).toBeGreaterThanOrEqual(14);
+    const fill = (s: string) => s.replace('{n}', '3').replace('{kind}', DE['gear.watt.road']).replace('{mode}', DE['gear.wattExact']).replace('{a}', '62').replace('{b}', '66');
+    for (const k of keys) expect(textIssues(fill(DE[k])), k).toEqual([]);
+    for (const id of ['wattOut', 'wattIn']) {
+      const q = BLOCKS.flatMap(b => b.questions).find(x => x.id === id)!;
+      for (const s of [q.label, q.hint || '', ...(q.options || []).map(o => o[1])]) expect(textIssues(s), s).toEqual([]);
+    }
+    // keine internen Wörter, kein „geschätzt, ohne Wattmessung“ mehr doppelt neben „ungenau“
+    expect(Object.values(DE).filter(v => /ohne Wattmessung\)/.test(v))).toEqual([]);
   });
 });
 test('Gegenprobe: der Prüfer findet die alten Texte', () => {

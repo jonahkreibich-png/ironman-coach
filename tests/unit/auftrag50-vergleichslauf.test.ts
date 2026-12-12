@@ -20,3 +20,11 @@ test('Erklärungen der aktuellen Version sind gültig (Muster und Grund)', () =>
   if (!fs.existsSync(f)) return;
   for (const x of JSON.parse(fs.readFileSync(f, 'utf8'))) { expect(() => new RegExp(x.muster)).not.toThrow(); expect(String(x.grund)).toMatch(/^(gewollt|Fehler behoben): /); }
 });
+// Auftrag 51: Erklärung mit genauer Ersetzung – gilt nur, wenn sonst nichts anders ist
+test('Erklärung mit „ersetze“ deckt nur genau diese Textänderung', () => {
+  const k = '2026-10-14 w5 | Coach-Bewertung';
+  const alt = { 1: { [k]: 'aaaaaaaaaaaa Rad: 35 min, ca. 215 W (geschätzt, ohne Wattmessung), Puls 130.' }, 2: { [k]: 'bbbbbbbbbbbb Rad: 35 min, ca. 215 W (geschätzt, ohne Wattmessung), Puls 130.' } };
+  const neu = { 1: { [k]: 'cccccccccccc Rad: 35 min, ca. 215 W (ungenau), Puls 130.' }, 2: { [k]: 'dddddddddddd Rad: 35 min, ca. 215 W (ungenau), Puls 131.' } };
+  const r = explain(diffRuns(alt, neu), [{ muster: 'Coach-Bewertung$', grund: 'gewollt: Wort', ersetze: [['\\(geschätzt, ohne Wattmessung\\)', '(ungenau)']] }]);
+  expect(r.map((x: any) => [x.user, !!x.grund])).toEqual([['1', true], ['2', false]]);
+});

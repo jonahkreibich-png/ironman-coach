@@ -129,6 +129,8 @@ export type SwimGear = 'board' | 'buoy' | 'fins' | 'paddles' | 'snorkel';
 export interface Bests { run5k?: number | null; run10k?: number | null; runHalf?: number | null; runMarathon?: number | null; swim400?: number | null }
 export const BIKE_TYPES = ['road', 'gravel', 'mtb', 'tt', 'trekking', 'ebike', 'trainer', 'spin'] as const;
 
+export type WattMode = 'exact' | 'rough' | 'none';
+export interface PowerEntry { mode: WattMode; from: string; auto?: boolean }
 export interface Profile {
   name: string;
   /** Auftrag 25: Profilbild (kleines JPEG als data-URL) und freiwillige E-Mail; gehen nie an eine KI (server/src/ai.ts aiSafeCtx) */
@@ -176,6 +178,11 @@ export interface Profile {
   powerMeter: boolean;
   /** Auftrag 20: Rolle: smart = Smart-Trainer mit Watt, basic = einfache Rolle ohne Watt (Watt und Geschwindigkeit sind dann nur geschätzt) */
   trainerType?: 'smart' | 'basic' | null;
+  /** Auftrag 51: Watt-Messung je Radart (road = Rennrad/Zeitfahrrad, gravel = Gravel/MTB/andere Räder, indoor = Rolle):
+   *  exact = genau (Wattmesser/Smart-Trainer), rough = ungenau (geschätzt), none = keine Watt. Verlauf, älteste zuerst; jeder Eintrag gilt ab
+   *  „from“ (YYYY-MM-DD, leer = schon immer). auto = beim ersten Umstellen aus powerMeter/trainerType übernommener Stand davor.
+   *  Ersetzt powerMeter/trainerType (werden nur noch für ältere App-Stände mitgeschrieben). Lesen nur über wattSetting (scores.ts). */
+  power?: Partial<Record<'road' | 'gravel' | 'indoor', PowerEntry[]>> | null;
   bests: Bests;
   /** freie Berücksichtigungen (eine pro Eintrag): Verletzungen, Vorlieben, Ausrüstung, Schwimmbad-Zeiten … */
   notes: string[];
