@@ -1,3 +1,86 @@
+# Auftrag 51, Schritte 1 bis 3: Eingabefelder, feste Prüfer, schnellerer Pflichtlauf (12.12.)
+
+**Stand:** Version **3.40.0**, Veröffentlichung folgt nach diesem Bericht.
+
+## 1. Minus auf dem iPhone
+- Jedes Zahlenfeld, das unter 0 gehen kann, hat jetzt einen **±-Knopf** (Temperatur, Entkopplung, Temperatur-Abweichung). Grundlage sind die Grenzen in validate.ts, nicht eine Liste.
+- Jedes Zahlenfeld kennt seine Grenzen. Ungültige Werte sind rot markiert.
+
+## 2. Gefundene Fehler je Prüfer
+| Prüfer | Fehler | Fehlerart | Behoben |
+|---|---|---|---|
+| Feld-Prüfer | Temperatur ohne Minus auf dem iPhone | F1 | ±-Knopf |
+| Feld-Prüfer | Urlaubs-Datum „15,12“ abgelehnt | F1 | Komma wie Punkt |
+| Feld-Prüfer | 21 Zahlenfelder ohne Grenzen | F2 | Grenzen aus validate.ts |
+| Feld-Prüfer | Wettkampf-Temperatur 10,4 → still 10 | F3 | eine Nachkommastelle |
+| Feld-Prüfer | Fehler in Satz-/Wiederholungsfeldern unsichtbar | F4 | rote Markierung |
+| Zufalls-Tester | Essen-Datum „999999“ → Bereich stürzt ab | F5 (neu) | alle 9 Datumsfelder an einer Stelle abgesichert, Meldung |
+| Anzeige-Prüfer | keine Fehler (alle Bildschirme, iPhone SE und groß, hell/dunkel) | A1–A6 | – |
+| Pflichtlauf | WebKit-Tests hingen bis 110 s („Seite verlassen?“) | T1 | Fenster in WebKit bestätigen |
+| Pflichtlauf | Tests mit fester Server-Adresse scheiterten im geteilten Lauf | T4 (neu) | Adresse je Teil, Unit-Test prüft alle Dateien |
+| Pflichtlauf | 10 Browser auf 16 GB: Seiten laden nicht | T5 (neu) | Zahl der Browser nach Speicher |
+| Mutationstests | Fehler in Kommentaren mitgezählt (Quote verfälscht) | M1 | Kommentare ausgenommen |
+
+Alle Fehlerarten mit Prüfer: docs/fehlerarten.md.
+
+**Zufalls-Tester:** 5 Testnutzer je 2 min in WebKit (10 min), 1 echter Fund (Essen-Datum). Der Ablauf läuft jetzt als fester Test mit. Frühere Funde waren Fehlalarme des Testers selbst (zu früh geprüft, Feld-Beschriftung, „Seite verlassen?“) und sind behoben.
+
+## 3. Pflichtlauf
+|  | vorher (3.39.0) | jetzt |
+|---|---|---|
+| Dauer voll | 1 h 47 min | **60 min** |
+| Logik-Tests | 3790 | **3823** |
+| Browser-Tests | 988 | **1068** |
+| Aufteilung | 1 Browser nacheinander | 4 Chromium + 2 WebKit, Logik mit 8 Arbeitern |
+
+- **Schnell** (`node scripts/pflichtlauf.mjs --schnell`): alle Logik-Tests + Browser-Tests der geänderten Dateien, unter 20 min.
+- **Voll**: Pflicht vor jedem echten Release, steckt in veroeffentlichen.mjs.
+- Unter Last gescheiterte Tests werden einzeln nachgeprüft (diesmal 24, alle einzeln grün). Mehr als 60 gilt sofort als rot.
+- Kein Test gelöscht. Der Knöpfe-Test ist in einzelne Tests je Bildschirm geteilt (prüft dasselbe).
+
+**Die 20 langsamsten Dateien** (Rechenzeit):
+| s | Datei |
+|---|---|
+| 720 | e2e webkit auftrag51-zufall |
+| 600 | e2e chromium auftrag15-many |
+| 592 | e2e chromium auftrag39-rundgang |
+| 399 | unit longitudinal24 |
+| 396 | unit longterm21 |
+| 365 | unit longterm30 |
+| 353 | e2e webkit layout |
+| 338 | e2e webkit auftrag51-feldpruefer |
+| 278 | e2e webkit auftrag17-many |
+| 255 | e2e webkit auftrag39-rundgang |
+| 240 | e2e chromium auftrag51-zufall |
+| 215 | e2e chromium auftrag51-feldpruefer |
+| 212 | unit auftrag20-gross |
+| 210 | e2e webkit auftrag19-many |
+| 209 | e2e chromium auftrag39-knoepfe |
+| 197 | unit auftrag19-gross |
+| 190 | unit auftrag17-many |
+| 187 | e2e webkit auftrag15-many |
+| 162 | e2e chromium auftrag37 |
+| 136 | e2e webkit auftrag39-zeit |
+
+## 4. Mutationstests (Test-Prüfer)
+Je Bereich 24 kleine eingebaute Fehler (Vergleich, Rechenzeichen, Zahl, und/oder). Gezählt: wie viele die schnellen Tests finden.
+| Bereich | vorher | nachher |
+|---|---|---|
+| Plan | 11/24 | 11/24 |
+| Ablauf | 9/24 | 10/24 |
+| Zuordnung | 15/24 | 15/24 |
+| Scores | 10/24 | 10/24 |
+| Prognose | 11/24 | 15/24 |
+| Zwei-von-drei | 12/24 | 16/24 |
+| Felder | 8/24 | 18/24 |
+| **Gesamt** | **76/168 (45 %)** | **95/168 (57 %)** |
+
+- Neue Grenzwert-Tests: tests/unit/auftrag51-grenzen.test.ts (16): Zeit- und Tempo-Grenzen, Rückfragen bei unmöglichem Tempo, Zwei-von-drei, Schwimm-Zuschlag, Neopren, Ist einer Wiederholung.
+- Korrektur des Prüfers: Fehler in Kommentaren wurden mitgezählt. Das ist behoben; beide Spalten sind mit dem korrigierten Prüfer gemessen.
+- Noch schwach: Plan, Scores, Zuordnung. Viele der übrigen Fehler fallen nur in den langen Simulationen auf, die der Mutationstest aus Zeitgründen nicht startet. Ein Teil ist gleichwertig (ändert das Ergebnis nicht). Weitere Tests: im nächsten Auftrag, die Quote darf nicht sinken.
+
+---
+
 # Auftrag 50, Schritt 4: Vorschläge AA bis AC (11.12.)
 
 **Stand:** Version **3.39.0** – Schritt 4 von 4, **veröffentlicht am 11.12.** (Test-App, dann echte App mit Sicherung; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler). Pflichtlauf grün: 3790 Unit-, 988 Browser-Tests, Dauer 1 h 47 min. **Auftrag 50 ist damit fertig.** `main` bleibt auf 3.35.0, bis du bestätigst.
