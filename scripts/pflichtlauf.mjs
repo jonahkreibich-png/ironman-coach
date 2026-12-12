@@ -137,9 +137,12 @@ const failed = results.filter(r => r.status !== 'passed' && r.status !== 'skippe
 // Über 300 (mehr als ein Viertel) ist der Lauf kaputt; dann gleich rot.
 if (failed.length && failed.length <= 300) {
   const t4 = Date.now();
-  // mit 3 Arbeitern: nach den Teilen läuft sonst nichts, das ist halb so viel Last wie im Hauptteil (6 Browser); ein Arbeiter brauchte 25 min
-  const again = await pw('browser-nachpruefung', failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`), { PW_PORT: '4298' }, ['--workers=3']);
-  const ok = new Set(pwResults(path.join(OUT, again.name + '.json')).filter(r => r.status === 'passed').map(r => `${r.file}|${r.line}|${r.project}`));
+  // 3 Teile mit je eigenem Test-Server und einem Arbeiter (ein Arbeiter allein brauchte 25 min). Nicht 3 Arbeiter an einem Server
+  // (Fehlerart T9): Tests mit Server-Zustand (Meldungen beim Betreiber, Abgleich, KI-Zähler) stören sich dort gegenseitig – Release-Lauf
+  // 3.41.0: 3 Tests in der Nachprüfung rot, allein und je Teil grün.
+  const targets = [...new Set(failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`))];
+  const again = await Promise.all([1, 2, 3].map(i => pw(`browser-nachpruefung-${i}`, targets, { PW_PORT: String(4294 + i) }, [`--shard=${i}/3`])));
+  const ok = new Set(again.flatMap(r => pwResults(path.join(OUT, r.name + '.json'))).filter(r => r.status === 'passed').map(r => `${r.file}|${r.line}|${r.project}`));
   for (const f of failed) if (ok.has(`${f.file}|${f.line}|${f.project}`)) { f.status = 'passed'; summary.browser.flaky.push(`${path.basename(f.file)}:${f.line} [${f.project}] ${f.title}`); }
   summary.schritte.browser_nachpruefung = Math.round((Date.now() - t4) / 1000);
 }
