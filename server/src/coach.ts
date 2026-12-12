@@ -7,7 +7,7 @@ import { runEngine, type EngineCtx, type EngineEvent, type CoachMsg } from '../.
 import { profileFromLegacy, mergeProfile } from '../../shared/profile';
 import { goalFromPlanMeta, type Goal } from '../../shared/goals';
 import { migrateNotes, runTestUpdate, applyTestUpdate } from '../../shared/fields';
-import { swimBests, swimSkillUpdate, legacySwimReview, swimRateUpdate, swimPaceUpdate, swimStrokeUpdate, swimRateText } from '../../shared/swimskill';
+import { swimBests, swimSkillUpdate, legacySwimReview, swimRateUpdate, swimPaceUpdate, swimStrokeUpdate, swimRateNotice } from '../../shared/swimskill';
 import { refreshFuture, trendThresholds, refreshAdjustments } from '../../shared/refresh';
 import { hrZoneSuggest } from '../../shared/hrzones';
 import { mainGoal } from '../../shared/goals';
@@ -188,11 +188,13 @@ export async function runAnalysis(env: Env, uid: number, trigger: Trigger, opts:
     const pace = swimPaceUpdate(L.profile, L.state, L.baseWeeks, day);
     const strokes = swimStrokeUpdate(L.profile, L.state, L.baseWeeks, day);
     if (rate !== undefined || pace !== undefined || strokes) {
+      const sk0 = L.profile.skills || {};
       L.profile = { ...L.profile, skills: { ...(L.profile.skills || {}), ...(rate !== undefined ? { swimMPerMin: rate } : {}), ...(pace !== undefined ? { swimPace100: pace } : {}), ...(strokes || {}) } }; L.state.profile = L.profile;
       changes.push({ kind: 'profile', key: 'main', data: { ...L.profile, updatedAt: t + 2 }, updatedAt: t + 2 });
       const rf = L.plan ? refreshFuture(L.plan.weeks || [], L.profile, day, L.state) : { weeks: [], changed: 0, example: null };
       if (rf.changed) { L.plan = { ...L.plan, weeks: rf.weeks }; L.baseWeeks = rf.weeks; changes.push({ kind: 'plan', key: 'main', data: L.plan, updatedAt: t + 6 });
-        if (!L.state.coachMsgs['msg-swimrate-' + day]) changes.push({ kind: 'coachMsg', key: 'msg-swimrate-' + day, data: { id: 'msg-swimrate-' + day, at: t, date: day, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text: swimRateText(rate ?? (L.profile.skills || {}).swimMPerMin ?? null, pace ?? null, strokes?.swimPacePull ?? null) }, updatedAt: t + 7 }); }
+        // Auftrag 51: nur Geändertes, kein gleicher Text innerhalb von 7 Tagen (gleiche Funktion wie in der App)
+        const n = swimRateNotice(sk0, L.profile.skills, L.state.coachMsgs, day); if (n) changes.push({ kind: 'coachMsg', key: n.id, data: { ...n, at: t }, updatedAt: t + 7 }); }
     }
     // Auftrag 21: kommende Einheiten mit dem aktuellen Profil (z. B. Rolle ohne Watt: kein virtuelles Tempo) – nur wenn sich etwas ändert
     if (L.plan) { const rf0 = refreshFuture(L.plan.weeks || [], L.profile, day, L.state); if (rf0.changed) { L.plan = { ...L.plan, weeks: rf0.weeks }; L.baseWeeks = rf0.weeks; changes.push({ kind: 'plan', key: 'main', data: L.plan, updatedAt: t + 6 }); } }

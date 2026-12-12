@@ -86,6 +86,10 @@ function vitestCounts(log) {
   return { failed: m && m[1] ? +m[1] : 0, passed: m ? +m[2] : 0, skipped: m && m[3] ? +m[3] : 0, per };
 }
 
+// Fehlerart T8: kein Pflichtlauf neben einem anderen Test-Lauf (sonst rote Browser-Tests durch Last statt durch Fehler)
+{ const { otherRuns, processList } = await import('./lib/fremdlast.mjs');
+  const others = process.env.PFLICHT_TROTZ_LAST ? [] : otherRuns(processList());
+  if (others.length) { console.error(`Abbruch: es läuft schon ein anderer Test-Lauf (Fehlerart T8), Ergebnisse wären durch die Last verfälscht:\n${others.map(p => `  ${p.pid} ${p.cmd.slice(0, 160)}`).join('\n')}\nErst beenden (oder PFLICHT_TROTZ_LAST=1).`); process.exit(2); } }
 const T0 = Date.now();
 console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${Math.round(MEM_GB)} GB, ${SHARDS}+${WK_SHARDS} Browser-Teile (Chromium+WebKit), ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
 // 1. Typprüfung, Logik-Tests und Build gleichzeitig

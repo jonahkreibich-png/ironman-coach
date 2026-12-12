@@ -200,11 +200,14 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   // Dauer gegen Vorgabe
   if (s && s.plannedMinutes && v.min) {
     const r = v.min / s.plannedMinutes;
-    if (r >= 0.9 && r <= 1.15) good.push(`Dauer passt: ${Math.round(v.min)} von ${s.plannedMinutes} min.`);
-    else if (r < 0.8) better.push(`Nur ${Math.round(v.min)} von ${s.plannedMinutes} min${v.deviation ? ` (${v.deviation})` : ''}. Wenn die Zeit fehlte, ist das okay; fehlt sie öfter, plane ich kürzer.`);
+    // Auftrag 51: „Dauer passt: 55 von 60 min“ wiederholte die Dauer aus dem Kopf (55 min) und meist aus dem Titel („Lauf 60 min“);
+    // jetzt wie bei „länger als geplant“ nur der Unterschied (jede Zahl nur einmal pro Karte)
+    const diff = Math.round(v.min - s.plannedMinutes);
+    if (r >= 0.9 && r <= 1.15) good.push(!diff ? 'Dauer genau wie geplant.' : `Dauer passt (${Math.abs(diff)} min ${diff < 0 ? 'kürzer' : 'länger'} als geplant).`);
+    else if (r < 0.8) better.push(`${-diff} min kürzer als geplant${v.deviation ? ` (${v.deviation})` : ''}. Wenn die Zeit fehlte, ist das okay; fehlt sie öfter, plane ich kürzer.`);
     else if (r > 1.25 && !hard) {
       // Auftrag 21: konkrete Aussage aus den eigenen Daten statt Textbaustein (vorher: „prüfe zusätzliche Dauer anhand …“)
-      const extra = Math.round(v.min - s.plannedMinutes);
+      const extra = diff;
       const prev = C.recentLongest(ctx.state, ctx.baseWeeks || [], d.date, d.sport, 28);
       if (prev && v.min > prev * 1.1) better.push(`${extra} min länger als geplant – länger als alles in den 4 Wochen davor (bisher höchstens ${Math.round(prev)} min). Morgen ruhig angehen.`);
       else if (d.sport !== 'strength') good.push(`${extra} min länger als geplant, locker – das verträgst du (${prev ? `bis ${Math.round(prev)} min in den letzten 4 Wochen` : 'locker'}).`);
@@ -634,7 +637,11 @@ export function autoReview(ctx: EngineCtx, d: Done, mode: 'full' | 'short'): str
   const verdict = r.verdict || good.find(x => !aboutDay(x)) || better[0] || 'Einheit gemacht, das zählt am meisten.';
   const rest = (l: string[], n: number) => l.filter(x => x !== verdict).slice(0, n);
   const g = rest(good, 3), b = rest(better, 2);
-  const head = r.head.replace(/^[\s\S]*?\(((?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.)\)(?:: |\.$)/, '$1: ').trim();
+  const head0 = r.head.replace(/^[\s\S]*?\(((?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.)\)(?:: |\.$)/, '$1: ').trim();
+  // Auftrag 51 (echte Daten: Titel „Langer Lauf 70 min“, Text „Mo 23.11.: 70 min, 10 km …“): Werte, die schon im Titel der Karte
+  // stehen, nicht noch einmal (jede Zahl nur einmal pro Karte)
+  const inTitle = (f: string) => new RegExp(`(?:^|[^\\d,.])${f.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}(?![\\p{L}\\d])`, 'u').test(shortTitle(d.title || ''));
+  const head = head0.replace(/^((?:Mo|Di|Mi|Do|Fr|Sa|So) \d\d\.\d\d\.: )(.*)\.$/, (all, day: string, list: string) => { const keep = list.split(', ').filter(f => !inTitle(f)); return keep.length ? `${day}${keep.join(', ')}.` : `${day.replace(/: $/, '')}.`; });
   const lead = [head, verdict, news || ''].filter(Boolean).join(' ');
   const block = (label: string, l: string[]) => !l.length ? '' : l.length > 1 ? `${label}:\n${l.map(x => '• ' + x).join('\n')}` : `${label}: ${l[0]}`;
   const v = valsOf(d); const n = nextDays(ctx, d.date >= ctx.today ? ctx.today : d.date, r.fatigue, d.sport);

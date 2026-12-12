@@ -51,6 +51,7 @@ Prüfer: `tests/e2e/auftrag51-zufall.spec.ts` – tippt, wischt, trägt ein, öf
 | T4 fester Test-Server-Port | Test ruft `localhost:4180` direkt auf, im Pflichtlauf hat jeder Teil einen eigenen Port → „Verbindung abgelehnt“ | `BASE` aus `push-helpers.ts` (PW_PORT); Prüfung im Unit-Test `auftrag51-pflicht.test.ts`: keine Browser-Test-Datei nennt 4180 |
 | T5 zu viele Browser gleichzeitig | 10 Browser auf 16 GB Speicher: Seiten laden nicht, Hunderte Zeitüberschreitungen | Pflichtlauf wählt die Zahl der Browser nach Speicher (je Teil etwa 2,6 GB; 16 GB → 4 Chromium + 2 WebKit, gemessen) |
 | T6 Prüfer-Fehlalarm bei Netz und Neuladen | WebKit meldet abgefangene Server-Abfragen als Seitenfehler („/api/… due to access control checks“); Prüfer urteilte während eines Neuladens (Abmelden) | Zufalls-Tester: Seitenfehler zu /api/ zählen nicht, echte unbehandelte Fehler meldet die Seite selbst (unhandledrejection); bei „lädt“ erst auf den Start warten; Selbsttest im Zufalls-Tester |
+| T8 fremde Last während des Pflichtlaufs | Release-Lauf 3.41.0 (12.12.): 81 Browser-Tests rot, fast alle „page.goto/reload Zeitüberschreitung“, weil nebenher alle Logik-Tests in einem zweiten Arbeitsordner liefen | `scripts/pflichtlauf.mjs` bricht beim Start ab, wenn schon ein anderer Vitest- oder Playwright-Lauf arbeitet (Prüfung `otherRuns`, Test in `auftrag51-pflicht.test.ts`) |
 | T7 Test mit echter Nebenwirkung | Logik-Test ruft publishRelease mit ersetzten Schritten auf, die Funktion führte Git und das Aufräumen der Sicherungen aber selbst aus → Marke „veroeffentlicht“ verschoben, Sicherungen komprimiert | alles mit Wirkung nach außen als Schritt in execute; Prüfung in `auftrag51-pflicht.test.ts`: publishRelease ruft nichts selbst auf |
 
 ## Rechnen (Test-Prüfer)
@@ -62,6 +63,17 @@ Prüfer: `scripts/mutation.mjs` – baut in Plan, Ablauf, Zuordnung, Scores, Pro
 | M1 Rechenfehler unbemerkt | eine Änderung an der Rechnung lässt alle Tests grün |
 | K1 Code im Kommentar verschluckt | ein `//` mitten in der Zeile schaltet den Rest ab; die Typprüfung merkt nichts, wenn die Felder optional sind (A51: `paceCtx` ohne Schwimm-Grundlage, „drinnen“ und Rad-Name). Prüfer: `tests/unit/auftrag51-kommentare.test.ts` (ganzer Code: kein Spread, Aufruf mit Komma oder „Feld: Wert,“ hinter `//`) |
 | V1 Vergleich zu grob erklärt | eine Erklärung im Vergleichslauf deckt alle Änderungen eines Werts, obwohl nur ein Wort gewollt war. Prüfer: Erklärung mit `ersetze` (genaue Ersetzung, sonst ungeklärt), ganzer Text im Vergleich; Test in `auftrag50-vergleichslauf.test.ts` |
+
+## Coach-Texte (Auftrag 51, Prüfung der echten Nachrichten)
+
+Prüfer für alle Arten: `scripts/coach-pruefung.ts` auf einer Kopie der echten Daten (nur lesen; Test `server/test/coachpruefung.test.ts`) und derselbe Weg für 12 simulierte Nutzer in `tests/unit/auftrag46-texte.test.ts` („Text-Prüfer“, läuft in jedem Pflichtlauf).
+
+| Art | Was schiefgeht | Prüfer |
+|---|---|---|
+| C2 Prüfer verfälscht den Text | der Zahlen-Prüfer hält einen Unterschied oder Schwellenwert für einen Messwert: „Ruhepuls 10 Schläge höher als normal“ wurde „67 Schläge höher“, „Schwellen-Pace 5:29/km“ wurde gestrichen | erzeugte Texte dürfen sich durch `verifyCoachText` nicht ändern (alle Nachrichten der simulierten Nutzer); Fälle in `auftrag29.test.ts` |
+| C3 Zahl oder Titel doppelt auf der Karte | Titel „Langer Lauf 70 min“, Text „70 min … 70 von 70 min“; „Etappenziel erreicht“ in Titel und Text; „Guten Morgen“ als Titel und Gruß | `textIssues` mit `card` zählt den Titel mit; Bewertungen mit Kartentitel (`cardTitle`, dieselbe Funktion wie die App); Gegenprobe mit den alten Texten |
+| C4 Hinweis wiederholt Unverändertes | „Schwimmen an dein Tempo angepasst“ zweimal in 4 Tagen mit gleichem Text, obwohl sich nur ein anderer Wert geändert hatte | kein gleicher Text in 7 Tagen (Hinweise, Bewertungen, Wochen, Warnungen; nicht das tägliche Briefing); `swimRateNotice` nennt nur Geändertes |
+| O1 Oura-Werte an die KI | Umformulieren (Routine-Modell) bekam Warnungen, Hinweise und Wochenrückblicke mit Oura-Werten; geschützt waren nur Briefing und Anpassung am Oura-Tag | `server/test/ai.test.ts` „Umformulieren“: alle Nachrichtenarten mit Oura-Daten, kein Aufruf; Gegenprobe mit der alten Regel rot |
 
 ## Frühere Fehler (Auftrag 31–50) und ihre Prüfer
 

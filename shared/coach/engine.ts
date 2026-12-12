@@ -175,7 +175,8 @@ export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]
     else lines.push(`Ampel ${R.level === 1 ? 'gelb' : 'rot'} (${R.score}/100): ${R.level === 1 ? 'lockerer trainieren, Intensität raus' : 'Ruhe oder nur ganz locker'}. ${facts.length ? joinDe(facts).replace(/^d/, 'D') + '.' : (R.reasons.join(', ') + '.')}`);
   }
   if (!ill) lines.push(list.length ? `Heute: ${joinDe(list.map((s: any) => briefLabel(ctx, s)))}.` : 'Heute ist kein Training geplant. Genieß den Ruhetag.');
-  return msg(ctx, { id: 'msg-brief-' + date, date, kind: 'briefing', title: R.level === 3 ? 'Guten Morgen' : `Ampel ${['🟢', '🟡', '🔴'][R.level] || ''}`, text: lines.join(' '), important: R.level === 2, aiExcluded: R.sources?.includes('oura'), readiness: { level: R.level, score: R.score } });
+  // Auftrag 51 (echte Daten): bei unsicherer Ampel hieß der Titel „Guten Morgen“ und der Text begann mit demselben Gruß
+  return msg(ctx, { id: 'msg-brief-' + date, date, kind: 'briefing', title: `Ampel ${['🟢', '🟡', '🔴', '⚪'][R.level] || ''}`, text: lines.join(' '), important: R.level === 2, aiExcluded: R.sources?.includes('oura'), readiness: { level: R.level, score: R.score } });
 }
 
 export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], summary: any): CoachMsg {

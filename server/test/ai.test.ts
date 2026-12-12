@@ -1,7 +1,7 @@
 /* KI-Coach mit simulierten Antworten (Mock), ohne echte Aufrufe: Regeln, Werkzeuge, Vorschläge, Sicherheit, Budget, Oura-Filter. */
 import { test, expect, describe, afterEach } from 'vitest';
 import { makeEnv, call } from './multiuser.test';
-import { setCreateOverride } from '../src/ai';
+import { setCreateOverride, aiRephrase } from '../src/ai';
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date());
 const add = (s: string, n: number) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -128,6 +128,22 @@ describe('Sicherheit vor der KI', () => {
     const content = JSON.stringify(requests[0].messages);
     expect(content).not.toMatch(/\b58 \//); // HFV aus Oura
     expect(content).toMatch(/51/);          // Ruhepuls aus dem Kurzbefehl darf
+  });
+  // Auftrag 51 (echte Daten): Warnungen/Hinweise/Wochenrückblicke mit Oura-Werten gingen ans Routine-Modell (Umformulieren)
+  test('Umformulieren: mit Oura-Daten keine Coach-Nachricht an die KI, ohne Oura weiter', async () => {
+    mock([text('x')]);
+    const { env } = await user();
+    const sent = () => routine.filter(r => /10 Schläge/.test(r.messages[0].content)).length; // das Briefing beim Anlegen kommt verzögert
+    const settings = { ai: { enabled: true, consentAt: 1, parentConsent: true } };
+    const ctxOf = (src: string): any => ({ today, profile: { birthYear: 2000 }, baseWeeks: [], state: { settings, activities: {}, coachMsgs: {}, adjustments: {},
+      trend: [{ date: add(today, -3), hrv: 40, restingHR: 62, _src: { hrv: src, restingHR: src }, _auto: { hrv: { [src]: 40 }, restingHR: { [src]: 62 } } }] } });
+    const msgs: any[] = ['warning', 'info', 'week', 'briefing', 'adjust', 'session'].map(kind => ({ id: 'm-' + kind, date: today, kind, from: 'coach', text: 'Dein Ruhepuls ist 10 Schläge höher als normal.' }));
+    for (const m of msgs) expect(await aiRephrase(env, 1, ctxOf('oura'), m)).toBe(m);
+    expect(sent()).toBe(0);
+    expect(await aiRephrase(env, 1, ctxOf('shortcut'), { ...msgs[0], aiExcluded: true })).toMatchObject({ from: 'coach' });
+    expect(sent()).toBe(0);
+    expect((await aiRephrase(env, 1, ctxOf('shortcut'), msgs[0])).from).toBe('ai');
+    expect(sent()).toBe(1);
   });
 });
 

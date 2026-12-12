@@ -7,7 +7,7 @@ import { storage } from '../persistence';
 import { esc, fmtDate, dowShort, todayStr, addDays, ymd } from '../util';
 import { t } from '../../../shared/i18n';
 import { D, invalidate, coachText } from '../data';
-import { shortTitle, plainText, splitMsg } from '../../../shared/texttidy';
+import { shortTitle, plainText, splitMsg, cardTitle } from '../../../shared/texttidy';
 import { loadLines } from '../../../shared/meaning';
 import { WEATHER_Q } from '../../../shared/weather';
 import { weatherFor } from '../weather';
@@ -89,7 +89,7 @@ function streamUpdate() {
 on('typing-skip', el => { const id = el.dataset.msg!; if (TYPING[id]) { finishTyping(id); nav.rerender(); } });
 
 /* ältere Überschriften in einfacher Sprache */
-const titleOf = (x: any) => { const t0 = plainText(x).replace(/^Bewertung aktualisiert: /, 'Bewertung: ').replace(/^Plan an die Trainingsregeln angepasst$/, 'Plan angepasst'); const m = /^(Bewertung: )(.+)$/.exec(t0); return m ? m[1] + shortTitle(m[2]) : t0; };
+const titleOf = cardTitle; // Auftrag 51: eine Stelle (shared/texttidy.ts)
 function msgHtml(m: any, latest: boolean): string {
   if (isTyping(m.id)) {
     const ty = TYPING[m.id]; const before = ty.ms < 0;

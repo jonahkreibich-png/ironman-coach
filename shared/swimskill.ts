@@ -54,12 +54,33 @@ export function swimStrokeUpdate(profile: any, state: any, weeks: any[], today: 
   if (r.pull && !(num(sk.swimPacePull) && Math.abs(r.pull - num(sk.swimPacePull)!) <= 4)) out.swimPacePull = r.pull; // Auftrag 47
   return Object.keys(out).length ? out : undefined;
 }
-/* Coach-Text zur Anpassung an das eigene Tempo */
-export function swimRateText(rate: number | null, pace: number | null, pull: number | null = null): string {
+/* Auftrag 51 (echte Daten: am 28.11. und 1.12. kam derselbe Text „Du schwimmst im Schnitt etwa 22,4 m pro Minute …“, weil sich nur das
+   Kraul-/Brust-Tempo geändert hatte und der Text das alte Tempo wiederholte). Ein Weg für App (web/src/testupdate.ts) und Server
+   (server/src/coach.ts): nennt nur, was sich sichtbar geändert hat (mit „vorher“), und gibt null, wenn sich nichts Sichtbares geändert hat
+   oder derselbe Text in den letzten 7 Tagen schon kam. Die Plan-Änderung selbst steht trotzdem unter Plan → Änderungen. */
+export function swimRateNotice(before: any, after: any, msgs: Record<string, any> | null | undefined, day: string): { id: string; date: string; kind: 'adjust'; from: 'coach'; title: string; text: string } | null {
   const mm = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
-  const bits = [pace ? `Du schwimmst etwa ${mm(pace)} min pro 100 m (ohne Pausen)` : '', rate ? `${pace ? 'und ' : 'Du schwimmst '}im Schnitt etwa ${String(rate).replace('.', ',')} m pro Minute (mit Pausen)` : ''].filter(Boolean);
-  const pl = pull ? `Mit Pull Buoy schwimmst du etwa ${mm(pull)} min pro 100 m, dafür gibt es jetzt ein eigenes Ziel` : '';
-  return `${[bits.join(' '), pl].filter(Boolean).join('. ')}. Die kommenden Schwimmeinheiten rechnen damit: Meter × dein Tempo je Lage, dazu die Pausen und die Technik.`;
+  const mpm = (r: number) => String(Math.round(r * 10) / 10).replace('.', ',');
+  const b = before || {}, a = after || {};
+  const per: string[] = [], rate: string[] = [];
+  const one = (into: string[], key: string, label: string, show: (v: number) => string, unit = '') => {
+    const v = num(a[key]), v0 = num(b[key]);
+    if (!v || (v0 && show(v) === show(v0))) return;
+    into.push(`${label} etwa ${show(v)}${unit}${v0 ? ` (vorher ${show(v0)})` : ''}`);
+  };
+  // „pro 100 m“ nur einmal (jede Zahl nur einmal pro Karte)
+  one(per, 'swimPace100', 'ohne Pausen', mm);
+  one(per, 'swimPaceCrawl', 'Kraul', mm);
+  one(per, 'swimPaceBreast', 'Brust', mm);
+  one(per, 'swimPacePull', 'mit Pull Buoy', mm);
+  one(rate, 'swimMPerMin', 'mit Pausen im Schnitt', mpm, ' m pro Minute');
+  if (!per.length && !rate.length) return null;
+  const pullNew = !num(b.swimPacePull) && !!num(a.swimPacePull);
+  const text = `Dein Schwimmtempo${per.length ? ' pro 100 m: ' + per.join(', ') : ''}${rate.length ? (per.length ? '; ' : ': ') + rate[0] : ''}.${pullNew ? ' Für Pull Buoy gibt es jetzt ein eigenes Ziel.' : ''} Die kommenden Schwimmeinheiten rechnen jetzt damit.`;
+  const id = 'msg-swimrate-' + day;
+  if (msgs?.[id]) return null;
+  const same = Object.values(msgs || {}).some((m: any) => m && !m.deleted && /^msg-swimrate-/.test(m.id || '') && m.text === text && m.date && m.date < day && C.addDays(m.date, 7) > day);
+  return same ? null : { id, date: day, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text };
 }
 
 /* Stufe aus den Strecken (Kraul-Weg; null = normales Schwimmen: ab 200 m am Stück, bei „kann kraulen“ ab 50 m) */

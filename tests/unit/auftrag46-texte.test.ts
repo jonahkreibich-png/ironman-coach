@@ -4,12 +4,15 @@ import { describe, test, expect } from 'vitest';
 import * as C from '../../shared/core';
 import { manyUsers, MANY_TODAY } from '../../fixtures/manyusers';
 import { simulate } from '../helpers/many-sim';
-import { shortTitle, plainText, splitMsg, textIssues, TITLE_MAX } from '../../shared/texttidy';
+import { shortTitle, plainText, splitMsg, textIssues, TITLE_MAX, cardTitle } from '../../shared/texttidy';
+import { swimRateNotice } from '../../shared/swimskill';
 import { ironWho } from '../../shared/coach/analysis';
 import { storyText, STORY_METRICS } from '../../shared/valuestory';
 import { briefLabel, monthlyReview } from '../../shared/coach/engine';
 import { world } from '../helpers/chat-world';
-import { doneItems, intervalReview } from '../../shared/coach/review';
+import { doneItems, intervalReview, withWeeks } from '../../shared/coach/review';
+import { verifyCoachText, valueFacts, claimFacts } from '../../shared/coach/claims';
+import { valueStories } from '../../shared/coach/analysis';
 import { buildJobs, prefsOf } from '../../server/src/notify';
 import * as W from '../../shared/workouts';
 import { structureOf } from '../../shared/coach/explain';
@@ -21,13 +24,25 @@ describe('Text-Prüfer', () => {
   const all = manyUsers();
   for (const id of PICK) test(`${id}: Coach-Nachrichten, Titel und Mitteilungen`, () => {
     const u = all.find(x => x.id === id)!; const r: any = simulate(u, MANY_TODAY); const st = r.state; const T = C.addDays(MANY_TODAY, 21); const sex = u.answers.sex; const bad: string[] = []; let n = 0;
-    for (const m of Object.values(st.coachMsgs || {}) as any[]) {
-      if (!m || m.from === 'user' || m.kind === 'answer') continue;
+    // Auftrag 51: wie bei den echten Nachrichten – Kartentitel wie in der App (auch bei Bewertungen), der Zahlen-Prüfer darf erzeugte
+    // Texte nicht ändern (Fehlerart C2: „10 Schläge höher“ wurde „67“), kein gleicher Text innerhalb von 7 Tagen (Fehlerart C4)
+    const ctx: any = withWeeks({ today: r.today, now: Date.parse(r.today + 'T20:00:00Z'), state: st, baseWeeks: r.plan.weeks, planMeta: r.plan.meta, profile: r.profile, goals: r.goals || [] } as any);
+    const values = valueFacts(ctx, 60), stories = valueStories(ctx, r.today); const seen: { date: string; t: string; id: string }[] = [];
+    for (const m of (Object.values(st.coachMsgs || {}) as any[]).sort((x, y) => (x?.at || 0) - (y?.at || 0))) {
+      if (!m || m.from === 'user' || m.kind === 'answer' || m.deleted) continue;
+      const shown = plainText(verifyCoachText(m.text, ctx, m.date, { values, claims: claimFacts(ctx, m.date), stories }), sex);
+      if (shown !== plainText(m.text, sex)) bad.push(`Prüfer ändert ${m.id}: ${String(m.text).slice(0, 160)} → ${shown.slice(0, 160)}`);
+      const dup = seen.find(x => x.t === shown && x.date !== m.date && C.addDays(x.date, 7) > m.date);
+      // Briefing ist der tägliche Stand: an zwei Ruhetagen mit gleichen Werten darf er gleich lauten (Entscheidung 810)
+      if (dup && ['session', 'adjust', 'week', 'warning', 'info'].includes(m.kind)) bad.push(`${m.id}: gleicher Text wie ${dup.id}: ${shown.slice(0, 120)}`);
+      seen.push({ date: m.date, t: shown, id: m.id });
       // Auftrag 47: erzeugte, noch nicht bereinigte Texte – die Quelle selbst muss sauber sein (plainText darf nichts mehr ändern)
       if (plainText(m.text, sex) !== String(m.text || '').trim() || plainText(m.title, sex) !== String(m.title || '').trim()) bad.push(`Quelle ${m.id}: ${String(m.title)} | ${String(m.text).slice(0, 200)}`);
       n++; const t = String(m.text || ''); const lead = splitMsg(t);
-      const ti = String(m.title || '').replace(/^(Bewertung: )(.+)$/, (_x: string, a: string, b: string) => a + shortTitle(b));
-      bad.push(...textIssues(t, { title: m.kind === 'session' ? '' : plainText(ti), sex }).map(x => `${m.id}: ${x} | ${t.slice(0, 90)}`));
+      // „Bewertung: “ ist ein festes Etikett; der Titel der Einheit selbst hält die 40 Zeichen (Entscheidung 810). Bewertungen als ganze Karte
+      // (jede Zahl nur einmal mit dem Titel, Fehlerart C3)
+      const ct = cardTitle(m.title || ''); const label = /^Bewertung: /.test(ct) ? 'Bewertung: '.length : 0;
+      bad.push(...textIssues(m.kind === 'session' ? lead.lead : t, { title: ct, sex, maxTitle: TITLE_MAX + label, card: m.kind === 'session' }).map(x => `${m.id}: ${x} | ${t.slice(0, 90)}`));
       if (['briefing', 'adjust', 'warning', 'info'].includes(m.kind) && lead.lead.length > 330) bad.push(`${m.id}: Kernaussage ${lead.lead.length} Zeichen: ${lead.lead.slice(0, 120)}`);
     }
     // Anpassungen (Plan → Änderungen, Coach-Kontext): was und warum ohne interne Wörter
@@ -165,5 +180,33 @@ describe('Auftrag 50: Uhr-Zuordnung', () => {
     const texts = [...r.map!.lines.map(l => `${l.label} ${l.soll}: ${l.ist}${l.note ? ` (${l.note})` : ''}`), 'So habe ich deine Uhrdaten zugeordnet', 'Gesamt 1.000 von 1.050 m: zählt als wie geplant gemacht.', 'Uhrdaten neu zuordnen',
       'Deine Einträge im Ablauf werden ersetzt. Mit „Rückgängig“ kommen sie zurück.', 'Zuordnung nicht möglich (keine Pausen in der Aufzeichnung). Es bleibt alles, wie es ist.', 'Uhrdaten zugeordnet.', 'Zuordnung zurückgenommen.'];
     for (const t of texts) expect(textIssues(t), t).toEqual([]);
+  });
+});
+
+// Auftrag 51: neue bzw. geänderte Texte aus der Prüfung der echten Coach-Nachrichten
+describe('Auftrag 51: Coach-Texte', () => {
+  test('Kartentitel wie in der App (eine Stelle für App und Prüfer)', () => {
+    expect(cardTitle('Plan an die Trainingsregeln angepasst')).toBe('Plan angepasst');
+    expect(cardTitle('Bewertung aktualisiert: Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · zügige Bahnen (1.200 m)')).toBe('Bewertung: Schwimmen: 100-m-Stücke Kraul, 1.200 m');
+    for (const t of ['Plan an die Trainingsregeln angepasst', 'Bewertung aktualisiert: Langer Lauf 70 min', 'Ampel ⚪', 'Schwimmen an dein Tempo angepasst', 'Etappenziel erreicht 🎉'])
+      expect(textIssues('x', { title: cardTitle(t) }), t).toEqual([]);
+  });
+  test('Gegenprobe: der Prüfer findet die alten Texte aus den echten Daten', () => {
+    const card = (title: string, text: string) => textIssues(splitMsg(text).lead, { title: cardTitle(title), card: true, maxTitle: TITLE_MAX + 11 });
+    expect(card('Bewertung: Langer Lauf 70 min', 'Mo 23.11.: 70 min, 10 km, 7:02/km, Puls 149. Dauer passt: 70 von 70 min.').join()).toMatch(/70min steht/);
+    expect(card('Bewertung: Lockerer Lauf 60 min mit Steigerungen', 'Mi 21.10.: 55 min. Dauer passt: 55 von 60 min.').join()).toMatch(/steht 2×/);
+    expect(card('Etappenziel erreicht 🎉', 'Laufen: Etappenziel erreicht, Schwellen-Pace 5:29/km (Ziel war 5:29/km).').join()).toMatch(/Titel im Text wiederholt/);
+    expect(card('Guten Morgen', 'Guten Morgen! Ampel unsicher – noch keine Morgenwerte.').join()).toMatch(/Titel im Text wiederholt/);
+    expect(card('Schwimmen an dein Tempo angepasst', 'Dein Schwimmtempo: Brust etwa 3:00 min pro 100 m (vorher 3:10), ohne Pausen etwa 2:30 min pro 100 m.').join()).toMatch(/100m steht 2×/);
+    // die neuen Texte derselben Fälle ohne Befund
+    expect(card('Bewertung: Langer Lauf 70 min', 'Mo 23.11.: 10 km, 7:02/km, Puls 149. Dauer genau wie geplant.')).toEqual([]);
+    expect(card('Bewertung: Lockerer Lauf 60 min mit Steigerungen', 'Mi 21.10.: 55 min. Dauer passt (5 min kürzer als geplant).')).toEqual([]);
+    expect(card('Etappenziel erreicht 🎉', 'Laufen: Schwellen-Pace 5:29/km. Nächstes Etappenziel: 5:19/km.')).toEqual([]);
+    expect(card('Ampel ⚪', 'Guten Morgen! Ampel unsicher – noch keine Morgenwerte.')).toEqual([]);
+  });
+  test('Schwimm-Tempo-Hinweis: alle Fälle ohne Befund', () => {
+    const cases: [any, any][] = [[{}, { swimPace100: 157, swimMPerMin: 35.4 }], [{ swimMPerMin: 22.4, swimPaceCrawl: 170 }, { swimMPerMin: 22.4, swimPaceCrawl: 160 }],
+      [{ swimMPerMin: 22.4 }, { swimMPerMin: 22.4, swimPacePull: 155 }], [{ swimPacePull: 155 }, { swimPacePull: 162 }], [{ swimPaceBreast: 190 }, { swimPaceBreast: 180, swimPace100: 150 }]];
+    for (const [a, b] of cases) { const n = swimRateNotice(a, b, {}, '2026-12-05')!; expect(textIssues(n.text, { title: n.title, card: true }), n.text).toEqual([]); expect(splitMsg(n.text).more || '').toBe(''); }
   });
 });

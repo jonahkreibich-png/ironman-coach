@@ -13,6 +13,12 @@ export function shortTitle(title: any): string {
   while (t.length > TITLE_MAX) { const i = Math.max(t.lastIndexOf(' · '), t.lastIndexOf(', '), t.lastIndexOf(' (')); if (i < 12) break; t = t.slice(0, i).trim(); }
   return t;
 }
+/* Auftrag 51: Titel einer Coach-Karte, wie die App ihn zeigt (vorher nur in web/src/views/coach.ts; der Coach-Prüfer prüfte deshalb den
+   gespeicherten Titel „Plan an die Trainingsregeln angepasst“, den niemand sieht). Eine Stelle für App, Prüfer und Tests. */
+export function cardTitle(title: any): string {
+  const t0 = plainText(title).replace(/^Bewertung aktualisiert: /, 'Bewertung: ').replace(/^Plan an die Trainingsregeln angepasst$/, 'Plan angepasst');
+  const m = /^(Bewertung: )(.+)$/.exec(t0); return m ? m[1] + shortTitle(m[2]) : t0;
+}
 const SWAP: [RegExp, string | ((...a: any[]) => string)][] = [
   [/Schwimmen: (?:Kraul|Schwimmen|Brust) lernen, Stufe \d+: ([^·(→;.]+?)(?:\s*·[^(→;.]*)?\s*\(([\d.]+ m)\)/g, 'Schwimmen: $1, $2'],
   [/Korrigiert: neu bewertet mit deinen geänderten Werten\. Die alte Bewertung gilt nicht mehr\.\s*/g, ''], [/^Neu bewertet: /, ''],
@@ -85,6 +91,7 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
     if (/(?:\b(?:und|oder|danach|dann|bis|zum|zur|für|aber)|[,:;(–-])\s*$/i.test(line.trim()) && line.trim().length > 3 && !/^[\p{L} -]{2,30}:$/u.test(line.trim()) && !/\t\s*[–-]$/.test(line.trimEnd())) out.push(`abgehackt: ${line.slice(0, 80)}`);
     if (/\s[.,;:](?![0-9A-Za-z])|[.]{2}(?!\.)|[,;]\s*[.](?![0-9A-Za-z])|[?!][:;,]/.test(line.replace(/\.\.\./g, '…'))) out.push(`Satzzeichen doppelt: ${line.slice(0, 80)}`);
   }
-  if (o.card) { const seen = new Map<string, number>(); for (const m of t.matchAll(/(?<![\d.,:])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu)) { const k = m[0].replace(/[.\s]/g, ''); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
+  // Auftrag 51: der Titel gehört zur Karte (echte Daten: Titel „Langer Lauf 70 min“, Text „70 min … 70 von 70 min“)
+  if (o.card) { const seen = new Map<string, number>(); for (const m of ((o.title ? o.title + "\n" : "") + t).matchAll(/(?<![\d.,:])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu)) { const k = m[0].replace(/[.\s]/g, ''); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
   return out;
 }

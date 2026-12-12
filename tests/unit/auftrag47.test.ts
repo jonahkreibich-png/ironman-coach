@@ -5,12 +5,12 @@ import { evaluateIntervals, ivGroups, plannedIntervals, matchRows } from '../../
 import { buildAblauf, doneSummary, doneTitle } from '../../shared/ablauf';
 import { foldNews, updateReview } from '../../shared/coach/onemsg';
 import { arrangeFeed } from '../../shared/coach/feed';
-import { splitMsg, textIssues } from '../../shared/texttidy';
+import { splitMsg, textIssues, shortTitle } from '../../shared/texttidy';
 import { dedupeMsgChanges } from '../../server/src/coach';
 import * as C from '../../shared/core';
 import { defaultProfile, swimBase } from '../../shared/profile';
 import { paceCtx } from '../../shared/plangen';
-import { swimStrokeUpdate, swimRateText } from '../../shared/swimskill';
+import { swimStrokeUpdate, swimRateNotice } from '../../shared/swimskill';
 import { weeklyReview } from '../../shared/coach/engine';
 import { weekReport } from '../../shared/coach/weekly';
 import { loadLines, change } from '../../shared/meaning';
@@ -112,7 +112,7 @@ describe('Punkt 2: genau eine Nachricht pro Einheit', () => {
     const d = asDict([review(), ...own, far]); expect(run(d, T0 + 5 * MIN)).toBe(0);
   });
   it('Etappenziel steht als ein Satz in der Kernaussage (ohne Bestwert daneben)', () => {
-    const d = asDict([review({ id: 'msg-review-r1', sport: 'run', title: 'Bewertung: Lauf 30 min', text: 'Di 01.12.: 30 min. Dauer passt: 30 von 30 min.\n\n➡️ Nächste Tage: Ruhe.' }),
+    const d = asDict([review({ id: 'msg-review-r1', sport: 'run', title: 'Bewertung: Lauf 30 min', text: 'Di 01.12.: 30 min. Dauer genau wie geplant.\n\n➡️ Nächste Tage: Ruhe.' }),
       { id: 'msg-stage-run.run5k-2026-12-01', at: T0 + MIN, date: '2026-12-01', kind: 'info', from: 'coach', title: 'Etappenziel erreicht 🎉', important: true, text: '5 km unter 30 min.' }]);
     run(d, T0 + 2 * MIN); expect(splitMsg(d['msg-review-r1'].text).lead).toContain('Etappenziel erreicht 🎉'); expect(d['msg-review-r1'].text).toContain('• 5 km unter 30 min.');
   });
@@ -152,7 +152,34 @@ describe('Punkt 6 R: Pull-Buoy-Tempo aus eigenen Werten, eigenes Ziel', () => {
     const base = swimBase(q, T); expect(base.pull100).toBe(u.swimPacePull); expect(paceCtx(q, false, null, T).pull100).toBe(u.swimPacePull);
     const tgt = plannedIntervals(SW('p1'), { swim: base }).find(t => (t.gear || []).includes('buoy'))!; const want = W.swimPace(paceCtx(q, false, null, T), 3, 'pull', ['buoy']);
     expect(tgt.pace100).toEqual([want - 4, want + 4]);
-    const txt = swimRateText(22, null, 152); expect(txt).toContain('Mit Pull Buoy schwimmst du etwa 2:32 min pro 100 m'); expect(textIssues(txt)).toEqual([]);
+    const txt = swimRateNotice({ swimMPerMin: 22 }, { swimMPerMin: 22, swimPacePull: 152 }, {}, T)!.text; expect(txt).toContain('pro 100 m: mit Pull Buoy etwa 2:32'); expect(txt).toContain('eigenes Ziel'); expect(txt).not.toContain('22'); expect(textIssues(txt)).toEqual([]);
+  });
+});
+// Auftrag 51 (echte Daten): „Du schwimmst im Schnitt etwa 22,4 m pro Minute …“ am 28.11. und 1.12. gleich, obwohl sich nur Kraul geändert hatte
+describe('Schwimm-Tempo-Hinweis: nur Geändertes, nie zweimal derselbe Text', () => {
+  const D1 = '2026-11-28', D2 = '2026-12-01';
+  it('nennt nur den geänderten Wert mit „vorher“', () => {
+    const n = swimRateNotice({ swimMPerMin: 22.4, swimPaceCrawl: 170 }, { swimMPerMin: 22.4, swimPaceCrawl: 160 }, {}, D2)!;
+    expect(n.text).toBe('Dein Schwimmtempo pro 100 m: Kraul etwa 2:40 (vorher 2:50). Die kommenden Schwimmeinheiten rechnen jetzt damit.');
+    expect(n.id).toBe('msg-swimrate-' + D2); expect(textIssues(n.text)).toEqual([]);
+  });
+  it('nichts Sichtbares geändert → kein Hinweis', () => {
+    expect(swimRateNotice({ swimMPerMin: 22.4 }, { swimMPerMin: 22.43 }, {}, D2)).toBeNull();
+    expect(swimRateNotice({ swimPace100: 157 }, { swimPace100: 157.2 }, {}, D2)).toBeNull();
+  });
+  it('gleicher Text innerhalb von 7 Tagen → kein Hinweis, danach wieder; am selben Tag nur einer', () => {
+    const before = { swimPace100: 160 }, after = { swimPace100: 157 };
+    const first = swimRateNotice(before, after, {}, D1)!;
+    const msgs = { [first.id]: first };
+    expect(swimRateNotice(before, after, msgs, D2)).toBeNull();
+    expect(swimRateNotice(before, after, msgs, '2026-12-05')).not.toBeNull();
+    expect(swimRateNotice(before, { swimPace100: 150 }, msgs, D1)).toBeNull();
+    expect(swimRateNotice(before, { swimPace100: 150 }, msgs, D2)!.text).toContain('ohne Pausen etwa 2:30 (vorher 2:40)');
+  });
+  it('erstes Tempo ohne vorher, keine Klammer-Wiederholung', () => {
+    const t = swimRateNotice({}, { swimPace100: 157, swimMPerMin: 35.4 }, {}, D1)!.text;
+    expect(t).toBe('Dein Schwimmtempo pro 100 m: ohne Pausen etwa 2:37; mit Pausen im Schnitt etwa 35,4 m pro Minute. Die kommenden Schwimmeinheiten rechnen jetzt damit.');
+    expect(textIssues(t)).toEqual([]);
   });
 });
 describe('Bewertung: Kernaussage über die Einheit, getrennte Bestwerte (Release-Fund)', () => {
@@ -164,6 +191,18 @@ describe('Bewertung: Kernaussage über die Einheit, getrennte Bestwerte (Release
     const d = doneItems(c, D0, D0)[0]; expect(d).toBeTruthy();
     const t = autoReview(c, d, 'full'); const [lead, more] = t.split('\n\n');
     expect(lead).not.toMatch(/geschlafen|Ampel/); expect(more).toMatch(/Gut:[\s\S]*Besser:[\s\S]*Nächste Tage:/);
+  });
+  // Auftrag 51 (echte Daten): Titel „Bewertung: Langer Lauf 70 min“, Text „Mo 23.11.: 70 min, 10 km …“
+  it('Werte aus dem Titel stehen nicht noch einmal in der Kernaussage, andere bleiben', () => {
+    const D0 = '2026-11-23'; const prof: any = { ...defaultProfile(), birthYear: 1990, sports: ['run'] };
+    const c: any = { today: D0, now: Date.parse(D0 + 'T18:00:00Z'), planMeta: {}, profile: prof, goals: [],
+      baseWeeks: [{ weekNumber: 1, startDate: D0, days: [{ date: D0, sessions: [{ id: 'll', sport: 'run', title: 'Langer Lauf 70 min', plannedMinutes: 70, zone: 'Zone 2' }] }] }],
+      state: { sessions: { ll: { completed: true, metrics: { min: '70', km: '10', hr: '149' }, metricsSrc: { min: 'manual', km: 'manual', hr: 'manual' } } }, customWorkouts: {}, activities: {}, adjustments: {}, coachMsgs: {}, trend: [], illnessPeriods: [], settings: {}, nutrition: {}, weekNotes: {}, profile: prof } };
+    const d = doneItems(c, D0, D0)[0]; const lead = autoReview(c, d, 'full').split('\n\n')[0];
+    expect(lead).toMatch(/^Mo 23\.11\.: 10 km/); expect(lead).not.toMatch(/\b70 min/); expect(lead).toMatch(/Puls 149/);
+    expect(textIssues('Bewertung: ' + shortTitle(d.title) + '\n' + lead, { card: true }).filter(x => /steht \d+×/.test(x))).toEqual([]);
+    // 65 min gelaufen: weicht vom Titel ab, bleibt
+    c.state.sessions.ll.metrics.min = '65'; expect(autoReview(c, doneItems(c, D0, D0)[0], 'full').split('\n\n')[0]).toMatch(/^Mo 23\.11\.: 65 min, 10 km/); expect(autoReview(c, doneItems(c, D0, D0)[0], 'full')).toContain('Dauer passt (5 min kürzer als geplant).');
   });
 });
 describe('Behauptungs-Prüfer: Tempo ist keine Strecke', () => {

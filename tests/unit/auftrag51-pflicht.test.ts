@@ -32,3 +32,27 @@ describe('Auftrag 51: Veröffentlichung ohne echte Nebenwirkung im Test', () => 
     expect(fn.match(/spawnSync|execSync|spawn\(|writeFileSync|rmSync|unlinkSync|renameSync|import\(|runNode\(/g) || []).toEqual([]);
   });
 });
+
+// Fehlerart T8: Release-Lauf 3.41.0 mit 81 roten Browser-Tests, weil nebenher alle Logik-Tests in einem zweiten Arbeitsordner liefen
+describe('Pflichtlauf startet nicht neben einem anderen Test-Lauf (T8)', () => {
+  it('erkennt Vitest, Playwright und einen zweiten Pflichtlauf, nicht sich selbst und keine anderen Programme', async () => {
+    const { otherRuns } = await import('../../scripts/lib/fremdlast.mjs');
+    const nm = 'C:\\x\\ironman-coach\\node_modules';
+    const list = [
+      { pid: 11, cmd: `"C:\\Program Files\\nodejs\\node.exe" ${nm}\\vitest\\vitest.mjs run` },
+      { pid: 12, cmd: `node ${nm}/@playwright/test/cli.js test --config playwright.par.config.ts --shard=1/4` },
+      { pid: 13, cmd: 'node scripts/pflichtlauf.mjs' },
+      { pid: 14, cmd: `node ${nm}\\vite\\bin\\vite.js preview --port 4300` },
+      { pid: 15, cmd: 'node scripts/veroeffentlichen.mjs' },
+      { pid: 16, cmd: `"node.exe" "${nm}\\vitest\\vitest.mjs" run tests/unit/auftrag29.test.ts` },
+      { pid: 99, cmd: 'node scripts/pflichtlauf.mjs --schnell' }
+    ];
+    expect(otherRuns(list, [99, 98]).map(p => p.pid)).toEqual([11, 12, 13, 16]);
+    expect(otherRuns([{ pid: 1, cmd: 'node server.js' }, { pid: 2, cmd: 'code --type=renderer' }], [99])).toEqual([]);
+  });
+  it('der Pflichtlauf prüft das vor dem ersten Testschritt', () => {
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    const check = src.indexOf('otherRuns(processList())'), first = src.indexOf('const step1');
+    expect(check).toBeGreaterThan(0); expect(check).toBeLessThan(first);
+  });
+});
