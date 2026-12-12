@@ -87,10 +87,13 @@ function vitestCounts(log) {
 }
 
 // Fehlerart T8: kein Pflichtlauf neben einem anderen Test-Lauf (sonst rote Browser-Tests durch Last statt durch Fehler)
-{ const { otherRuns, processList } = await import('./lib/fremdlast.mjs');
+const { otherRuns, processList, loadWatch } = await import('./lib/fremdlast.mjs');
+{
   const others = process.env.PFLICHT_TROTZ_LAST ? [] : otherRuns(processList());
   if (others.length) { console.error(`Abbruch: es läuft schon ein anderer Test-Lauf (Fehlerart T8), Ergebnisse wären durch die Last verfälscht:\n${others.map(p => `  ${p.pid} ${p.cmd.slice(0, 160)}`).join('\n')}\nErst beenden (oder PFLICHT_TROTZ_LAST=1).`); process.exit(2); } }
 const T0 = Date.now();
+// Last mitschreiben (Fehlerart T8): zeigt bei roten Browser-Tests, ob der Rechner gerade überlastet war
+const LOAD = loadWatch(15000, T0);
 console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${Math.round(MEM_GB)} GB, ${SHARDS}+${WK_SHARDS} Browser-Teile (Chromium+WebKit), ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
 // 1. Typprüfung, Logik-Tests und Build gleichzeitig
 const step1 = await Promise.all([
@@ -129,8 +132,10 @@ if (quietHere.length) { const q = await pw('browser-ruhig', quietHere.map(f => '
 summary.schritte.browser_ruhig = Math.round((Date.now() - t3) / 1000);
 // 4. unter Last gescheitert → einmal allein nachprüfen
 const failed = results.filter(r => r.status !== 'passed' && r.status !== 'skipped');
-// bis 60: gemessen 24 Lastausreißer bei 4+2 Teilen (Auftrag 51); mehr deutet auf einen echten Fehler, dann ohne Nachprüfung rot
-if (failed.length && failed.length <= 60) {
+// Nachprüfung allein für alle Fehlschläge bis 300: ein echter Fehler scheitert dort wieder und bleibt rot. Früher nur bis 60 – der zweite
+// Release-Lauf 3.41.0 hatte 73 Fehlschläge durch eine Lastspitze (Fehlerart T8), alle allein grün, und blieb trotzdem rot.
+// Über 300 (mehr als ein Viertel) ist der Lauf kaputt; dann gleich rot.
+if (failed.length && failed.length <= 300) {
   const t4 = Date.now();
   // mit 3 Arbeitern: nach den Teilen läuft sonst nichts, das ist halb so viel Last wie im Hauptteil (6 Browser); ein Arbeiter brauchte 25 min
   const again = await pw('browser-nachpruefung', failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`), { PW_PORT: '4298' }, ['--workers=3']);
@@ -152,10 +157,12 @@ function finish() {
   summary.dauer_s = Math.round((Date.now() - T0) / 1000);
   summary.pruefungen = (summary.logik ? summary.logik.passed : 0) + summary.browser.passed;
   summary.rot = red;
+  summary.last = LOAD.stop();
   fs.writeFileSync(OUT + '.json', JSON.stringify(summary, null, 2));
   const mm = s => `${Math.floor(s / 60)} min ${s % 60} s`;
   console.log(`\nPflichtlauf ${summary.art}: ${mm(summary.dauer_s)} · Logik ${summary.logik ? summary.logik.passed : 0} bestanden${summary.logik && summary.logik.failed ? `, ${summary.logik.failed} ROT` : ''} · Browser ${summary.browser.passed} bestanden${summary.browser.failed ? `, ${summary.browser.failed} ROT` : ''}, ${summary.browser.skipped} übersprungen`);
-  if (summary.browser.flaky.length) console.log('Unter Last gescheitert, allein bestanden: ' + summary.browser.flaky.join(' | '));
+  if (summary.browser.flaky.length) console.log(`Unter Last gescheitert, allein bestanden (${summary.browser.flaky.length}): ` + summary.browser.flaky.join(' | '));
+  console.log(summary.last.text + (summary.last.spitzenMinuten && summary.last.spitzenMinuten.length ? ` (Spitzen in Minute ${summary.last.spitzenMinuten.slice(0, 12).join(', ')}${summary.last.spitzenMinuten.length > 12 ? ' …' : ''})` : ''));
   if (summary.browser.rot && summary.browser.rot.length) console.log('ROT: ' + summary.browser.rot.join('\n     '));
   console.log(red.length ? `ROT: ${red.join(', ')}` : 'GRÜN');
   process.exit(red.length ? 1 : 0);

@@ -19,3 +19,33 @@ export function processList() {
   const r = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' });
   return String(r.stdout || '').split('\n').map(l => /^\s*(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map(m => ({ pid: +m[1], cmd: m[2] }));
 }
+
+/* Zweiter Release-Lauf 3.41.0 (12.12.): wieder 73 rote Browser-Tests, diesmal ohne eigenen Nebenlauf. Alle roten Tests waren allein grün,
+   die Fehler lagen in den ersten 35 min in allen Teilen gleichzeitig (Lastspitze des Rechners durch andere Programme). Deshalb misst der
+   Pflichtlauf die Last (CPU, freier Speicher) mit, und Fehlschläge unter Last werden immer allein nachgeprüft. */
+import os from 'node:os';
+
+/** Anteil belegter Rechenzeit (0–100) zwischen zwei os.cpus()-Ständen */
+export function cpuBusy(prev, cur) {
+  let idle = 0, total = 0;
+  cur.forEach((c, i) => { const p = (prev[i] || {}).times || {}, t = c.times; for (const k of Object.keys(t)) { const d = t[k] - (p[k] || 0); total += d; if (k === 'idle') idle += d; } });
+  return total > 0 ? Math.round(100 * (1 - idle / total)) : 0;
+}
+
+/** Last mitschreiben: alle `ms` ein Messpunkt { s, cpu, freiGB }; stop() liefert die Messpunkte und eine kurze Zusammenfassung */
+export function loadWatch(ms = 15000, t0 = Date.now()) {
+  const samples = []; let prev = os.cpus();
+  const iv = setInterval(() => { const cur = os.cpus(); samples.push({ s: Math.round((Date.now() - t0) / 1000), cpu: cpuBusy(prev, cur), freiGB: Math.round(os.freemem() / 2 ** 30 * 10) / 10 }); prev = cur; }, ms);
+  iv.unref?.();
+  return { samples, stop() { clearInterval(iv); return loadSummary(samples); } };
+}
+
+/** Zusammenfassung: tiefster freier Speicher, Anteil der Zeit mit CPU über 90 %, Minuten mit Spitzen */
+export function loadSummary(samples) {
+  if (!samples.length) return { messpunkte: 0, text: 'Last nicht gemessen' };
+  const high = samples.filter(x => x.cpu >= 90);
+  const minFree = Math.min(...samples.map(x => x.freiGB));
+  const pct = Math.round(high.length / samples.length * 100);
+  const minutes = [...new Set(high.map(x => Math.floor(x.s / 60)))];
+  return { messpunkte: samples.length, cpuUeber90Prozent: pct, minFreiGB: minFree, spitzenMinuten: minutes, text: `Last: CPU über 90 % in ${pct} % der Zeit, freier Speicher mindestens ${minFree} GB` };
+}

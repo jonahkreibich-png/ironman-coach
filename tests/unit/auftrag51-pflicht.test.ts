@@ -55,4 +55,17 @@ describe('Pflichtlauf startet nicht neben einem anderen Test-Lauf (T8)', () => {
     const check = src.indexOf('otherRuns(processList())'), first = src.indexOf('const step1');
     expect(check).toBeGreaterThan(0); expect(check).toBeLessThan(first);
   });
+  // zweiter Release-Lauf 3.41.0: 73 Fehlschläge durch eine Lastspitze anderer Programme, alle allein grün, Lauf trotzdem rot (Grenze 60)
+  it('Last wird mitgeschrieben, Fehlschläge bis 300 werden allein nachgeprüft', async () => {
+    const { cpuBusy, loadSummary } = await import('../../scripts/lib/fremdlast.mjs');
+    const t = (idle: number, user: number) => ({ times: { user, nice: 0, sys: 0, idle, irq: 0 } });
+    expect(cpuBusy([t(100, 100), t(100, 100)], [t(110, 190), t(190, 110)])).toBe(50);
+    expect(cpuBusy([t(0, 0)], [t(0, 0)])).toBe(0);
+    const s = loadSummary([{ s: 30, cpu: 95, freiGB: 2.1 }, { s: 90, cpu: 40, freiGB: 5 }, { s: 130, cpu: 99, freiGB: 3 }, { s: 200, cpu: 10, freiGB: 6 }]);
+    expect(s).toMatchObject({ cpuUeber90Prozent: 50, minFreiGB: 2.1, spitzenMinuten: [0, 2] });
+    expect(s.text).toBe('Last: CPU über 90 % in 50 % der Zeit, freier Speicher mindestens 2.1 GB');
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    expect(src).toMatch(/failed\.length && failed\.length <= 300\)/);
+    expect(src).toMatch(/summary\.last = LOAD\.stop\(\)/);
+  });
 });
