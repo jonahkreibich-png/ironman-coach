@@ -44,8 +44,10 @@ export function candidates(src) {
     const t = line.trim();
     if (inBlock) { if (t.includes('*/')) inBlock = false; return; }
     if (t.startsWith('/*') && !t.includes('*/')) { inBlock = true; return; }
-    if (!t || t.startsWith('//') || t.startsWith('*') || t.startsWith('import ') || t.startsWith('export type') || t.startsWith('export interface') || /^\w+\??:\s/.test(t)) return;
-    const code = line.replace(/\/\/.*$/, '').replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, s => ' '.repeat(s.length));
+    // Auftrag 51: Kommentare in derselben Zeile (/** … */) ausblenden – Änderungen dort sind keine Fehler und verfälschten die Quote
+    const t2 = t.replace(/\/\*.*?\*\//g, '').trim();
+    if (!t2 || t2.startsWith('//') || t.startsWith('*') || t2.startsWith('import ') || t2.startsWith('export type') || t2.startsWith('export interface') || /^\w+\??:\s/.test(t2)) return;
+    const code = line.replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`/g, s => ' '.repeat(s.length)).replace(/\/\*.*?\*\//g, s => ' '.repeat(s.length)).replace(/\/\/.*$/, '');
     OPS.forEach(([re, rep], k) => {
       const g = new RegExp(re.source, 'g'); let m;
       while ((m = g.exec(code))) { out.push({ line: i, col: m.index, len: m[0].length, op: k, from: m[0], to: typeof rep === 'function' ? m[0].replace(re, rep) : m[0].replace(re, rep) }); if (!m[0].length) g.lastIndex++; }
