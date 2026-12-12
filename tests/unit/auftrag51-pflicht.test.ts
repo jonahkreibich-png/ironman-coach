@@ -69,3 +69,21 @@ describe('Pflichtlauf startet nicht neben einem anderen Test-Lauf (T8)', () => {
     expect(src).toMatch(/summary\.last = LOAD\.stop\(\)/);
   });
 });
+
+/* Fehlerart T9: mehrere Arbeiter an einem Test-Server. Browser-Tests mit Server-Zustand (Meldungen beim Betreiber, Abgleich, KI-Zähler)
+   stören sich dann gegenseitig – Nachprüfung im Release-Lauf 3.41.0 mit --workers=3: 3 Tests rot, allein grün. Jeder Teil hat einen
+   eigenen Server (PW_PORT) und einen Arbeiter; mehr Tempo nur über mehr Teile. */
+describe('Pflichtlauf: ein Arbeiter je Test-Server (T9)', () => {
+  it('kein Browser-Teil mit mehr als einem Arbeiter, jeder Teil mit eigenem Port', () => {
+    for (const f of ['scripts/pflichtlauf.mjs', 'scripts/grosser-test.mjs']) {
+      const src = fs.readFileSync(path.resolve(f), 'utf8');
+      expect((src.match(/--workers[= ]["'`]?\s*(\d+)/g) || []).filter(x => !/[= ]["'`]?\s*1$/.test(x)), f).toEqual([]);
+    }
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    const ports = [...src.matchAll(/PW_PORT: (?:String\((\d+) \+ i\)|'(\d+)')/g)].map(m => m[1] ? `${m[1]}+i` : m[2]);
+    expect(ports).toEqual(['4300+i', '4320+i', '4330', '4299', '4294+i']);
+  });
+  it('Playwright läuft mit einem Arbeiter je Server', () => {
+    expect(fs.readFileSync(path.resolve('playwright.config.ts'), 'utf8')).toMatch(/workers: 1,/);
+  });
+});
