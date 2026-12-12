@@ -19,3 +19,16 @@ describe('Auftrag 51: Browser-Tests ohne festen Test-Server-Port', () => {
     expect(fs.readFileSync(path.join(DIR, 'push-helpers.ts'), 'utf8')).toMatch(/BASE = `http:\/\/localhost:\$\{process\.env\.PW_PORT \|\| 4180\}`/);
   });
 });
+
+/* Fehlerart T7: Ein Logik-Test ruft publishRelease mit ersetzten Schritten auf. Was die Funktion selbst (nicht über run) ausführt,
+   passiert dabei echt – gefunden: Git-Marke „veroeffentlicht“ verschoben, Sicherungen in data-export komprimiert. Alles mit Wirkung nach
+   außen gehört in execute (Schritt), publishRelease ruft nur run(...) auf. */
+describe('Auftrag 51: Veröffentlichung ohne echte Nebenwirkung im Test', () => {
+  it('publishRelease führt nichts selbst aus', () => {
+    const src = fs.readFileSync(path.resolve('scripts/veroeffentlichen.mjs'), 'utf8');
+    const body = src.slice(src.indexOf('export async function publishRelease'));
+    const fn = body.slice(0, body.indexOf('\n}\n') + 2);
+    expect(fn.length).toBeGreaterThan(200);
+    expect(fn.match(/spawnSync|execSync|spawn\(|writeFileSync|rmSync|unlinkSync|renameSync|import\(|runNode\(/g) || []).toEqual([]);
+  });
+});

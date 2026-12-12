@@ -30,6 +30,11 @@ export function execute(step) {
     // Auftrag 51: voller Pflichtlauf (alles wie test:all, aber parallel; zeitkritische Tests allein; unter Last Gescheitertes allein nachgeprüft).
     // Auftrag 22: vor großen Releases (STAMIO_LONG=1) zusätzlich die lange Langzeit-Simulation und 5.000 Zufallsfälle (reicht pflichtlauf.mjs weiter)
     runNode([path.join(ROOT, 'scripts', 'pflichtlauf.mjs')], ROOT, { VITE_APP_ENV: 'test' });
+  } else if (step.kind === 'prune') {
+    return (async () => { try { const { prune } = await import('./prune-backups.mjs'); const p = await prune(); console.log(`Sicherungen aufgeräumt: ${p.keep.length} behalten, ${p.compress.length} komprimiert`); } catch (e) { console.log('Aufräumen der Sicherungen übersprungen: ' + e.message); } })();
+  } else if (step.kind === 'mark') {
+    // Auftrag 51: Marke auf den veröffentlichten Stand; der schnelle Pflichtlauf testet die Änderungen seitdem (main bleibt bis zur Freigabe zurück)
+    spawnSync('git', ['tag', '-f', 'veroeffentlicht', 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
   } else if (step.kind === 'backup') {
     fs.mkdirSync(path.dirname(step.file), { recursive: true });
     const args = [path.join(ROOT, 'server', 'node_modules', 'wrangler', 'bin', 'wrangler.js'), 'd1', 'export', TARGETS[step.target].db, '--remote', '--output', step.file, '--skip-confirmation'];
@@ -139,10 +144,10 @@ export async function publishRelease({ run = execute, checkBackup = verifyBackup
     if (target === 'production') await run({ kind: 'watch', target, prev, since });
   }
   console.log('Veröffentlicht und geprüft: ' + TARGETS.production.url + ' — Version ' + VERSION);
-  // Auftrag 51: Marke auf den veröffentlichten Stand; der schnelle Pflichtlauf testet die Änderungen seitdem (main bleibt bis zur Freigabe zurück)
-  spawnSync('git', ['tag', '-f', 'veroeffentlicht', 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
+  // als Schritt (in Tests ersetzbar: ein direkter Git-Aufruf hier hatte im Logik-Test die echte Marke verschoben)
+  await run({ kind: 'mark' });
   // Auftrag 21: nur die 5 neuesten Sicherungen je Umgebung unverändert behalten, ältere komprimieren
-  try { const { prune } = await import('./prune-backups.mjs'); const p = await prune(); console.log(`Sicherungen aufgeräumt: ${p.keep.length} behalten, ${p.compress.length} komprimiert`); } catch (e) { console.log('Aufräumen der Sicherungen übersprungen: ' + e.message); }
+  await run({ kind: 'prune' });
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(SELF)) {
   const args = process.argv.slice(2);

@@ -1,6 +1,6 @@
 # Auftrag 51, Schritte 1 bis 3: Eingabefelder, feste Prüfer, schnellerer Pflichtlauf (12.12.)
 
-**Stand:** Version **3.40.0**, Veröffentlichung folgt nach diesem Bericht.
+**Stand:** Version **3.40.0**, **veröffentlicht am 12.12.** (Test-App, dann echte App mit Sicherung; Vergleichslauf 242 Einheiten, 0 Abweichungen; Start-Test aller echten Nutzer ok; 10 Minuten ohne Startfehler).
 
 ## 1. Minus auf dem iPhone
 - Jedes Zahlenfeld, das unter 0 gehen kann, hat jetzt einen **±-Knopf** (Temperatur, Entkopplung, Temperatur-Abweichung). Grundlage sind die Grenzen in validate.ts, nicht eine Liste.
@@ -20,6 +20,8 @@
 | Pflichtlauf | Tests mit fester Server-Adresse scheiterten im geteilten Lauf | T4 (neu) | Adresse je Teil, Unit-Test prüft alle Dateien |
 | Pflichtlauf | 10 Browser auf 16 GB: Seiten laden nicht | T5 (neu) | Zahl der Browser nach Speicher |
 | Mutationstests | Fehler in Kommentaren mitgezählt (Quote verfälscht) | M1 | Kommentare ausgenommen |
+| Zufalls-Tester (Release-Lauf) | 3 Fehlalarme: WebKit meldet abgefangene Server-Fehler als Absturz; Prüfung mitten im Neuladen nach „Abmelden“ | T6 (neu) | Prüfer korrigiert, Selbsttest; Abläufe bleiben als feste Tests |
+| Pflichtlauf | Logik-Test der Veröffentlichung setzte die Git-Marke und räumte Sicherungen echt auf | T7 (neu) | eigene Schritte, Unit-Test prüft das |
 
 Alle Fehlerarten mit Prüfer: docs/fehlerarten.md.
 
@@ -28,14 +30,16 @@ Alle Fehlerarten mit Prüfer: docs/fehlerarten.md.
 ## 3. Pflichtlauf
 |  | vorher (3.39.0) | jetzt |
 |---|---|---|
-| Dauer voll | 1 h 47 min | **60 min** |
+| Dauer voll | 1 h 47 min | **60 min** (Release-Lauf 78 min, siehe unten) |
+| Dauer schnell | – | **7 min** |
 | Logik-Tests | 3790 | **3823** |
 | Browser-Tests | 988 | **1068** |
 | Aufteilung | 1 Browser nacheinander | 4 Chromium + 2 WebKit, Logik mit 8 Arbeitern |
 
-- **Schnell** (`node scripts/pflichtlauf.mjs --schnell`): alle Logik-Tests + Browser-Tests der geänderten Dateien, unter 20 min.
+- **Schnell** (`node scripts/pflichtlauf.mjs --schnell`): alle Logik-Tests + Browser-Tests der Dateien, die seit der letzten Veröffentlichung geändert sind (gemessen: 7 min). Vorher verglich er mit main (bleibt bis zu deiner Freigabe zurück) und testete fast alles.
 - **Voll**: Pflicht vor jedem echten Release, steckt in veroeffentlichen.mjs.
-- Unter Last gescheiterte Tests werden einzeln nachgeprüft (diesmal 24, alle einzeln grün). Mehr als 60 gilt sofort als rot.
+- Unter Last gescheiterte Tests werden nachgeprüft (diesmal 24, alle grün). Mehr als 60 gilt sofort als rot.
+- Der Release-Lauf brauchte 78 min: die zwei langen Prüfer lagen im selben WebKit-Teil (41 min), und 16 Tests wurden einzeln nacheinander nachgeprüft (25 min). Jetzt laufen die langen Prüfer als eigener Teil, sobald ein Chromium-Teil fertig ist, und die Nachprüfung mit 3 Arbeitern. Geprüft wird gleich viel.
 - Kein Test gelöscht. Der Knöpfe-Test ist in einzelne Tests je Bildschirm geteilt (prüft dasselbe).
 
 **Die 20 langsamsten Dateien** (Rechenzeit):
