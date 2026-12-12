@@ -32,3 +32,40 @@ describe('Auftrag 51: Veröffentlichung ohne echte Nebenwirkung im Test', () => 
     expect(fn.match(/spawnSync|execSync|spawn\(|writeFileSync|rmSync|unlinkSync|renameSync|import\(|runNode\(/g) || []).toEqual([]);
   });
 });
+
+// Fehlerart T8: Release-Lauf 3.41.0 mit 81 roten Browser-Tests, weil nebenher alle Logik-Tests in einem zweiten Arbeitsordner liefen
+describe('Pflichtlauf startet nicht neben einem anderen Test-Lauf (T8)', () => {
+  it('erkennt Vitest, Playwright und einen zweiten Pflichtlauf, nicht sich selbst und keine anderen Programme', async () => {
+    const { otherRuns } = await import('../../scripts/lib/fremdlast.mjs');
+    const nm = 'C:\\x\\ironman-coach\\node_modules';
+    const list = [
+      { pid: 11, cmd: `"C:\\Program Files\\nodejs\\node.exe" ${nm}\\vitest\\vitest.mjs run` },
+      { pid: 12, cmd: `node ${nm}/@playwright/test/cli.js test --config playwright.par.config.ts --shard=1/4` },
+      { pid: 13, cmd: 'node scripts/pflichtlauf.mjs' },
+      { pid: 14, cmd: `node ${nm}\\vite\\bin\\vite.js preview --port 4300` },
+      { pid: 15, cmd: 'node scripts/veroeffentlichen.mjs' },
+      { pid: 16, cmd: `"node.exe" "${nm}\\vitest\\vitest.mjs" run tests/unit/auftrag29.test.ts` },
+      { pid: 99, cmd: 'node scripts/pflichtlauf.mjs --schnell' }
+    ];
+    expect(otherRuns(list, [99, 98]).map(p => p.pid)).toEqual([11, 12, 13, 16]);
+    expect(otherRuns([{ pid: 1, cmd: 'node server.js' }, { pid: 2, cmd: 'code --type=renderer' }], [99])).toEqual([]);
+  });
+  it('der Pflichtlauf prüft das vor dem ersten Testschritt', () => {
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    const check = src.indexOf('otherRuns(processList())'), first = src.indexOf('const step1');
+    expect(check).toBeGreaterThan(0); expect(check).toBeLessThan(first);
+  });
+  // zweiter Release-Lauf 3.41.0: 73 Fehlschläge durch eine Lastspitze anderer Programme, alle allein grün, Lauf trotzdem rot (Grenze 60)
+  it('Last wird mitgeschrieben, Fehlschläge bis 300 werden allein nachgeprüft', async () => {
+    const { cpuBusy, loadSummary } = await import('../../scripts/lib/fremdlast.mjs');
+    const t = (idle: number, user: number) => ({ times: { user, nice: 0, sys: 0, idle, irq: 0 } });
+    expect(cpuBusy([t(100, 100), t(100, 100)], [t(110, 190), t(190, 110)])).toBe(50);
+    expect(cpuBusy([t(0, 0)], [t(0, 0)])).toBe(0);
+    const s = loadSummary([{ s: 30, cpu: 95, freiGB: 2.1 }, { s: 90, cpu: 40, freiGB: 5 }, { s: 130, cpu: 99, freiGB: 3 }, { s: 200, cpu: 10, freiGB: 6 }]);
+    expect(s).toMatchObject({ cpuUeber90Prozent: 50, minFreiGB: 2.1, spitzenMinuten: [0, 2] });
+    expect(s.text).toBe('Last: CPU über 90 % in 50 % der Zeit, freier Speicher mindestens 2.1 GB');
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    expect(src).toMatch(/failed\.length && failed\.length <= 300\)/);
+    expect(src).toMatch(/summary\.last = LOAD\.stop\(\)/);
+  });
+});
