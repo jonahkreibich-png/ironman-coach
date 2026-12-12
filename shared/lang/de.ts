@@ -268,7 +268,7 @@ export const de: Record<string, string> = {
   'conn.sc6': 'Zweite Automation: bei „Training beendet“ (Apple Watch) oder stündlich 6-22 Uhr ausführen.',
   'conn.scFields': 'Die App versteht auch deutsche Feldnamen (ruhepuls, schlaf, gewicht) und Minuten statt Stunden. Den Code kannst du jederzeit widerrufen.',
   'conn.import': 'Datei-Import', 'conn.importHint': 'Einzelne Dateien von Uhr oder Radcomputer (.fit, .gpx, .tcx). Doppelte Einheiten werden erkannt.',
-  'conn.importPick': 'Dateien wählen', 'conn.importing': 'Wird hochgeladen …', 'conn.imported': '{a} Einheiten übernommen, {m} mit dem Plan verknüpft.',
+  'conn.importPick': 'Dateien wählen', 'conn.importing': 'Wird hochgeladen …', 'conn.imported': '{a} Einheiten übernommen, {m} mit dem Plan verknüpft.', 'conn.importedLengths': 'Lage je Bahn ergänzt ({l}× Schwimmen). Mit „Uhrdaten neu zuordnen“ trennst du jetzt Kraul und Brust.',
   'conn.prioHint': 'Gibt es denselben Wert aus mehreren Quellen, zählt die oberste. Von Hand eingetragene Werte gehen immer vor.',
   'conn.prioReset': 'Standard-Reihenfolge', 'conn.up': 'Nach oben', 'conn.noSources': 'noch keine Quelle verbunden',
   'conn.synced': 'Abgerufen: {d} Tage Werte, {a} Einheiten', 'conn.disconnected': 'Verbindung getrennt', 'conn.connectedToast': '{name} ist verbunden',

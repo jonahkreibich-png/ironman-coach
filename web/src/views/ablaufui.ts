@@ -139,7 +139,9 @@ on('wm-redo', el => {
   if (!r.ok) { toast(`Zuordnung nicht möglich (${r.reason}). Es bleibt alles, wie es ist.`); return; }
   WM_DRAFT = { id: tg.id, map: r.map, act: act.id };
   const attrs = attrsOf(tg);
-  openSub('Uhrdaten neu zuordnen', () => (WM_DRAFT && WM_DRAFT.id === tg.id ? `<div class="stack">${wmPreview(WM_DRAFT.map, attrs, tg.sport, false)}<div class="xs muted">Deine Einträge im Ablauf werden ersetzt. Mit „Rückgängig“ kommen sie zurück.</div></div>` : ''), () => { WM_DRAFT = null; });
+  // Auftrag 51 (AD): ältere Schwimm-Aufzeichnung ohne Lage je Bahn → sagen, wie man sie ergänzt
+  const noLens = tg.sport === 'swim' && !((act.laps || []) as any[]).some(l => Array.isArray(l && l.lens) && l.lens.length);
+  openSub('Uhrdaten neu zuordnen', () => (WM_DRAFT && WM_DRAFT.id === tg.id ? `<div class="stack">${wmPreview(WM_DRAFT.map, attrs, tg.sport, false)}<div class="xs muted">Deine Einträge im Ablauf werden ersetzt. Mit „Rückgängig“ kommen sie zurück.</div>${noLens ? `<div class="xs muted" data-wm-nolens>Diese ältere Aufzeichnung kennt die Lage je Bahn noch nicht. Lade die Datei unter Mehr → Verbindungen → Datei-Import noch einmal, dann trenne ich Kraul und Brust.</div>` : ''}</div>` : ''), () => { WM_DRAFT = null; });
 });
 on('wm-apply', el => {
   if (!HOST || !WM_DRAFT) return; const tg = tgOf(el); const st = HOST.rec(tg) || {};

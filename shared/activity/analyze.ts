@@ -44,6 +44,7 @@ export interface Activity {
   km: number | null;
   avgHr: number | null; maxHr: number | null; avgPower: number | null;
   /** Auftrag 21: Normalized Power (Rad) */ np?: number | null;
+  /** Auftrag 51 (AE): beste 1-Minuten-Leistung (Rampentest: Watt der letzten vollen Minute) */ best60W?: number | null;
   /** Auftrag 51: Watt kamen laut Datei von einem Wattmesser (meter) bzw. Smart-Trainer (trainer) */ powerDevice?: 'meter' | 'trainer' | null;
   speedKmh: number | null; paceSecKm: number | null;
   ascentM: number | null; kcal: number | null; tempC: number | null;
@@ -185,6 +186,7 @@ export function analyze(raw: RawActivity, o: AnalyzeOpts): Activity {
   const maxPower = sport === 'bike' && pw.length ? Math.max(...pw) : null;
   // Auftrag 21: Normalized Power (30-s-Mittel hoch 4, Mittel, 4. Wurzel), ab 20 min Wattdaten
   const np = sport === 'bike' ? normalizedPower(recs) : null;
+  const best60W = sport === 'bike' ? bestPower60(recs) : null;
   // Splits je km aus der Strecke (Pace und Ø-Puls je Kilometer)
   const splits: { km: number; pace: string; hr: number | null }[] = [];
   if (sport === 'run' && recs.some(r => r.dist != null)) {
@@ -205,7 +207,7 @@ export function analyze(raw: RawActivity, o: AnalyzeOpts): Activity {
     avgHr, maxHr, avgPower: T.avgPower ?? (usePower ? Math.round(avg(recs.map(r => r.power).filter((x): x is number => x != null && x > 0))!) : null),
     speedKmh: speed != null && sport !== 'swim' ? r1(speed * 3.6) : null,
     paceSecKm: speed && sport === 'run' ? Math.round(1000 / speed) : null,
-    ascentM: T.ascentM, kcal: T.kcal, np,
+    ascentM: T.ascentM, kcal: T.kcal, np, ...(best60W ? { best60W } : {}),
     tempC: temps.length ? r1(avg(temps)!) : null,
     hrZones, decouplingPct, efficiency,
     avgCadence, maxCadence, maxPower, splits: splits.length ? splits : undefined,
@@ -304,6 +306,15 @@ export function intervalStats(laps: LapOut[], sport: ActSport, usePower = false)
   };
 }
 
+/* Auftrag 51 (Vorschlag AE): beste 1-Minuten-Leistung (gleitend über 60 s). Im Rampentest ist das die „Watt der letzten vollen Minute“:
+   die Leistung steigt jede Minute, die beste Minute endet mit dem Abbruch. Erst ab 3 min mit Watt. */
+export function bestPower60(recs: { t: number; power: number | null }[]): number | null {
+  const p = recs.filter(r => r.power != null && r.power >= 0);
+  if (p.length < 60 || p[p.length - 1].t - p[0].t < 180) return null;
+  let j = 0, sum = 0, best = 0;
+  for (let i = 0; i < p.length; i++) { sum += p[i].power!; while (p[i].t - p[j].t >= 60) { sum -= p[j].power!; j++; } if (p[i].t - p[0].t >= 59) best = Math.max(best, sum / (i - j + 1)); }
+  return best > 0 ? Math.round(best) : null;
+}
 export function normalizedPower(recs: { t: number; power: number | null }[]): number | null {
   const p = recs.filter(r => r.power != null && r.power >= 0);
   if (p.length < 60 || p[p.length - 1].t - p[0].t < 1200) return null;

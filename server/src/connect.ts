@@ -468,7 +468,7 @@ async function syncDropbox(env: Env, uid: number, maxFiles = 1): Promise<IngestS
   let st: any = { ...meta, folder, filesInFolder: files.length || meta.filesInFolder || 0, queue: ordered.slice(0, 460), errors, lastFile, done };
   delete st.retry;
   await saveConn(env, uid, 'dropbox', { cursor: res.cursor || null, stats: JSON.stringify(st) });
-  const total: IngestStats = { days: 0, activities: 0, matched: 0, extras: 0, merged: 0, duplicates: 0 };
+  const total: IngestStats = { days: 0, activities: 0, matched: 0, extras: 0, merged: 0, duplicates: 0, lengths: 0 };
   for (let k = 0; k < maxFiles && st.queue.length; k++) {
     const f = st.queue[0];
     const r = await dbxFetch(env, uid, `${CB}/2/files/download`, { method: 'POST', headers: { 'Dropbox-API-Arg': JSON.stringify({ path: f.path }), Accept: '*/*' } });

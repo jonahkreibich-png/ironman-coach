@@ -390,7 +390,8 @@ on('prop', async el => {
     if (accept) (p.changes || []).forEach((c: any, i: number) => { if (c.kind === 'adjust') STATE.adjustments[c.key] = { ...c.data, createdAt: acceptedAt + i, accepted: true /* Auftrag 50: angenommen = eigene Entscheidung (gilt auch heute) */ }; else if (p.skillsOnly && c.kind === 'profile') saveProfile({ ...profile(), skills: { ...profile().skills, ...c.data.skills } }); });
     p.status = accept ? 'accepted' : 'rejected'; rebuildPlanIndex(); saveState(); invalidate(); nav.rerender(); return;
   }
-  try { await apiCall('POST', '/api/coach/proposal/' + el.dataset.id, { accept: el.dataset.ok === '1' }); await syncNow(); toast(el.dataset.ok === '1' ? t('coach.accepted') : t('coach.rejected')); }
+  // Auftrag 51 (AF): Vorschläge, die die App selbst erzeugt („Test fällig“ → Test einplanen), erst zum Server bringen
+  try { if (/^msg-testdue-/.test(el.dataset.id || '')) await syncNow(); await apiCall('POST', '/api/coach/proposal/' + el.dataset.id, { accept: el.dataset.ok === '1' }); await syncNow(); toast(el.dataset.ok === '1' ? t('coach.accepted') : t('coach.rejected')); }
   catch (e) { toast((e as Error).message); }
 });
 

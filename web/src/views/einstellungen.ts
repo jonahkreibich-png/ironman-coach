@@ -7,7 +7,7 @@ import { esc, fmtDate, parseNum, paceToSec, secToPace, todayStr, addDays } from 
 import { INPUTS } from '../../../shared/validate';
 import { readNumberInput, numAttrs } from '../kit';
 import { t, num } from '../../../shared/i18n';
-import { on, onChange, sec, ic, pill, field, select, toggle, armed, more, refreshSheet, openSheet, closeSheet, sportLabel, timeField, readTime, tfInvalid } from '../kit';
+import { on, onChange, sec, ic, pill, field, select, toggle, armed, more, refreshSheet, openSheet, closeSheet, sportLabel, timeField, readTime, tfInvalid, sparkline } from '../kit';
 import { hrZonesFor, powerZonesFor, swimZonesFor } from '../../../shared/sports';
 import { bikeSpeedsOf, kindsOf, speedRange, mainKind, BIKE_KIND_LABEL, SPEED_HINT, type BikeKind } from '../../../shared/bikespeed';
 import { setThreshold, isEstimated, estimateThresholds, swimBase, type ThresholdKey } from '../../../shared/profile';
@@ -115,7 +115,8 @@ function testsCard(): string {
 /* Auftrag 50, Vorschlag AB: Verlauf der Tests gleicher Art (neueste zuerst, mit Unterschied zum vorigen Test); Antippen öffnet den Test */
 function testHistoryCard(): string {
   const h = testHistory(STATE, [{ days: DAYS }], todayStr());
-  return h.map(x => `<div class="card flat stack" data-test-history="${esc(x.key)}"><div class="lbl">Verlauf: ${esc(x.name)}</div><div class="list">${x.rows.map(r => `<button class="li" data-act="sess-open" data-sid="${esc(r.sid)}"><span class="grow"><span class="t">${esc(fmtDate(r.date))}</span><br><span class="s">${esc(r.values.map(v => `${v.label} ${v.value}`).join(' · '))}</span>${r.vs.length ? `<br><span class="xs muted" data-test-vs>${esc(r.vs.join(', '))}</span>` : ''}</span><span class="chev">${ic('right')}</span></button>`).join('')}</div></div>`).join('');
+  // Auftrag 51 (AG): ab 4 Tests eine kleine Kurve des Hauptwerts (oben = besser), darunter die Liste wie bisher
+  return h.map(x => `<div class="card flat stack" data-test-history="${esc(x.key)}"><div class="lbl">Verlauf: ${esc(x.name)}</div>${x.curve ? `<div data-test-curve><div class="xs muted">${esc(x.curve.label)} (oben = besser)</div>${sparkline(x.curve.up)}</div>` : ''}<div class="list">${x.rows.map(r => `<button class="li" data-act="sess-open" data-sid="${esc(r.sid)}"><span class="grow"><span class="t">${esc(fmtDate(r.date))}</span><br><span class="s">${esc(r.values.map(v => `${v.label} ${v.value}`).join(' · '))}</span>${r.vs.length ? `<br><span class="xs muted" data-test-vs>${esc(r.vs.join(', '))}</span>` : ''}</span><span class="chev">${ic('right')}</span></button>`).join('')}</div></div>`).join('');
 }
 /* Auftrag 43: Test-Art je Sportart wählen; dieselbe Art kommt jedes Mal wieder (gleiche Bedingungen, vergleichbare Werte) */
 function testKindCard(): string {

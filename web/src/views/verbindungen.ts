@@ -300,7 +300,7 @@ onChange('imp-file', async el => {
   toast(t('conn.importing'));
   try {
     const r = await uploadFiles(files);
-    toast(t('conn.imported', { a: r.activities || 0, m: r.matched || 0 }) + (r.errors && r.errors.length ? ' ' + r.errors.join(' ') : ''));
+    toast(t('conn.imported', { a: r.activities || 0, m: r.matched || 0 }) + (r.lengths ? ' ' + t('conn.importedLengths', { l: r.lengths }) : '') + (r.errors && r.errors.length ? ' ' + r.errors.join(' ') : ''));
   } catch (e: any) { toast(e.message); }
   (el as HTMLInputElement).value = '';
 });

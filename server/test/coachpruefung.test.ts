@@ -20,7 +20,8 @@ test('Coach-Prüfer: Unterschiede bleiben, gleicher Text in 7 Tagen und Titel im
     msg('msg-swimrate-' + add(today, -3), add(today, -3), 'adjust', 'Schwimmen an dein Tempo angepasst', rate),
     msg('msg-swimrate-' + today, today, 'adjust', 'Schwimmen an dein Tempo angepasst', rate),
     msg('msg-plancheck-' + today, today, 'adjust', 'Plan an die Trainingsregeln angepasst', 'Ich habe deinen Plan mit den Trainingsregeln abgeglichen und eine Einheit angepasst, zum Beispiel: Lauf (Mo 7.12.): 40 → 35 min.'),
-    msg('msg-stage-x-' + today, today, 'info', 'Etappenziel erreicht 🎉', 'Laufen: Etappenziel erreicht, Schwellen-Pace 5:29/km (Ziel war 5:20/km).')
+    msg('msg-stage-x-' + today, today, 'info', 'Etappenziel erreicht 🎉', 'Laufen: Etappenziel erreicht, Schwellen-Pace 5:29/km (Ziel war 5:20/km).'),
+    { kind: 'coachMsg', key: 'msg-u1', data: { id: 'msg-u1', at: Date.parse(today + 'T07:00:00Z'), date: today, kind: 'chat', from: 'user', text: 'Wie geht es mir heute?' }, updatedAt: 1 }
   ] }, T);
   const r = await coachPruefung(env.DB, today, 30);
   const by = (id: string) => r.msgs.find(m => m.id === id)!;
@@ -35,4 +36,10 @@ test('Coach-Prüfer: Unterschiede bleiben, gleicher Text in 7 Tagen und Titel im
   expect(by('msg-plancheck-' + today).vorher.join()).toMatch(/Trainingsregeln/);
   // Titel im Text wiederholt (alter Etappenziel-Text)
   expect(by('msg-stage-x-' + today).nachher.join()).toContain('Titel im Text wiederholt');
+  // freie Chat-Fragen: die echte Frage geht noch einmal an den Coach (ohne KI), die Antwort durch dieselben Prüfer
+  expect(r.chat).toHaveLength(1);
+  expect(r.chat[0]).toMatchObject({ frage: 'Wie geht es mir heute?' });
+  expect(r.chat[0].antwort.length).toBeGreaterThan(10);
+  expect(r.chat[0].befunde.filter(f => /Absturz/.test(f))).toEqual([]);
+  expect(r.msgs.some(m => m.id === 'msg-u1')).toBe(false);
 });

@@ -5,7 +5,7 @@ import * as C from '../../shared/core';
 import { type Env, getRecords, putRecords, getRecord, type Change } from './store';
 import { analyze, streamsOf, type Activity, type Source } from '../../shared/activity/analyze';
 import type { RawActivity } from '../../shared/activity/types';
-import { mergeTrendValues, ingestActivity, sameWorkout } from '../../shared/activity/merge';
+import { mergeTrendValues, ingestActivity, sameWorkout, addLengths } from '../../shared/activity/merge';
 import { loadState, runEngineFor } from './coach';
 import { autoWatchMap } from '../../shared/watchmap';
 import { watchMapOn } from '../../shared/intervals';
@@ -18,7 +18,7 @@ export interface IngestInput {
   activities?: Activity[];
   weights?: Record<string, number>;
 }
-export interface IngestStats { days: number; activities: number; matched: number; extras: number; merged: number; duplicates: number; kept?: number; /** Dropbox: Dateien, die noch warten */ queued?: number }
+export interface IngestStats { days: number; activities: number; matched: number; extras: number; merged: number; duplicates: number; kept?: number; /** Auftrag 51 (AD): Schwimmeinheiten, bei denen Lage je Bahn nachgetragen wurde */ lengths?: number; /** Dropbox: Dateien, die noch warten */ queued?: number }
 /* Neue Verbindung ändert nichts Vergangenes: Tage vor dem Verbinden bleiben, wie sie waren; am Tag des Verbindens werden nur leere Werte
    gefüllt; Einheiten zählen erst ab dem Zeitpunkt des Verbindens. */
 export interface Protect { at: number; day: string }
@@ -73,6 +73,9 @@ export async function ingest(env: Env, uid: number, inp: IngestInput, opts: { ru
     };
     for (const a of acts.sort((x, y) => x.startMs - y.startMs)) {
       if (ctx.activities[a.id] && JSON.stringify(ctx.activities[a.id].laps) === JSON.stringify(a.laps) && ctx.activities[a.id].min === a.min) { stats.duplicates++; continue; }
+      // Auftrag 51 (AD): dieselbe Datei noch einmal – nur Lage und Züge je Bahn nachtragen, sonst nichts (keine neue Zuordnung)
+      { const filled = ctx.activities[a.id] ? addLengths(ctx.activities[a.id], a) : null;
+        if (filled) { ctx.activities[a.id] = filled; changes.push({ kind: 'activity', key: a.id, data: filled, updatedAt: t }); stats.duplicates++; stats.lengths = (stats.lengths || 0) + 1; continue; } }
       const r = ingestActivity(ctx, a);
       // Auftrag 50: Uhrdaten auf den geplanten Ablauf legen (Schalter an, keine eigenen Einträge); Fehler: Einheit bleibt, Eintrag im Protokoll
       if (watchMapOn() && r.activity && r.activity.sessionId && r.sessions[r.activity.sessionId]) {

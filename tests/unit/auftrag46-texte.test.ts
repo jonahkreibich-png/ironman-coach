@@ -204,6 +204,11 @@ describe('Auftrag 51: Coach-Texte', () => {
     expect(card('Etappenziel erreicht 🎉', 'Laufen: Schwellen-Pace 5:29/km. Nächstes Etappenziel: 5:19/km.')).toEqual([]);
     expect(card('Ampel ⚪', 'Guten Morgen! Ampel unsicher – noch keine Morgenwerte.')).toEqual([]);
   });
+  test('Lage je Bahn (AD): Meldung und Hinweis ohne Befund', async () => {
+    const src = (await import('node:fs')).readFileSync('web/src/views/ablaufui.ts', 'utf8');
+    const hint = /data-wm-nolens>([^<]+)</.exec(src)![1];
+    for (const t of [DE['conn.importedLengths'].replace('{l}', '1'), hint]) expect(textIssues(t), t).toEqual([]);
+  });
   test('Schwimm-Tempo-Hinweis: alle Fälle ohne Befund', () => {
     const cases: [any, any][] = [[{}, { swimPace100: 157, swimMPerMin: 35.4 }], [{ swimMPerMin: 22.4, swimPaceCrawl: 170 }, { swimMPerMin: 22.4, swimPaceCrawl: 160 }],
       [{ swimMPerMin: 22.4 }, { swimMPerMin: 22.4, swimPacePull: 155 }], [{ swimPacePull: 155 }, { swimPacePull: 162 }], [{ swimPaceBreast: 190 }, { swimPaceBreast: 180, swimPace100: 150 }]];
