@@ -28,6 +28,9 @@ const SHARDS = Number(process.env.PW_SHARDS || Math.max(1, Math.min(Math.floor(C
 const VITEST_WORKERS = String(process.env.VITEST_WORKERS || Math.max(2, Math.min(8, Math.floor(CORES / 2))));
 /** zeitkritische Browser-Tests (messen Bildabstände bzw. Antwortzeiten): laufen allein */
 export const QUIET = ['auftrag33-tabbar.spec.ts', 'tabbar.spec.ts', 'auftrag35-tabtipp.spec.ts', 'auftrag30-rueckkehr.spec.ts', 'auftrag31-coach.spec.ts'];
+// Auftrag 51: lange WebKit-Prüfer (zusammen etwa 17 min) als eigener Teil, der startet, sobald der erste Chromium-Teil fertig ist –
+// sonst landen sie im selben WebKit-Teil (Teilung nach Zahl der Tests, nicht nach Dauer) und verlängern den Lauf um 15 bis 20 min
+export const LONG_WK = ['auftrag51-zufall.spec.ts', 'auftrag51-feldpruefer.spec.ts'];
 const STAMP = new Date().toISOString().replace(/[:.]/g, '-');
 const OUT = path.join(ROOT, 'scratch', `pflichtlauf-${STAMP}`);
 fs.mkdirSync(OUT, { recursive: true });
@@ -49,7 +52,9 @@ const pw = (name, files, extra, more = []) => run(name, NODE, [bin('@playwright/
 /** geänderte Dateien gegenüber main (und noch nicht gespeichert) → Browser-Tests, die sie betreffen */
 function changedSpecs() {
   const g = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.split(/\r?\n/).filter(Boolean);
-  const files = [...new Set([...g('diff', '--name-only', 'main...HEAD'), ...g('diff', '--name-only'), ...g('diff', '--name-only', '--cached'), ...g('ls-files', '--others', '--exclude-standard')])];
+  // Vergleich mit dem zuletzt veröffentlichten Stand (Marke aus veroeffentlichen.mjs), sonst mit main
+  const since = g('tag', '-l', 'veroeffentlicht').length ? 'veroeffentlicht' : 'main';
+  const files = [...new Set([...g('diff', '--name-only', since + '...HEAD'), ...g('diff', '--name-only'), ...g('diff', '--name-only', '--cached'), ...g('ls-files', '--others', '--exclude-standard')])];
   const specs = fs.readdirSync(path.join(ROOT, 'tests', 'e2e')).filter(f => f.endsWith('.spec.ts'));
   const pick = new Set(['app.spec.ts']);
   for (const f of files) {
@@ -102,9 +107,14 @@ const quietHere = FAST ? QUIET.filter(q => specs.includes(q)) : QUIET;
 const t2 = Date.now();
 const shardFiles = FAST ? specs.filter(s => !QUIET.includes(s)).map(s => 'tests/e2e/' + s) : [];
 const parts = [];
+const longHere = FAST ? LONG_WK.filter(f => shardFiles.includes('tests/e2e/' + f)) : LONG_WK;
 if (!FAST || shardFiles.length) {
-  for (let i = 1; i <= SHARDS; i++) parts.push(pw(`chromium-${i}`, shardFiles, { PW_PORT: String(4300 + i), PW_IGNORE: QUIET.join(',') }, ['--project=chromium-iphone', `--shard=${i}/${SHARDS}`]));
-  for (let i = 1; i <= WK_SHARDS; i++) parts.push(pw(`webkit-${i}`, shardFiles, { PW_PORT: String(4320 + i), PW_IGNORE: QUIET.join(',') }, ['--project=webkit-iphone', `--shard=${i}/${WK_SHARDS}`]));
+  const chromium = [];
+  for (let i = 1; i <= SHARDS; i++) chromium.push(pw(`chromium-${i}`, shardFiles, { PW_PORT: String(4300 + i), PW_IGNORE: QUIET.join(',') }, ['--project=chromium-iphone', `--shard=${i}/${SHARDS}`]));
+  parts.push(...chromium);
+  const wkFiles = FAST ? shardFiles.filter(f => !longHere.includes(path.basename(f))) : shardFiles;
+  if (!FAST || wkFiles.length) for (let i = 1; i <= WK_SHARDS; i++) parts.push(pw(`webkit-${i}`, wkFiles, { PW_PORT: String(4320 + i), PW_IGNORE: [...QUIET, ...longHere].join(',') }, ['--project=webkit-iphone', `--shard=${i}/${WK_SHARDS}`]));
+  if (longHere.length) parts.push((chromium.length ? Promise.race(chromium) : Promise.resolve()).then(() => pw('webkit-lang', longHere.map(f => 'tests/e2e/' + f), { PW_PORT: '4330', PW_IGNORE: QUIET.join(',') }, ['--project=webkit-iphone'])));
 }
 const shardRes = await Promise.all(parts);
 summary.schritte.browser_parallel = Math.round((Date.now() - t2) / 1000);
@@ -118,7 +128,8 @@ const failed = results.filter(r => r.status !== 'passed' && r.status !== 'skippe
 // bis 60: gemessen 24 Lastausreißer bei 4+2 Teilen (Auftrag 51); mehr deutet auf einen echten Fehler, dann ohne Nachprüfung rot
 if (failed.length && failed.length <= 60) {
   const t4 = Date.now();
-  const again = await pw('browser-nachpruefung', failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`), { PW_PORT: '4298' });
+  // mit 3 Arbeitern: nach den Teilen läuft sonst nichts, das ist halb so viel Last wie im Hauptteil (6 Browser); ein Arbeiter brauchte 25 min
+  const again = await pw('browser-nachpruefung', failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`), { PW_PORT: '4298' }, ['--workers=3']);
   const ok = new Set(pwResults(path.join(OUT, again.name + '.json')).filter(r => r.status === 'passed').map(r => `${r.file}|${r.line}|${r.project}`));
   for (const f of failed) if (ok.has(`${f.file}|${f.line}|${f.project}`)) { f.status = 'passed'; summary.browser.flaky.push(`${path.basename(f.file)}:${f.line} [${f.project}] ${f.title}`); }
   summary.schritte.browser_nachpruefung = Math.round((Date.now() - t4) / 1000);

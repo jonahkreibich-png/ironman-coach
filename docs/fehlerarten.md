@@ -50,6 +50,7 @@ Prüfer: `tests/e2e/auftrag51-zufall.spec.ts` – tippt, wischt, trägt ein, öf
 | T3 Fehlalarm durch Feld-Beschriftung | „Minuten“ über einem Eingabefeld gilt nicht als leere Einheit | `screenText` in `pruefer.ts` lässt Beschriftungen weg |
 | T4 fester Test-Server-Port | Test ruft `localhost:4180` direkt auf, im Pflichtlauf hat jeder Teil einen eigenen Port → „Verbindung abgelehnt“ | `BASE` aus `push-helpers.ts` (PW_PORT); Prüfung im Unit-Test `auftrag51-pflicht.test.ts`: keine Browser-Test-Datei nennt 4180 |
 | T5 zu viele Browser gleichzeitig | 10 Browser auf 16 GB Speicher: Seiten laden nicht, Hunderte Zeitüberschreitungen | Pflichtlauf wählt die Zahl der Browser nach Speicher (je Teil etwa 2,6 GB; 16 GB → 4 Chromium + 2 WebKit, gemessen) |
+| T6 Prüfer-Fehlalarm bei Netz und Neuladen | WebKit meldet abgefangene Server-Abfragen als Seitenfehler („/api/… due to access control checks“); Prüfer urteilte während eines Neuladens (Abmelden) | Zufalls-Tester: Seitenfehler zu /api/ zählen nicht, echte unbehandelte Fehler meldet die Seite selbst (unhandledrejection); bei „lädt“ erst auf den Start warten; Selbsttest im Zufalls-Tester |
 
 ## Rechnen (Test-Prüfer)
 

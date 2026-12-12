@@ -139,6 +139,8 @@ export async function publishRelease({ run = execute, checkBackup = verifyBackup
     if (target === 'production') await run({ kind: 'watch', target, prev, since });
   }
   console.log('Veröffentlicht und geprüft: ' + TARGETS.production.url + ' — Version ' + VERSION);
+  // Auftrag 51: Marke auf den veröffentlichten Stand; der schnelle Pflichtlauf testet die Änderungen seitdem (main bleibt bis zur Freigabe zurück)
+  spawnSync('git', ['tag', '-f', 'veroeffentlicht', 'HEAD'], { cwd: ROOT, stdio: 'ignore' });
   // Auftrag 21: nur die 5 neuesten Sicherungen je Umgebung unverändert behalten, ältere komprimieren
   try { const { prune } = await import('./prune-backups.mjs'); const p = await prune(); console.log(`Sicherungen aufgeräumt: ${p.keep.length} behalten, ${p.compress.length} komprimiert`); } catch (e) { console.log('Aufräumen der Sicherungen übersprungen: ' + e.message); }
 }

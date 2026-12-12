@@ -84,13 +84,16 @@ async function doStep(page: Page, s: Step) {
 }
 /** Prüfung nach jedem Schritt */
 async function look(page: Page): Promise<string[]> {
+  // ein Schritt kann die Seite neu laden (z. B. Abmelden): erst warten, bis der Start fertig ist, dann urteilen (Fehlerart T6)
+  if (await page.evaluate(() => (document.getElementById('app') as HTMLElement | null)?.dataset.appState === 'loading').catch(() => false)) await started(page);
+  const unh: string[] = await page.evaluate(() => { const w = window as any; const u = w.__unh || []; w.__unh = []; return u; }).catch(() => []);
   const r = await page.evaluate(() => {
     const app = document.getElementById('app');
     return { state: app ? app.dataset.appState || '' : '', startError: app ? app.dataset.appError || '' : '', empty: !app || !app.innerText.trim(), failed: document.querySelector('[data-failed]')?.getAttribute('data-failed') || null };
   }).catch(() => null);
   if (!r) return [];
   const text = await screenText(page).catch(() => '');
-  const out: string[] = [];
+  const out: string[] = unh.map(x => 'Z1 unbehandelter Fehler: ' + x.slice(0, 200));
   if (r.state === 'error') out.push('Z3 Start fehlgeschlagen (' + r.startError + ')');
   else if (r.state === 'loading') out.push('Z3 App startet nicht (nach 20 s noch „lädt“)');
   else if (r.empty) out.push('Z3 leere Seite');
@@ -98,13 +101,18 @@ async function look(page: Page): Promise<string[]> {
   out.push(...badText(text).map(x => 'Z4 ' + x));
   return out;
 }
-function watch(page: Page, errors: string[]) {
-  page.on('pageerror', e => { if (!/api\/health due to access control checks/.test(e.message)) errors.push('Z1 Absturz: ' + e.message.slice(0, 200)); });
+/* Fehlerart T6: WebKit meldet jede abgebrochene oder unter Last gescheiterte Server-Abfrage als Seitenfehler („/api/… due to access
+   control checks“), auch wenn die App sie abfängt (Entscheidung 637/638). Diese Meldung allein ist kein Befund; ob ein Fehler wirklich
+   unbehandelt blieb, meldet die Seite selbst (unhandledrejection → window.__unh, geprüft in look). */
+const UNH = () => { const w = window as any; if (w.__unhOn) return; w.__unhOn = true; w.__unh = w.__unh || []; window.addEventListener('unhandledrejection', (ev: any) => { const r = ev.reason; w.__unh.push(String((r && (r.message || r.name)) || r)); }); };
+async function watch(page: Page, errors: string[]) {
+  await page.addInitScript(UNH); await page.evaluate(UNH).catch(() => {});
+  page.on('pageerror', e => { if (!/\/api\/[\w/.-]* due to access control checks/.test(e.message)) errors.push('Z1 Absturz: ' + e.message.slice(0, 200)); });
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|ERR_CONNECTION|404|status of 40[0-9]|access control/i.test(m.text())) errors.push('Z2 Konsole: ' + m.text().slice(0, 200)); });
   // Fenster („Seite verlassen?“ bestätigen, sonst ablehnen): storage-harness.ts für alle Tests
 }
 async function replay(page: Page, steps: Step[]): Promise<string[]> {
-  const errors: string[] = []; watch(page, errors); const found: string[] = [];
+  const errors: string[] = []; await watch(page, errors); const found: string[] = [];
   for (const [i, s] of steps.entries()) {
     const n = errors.length;
     const hung = await Promise.race([doStep(page, s).then(() => false, e => { found.push(`Schritt ${i + 1}: ${String(e.message || e).split('\n')[0]}`); return false; }), new Promise<boolean>(res => setTimeout(() => res(true), 45000))]);
@@ -123,7 +131,7 @@ for (const who of USERS) {
     test.setTimeout(PER_USER_MS + 120000);
     const seedNo = runSeed(who); const r = rng(seedNo);
     await seedUser(page, who);
-    const errors: string[] = []; watch(page, errors);
+    const errors: string[] = []; await watch(page, errors);
     await page.goto('/?go=heute'); await expect(page.locator('#app')).not.toBeEmpty();
     const steps: Step[] = []; const found: string[] = []; const t0 = Date.now();
     console.log(`Zufalls-Tester ${who}: Startwert ${seedNo}`);
@@ -147,6 +155,19 @@ for (const who of USERS) {
     expect(found, `Startwert ${seedNo} – Ablauf in ${FALL_DATEI}`).toEqual([]);
   });
 }
+
+/* Selbsttest (T6): ein abgefangener Netzfehler ist kein Befund, ein unbehandelter schon */
+test('Zufalls-Tester erkennt unbehandelte Fehler, aber keine abgefangenen', async ({ page }) => {
+  await seedUser(page, 'frisch');
+  await page.goto('/?go=heute'); await expect(page.locator('#app')).not.toBeEmpty();
+  const errors: string[] = []; await watch(page, errors);
+  await page.evaluate(() => fetch('/api/setup-gibt-es-nicht', { method: 'POST' }).then(r => r.json()).catch(() => null));
+  await page.waitForTimeout(300);
+  expect([...errors, ...await look(page)]).toEqual([]);
+  await page.evaluate(() => { void Promise.reject(new Error('Probe-Fehler')); });
+  await page.waitForTimeout(300);
+  expect((await look(page)).join(' ')).toContain('Z1 unbehandelter Fehler: Probe-Fehler');
+});
 
 /* Gefundene Abläufe als feste Tests (nach dem Beheben: behoben = true, der Ablauf läuft dauerhaft weiter) */
 const CASES: any[] = fs.existsSync(FALL_DATEI) ? JSON.parse(fs.readFileSync(FALL_DATEI, 'utf8')) : [];
