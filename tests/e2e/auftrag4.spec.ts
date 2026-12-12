@@ -2,6 +2,7 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { seed, open, stored, TODAY, openPlanSession } from './helpers';
+import { BASE } from './push-helpers';
 
 const tab = (page: Page, id: string) => page.locator(`.tab[data-tab="${id}"]`);
 const next = (page: Page) => page.locator('[data-act="ob-next"]').click();
@@ -243,7 +244,7 @@ test.describe('mit Server', () => {
     await expect(page.locator('#sheetPanel [data-act="conn-open"][data-id="shortcut"]')).toBeVisible();
     await page.locator('#sheetPanel [data-act="sheet-close"]').click();
     // Oura (Schlüssel im Test gesetzt): Start mit Rückkehr in den Fragebogen; der Anbieter wird simuliert
-    await page.route('https://cloud.ouraring.com/**', r => r.fulfill({ status: 302, headers: { Location: 'http://localhost:4180/?go=mehr&open=onboarding&verbunden=oura' } }));
+    await page.route('https://cloud.ouraring.com/**', r => r.fulfill({ status: 302, headers: { Location: `${BASE}/?go=mehr&open=onboarding&verbunden=oura` } }));
     const startReq = page.waitForRequest(r => r.url().includes('/api/connect/oura/start'));
     await page.locator('[data-act="conn-open"][data-id="oura"]').click();
     await page.locator('#sheetPanel [data-act="conn-start"]').click();

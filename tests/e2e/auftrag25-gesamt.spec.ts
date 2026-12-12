@@ -5,6 +5,7 @@ import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { seed, open, stored, writeStored, TODAY } from './helpers';
 import { PERSONAS } from '../../fixtures/personas';
+import { BASE } from './push-helpers';
 
 const errorsOf = (page: Page) => { const errs: string[] = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|404/.test(m.text())) errs.push(m.text()); }); return errs; };
 const sheet = (page: Page) => page.locator('#sheet');
@@ -229,7 +230,7 @@ test('iPhone: Zurück-Wischen (Verlauf) führt von der Unterseite zur Liste, off
   await expect(page.locator('[data-view="zonen"]')).toBeVisible();
   await page.goBack();
   await expect(page.locator('#mehr-q')).toBeVisible();
-  expect(new URL(page.url()).origin).toBe(new URL(test.info().project.use.baseURL || 'http://localhost:4180').origin); // Auftrag 39: Port je Testteil
+  expect(new URL(page.url()).origin).toBe(new URL(test.info().project.use.baseURL || BASE).origin); // Auftrag 39: Port je Testteil
   // Blatt offen: erst das Blatt zu, dann die Seite
   await page.locator('.mrow[data-sub="werte"]').click();
   await page.locator('.view [data-act="checkin-open"]').first().click();

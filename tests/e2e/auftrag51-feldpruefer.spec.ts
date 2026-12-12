@@ -121,3 +121,35 @@ for (const pl of PLACES.filter(p => !p.name.startsWith('/?go=') || ['/?go=zonen'
     expect(w.errors).toEqual([]);
   });
 }
+
+/* Fehlerart F5 (Zufalls-Tester, Startwert 79691135): ein Datumsfeld nimmt in Safari eingetippten Unsinn („999999“) an – vorher stürzte
+   z. B. „Essen“ ab („Bereich konnte nicht geladen werden“). Jetzt prüft main.ts jedes Datumsfeld an einer Stelle. Hier: alle Datumsfelder
+   an allen Orten, Unsinn eintippen → Meldung, kein Absturz, kein kaputter Bereich. Chromium lässt solche Werte gar nicht zu. */
+test('Auftrag 51 Feld-Prüfer: Datumsfelder mit Unsinn (alle Orte)', async ({ page, browserName }) => {
+  test.skip(browserName !== 'webkit', 'nur Safari nimmt eingetippten Unsinn im Datumsfeld an');
+  test.setTimeout(600000);
+  const w = await watchErrors(page);
+  await seedAll(page);
+  const problems: string[] = []; let n = 0;
+  // alle Bildschirme und Fenster mit Datum (Einheit und Ablauf haben keins)
+  for (const pl of PLACES.filter(p => !/^(Einheit|Ablauf)/.test(p.name))) {
+    await pl.open(page);
+    const dates = page.locator('#app input[type="date"]:visible, #sheetPanel input[type="date"]:visible, #subPanel input[type="date"]:visible');
+    const count = await dates.count();
+    for (let i = 0; i < count; i++) {
+      if (i >= await dates.count()) break;
+      const el = dates.nth(i);
+      await w.clearToasts();
+      try { await el.fill('999999'); } catch { continue; } // Browser lässt den Wert nicht zu
+      await el.dispatchEvent('change'); n++;
+      await page.waitForTimeout(50);
+      if (await page.locator('[data-failed]').count()) { problems.push(`${pl.name}: Datumsfeld ${i + 1} „999999“ → Bereich kaputt`); await pl.open(page); continue; }
+      if (!(await w.toasts()).some(s => /Datum/.test(s))) problems.push(`${pl.name}: Datumsfeld ${i + 1} „999999“ ohne Meldung`);
+    }
+    await page.keyboard.press('Escape').catch(() => {});
+  }
+  console.log(`Datumsfelder geprüft: ${n}`);
+  expect(n).toBeGreaterThan(0);
+  expect(problems).toEqual([]);
+  expect(w.errors).toEqual([]);
+});

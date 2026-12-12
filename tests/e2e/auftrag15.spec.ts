@@ -4,6 +4,7 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { TODAY } from './helpers';
+import { BASE } from './push-helpers';
 
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
@@ -95,7 +96,7 @@ test.describe('Verbindungen für jeden Nutzer', () => {
     await page.locator('#sheetPanel [data-act="sheet-close"]').click();
     // Oura: Satz zum Konto, dann „Verbinden“ → Anmeldeseite von Oura (simuliert) → zurück, verbunden
     // Oura wird simuliert (WebKit erlaubt hier keine Weiterleitung per 302, deshalb eine Seite, die zurückspringt)
-    await page.route('https://cloud.ouraring.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: '<script>location.replace("http://localhost:4180/?go=mehr&open=verbindungen&verbunden=oura")</script>' }));
+    await page.route('https://cloud.ouraring.com/**', r => r.fulfill({ status: 200, contentType: 'text/html', body: `<script>location.replace("${BASE}/?go=mehr&open=verbindungen&verbunden=oura")</script>` }));
     await oura.click();
     await expect(page.locator('#sheetPanel [data-account-note]')).toContainText('privates Konto');
     expect(await page.locator('#sheetPanel').innerText()).not.toMatch(TECH);

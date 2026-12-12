@@ -3,7 +3,8 @@
 import { type Page, type APIRequestContext } from '@playwright/test';
 import crypto from 'node:crypto';
 
-export const BASE = 'http://localhost:4180';
+// Auftrag 51: Port je Testteil (Pflichtlauf startet mehrere Test-Server, PW_PORT), sonst 4180
+export const BASE = `http://localhost:${process.env.PW_PORT || 4180}`;
 const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
 const AUTH_SECRET = crypto.randomBytes(16);
 export const KEYS = { p256dh: ecdh.getPublicKey().toString('base64url'), auth: AUTH_SECRET.toString('base64url') };

@@ -8,6 +8,7 @@ import { parkCoachDraft } from './views/coach';
 import { morph } from './morph';
 import { STATE, UI, HAS_PLAN, findDay, saveState, saveUi, refreshStoredState, rebuildPlanIndex, readPlan, replacePlanInPlace, dataVersion } from './store';
 import { esc, todayStr, addDays } from './util';
+import { validDate } from '../../shared/load';
 import { t } from '../../shared/i18n';
 import { ACTIONS, CHANGE, INPUT, on, ic, closeSheet, sheetOpen, subOpen, closeSub, safeBlock, safeRun, refreshSheet, onSheetClose, tfFill } from './kit';
 import { undoBegin, undoEnd, undoToast, undoCount, clearUndo, updateUndoSlots, type UTg, type UToken } from './undo';
@@ -348,6 +349,8 @@ document.addEventListener('change', async e => {
   const ds = el.dataset || ({} as DOMStringMap);
   const name = ds.ch || (ds.sm ? 'sess-metric' : ds.sf ? 'sess-field' : '');
   if (!name || !CHANGE[name]) return;
+  // Auftrag 51 (Zufalls-Tester, Fehlerart F5): ein Datumsfeld kann eingetippt Unsinn enthalten (z. B. „999999“; Browser ohne Datumswähler behandeln es als Textfeld, daher das Attribut) – nie an die Ansicht weitergeben
+  if (el instanceof HTMLInputElement && el.getAttribute('type') === 'date' && el.value && !validDate(el.value)) { el.value = el.defaultValue; PENDING.delete(el); toast(t('err.badDate')); return; }
   const pend = PENDING.get(el) || null; PENDING.delete(el);
   try { await withUndo(el, name, () => CHANGE[name](el, e), pend); } catch (err: any) { toast(err && err.message ? err.message : String(err)); throw err; }
 });

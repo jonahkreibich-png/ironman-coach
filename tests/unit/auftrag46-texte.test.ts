@@ -13,6 +13,7 @@ import { doneItems, intervalReview } from '../../shared/coach/review';
 import { buildJobs, prefsOf } from '../../server/src/notify';
 import * as W from '../../shared/workouts';
 import { structureOf } from '../../shared/coach/explain';
+import { de as DE } from '../../shared/lang/de';
 
 const PICK = ['n20-run-5k', 'n31-bike-event', 'n32-swim-goal', 'n26-tri-olympic', 'n28-tri-long', 'n25-tri-sprint', 'n23-run-marathon', 'n21-run-10k', 'n08-fitness', 'n57-mama', 'n60-team-tri', 'n45-swim-goal'];
 describe('Text-Prüfer', () => {
@@ -89,7 +90,7 @@ describe('Auftrag 48: neue Texte', () => {
     }
   });
   test('feste Texte der neuen Bildschirme', () => {
-    for (const t of ['Dein Entwurf ist wieder da.', 'Ziel aus deinem Schwimmtest, gemessen aus den letzten 6 Wochen.', 'Weitere Werte', 'aus dem Plan', 'Tempo je Lage', 'Mehr: Titel, Uhrzeit, Entfernen'])
+    for (const t of ['Dein Entwurf ist wieder da.', 'Ziel aus deinem Schwimmtest, gemessen aus den letzten 6 Wochen.', 'Weitere Werte', 'aus dem Plan', 'Tempo je Lage', 'Mehr: Titel, Uhrzeit, Entfernen', DE['err.badDate']])
       expect(textIssues(t), t).toEqual([]);
   });
 });

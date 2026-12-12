@@ -17,10 +17,14 @@ const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const args = process.argv.slice(2);
 const FAST = args.includes('--schnell');
 const CORES = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
-const SHARDS = Number(process.env.PW_SHARDS || Math.max(2, Math.min(8, Math.floor(CORES / 2))));
 // WebKit (iPhone-Browser) unter Windows: ab 4 gleichzeitigen WebKit-Prozessen hängen Seitenaufrufe bis zu 110 s
 // („page.goto: Timeout was reached“), mit 2 nicht (gemessen Auftrag 51) → WebKit eigene, kleinere Teilung.
 const WK_SHARDS = Number(process.env.PW_WK_SHARDS || 2);
+// Browser-Teile gesamt nach Speicher (Fehlerart T5): je Teil laufen Browser, Test-Server und Playwright. Gemessen Auftrag 51 auf 16 GB:
+// 8+2 Teile → Seiten laden nicht mehr (Hunderte Zeitüberschreitungen), 4+2 → grün in 52 min. Also etwa 2,6 GB je Teil, höchstens Kerne/2.
+const MEM_GB = os.totalmem() / 2 ** 30;
+const PARTS = Math.max(3, Math.min(10, Math.floor(MEM_GB / 2.6)));
+const SHARDS = Number(process.env.PW_SHARDS || Math.max(1, Math.min(Math.floor(CORES / 2), PARTS - WK_SHARDS)));
 const VITEST_WORKERS = String(process.env.VITEST_WORKERS || Math.max(2, Math.min(8, Math.floor(CORES / 2))));
 /** zeitkritische Browser-Tests (messen Bildabstände bzw. Antwortzeiten): laufen allein */
 export const QUIET = ['auftrag33-tabbar.spec.ts', 'tabbar.spec.ts', 'auftrag35-tabtipp.spec.ts', 'auftrag30-rueckkehr.spec.ts', 'auftrag31-coach.spec.ts'];
@@ -78,7 +82,7 @@ function vitestCounts(log) {
 }
 
 const T0 = Date.now();
-console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${SHARDS}+${WK_SHARDS} Browser-Teile (Chromium+WebKit), ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
+console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${Math.round(MEM_GB)} GB, ${SHARDS}+${WK_SHARDS} Browser-Teile (Chromium+WebKit), ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
 // 1. Typprüfung, Logik-Tests und Build gleichzeitig
 const step1 = await Promise.all([
   run('typpruefung', NODE, [bin('typescript/bin/tsc'), '--noEmit', '-p', 'tsconfig.json']),
@@ -111,7 +115,8 @@ if (quietHere.length) { const q = await pw('browser-ruhig', quietHere.map(f => '
 summary.schritte.browser_ruhig = Math.round((Date.now() - t3) / 1000);
 // 4. unter Last gescheitert → einmal allein nachprüfen
 const failed = results.filter(r => r.status !== 'passed' && r.status !== 'skipped');
-if (failed.length && failed.length <= 25) {
+// bis 60: gemessen 24 Lastausreißer bei 4+2 Teilen (Auftrag 51); mehr deutet auf einen echten Fehler, dann ohne Nachprüfung rot
+if (failed.length && failed.length <= 60) {
   const t4 = Date.now();
   const again = await pw('browser-nachpruefung', failed.map(f => `tests/e2e/${path.basename(f.file)}:${f.line}`), { PW_PORT: '4298' });
   const ok = new Set(pwResults(path.join(OUT, again.name + '.json')).filter(r => r.status === 'passed').map(r => `${r.file}|${r.line}|${r.project}`));

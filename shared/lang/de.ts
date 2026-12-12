@@ -639,7 +639,7 @@ export const de: Record<string, string> = {
   'acc.loginLen': 'Der Code hat 16 Zeichen (Wiederherstellungscode, z. B. ABCD-EFGH-JKLM-NPQR) oder 8 Zeichen (Kopplungscode).', 'acc.loginBadRc': 'Dieser Wiederherstellungscode passt zu keinem Konto. Hast du noch ein Gerät, auf dem die App läuft? Dort: Mehr → Konto → „Gerät hinzufügen“ und den Code hier eingeben.', 'acc.loginBadPair': 'Der Kopplungscode stimmt nicht oder ist abgelaufen (10 Minuten gültig). Bitte auf dem anderen Gerät einen neuen erzeugen.',
   'rc.title': 'Wiederherstellungscode sichern', 'rc.why': 'Damit kommst du auf einem neuen iPhone oder nach dem Löschen der App wieder an alle deine Daten. Antippen zeigt dir einen neuen Code; ein älterer gilt dann nicht mehr.', 'rc.show': 'Neuen Code anzeigen',
   'rc.saveHow': 'Speichere ihn in der Passwörter-App (Kopieren → Passwörter → + → Name „Stamio“, Code als Passwort) oder mach ein Foto.', 'rc.saved': 'Gesichert',
-  'err.blockTitle': 'Dieser Bereich konnte nicht geladen werden.', 'err.blockHint': 'Deine Daten sind sicher. Alles andere in der App funktioniert weiter.', 'err.retry': 'Erneut versuchen',
+  'err.blockTitle': 'Dieser Bereich konnte nicht geladen werden.', 'err.blockHint': 'Deine Daten sind sicher. Alles andere in der App funktioniert weiter.', 'err.retry': 'Erneut versuchen', 'err.badDate': 'Bitte ein gültiges Datum wählen.',
   'push.noWorker': 'Mitteilungen sind noch nicht bereit. Schließ die App einmal ganz und öffne sie wieder vom Home-Bildschirm.',
   /* ---------- Auftrag 42/44 ---------- */
   'tm.name': "Name (z. B. Fußball, Lauftreff)",

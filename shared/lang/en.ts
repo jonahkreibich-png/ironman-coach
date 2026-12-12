@@ -59,6 +59,6 @@ export const en: Record<string, string> = {
   'acc.loginLen': 'The code has 16 characters (recovery code) or 8 characters (pairing code).', 'acc.loginBadRc': 'This recovery code does not match any account. On a device where the app runs: More → Account → “Add device” and enter that code here.', 'acc.loginBadPair': 'The pairing code is wrong or expired (valid for 10 minutes). Please create a new one on the other device.',
   'rc.title': 'Save your recovery code', 'rc.why': 'With it you get all your data back on a new phone or after deleting the app. Tapping shows a new code; an older one stops working.', 'rc.show': 'Show new code',
   'rc.saveHow': 'Save it in your password manager (copy → add a new entry, code as password) or take a photo.', 'rc.saved': 'Saved',
-  'err.blockTitle': 'This section could not be loaded.', 'err.blockHint': 'Your data is safe. Everything else in the app keeps working.', 'err.retry': 'Try again',
+  'err.blockTitle': 'This section could not be loaded.', 'err.blockHint': 'Your data is safe. Everything else in the app keeps working.', 'err.retry': 'Try again', 'err.badDate': 'Please choose a valid date.',
   'sub.einstellungen': 'Settings', 'sub.daten': 'Data and devices', 'sub.wettkampf': 'Race', 'sub.onboarding': 'Questionnaire'
 };

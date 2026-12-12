@@ -14,6 +14,7 @@ Prüfer: `tests/e2e/auftrag51-feldpruefer.spec.ts` (Bausteine `tests/e2e/pruefer
 | F2 Zahlenfeld ohne Grenzen | Feld nimmt jeden Wert, Tastatur kann nicht passend gewählt werden | jedes Zahlenfeld trägt Grenzen aus `shared/validate.ts` (`data-lo`/`data-hi`) | 21 Felder in Profil, Zonen, Ausrüstung, Essen, Satz/Wiederholung (A51) |
 | F3 Wert geht verloren oder ändert sich still | Gültige Eingabe ist nach dem Neuladen weg oder anders | echte Eingabe, Neuladen, gleicher Wert; deutsche Schreibweise (Komma) | Wettkampf-Temperatur 10,4 → 10 (A51) |
 | F4 Ungültig ohne Meldung | Falscher Wert wird still gespeichert oder steht unmarkiert da | leer, Grenzen, knapp außerhalb, negativ, Komma/Punkt, sehr groß, Buchstaben, Leerzeichen, Einfügen → Meldung bzw. rote Markierung | Satz-/Wiederholungsfelder: Fehlermarkierung war unsichtbar (A51) |
+| F5 Unsinn im Datumsfeld | Ein Datumsfeld enthält eingetippten Unsinn (Browser ohne Datumswähler) und ein Bereich stürzt ab | jedes Datumsfeld an allen Orten mit „999999“ → Meldung, kein kaputter Bereich (Feld-Prüfer, WebKit); Abhilfe an einer Stelle in `web/src/main.ts` | Essen-Datum „999999“ → „Bereich konnte nicht geladen werden“ (A51, Zufalls-Tester) |
 
 ## Anzeige (Anzeige-Prüfer)
 
@@ -44,9 +45,11 @@ Prüfer: `tests/e2e/auftrag51-zufall.spec.ts` – tippt, wischt, trägt ein, öf
 
 | Art | Was schiefgeht | Prüfer / Abhilfe |
 |---|---|---|
-| T1 Test hängt an „Seite verlassen?“ | Wechsel der Seite, während die App noch speichert → Fenster „Seite verlassen?“; abgelehnt bleibt WebKit bis zum Zeitlimit stehen (50–110 s, unter Last häufiger) | `storage-harness.ts` bestätigt es für alle Browser-Tests (Auftrag 51) |
+| T1 Test hängt an „Seite verlassen?“ | Wechsel der Seite, während die App noch speichert → Fenster „Seite verlassen?“; abgelehnt bleibt WebKit bis zum Zeitlimit stehen (50–110 s, unter Last häufiger) | `storage-harness.ts` bestätigt es in WebKit (in Chromium bricht Bestätigen den Seitenaufruf ab) (Auftrag 51) |
 | T2 Fehlalarm durch zu frühes Prüfen | Prüfung, bevor die App fertig gestartet ist (`data-app-state="loading"`) | Zufalls-Tester wartet auf „ready“/„error“ |
 | T3 Fehlalarm durch Feld-Beschriftung | „Minuten“ über einem Eingabefeld gilt nicht als leere Einheit | `screenText` in `pruefer.ts` lässt Beschriftungen weg |
+| T4 fester Test-Server-Port | Test ruft `localhost:4180` direkt auf, im Pflichtlauf hat jeder Teil einen eigenen Port → „Verbindung abgelehnt“ | `BASE` aus `push-helpers.ts` (PW_PORT); Prüfung im Unit-Test `auftrag51-pflicht.test.ts`: keine Browser-Test-Datei nennt 4180 |
+| T5 zu viele Browser gleichzeitig | 10 Browser auf 16 GB Speicher: Seiten laden nicht, Hunderte Zeitüberschreitungen | Pflichtlauf wählt die Zahl der Browser nach Speicher (je Teil etwa 2,6 GB; 16 GB → 4 Chromium + 2 WebKit, gemessen) |
 
 ## Rechnen (Test-Prüfer)
 

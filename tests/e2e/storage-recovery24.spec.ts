@@ -1,6 +1,7 @@
 import {type Page} from '@playwright/test';
 import {test,expect} from './storage-harness';
 import {seed,open,TODAY} from './helpers';
+import {BASE} from './push-helpers';
 import fs from 'node:fs/promises';
 const sid='storage-synthetic-run';
 async function prepare(page:Page){
@@ -44,7 +45,7 @@ test('A: angemeldeter Testnutzer, Werte, Reload, geschlossene App und neue leere
  },{timeout:20000}).toBe('61');
  await page.reload();await page.locator(`[data-act="sess-open"][data-sid="${sid}"]`).click();await expect(page.locator('#fd-min')).toHaveValue('61');
  await page.close();const reopened=await context.newPage();await reopened.clock.setFixedTime(new Date(TODAY+'T07:30:00+02:00'));await open(reopened,'/?go=plan');await reopened.locator(`[data-act="sess-open"][data-sid="${sid}"]`).click();await expect(reopened.locator('#fd-min')).toHaveValue('61');
- const fresh=await browser.newContext({baseURL:'http://localhost:4180'});const p=await fresh.newPage();await p.clock.setFixedTime(new Date(TODAY+'T07:30:00+02:00'));
+ const fresh=await browser.newContext({baseURL:BASE});const p=await fresh.newPage();await p.clock.setFixedTime(new Date(TODAY+'T07:30:00+02:00'));
  await p.addInitScript(a=>{localStorage.setItem('ec_sync_auth',JSON.stringify(a));localStorage.setItem('ec_owner',String(a.userId));localStorage.setItem('ec_ui',JSON.stringify({seenRelease:'9.9.9'}));},auth);
  await p.goto('/?go=plan');await expect(p.locator(`[data-act="sess-open"][data-sid="${sid}"]`)).toBeVisible({timeout:20000});await p.locator(`[data-act="sess-open"][data-sid="${sid}"]`).click();await expect(p.locator('#fd-min')).toHaveValue('61');await fresh.close();
 });
@@ -68,7 +69,7 @@ test('B: beide Speicher blockiert, kein falscher Erfolg; Backup rettet ungespeic
 test('C: synthetisches Datei-Backup vollstaendig herunterladen und isoliert importieren',async({page,browser})=>{
  await prepare(page);await open(page,'/?go=plan');await editMetric(page,'68');await page.locator('button[data-act="sheet-close"]').click();await page.locator('[data-act="go-tab"][data-tab="mehr"]').click();await page.locator('[data-act="go-sub"][data-sub="daten"]').click();
  const raw=await exportFileText(page);const data=JSON.parse(raw);expect(data.sessions[sid].metrics.min).toBe('68');expect(data.plan.weeks.length).toBeGreaterThan(0);expect(data.backupVersion).toBe(2);expect(raw).not.toContain('ec_sync_auth');
- const isolated=await browser.newContext({baseURL:'http://localhost:4180'});const restored=await isolated.newPage();await restored.clock.setFixedTime(new Date(TODAY+'T07:30:00+02:00'));await restored.goto('/');await restored.locator('details', {has:restored.locator('#bk-file')}).locator('summary').click();await restored.locator('#bk-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(raw)});await restored.locator('[data-act="welcome-load"]').click();await expect(restored.locator('[data-act="go-tab"][data-tab="plan"]')).toBeVisible();await restored.goto('/?go=plan');await restored.locator(`[data-act="sess-open"][data-sid="${sid}"]`).click();await expect(restored.locator('#fd-min')).toHaveValue('68');await isolated.close();
+ const isolated=await browser.newContext({baseURL:BASE});const restored=await isolated.newPage();await restored.clock.setFixedTime(new Date(TODAY+'T07:30:00+02:00'));await restored.goto('/');await restored.locator('details', {has:restored.locator('#bk-file')}).locator('summary').click();await restored.locator('#bk-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(raw)});await restored.locator('[data-act="welcome-load"]').click();await expect(restored.locator('[data-act="go-tab"][data-tab="plan"]')).toBeVisible();await restored.goto('/?go=plan');await restored.locator(`[data-act="sess-open"][data-sid="${sid}"]`).click();await expect(restored.locator('#fd-min')).toHaveValue('68');await isolated.close();
 });
 test('D/E: mehrfaches Verschieben nimmt Beschreibung und Werte mit, auch nach Reload',async({page})=>{
  await prepare(page);await open(page,'/?go=plan');await editMetric(page,'69');await page.locator('button[data-act="sheet-close"]').click();

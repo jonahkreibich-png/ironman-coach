@@ -177,7 +177,7 @@ test('Auftrag 29 Felder: Profil (Größe in m oder cm, Gewicht), Essen, neu lade
   await expect(page.locator('.toast').last()).toContainText(/Geburtsjahr/);
   await expect.poll(async () => (await stored(page)).profile?.heightCm).toBe(180);
   await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
-  await expect(page.locator('#pf-h')).toHaveValue('180'); await expect(page.locator('#pf-w')).toHaveValue('72.5');
+  await expect(page.locator('#pf-h')).toHaveValue('180'); await expect(page.locator('#pf-w')).toHaveValue('72,5'); // Auftrag 51: Zahlenfelder mit Grenzen zeigen deutsches Komma
   const prof = (await stored(page)).profile; expect(prof.heightCm).toBe(180); expect(prof.weightKg).toBe(72.5); expect(prof.birthYear).not.toBe(197);
   await page.goto('/?go=essen'); await expect(page.locator('#app')).not.toBeEmpty();
   const kcal = page.locator('#fe-kcal'); if (await kcal.count()) {
