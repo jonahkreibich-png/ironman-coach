@@ -31,7 +31,7 @@ import { doneSummary, type DoneSummary } from '../../../shared/ablauf';
 import { shortPlan } from '../../../shared/workouts';
 import { ivThr } from '../../../shared/coach/review';
 import { shortTitle, plainText } from '../../../shared/texttidy';
-import { isTestUnit, testGuide } from '../../../shared/testguide';
+import { isTestUnit, testGuide, openTotals } from '../../../shared/testguide';
 import { testResult, undoTestUpdate, applyTestUpdate, testUpdateFor } from '../../../shared/fields';
 import { refreshFuture } from '../../../shared/refresh';
 
@@ -44,8 +44,10 @@ export function zoneText(s: any): string {
 export function metaLine(s: any): string {
   // Auftrag 35/38: Lauf/Rad mit Minuten und km (dieselben Zahlen wie die Gesamtzeile der Einheit)
   const k = kmOf(s);
-  if (k) return [duration(s.plannedMinutes || k.min), `ca. ${dist(k.km)}`, zoneText(s) || null].filter(Boolean).join(' · ');
-  return [s.plannedMinutes ? duration(s.plannedMinutes) : null, s.plannedKm ? (s.sport === 'swim' ? swimM(s) : dist(s.plannedKm)) : null, zoneText(s) || null].filter(Boolean).join(' · ');
+  // Auftrag 52 (1b): offener Test-Teil → Dauer bzw. Strecke nur ungefähr
+  const o = openTotals(s); const ca = (x: string, open: boolean) => (open ? 'ca. ' + x : x);
+  if (k) return [ca(duration(s.plannedMinutes || k.min), o.time), `ca. ${dist(k.km)}`, zoneText(s) || null].filter(Boolean).join(' · ');
+  return [s.plannedMinutes ? ca(duration(s.plannedMinutes), o.time) : null, s.plannedKm ? ca(s.sport === 'swim' ? swimM(s) : dist(s.plannedKm), o.dist) : null, zoneText(s) || null].filter(Boolean).join(' · ');
 }
 const swimM = (s: any) => `${Math.round(s.plannedKm * 1000).toLocaleString('de-DE')} m`;
 /** Auftrag 38: was laut Ablauf wirklich gemacht wurde (Titel, Änderungen) – eine Quelle mit dem Coach (shared/ablauf doneSummary) */

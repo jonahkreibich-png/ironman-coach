@@ -28,8 +28,8 @@ test('AA: Test-Werte aus der Uhr – Vorschau, „Passt“ füllt die Felder, bl
   await seedAA(page); await open(page, '/?go=plan'); await openPlanSession(page, 'css50');
   const box = sheet(page).locator('[data-tw-preview]');
   await expect(box).toContainText('So habe ich deine Uhrdaten zugeordnet');
-  await expect(box.locator('[data-tw-line="css400"]')).toHaveText('Test A · Zeit 400 m: 7:52 min');
-  await expect(box.locator('[data-tw-line="css200"]')).toHaveText('Test B · Zeit 200 m: 3:44 min');
+  await expect(box.locator('[data-tw-line="css400"]')).toHaveText('Test A · Zeit für die ganzen 400 m: 7:52 min');
+  await expect(box.locator('[data-tw-line="css200"]')).toHaveText('Test B · Zeit für die ganzen 200 m: 3:44 min');
   expect(await narrowText(page)).toEqual([]);
   await box.screenshot({ path: info.outputPath('test-aus-uhr.png') });
   await box.locator('[data-act="tw-ok"]').click();
@@ -80,7 +80,7 @@ test('AB: Verlauf der Schwimmtests unter Zonen und Tests, neueste zuerst, mit Un
   const h = page.locator('[data-test-history="swim.css"]');
   await expect(h).toContainText('Verlauf: Schwimmtest 400/200 m');
   await expect(h.locator('.li')).toHaveCount(2);
-  await expect(h.locator('.li').first()).toContainText('Zeit 400 m 7:52 min · Zeit 200 m 3:44 min');
+  await expect(h.locator('.li').first()).toContainText('Zeit für die ganzen 400 m 7:52 min · Zeit für die ganzen 200 m 3:44 min');
   await expect(h.locator('.li').first().locator('[data-test-vs]')).toHaveText('18 s besser, 11 s besser');
   expect(await narrowText(page)).toEqual([]);
   await h.locator('.li').first().click();
@@ -119,7 +119,7 @@ test('AG: Verlauf mit Kurve ab 4 Schwimmtests, auch bei 320 px', async ({ page }
   await open(page, '/?go=zonen');
   const h = page.locator('[data-test-history="swim.css"]');
   await expect(h.locator('[data-test-curve] svg.spark')).toBeVisible();
-  await expect(h.locator('[data-test-curve]')).toContainText('Zeit 400 m (oben = besser)');
+  await expect(h.locator('[data-test-curve]')).toContainText('Zeit für die ganzen 400 m (oben = besser)');
   await expect(h.locator('.li')).toHaveCount(4);
   expect(await narrowText(page)).toEqual([]);
 });

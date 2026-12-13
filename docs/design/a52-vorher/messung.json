@@ -1,0 +1,261 @@
+{
+ "today": "2026-10-14",
+ "screens": {
+  "heute-se": {
+   "fonts": {
+    "13.4997px": 21,
+    "11.5005px": 1,
+    "34px": 1,
+    "8.9998px": 1,
+    "24.0006px": 1,
+    "15.0008px": 14,
+    "17.9996px": 10,
+    "11.0007px": 17,
+    "12.0003px": 3
+   },
+   "radii": {
+    "999px": 7,
+    "50%": 2,
+    "12px": 12,
+    "24px": 4
+   },
+   "cardPadding": {
+    "16px 16px": 4
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "plan-se": {
+   "fonts": {
+    "13.4997px": 46,
+    "12.0003px": 36,
+    "15.0008px": 4,
+    "32.0008px": 1,
+    "18.75px": 1,
+    "27px": 2
+   },
+   "radii": {
+    "12px": 8,
+    "999px": 11,
+    "24px": 2,
+    "50%": 2
+   },
+   "cardPadding": {
+    "16px 16px": 1,
+    "8px 12px": 1
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "einheit-se": {
+   "fonts": {
+    "24px": 1,
+    "13.4997px": 43,
+    "15.0008px": 3,
+    "12.0003px": 30,
+    "11.5005px": 1
+   },
+   "radii": {
+    "14px": 1,
+    "999px": 20,
+    "24px": 4,
+    "12px": 21
+   },
+   "cardPadding": {
+    "12px 12px": 4
+   },
+   "smallTargets": [
+    "fd-rpe 28×38"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "coach-se": {
+   "fonts": {
+    "15.0008px": 6,
+    "11.5005px": 1,
+    "13.4997px": 20,
+    "12.0003px": 10,
+    "11.0007px": 1
+   },
+   "radii": {
+    "24px": 2,
+    "999px": 9,
+    "8px": 1
+   },
+   "cardPadding": {
+    "12px 16px": 1,
+    "16px 16px": 1
+   },
+   "smallTargets": [
+    "chat-pin 28×28"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "scores-se": {
+   "fonts": {
+    "24px": 1,
+    "56px": 1,
+    "13.4997px": 31,
+    "12.0003px": 2
+   },
+   "radii": {
+    "14px": 1,
+    "24px": 3
+   },
+   "cardPadding": {
+    "12px 12px": 3
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "mehr-se": {
+   "fonts": {
+    "17.9996px": 5,
+    "13.4997px": 18,
+    "15.0008px": 17,
+    "12.0003px": 1
+   },
+   "radii": {
+    "12px": 1,
+    "24px": 1
+   },
+   "cardPadding": {},
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "heute-15pro": {
+   "fonts": {
+    "13.4997px": 21,
+    "11.5005px": 1,
+    "34px": 1,
+    "8.9998px": 1,
+    "24.0006px": 1,
+    "15.0008px": 14,
+    "17.9996px": 10,
+    "11.0007px": 17,
+    "12.0003px": 3
+   },
+   "radii": {
+    "999px": 7,
+    "50%": 2,
+    "12px": 12,
+    "24px": 4
+   },
+   "cardPadding": {
+    "16px 16px": 4
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "plan-15pro": {
+   "fonts": {
+    "13.4997px": 46,
+    "12.0003px": 36,
+    "15.0008px": 4,
+    "32.0008px": 1,
+    "19.65px": 1,
+    "27px": 2
+   },
+   "radii": {
+    "12px": 8,
+    "999px": 11,
+    "24px": 2,
+    "50%": 2
+   },
+   "cardPadding": {
+    "16px 16px": 1,
+    "8px 12px": 1
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "einheit-15pro": {
+   "fonts": {
+    "24px": 1,
+    "13.4997px": 43,
+    "15.0008px": 3,
+    "12.0003px": 30,
+    "11.5005px": 1
+   },
+   "radii": {
+    "14px": 1,
+    "999px": 20,
+    "24px": 4,
+    "12px": 21
+   },
+   "cardPadding": {
+    "12px 12px": 4
+   },
+   "smallTargets": [
+    "fd-rpe 30×38"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "coach-15pro": {
+   "fonts": {
+    "15.0008px": 6,
+    "11.5005px": 1,
+    "13.4997px": 20,
+    "12.0003px": 10,
+    "11.0007px": 1
+   },
+   "radii": {
+    "24px": 2,
+    "999px": 9,
+    "8px": 1
+   },
+   "cardPadding": {
+    "12px 16px": 1,
+    "16px 16px": 1
+   },
+   "smallTargets": [
+    "chat-pin 28×28"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "scores-15pro": {
+   "fonts": {
+    "24px": 1,
+    "56px": 1,
+    "13.4997px": 31,
+    "12.0003px": 2
+   },
+   "radii": {
+    "14px": 1,
+    "24px": 3
+   },
+   "cardPadding": {
+    "12px 12px": 3
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "mehr-15pro": {
+   "fonts": {
+    "17.9996px": 5,
+    "13.4997px": 18,
+    "15.0008px": 17,
+    "12.0003px": 1
+   },
+   "radii": {
+    "12px": 1,
+    "24px": 1
+   },
+   "cardPadding": {},
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  }
+ }
+}

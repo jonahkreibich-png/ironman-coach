@@ -189,6 +189,13 @@ describe('Auftrag 42: Ernährungsziel', () => {
     const l = nutritionTargets({ ...base, sessions: easy, goal: 'lose' }); const h = nutritionTargets({ ...base, sessions: hard, goal: 'lose' });
     expect(l.kcal[0]).toBeLessThan(l.tdee); expect(l.tdee - l.kcal[0]).toBeLessThanOrEqual(425); expect(l.kcal[0]).toBeGreaterThanOrEqual(Math.round(l.bmr * 1.2 / 50) * 50 - 25);
     expect(h.kcal[0]).toBeGreaterThanOrEqual(Math.round(h.tdee / 50) * 50); expect(h.goalNote).toMatch(/kein Defizit/);
+    // höchstens etwa 0,5 kg pro Woche: 400 kcal × 7 Tage ≈ 0,36 kg Fett
+    expect((l.tdee - l.kcal[0]) * 7 / 7700).toBeLessThanOrEqual(0.5);
+  });
+  test('Auftrag 52: abnehmen – in der Tapering- und Wettkampfwoche kein Defizit, auch nicht an leichten Tagen', () => {
+    const t = nutritionTargets({ ...base, sessions: easy, goal: 'lose', taper: true });
+    expect(t.kcal[0]).toBeGreaterThanOrEqual(Math.round(t.tdee / 50) * 50); expect(t.goalNote).toMatch(/kein Defizit/);
+    expect(t.protein[0]).toBeGreaterThanOrEqual(Math.round(1.6 * base.weightKg / 5) * 5);
   });
   test('unter 18 und bei Untergewicht kein Abnehmen', () => {
     expect(goalAllowedFor('lose', 16).goal).toBe('perform');

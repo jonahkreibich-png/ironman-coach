@@ -353,7 +353,7 @@ function fitSpecTo(spec, min) {
 }
 function stepDescription(text, built) {
   const t = String(text || '').trim();
-  if (!t || t === built || /\bGesamt: \d+ min|\bSumme: [\d.]+ m/.test(t)) return built;
+  if (!t || t === built || /\bGesamt: (?:ca\. )?\d+ min|\bSumme: (?:ca\. )?[\d.]+ m/.test(t)) return built;
   return t + '\n' + built;
 }
 function harmonizeModified(s, set, prevSpec) {
@@ -376,7 +376,7 @@ function harmonizeModified(s, set, prevSpec) {
   if (spec && Array.isArray(spec.steps) && spec.steps.length && spec.sport === s.sport) {
     const tot = specMinutes(spec);
     const statt = STATT.exec(String(s.title || ''));
-    const needsBuild = tot == null || Math.abs(tot - (min || 0)) > 1 || spec !== s.spec || titleIssue(s, spec) || (['run', 'bike', 'swim', 'strength'].includes(s.sport) && !['team', 'game', 'race', 'test'].includes(spec.kind) && !/\bGesamt: \d+ min|\bSumme: [\d.]+ m|Übungen:/.test(String(s.description || '')));
+    const needsBuild = tot == null || Math.abs(tot - (min || 0)) > 1 || spec !== s.spec || titleIssue(s, spec) || (['run', 'bike', 'swim', 'strength'].includes(s.sport) && !['team', 'game', 'race', 'test'].includes(spec.kind) && !/\bGesamt: (?:ca\. )?\d+ min|\bSumme: (?:ca\. )?[\d.]+ m|Übungen:/.test(String(s.description || '')));
     if (!needsBuild) return;
     let b; try { b = W.build(spec); } catch (e) { return; }
     s.spec = b.spec; s.plannedMinutes = b.plannedMinutes; s.plannedKm = b.plannedKm ?? null;

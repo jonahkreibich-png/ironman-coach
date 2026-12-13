@@ -6,12 +6,13 @@ import { findCustomRecord, STATE, BASE_WEEKS, saveSoon, saveState, profile, effe
 import { esc } from '../util';
 import { t, duration } from '../../../shared/i18n';
 import { on, onChange, onInput, CHANGE, srcBadge, more, refreshSheet, timeField, readTime, tfRead, tfInvalid, tfAsking, tfData, tfHint, durHint, secToMmss, termLink, ic, numAttrs, withSign } from '../kit';
-import { SPORT_FIELDS, FEEL, zoneVerdict, loadOn, type FieldDef } from '../../../shared/fields';
+import { SPORT_FIELDS, FEEL, zoneVerdict, loadOn, testValueDoubts, type FieldDef } from '../../../shared/fields';
 import { setSessionMetricManual, resetSessionMetrics } from '../../../shared/activity/merge';
 import { nav } from '../nav';
 import { toast } from '../toast';
 import { checkTestResult, checkSwimSkill } from '../testupdate';
 import { testGuide, testFieldKeys } from '../../../shared/testguide';
+import { mainDuplicate } from '../../../shared/ablauf';
 import { reviewSoon } from '../review';
 import * as C from '../../../shared/core';
 import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../../shared/strength';
@@ -67,7 +68,7 @@ function oneField(tg: Target, f: FieldDef, st: any): string {
   const lab = `${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''} ${srcBadge(src)}${f.key === 'np' ? ' ' + termLink('Normalized Power', '?') : ''}`;
   const id = `fd-${f.key}`;
   // Auftrag 39: Pace und Testzeiten in einem Feld (Ziffern → Doppelpunkt von selbst), Art und Grenzen aus shared/validate
-  if (f.kind === 'pace') { const ts = timeSpecOf(f.key) || { kind: 'pace' as const, lim: null }; return timeField(id, f.label + (f.unit ? ` (${f.unit})` : ''), paceSecOf(m[f.key]), ts.kind, `data-ch="fd" data-k="${f.key}" data-pace="1" ${attrs(tg)}`, { calc: src === 'calc', lim: ts.lim, unit: f.unit && f.unit.startsWith('/') ? 'pro ' + f.unit.slice(1) : '' }); }
+  if (f.kind === 'pace') { const ts = timeSpecOf(f.key) || { kind: 'pace' as const, lim: null }; return timeField(id, f.label + (f.unit && f.unit !== 'min' ? ` (${f.unit})` : f.ph ? ` (z. B. ${f.ph})` : ''), /* Auftrag 52: Zeit für die ganze Strecke mit Beispiel statt „(min)“ */ paceSecOf(m[f.key]), ts.kind, `data-ch="fd" data-k="${f.key}" data-pace="1" ${attrs(tg)}`, { calc: src === 'calc', lim: ts.lim, unit: f.unit && f.unit.startsWith('/') ? 'pro ' + f.unit.slice(1) : '' }); }
   if (f.kind === 'select') return `<div class="fld"><label for="${id}">${lab}</label><select class="inp" id="${id}" data-ch="fd" data-k="${f.key}" ${attrs(tg)}>${(f.options || []).map(([v, l]) => `<option value="${esc(v)}" ${String(m[f.key] ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   if (f.kind === 'text') return `<div class="fld wide"><label for="${id}">${lab}</label><input class="inp" id="${id}" data-ch="fd" data-k="${f.key}" ${attrs(tg)} value="${esc(m[f.key] ?? '')}" placeholder="${esc(f.ph || '')}"></div>`;
   if (f.kind === 'splits') return splitsHtml(tg, m.splits || []);
@@ -214,7 +215,14 @@ function tg0(el: HTMLElement): Target { return tgOf(el); }
 function doubtsHtml(tg: Target, st: any): string {
   const act = st && st.activityId ? (STATE.activities || {})[st.activityId] : null;
   const list = crossCheck(tg.sport, actualMetrics(st || {}, act));
-  return list.length ? `<div class="banner" role="status" data-doubts>${list.map(d => `<div class="spread" style="gap:6px;flex-wrap:wrap"><span>${esc(d.text)}</span>${d.fix ? `<button class="btn ghost sm" data-act="fd-doubt" data-k="${esc(d.fix.key)}" data-v="${esc(d.fix.value)}" ${attrs(tg)}>${esc(d.fix.label)}</button>` : ''}</div>`).join('')}</div>` : '';
+  // Auftrag 52 (E1): Testwerte gegen dieselbe Einheit bzw. die eigenen Werte – „Meinst du 5:02 (Zeit für 200 m)?“, mit einem Antippen korrigieren
+  const tests = tg.kind === 'session' && tg.planned && st && st.completed ? testValueDoubts({ ...tg.planned, sport: tg.sport }, st, act, profile()) : [];
+  // Auftrag 52 (P3): alter Hauptteil neben eingetragenen Intervallen – mit Vorschau bereinigen
+  const dup = st && st.metrics && Array.isArray(st.metrics.sections) ? mainDuplicate(tg.planned || { sport: tg.sport }, st, act, ivThr(), tg.sport) : null;
+  if (dup) list.push({ key: 'dropMain', text: `Der Hauptteil (${dup}) steht doppelt: die Intervalle ersetzen ihn und er zählt nicht mit.`, fix: { key: 'dropMain', value: '', label: 'Hauptteil entfernen' }, severe: false });
+  if (!list.length && !tests.length) return '';
+  const row = (text: string, btns: string) => `<div class="spread" style="gap:6px;flex-wrap:wrap"><span>${esc(text)}</span><span class="row" style="gap:6px">${btns}</span></div>`;
+  return `<div class="banner" role="status" data-doubts>${list.map(d => row(d.text, d.fix ? `<button class="btn ghost sm" data-act="fd-doubt" data-k="${esc(d.fix.key)}" data-v="${esc(d.fix.value)}" ${attrs(tg)}>${esc(d.fix.label)}</button>` : '')).join('')}${tests.map(d => `<div data-test-doubt="${esc(d.key)}">${row(d.text, `${d.fix ? `<button class="btn sm" data-act="fd-doubt" data-k="${esc(d.key)}" data-v="${esc(d.fix.value)}" ${attrs(tg)}>${esc(d.fix.label)}</button>` : ''}<button class="btn ghost sm" data-act="fd-test-ok" data-k="${esc(d.key)}" ${attrs(tg)}>${esc(d.ok.label)}</button>`)}</div>`).join('')}</div>`;
 }
 on('fd-doubt', el => {
   const tg = tgOf(el); let st = rec(tg); if (!st) return;
@@ -222,6 +230,11 @@ on('fd-doubt', el => {
   const before = actualMetrics(st, act); const after = applyDoubtFix(before, el.dataset.k!, el.dataset.v || '');
   for (const k of new Set([...Object.keys(before), ...Object.keys(after)])) if (!k.startsWith('_') && before[k] !== after[k]) st = setSessionMetricManual(st, k, after[k] ?? '');
   put(tg, st); redraw(); rev(tg);
+});
+/* Auftrag 52: Testwert stimmt trotz Rückfrage – merken (st.testOk), damit er nach „Übernehmen“ zählt */
+on('fd-test-ok', el => {
+  const tg = tgOf(el); const st = rec(tg); if (!st) return; const k = el.dataset.k!;
+  put(tg, { ...st, testOk: [...new Set([...(Array.isArray(st.testOk) ? st.testOk : []), k])] }); redraw(); rev(tg);
 });
 /* Auftrag 22/35/37: Ablauf (Abschnitte, Sätze, Wiederholungen, Übungen) nutzt denselben Datensatz, dieselbe Speicherung und dieselbe
    Neubewertung wie die übrigen Werte – ein Host statt vorher drei (Intervalle, Abschnitte, Plan-Suche). */

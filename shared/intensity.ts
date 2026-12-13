@@ -171,7 +171,7 @@ export function checkIntensity(weeks: any[], p: Profile, today: string, o0: Chec
     const runs = (w.days || []).flatMap((d: any) => (d.sessions || []).filter((s: any) => s && s.sport === 'run' && !s.cancelled && !s.race).map((s: any) => ({ s, d })));
     const lq = runs.filter((x: any) => x.s.spec && x.s.spec.kind === 'longq' && (x.s.long || /^Lang/.test(x.s.title || '')));
     for (const x of lq) {
-      if (o.longQ && !o.longQ(x.d.date)) out.push({ rule: 'longRun', week: w.weekNumber, date: x.d.date, msg: `${x.d.date} ${x.s.title}: Tempo im langen Lauf nur in den letzten 7 Wochen vor einem Laufziel.` });
+      if (o.longQ && !o.longQ(x.d.date)) out.push({ rule: 'longRun', week: w.weekNumber, date: x.d.date, msg: `${x.d.date} ${x.s.title}: Tempo im langen Lauf nur in den letzten Wochen vor einem Laufziel (7, vor Marathon und Langdistanz 10).` });
       if (runs.some((y: any) => y !== x && isHardSession(y.s) && !/test/i.test(y.s.title || ''))) out.push({ rule: 'longRun', week: w.weekNumber, date: x.d.date, msg: `${x.d.date} ${x.s.title}: Tempo im langen Lauf und dazu ein harter Lauf in derselben Woche.` });
     }
     // Auftrag 18: in den letzten 7 Wochen vor einem Laufziel ist jede Woche eine Lauf-Qualität richtig (auch im langen Lauf, wenn unter

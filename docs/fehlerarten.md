@@ -28,6 +28,26 @@ Regel für Texte an einer Stelle: `tests/helpers/anzeige-regeln.ts` (`badText`) 
 | A4 Text abgeschnitten / gequetscht | Text ragt heraus, bricht nach jedem Buchstaben um | `layout.spec.ts`, `auftrag29-ueberlauf.spec.ts`, `squeezedText`/`narrowText` (helpers.ts), `auftrag51-anzeige.spec.ts` | gequetschter Text in Karten (A46/A47) |
 | A5 überlappend / außerhalb | Elemente liegen übereinander oder außerhalb des Bildschirms | `auftrag51-anzeige.spec.ts` (Überlappung von Knöpfen, Feldern, Überschriften) | – |
 | A6 Kontrast zu schwach | Schrift oder Symbol schlecht lesbar (WCAG AA) | `auftrag35-kontrast.spec.ts` (gemessen, inkl. ausgewählter Zustände), `contrast26.test.ts` (Farben) | Haken auf ausgewählten Chips (A35) |
+| D1 Schrift zu klein | sichtbarer Text unter 11 px (A52: „VON 100“ im Bereit-Ring mit 9 px) | `auftrag52-design.spec.ts`: 6 Hauptbildschirme (aufgeklappt), iPhone SE und 15 Pro, hell und dunkel; Gegenprobe | Bereit-Ring |
+| D2 leeres Symbol | Symbol ohne Stil hat 0 px Breite und lässt nur eine Lücke (A52: Sport-Symbol im Kopf der Einheit, Datum eingerückt) | wie D1 | Kopf der Einheit |
+| D3 Aufklappen uneinheitlich | Aufklapp-Zeile ohne Pfeil, weil ein eigenes `<details>` statt `more()` gebaut wurde | wie D1 | „Details“ im Scores-Fenster |
+
+## Plan und Ziele (Auftrag 52)
+
+| Art | Was schiefgeht | Prüfer (ganze Art) | Beispiel |
+|---|---|---|---|
+| E1 Pace statt Zeit | ein Testwert wird als Pace eingetragen, wo die Zeit gemeint ist (oder umgekehrt), und rechnet falsch weiter | `auftrag52-testwerte.test.ts`: jedes Zeit-, Pace- und Hauptfeld aller Tests mit Grenzen; Wert neben Uhr-Runde oder über 20 % neben den eigenen Werten → erst fragen, unmögliche Werte nie übernehmen | Nutzer 1: „Zeit 200 m Brust“ 2:31 → Brust-Tempo 1:16/100 m |
+| E2 offenes Teil mit Soll | „so weit wie möglich“ bekam Soll-Meter, die Summe tat genau | `auftrag52-testwerte.test.ts` (Teil 1b): alle Tests, offene Teile ohne Soll, Summe „ca.“ | Kraul-Check |
+| P3 Teil des Ablaufs doppelt | „Hauptteil 22,4 min“ stand zusätzlich unter den Intervallen | `auftrag52-ablauf.test.ts` (`mainDuplicate`): viele Einheiten × Datenquellen (Runden, Auto-Runden, von Hand) | Nutzer 1, 3 × 1 km |
+| P4 Widerspruch in den Angaben | Fragebogen, Profil, Wochenaufbau und Schwerpunkt sagen Verschiedenes; der Plan nimmt still eines davon | `auftrag52-angaben.test.ts` + `auftrag52-angaben.spec.ts` (`profileDoubts`): Frage mit Vorschau, „Passt so“ hält | Nutzer 1: Rennrad fehlt im Profil, Rad 3× / 2× / 3×, Kraul 25 m gegen gemessen 100 m |
+| G1 Ziel nicht abgedeckt | der Plan trainiert am nächsten A/B-Ziel vorbei (Laufziel mit wenig Lauf-Qualität, zu langes oder fehlendes Tapering) | `auftrag52-zielabdeckung.test.ts` (`COVER_RULES`, 82 Pläne: Testnutzer × Zielarten × A/B), Untergrenzen je Regel | Nutzer 1: HM-Ziel, Lauf-Qualität erst ab festem Datum |
+| G2 Regel ohne Prüfer oder am Nutzer vorbei | eine Regel steht im Wissen, wird aber nicht geprüft, oder gilt für Nutzer, für die sie nicht passt | `auftrag52-regeln.test.ts`: jede Regel mit Prüfer, „gilt nur, wenn“, Passt-Prüfer (Spur der Regel nur, wo sie gilt), Gegenprobe | Koppellauf vor einem reinen Laufziel |
+| G3 Vorschlag kehrt zurück | nach „Übernehmen“ kam die Ziel-Karte gleich wieder, weil eine Variante nichts behob | `auftrag52-zielabdeckung.test.ts` („nach dem Übernehmen jeder Variante kein neuer Vorschlag“), `auftrag52-zielplan.spec.ts` | 3. Lauf ohne Nutzen |
+| G4 Prüfung meldet Unbehebbares | die Prüfung meldet einen Fehler, den die Korrektur nicht beheben kann (Tagesgrenze aus dem Profil nicht bekannt) | Prüfung und Korrektur nutzen dieselbe Funktion (`longShareEasy` mit `dayCapOn`); Langzeit-Tests (`auftrag19/20-gross`, `longterm21`) | u18 mit 45 min am Donnerstag |
+| G5 Korrekturen widersprechen sich | zwei Korrekturen drehen dieselbe Einheit hin und her (Lauf-Qualität ↔ ruhige Rennwoche) | Regel-Tabelle (alle Regeln zugleich auf denselben Plänen), Sperrfenster 6 Tage vor A/B an allen drei Stellen | Lauf 6 Tage vor dem Rennen |
+| G6 doppelte Logik zeigt anderes als der Plan | die Tapering-Anzeige rechnete eigene Längen, der Plan andere | `prognosis-race.test.ts`: Anzeige nutzt `taperDays` aus dem Plan; C-Rennen ohne Tapering | Wettkampf-Seite |
+| G7 Wort doppelt | „etwa ca. 1:52“ aus zwei Stellen zusammengesetzt | `textIssues` in `auftrag23.test.ts` (Prognose-Texte aller Testnutzer) | Prognose-Kopfzeile |
+| G8 veralteter Schwerpunkt-Text | Wochen-Schwerpunkt nennt einen alten Stand („Kraul aktuell 25 m“) | P4-Prüfer (`focus`), Text-Prüfer in `auftrag46-texte.test.ts` | Nutzer 1 |
 
 ## Ablauf (Zufalls-Tester)
 

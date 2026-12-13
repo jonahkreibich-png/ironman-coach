@@ -128,12 +128,16 @@ function repVerdict(l: IvLine | null, r: IvRow, t: IvTarget | null, done: boolea
 /* ---------- Abschnitte ---------- */
 /** Welche Abschnitte zeigt der Ablauf? Alle der Sportart; mit Sätzen kein „Hauptteil“ (die Sätze sind der Hauptteil);
     Schwimm-Technik nur, wenn geplant oder eingetragen; gelöschte (off) nicht. */
-export function partsShown(sport: string, planned: any, secRows: SecRow[], hasSets: boolean): { shown: SecPart[]; missing: SecPart[] } {
+/** Auftrag 52 (Fehlerart P3 „Teil doppelt“): Sind Intervalle mit Werten eingetragen bzw. gemessen (filled), ersetzen sie den Hauptteil –
+    ein alter bzw. von der Uhr abgeleiteter Hauptteil-Abschnitt steht nicht zusätzlich darunter (Nutzer 1, Lauf 13.12.: 3 × 1 km und
+    „Hauptteil 22,4 min“). Nur ein ausdrücklich hinzugefügter, noch leerer Hauptteil (added) bleibt sichtbar. */
+export function partsShown(sport: string, planned: any, secRows: SecRow[], hasSets: boolean, filled = false): { shown: SecPart[]; missing: SecPart[] } {
   const all = ((SEC_PARTS as any)[sport] || []).map((x: any) => x[0]) as SecPart[];
   const rowOf = (p: SecPart) => secRows.find(r => r.part === p);
   const has = (p: SecPart) => { const r = rowOf(p); return !!r && !r.off && (!!r.added || Object.keys(r).some(k => k !== 'part' && k !== 'by' && k !== 'tok' && (r as any)[k] != null && (r as any)[k] !== '')); };
   const want = all.filter(p => {
     const r = rowOf(p); if (r && r.off) return false;
+    if (p === 'main' && hasSets && filled && !(r && r.added)) return false;
     if (has(p)) return true;
     if (p === 'main' && hasSets) return false;
     if (p === 'tech') return plannedPart(planned, 'tech') != null;
@@ -144,7 +148,8 @@ export function partsShown(sport: string, planned: any, secRows: SecRow[], hasSe
 function secSoll(planned: any, part: SecPart, sport: string): string {
   const pm = plannedPart(planned, part); if (pm == null) return planned && planned.spec ? '' : '';
   const z = part === 'main' ? plannedShape(planned).zone : part === 'warm' || part === 'cool' ? 1 : null;
-  return [sport === 'swim' ? `${pm} m` : `${pm} min`, z && sport !== 'swim' ? `Zone ${z}` : ''].filter(Boolean).join(' · ');
+  // Auftrag 52 (A7 ungerundete Zahl): „19.833333333333336 min“ → „20 min“ (Hügelsprints 5 × 10 s + Pausen im Hauptteil)
+  return [sport === 'swim' ? `${Math.round(pm)} m` : `${de(Math.round(pm * 2) / 2)} min`, z && sport !== 'swim' ? `Zone ${z}` : ''].filter(Boolean).join(' · ');
 }
 export function secIst(r: SecRow | null, sport: string): string {
   if (!r || r.off) return '';
@@ -212,7 +217,12 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
   const own = ar.source === 'manual' || ar.source === 'plan';
   const sec = sectionsOf(planned || { sport }, st || {}, act, thr, sport);
   const hasSets = !o.none && (rows.length > 0 || targets.length > 0 || !!o.free);
-  const { shown, missing } = partsShown(sport, planned, sec.rows, hasSets);
+  const filled = !o.none && rows.some(r => r && rowHasValues(r));
+  const { shown, missing } = partsShown(sport, planned, sec.rows, hasSets, filled);
+  // Auftrag 52 (P3): eine Zeile der Uhr ohne Soll, die genau einem gezeigten Aufwärmen bzw. Ausklang entspricht, steht nur dort
+  const near = (a: number | null, b: number | null) => a == null || b == null || Math.abs(a - b) <= Math.max(15, b * 0.05);
+  const dupOfSec = (r: IvRow) => !!r && r.ti == null && rowHasValues(r) && sec.rows.some(x => (x.part === 'warm' || x.part === 'cool') && shown.includes(x.part) && !x.off && num(x.min) != null
+    && near(rowSec(r, null, sport), num(x.min)! * 60) && (sport === 'swim' ? near(num(r.m), num(x.meters)) : near(num(r.m), num(x.km) != null ? num(x.km)! * 1000 : null)));
   const lthr = sport === 'bike' ? thr.lthrBike : thr.lthrRun;
   // Auftrag 46: Sobald etwas im Ablauf eingetragen ist, heißt leer „nicht eingetragen“ (ohne jeden Eintrag abgehakt: weiter wie geplant)
   const partly = (own && rows.some(r => r && (rowHasValues(r) || r.skip))) || (sec.source === 'manual' && sec.rows.some(r => r && !r.off && !r.plan && secIst(r, sport)));
@@ -225,7 +235,8 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
   const before = shown.filter(p => p === 'warm' || p === 'tech'), after = shown.filter(p => p === 'main' || p === 'cool');
   before.forEach(p => items.push(secItem(p)));
   if (hasSets) {
-    ivGroups(rows, targets, sport).forEach((g, gi) => {
+    ivGroups(rows, targets, sport).forEach((g0, gi) => {
+      const g = { ...g0, idx: g0.idx.filter(i => !dupOfSec(rows[i])) }; if (!g.idx.length) return; if (g.idx.length !== g0.idx.length) g.reps = g.idx.length;
       const gd = !!byDistance(g.idx.map(i => rows[i]), g.target, sport);
       const reps: AbRep[] = g.idx.map((i, k) => {
         const r = rows[i] || {}; const t = targetOfRow(rows, targets, i); const l = lineOf(e2, rows, i, own, targets.length);
@@ -247,6 +258,16 @@ export function buildAblauf(planned: any, st: any, act: any, thr: IvThresholds, 
   }
   after.forEach(p => items.push(secItem(p)));
   return { sport, done: !!o.done, items, e: e2, targets, rows, sec, missingParts: missing, ivSource: ar.source, secSource: sec.source };
+}
+
+/** Auftrag 52 (P3): gespeicherter Hauptteil, den Intervalle mit Werten ersetzen (nicht mehr angezeigt, nicht gezählt) – zum Bereinigen
+    mit Vorschau („28 min · 5 km · 5:36/km“). null: nichts doppelt. */
+export function mainDuplicate(planned: any, st: any, act: any, thr: IvThresholds, sport: string): string | null {
+  if (!['run', 'bike', 'swim'].includes(sport)) return null;
+  const stored = (((st && st.metrics) || {}).sections || []).find((r: any) => r && r.part === 'main' && !r.off && !r.plan);
+  if (!stored || !secIst(stored, sport)) return null;
+  const ab = buildAblauf(planned, st, act, thr, sport, { done: !!(st && st.completed) });
+  return ab.items.some(x => x.kind === 'set' && x.reps.some(r => r.ist)) && !ab.items.some(x => x.kind === 'sec' && x.part === 'main') ? secIst(stored, sport) : null;
 }
 
 /* ---------- „Wie geplant gemacht“ ---------- */
@@ -277,7 +298,7 @@ export function fillAsPlanned(planned: any, st0: any, act: any, thr: IvThreshold
   const watchSec = sec.source !== 'manual' && sec.source !== 'plan' && sec.source !== 'none';
   if (!watchSec) {
     const hasSets = rows.length > 0 || targets.length > 0;
-    const { shown } = partsShown(sport, planned, sec.rows, hasSets);
+    const { shown } = partsShown(sport, planned, sec.rows, hasSets, rows.some((r: any) => r && rowHasValues(r) && !r.plan));
     const cur = sec.rows.map(r => ({ ...r }));
     const next: SecRow[] = [];
     for (const p of ((SEC_PARTS as any)[sport] as [SecPart, string][]).map(x => x[0])) {

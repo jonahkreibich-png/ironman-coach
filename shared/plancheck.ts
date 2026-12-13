@@ -139,7 +139,7 @@ export function consistencyIssues(s: any): string[] {
     if (min == null || Math.abs(t.min - min) > 1) out.push(`Dauer ${min ?? '–'} min, Bausteine ergeben ${t.min} min.`);
     if (t.km != null && t.km > 0 && s.plannedKm != null && Math.abs(t.km - s.plannedKm) > 0.051) out.push(`Distanz ${s.plannedKm} km, Bausteine ergeben ${t.km} km.`);
     if (['run', 'bike'].includes(s.sport) && spec.kind !== 'test') {
-      const g = /\bGesamt: (\d+) min/.exec(desc);
+      const g = /\bGesamt: (?:ca\. )?(\d+) min/.exec(desc);
       if (!g) out.push('Beschreibung ohne Bausteine und Gesamtdauer.');
       else if (min != null && +g[1] !== min) out.push(`Beschreibung sagt ${g[1]} min, geplant sind ${min} min.`);
       // Bausteine in der Beschreibung (Aufwärmen + Hauptteil + Auslaufen) zusammenzählen
@@ -147,7 +147,7 @@ export function consistencyIssues(s: any): string[] {
       if (g && Math.abs(sum - +g[1]) > 1) out.push(`Bausteine ergeben ${sum} min, Beschreibung sagt ${g[1]} min.`);
     }
     if (s.sport === 'swim') {
-      const sm = /\bSumme: ([\d.]+) m · ca\. (\d+) min/.exec(desc);
+      const sm = /\bSumme: (?:ca\. )?([\d.]+) m · ca\. (\d+) min/.exec(desc);
       if (!sm) out.push('Beschreibung ohne Summe.');
       else {
         if (min != null && Math.abs(+sm[2] - min) > 1) out.push(`Beschreibung sagt ${sm[2]} min, geplant sind ${min} min.`);
@@ -173,7 +173,7 @@ export function checkSession(s: any, week?: number, date?: string): CheckIssue[]
     if (t.km != null && s.plannedKm != null && Math.abs(t.km - s.plannedKm) > 0.051) bad(`Distanz ${s.plannedKm} km, aus den Bausteinen ${t.km} km.`);
   }
   const desc = String(s.description || '');
-  const total = /Gesamt: (\d+) min(?:, (?:ca\. )?([\d.,]+) (km|m))?/.exec(desc);
+  const total = /Gesamt: (?:ca\. )?(\d+) min(?:, (?:ca\. )?([\d.,]+) (km|m))?/.exec(desc);
   if (total) {
     if (+total[1] !== s.plannedMinutes) bad(`Beschreibung sagt ${total[1]} min, geplant sind ${s.plannedMinutes} min.`);
     if (total[2]) {

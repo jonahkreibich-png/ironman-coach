@@ -84,6 +84,44 @@ test('Scores: Stufe, drei Marken mit eigener Position, „Was am meisten bringt�
   await expect(sheet.locator('.list .li').first()).toBeVisible();
 });
 
+/* Auftrag 52, Teil 4: Scores-Fenster einfach – oben Zahl mit Stufe, Verlauf, 3–4 Teil-Balken, eine Zeile „Was am meisten bringt“,
+   alles andere unter „Details“ (zu), keine Zahl verloren (jeder Teil ist da, Warum/Sicherheit/Grundlage unter Details), nichts ragt heraus. */
+test('Scores-Fenster: Zahl mit Stufe, Verlauf, höchstens 4 Balken, eine Hebel-Zeile, Rest unter Details', async ({ page }) => {
+  await seed(page);
+  await open(page, '/?go=fortschritt');
+  const sports = await page.locator('[data-act="score-open"]').evaluateAll(els => els.map(e => (e as HTMLElement).dataset.sport!));
+  expect(sports.length).toBeGreaterThan(2);
+  const PARTS: Record<string, number[]> = { run: [4], bike: [4], swim: [3], strength: [1, 5] };
+  for (const sp of sports) {
+    await page.locator(`[data-act="score-open"][data-sport="${sp}"]`).click();
+    const sheet = page.locator('[data-score-sheet]');
+    await expect(sheet.locator('.hero-num')).toBeVisible();
+    await expect(sheet.locator('[data-level]')).not.toBeEmpty();
+    await expect(sheet.locator('svg').first()).toBeVisible();
+    const bars = await sheet.locator('[data-bars] .part').count();
+    expect(bars, sp).toBeGreaterThanOrEqual(Math.min(3, PARTS[sp] ? PARTS[sp][0] : 3));
+    expect(bars, sp).toBeLessThanOrEqual(4);
+    // keine Zahl verloren: alle Teile zusammen (oben + Details) wie in der Berechnung
+    const all = await sheet.locator('[data-part]').count();
+    if (PARTS[sp]) expect(PARTS[sp], sp).toContain(all);
+    const det = sheet.locator('[data-score-details] details');
+    await expect(det).not.toHaveAttribute('open', '');
+    await expect(sheet.locator('[data-conf]')).toBeHidden();
+    const top = sheet.locator('[data-gain-top]');
+    if (await top.count()) {
+      const h = await top.evaluate(e => { const r = e.getBoundingClientRect(); return r.height / parseFloat(getComputedStyle(e).lineHeight || '20'); });
+      expect(h, sp + ' Hebel-Zeile').toBeLessThanOrEqual(3.2);
+    }
+    await det.locator('summary').click();
+    await expect(sheet.locator('[data-conf]')).toBeVisible();
+    await expect(sheet.locator('[data-basis]')).toBeVisible();
+    await expect(sheet.locator('[data-score-details] li').first()).toBeVisible();
+    await noOverflow(page);
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
+  }
+});
+
 test('Prognose: heute und am Renntag, je Disziplin, Pacing-Plan', async ({ page }) => {
   await seed(page);
   await open(page, '/?go=fortschritt');

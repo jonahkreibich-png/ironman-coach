@@ -171,7 +171,7 @@ details.more > .body { margin-top: var(--s2); display: flex; flex-direction: col
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring .rv { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; }
 .ring .rv b { font: 700 34px/1 var(--f-display); font-variant-numeric: tabular-nums; color: var(--st); }
-.ring .rv span { display: block; max-width: 64px; margin: 2px auto 0; font-size: min(0.5294rem, 18px); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ring .rv span { display: block; max-width: 64px; margin: 2px auto 0; font-size: min(0.6471rem, 22px); font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ring.sm { width: 58px; height: 58px; } .ring.sm .rv b { font-size: min(1.2941rem, 44px); }
 .status-word { font: 700 var(--t-xl)/1.05 var(--f-display); text-transform: uppercase; letter-spacing: .02em; color: var(--st); }
 .coach-line { font-size: var(--t-md); line-height: 1.4; }
@@ -449,6 +449,8 @@ div.ab-set-h { cursor: default; }
 .sub-sheet { max-height: 86%; }
 /* Auftrag 46: Abzeichen in eigener Zeile, Text in voller Breite */
 .sess-kopf [data-badge] { display: flex; flex-wrap: wrap; min-width: 0; }
+.sess-kopf .ic { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; background: color-mix(in srgb, var(--c, var(--ink-2)) 14%, transparent); color: var(--c, var(--ink-2)); } /* Auftrag 52: Sport-Symbol war 0 px breit (nur Lücke) */
+.sess-kopf .ic svg { width: 18px; height: 18px; }
 .sess-kopf .kopf-txt { min-width: 0; overflow-wrap: anywhere; }
 .ab-mark { flex-wrap: wrap; gap: 6px; padding: 4px 8px 6px; }
 .calc-tag { font-size: var(--t-xs, .75rem); color: var(--ink-2); font-weight: 500; }

@@ -18,7 +18,7 @@ describe('AA: Test-Felder aus der Uhr', () => {
     const r = testFromWatch(s, a, {});
     if (!r.ok) throw new Error(r.reason);
     expect(r.fill.values).toEqual({ css400: '7:52', css200: '3:44' });
-    expect(r.fill.lines.map(l => `${l.label}: ${l.value}`)).toEqual(['Test A · Zeit 400 m: 7:52 min', 'Test B · Zeit 200 m: 3:44 min']);
+    expect(r.fill.lines.map(l => `${l.label}: ${l.value}`)).toEqual(['Test A · Zeit für die ganzen 400 m: 7:52 min', 'Test B · Zeit für die ganzen 200 m: 3:44 min']);
     r.fill.lines.forEach(l => expect(textIssues(`${l.label}: ${l.value}`)).toEqual([]));
     // eigener Wert bleibt
     const st = applyTestFill({ completed: true, metrics: { css400: '7:40' }, metricsSrc: { css400: 'manual' } }, r.fill, a.id, 5);
@@ -55,7 +55,7 @@ describe('AB: Verlauf der Tests gleicher Art', () => {
     const weeks = [{ days: dates.map((d, i) => ({ date: d, sessions: [t('k' + i)] })) }];
     const state = { sessions: Object.fromEntries(times.map((x, i) => ['k' + i, { completed: true, metrics: { css400: x, css200: '3:50' } }])) };
     const h = testHistory(state, weeks, '2026-12-10')[0];
-    expect(h.curve!.label).toBe('Zeit 400 m');
+    expect(h.curve!.label).toBe('Zeit für die ganzen 400 m');
     expect(h.curve!.up).toEqual([-510, -500, -505, -472]);
     expect(Math.max(...(h.curve!.up as number[]))).toBe(h.curve!.up[3]);
     expect(testHistory({ sessions: { ...state.sessions, k0: { completed: false } } }, weeks, '2026-12-10')[0].curve).toBeUndefined();
@@ -69,7 +69,7 @@ describe('AB: Verlauf der Tests gleicher Art', () => {
     const h = testHistory(state, weeks, '2026-12-10');
     expect(h.map(x => x.key)).toEqual(['swim.css']);
     expect(h[0].rows.map(r => r.date)).toEqual(['2026-12-01', '2026-09-01']);
-    expect(h[0].rows[0].values).toEqual([{ label: 'Zeit 400 m', value: '7:52 min' }, { label: 'Zeit 200 m', value: '3:44 min' }]);
+    expect(h[0].rows[0].values).toEqual([{ label: 'Zeit für die ganzen 400 m', value: '7:52 min' }, { label: 'Zeit für die ganzen 200 m', value: '3:44 min' }]);
     expect(h[0].rows[0].vs).toEqual(['18 s besser', '11 s besser']);
     expect(h[0].rows[1].vs).toEqual([]);
     [h[0].name, ...h[0].rows.flatMap(r => [...r.values.map(v => `${v.label} ${v.value}`), ...r.vs])].forEach(x => expect(textIssues(x), x).toEqual([]));

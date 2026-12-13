@@ -2,7 +2,7 @@ import {effectiveCustomWorkouts} from '../store';
 /* Essen: Bedarf des Tages, Gegessenes, Vorschläge, Gewicht. Ziel ist GENUG zu essen, für Minderjährige keine Gewichtsziele.
    Auftrag 42: Ernährungsziel (Leistung, halten, langsam abnehmen, Muskelaufbau) wählbar; die Foto-Schätzung ist entfernt
    (kostete pro Foto, war nur als Spanne möglich und wurde nicht genutzt). */
-import { STATE, saveState, findDay, UI, profile, saveProfile } from '../store';
+import { STATE, saveState, findDay, UI, profile, saveProfile, PLAN } from '../store';
 import { invalidate } from '../data';
 import { esc, fmtDate, dowShort, dowLong, addDays, parseNum, todayStr } from '../util';
 import { INPUTS } from '../../../shared/validate';
@@ -39,8 +39,10 @@ function weightFor(date: string): number {
 export function targetsFor(date: string) {
   const p = D().profile;
   const age = ageOf(p, date) ?? STATE.nutritionProfile.age ?? 30;
-  return nutritionTargets({ age, heightCm: p.heightCm || STATE.nutritionProfile.heightCm || 175, weightKg: weightFor(date), pal: p.pal || 1.4, sex: p.sex, sessions: sessionsFor(date), ill: !!C.illnessAt(STATE.illnessPeriods, date), override: ((STATE.nutrition || {})[date] || {}).typeOverride || null, team: hasTeam(), goal: (p as any).nutritionGoal || null });
+  return nutritionTargets({ age, heightCm: p.heightCm || STATE.nutritionProfile.heightCm || 175, weightKg: weightFor(date), pal: p.pal || 1.4, sex: p.sex, sessions: sessionsFor(date), ill: !!C.illnessAt(STATE.illnessPeriods, date), override: ((STATE.nutrition || {})[date] || {}).typeOverride || null, team: hasTeam(), goal: (p as any).nutritionGoal || null, taper: taperWeek(date) });
 }
+// Auftrag 52: Tapering- und Wettkampfwoche aus dem Plan (dort kein Defizit beim Abnehmen)
+const taperWeek = (date: string) => ((PLAN && PLAN.weeks) || []).some((w: any) => w.startDate <= date && w.endDate >= date && (w.phase === 'taper' || w.phase === 'race'));
 const hasTeam = () => { const p = D().profile; return !!(p.teamSport || p.sports.includes('football')); };
 export function nutritionToday() {
   const d = D().today; const tg = targetsFor(d); const e = (STATE.nutrition || {})[d] || {};

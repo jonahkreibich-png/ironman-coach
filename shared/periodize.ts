@@ -62,7 +62,14 @@ export function easyAfterDays(t: GoalType): number {
 /* Wochen je Phase vor einem Ziel (ideal); bei wenig Zeit wird anteilig gekürzt */
 const SPEC_W: Partial<Record<GoalType, number>> = { run_5k: 3, run_10k: 4, run_half: 6, run_marathon: 8, tri_supersprint: 3, tri_sprint: 4, tri_olympic: 6, tri_middle: 8, tri_long: 10, duathlon: 4, aquathlon: 3, bike_event: 6, swim_goal: 3, fitness: 0 };
 const BUILD_W: Partial<Record<GoalType, number>> = { run_5k: 4, run_10k: 5, run_half: 6, run_marathon: 8, tri_supersprint: 4, tri_sprint: 5, tri_olympic: 6, tri_middle: 8, tri_long: 10, duathlon: 5, aquathlon: 4, bike_event: 6, swim_goal: 4, fitness: 0 };
-const longTaper = (t: GoalType) => /marathon|middle|long|bike_event/.test(t);
+/* Auftrag 52 (Nachtrag 1): Tapering nach Distanz und Priorität (Bosquet u. a. 2007, Meta-Analyse: 8-14 Tage, Umfang −41-60 %,
+   Intensität bleibt). Tage vor dem Rennen: kurz (5/10 km, Sprint) 7, Halbmarathon/Olympisch 7-10, Marathon/Mitteldistanz 10-14,
+   Langdistanz bis 21. A-Ziel voll, B-Ziel kurz (untere Grenze), C-Ziel keins (nur der Tag davor locker).
+   In Wochen: die Wettkampfwoche ist schon 7 Tage Tapering, davor kommen so viele Tapering-Wochen, wie die Tage darüber hinaus reichen. */
+export const TAPER_DAYS: Partial<Record<GoalType, [number, number]>> = { run_5k: [5, 7], run_10k: [5, 7], tri_supersprint: [5, 7], tri_sprint: [5, 7], aquathlon: [5, 7],
+  run_half: [7, 10], tri_olympic: [7, 10], duathlon: [7, 10], swim_goal: [5, 7], bike_event: [7, 10], run_marathon: [10, 14], tri_middle: [10, 14], tri_long: [10, 21] };
+export function taperDays(t: GoalType, priority: 'A' | 'B' | 'C' | undefined): number { if (priority === 'C' || t === 'fitness') return 0; const r = TAPER_DAYS[t] || [7, 7]; return priority === 'A' ? r[1] : r[0]; }
+export function taperWeeksFor(t: GoalType, priority: 'A' | 'B' | 'C' | undefined): number { return Math.max(0, Math.round((taperDays(t, priority) - 7) / 7)); }
 
 export interface WeekPhase { phase: MPhase; recovery: boolean; goalId: string; goalType: GoalType; goalName: string; priority?: 'A' | 'B' | 'C'; afterRace?: boolean }
 export interface Anchor { id: string; type: GoalType; name: string; date: string; priority: 'A' | 'B' | 'C'; placeholder?: boolean }
@@ -85,7 +92,7 @@ export function macroPhases(start: string, nTotal: number, anchors: Anchor[], re
     const e = Math.min(nTotal - 1, weekOf(a.date));
     if (e < s) continue;
     const len = e - s + 1;
-    const race = 1, taper = a.priority === 'C' ? 0 : Math.min(Math.max(0, len - 2), a.priority === 'A' && longTaper(a.type) ? 2 : 1);
+    const race = 1, taper = Math.min(Math.max(0, len - 2), taperWeeksFor(a.type, a.priority));
     const avail = Math.max(0, len - race - taper);
     let spec = SPEC_W[a.type] || 0, build = BUILD_W[a.type] || 0, base: number;
     if (avail < spec + build) { spec = Math.round(avail * 0.4); build = avail - spec; base = 0; } else base = avail - spec - build;

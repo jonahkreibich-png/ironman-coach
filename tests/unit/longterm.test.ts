@@ -84,7 +84,10 @@ describe('Platzhalter für Ziele ohne Datum', () => {
   test('B-Ziel: Tapering vorher, 1 Woche Erholung danach; C-Ziel mit Abstand: kurzer eigener Zyklus ohne Tapering', () => {
     const ph = macroPhases('2026-10-19', 60, [{ id: 'A', type: 'tri_long', name: 'IM', date: '2027-12-05', priority: 'A' }, { id: 'B', type: 'tri_olympic', name: 'O', date: '2027-06-20', priority: 'B' }, { id: 'C', type: 'tri_sprint', name: 'S', date: '2027-04-11', priority: 'C' }], 4);
     const iB = ph.findIndex(x => x.goalId === 'B' && x.phase === 'race');
-    expect(ph[iB - 1].phase).toBe('taper');
+    // Auftrag 52: Olympisch als B-Ziel: 7 Tage Tapering = die Wettkampfwoche; eine Langdistanz als A-Ziel bekommt 2 Tapering-Wochen
+    expect(ph[iB - 1].phase).toBe('specific');
+    const iA = ph.findIndex(x => x.goalId === 'A' && x.phase === 'race');
+    if (iA > 0) { expect(ph[iA - 1].phase).toBe('taper'); expect(ph[iA - 2].phase).toBe('taper'); }
     expect(ph[iB + 1]).toMatchObject({ recovery: true, afterRace: true });
     const iC = ph.findIndex(x => x.goalId === 'C' && x.phase === 'race');
     expect(ph[iC - 1].phase).toBe('specific');
@@ -137,7 +140,8 @@ describe('Personen-Besonderheiten', () => {
     const r = plan('olympisch-erfahren');
     const w = r.gen!.plan.weeks;
     const iB = w.findIndex((x: any) => x.races.some((g: any) => g.goalId === 'g-sp'));
-    expect(w[iB - 1].phase).toBe('taper');
+    // Auftrag 52: Tapering nach Distanz und Priorität – Sprint als B-Ziel 5-7 Tage: die Wettkampfwoche ist das Tapering
+    expect(w[iB].phase).toBe('race'); expect(w[iB - 1].phase).toBe('specific');
     expect(w[iB + 1].isRecoveryWeek).toBe(true);
     expect(C.planDays(w).some((d: any) => d.sessions.some((s: any) => s.race && s.goalId === 'g-10'))).toBe(true);
   });

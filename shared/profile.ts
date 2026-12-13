@@ -1,4 +1,5 @@
 import { localDate } from './tz';
+import { ownHoliday } from './holidays';
 /* Profil des Nutzers statt fester Werte im Code. Wird als Datensatz (kind "profile", key "main") synchronisiert.
    Fehlt das Profil (alte Daten), wird es aus den bisherigen Einstellungen abgeleitet.
    Im Code stehen keine Werte einer bestimmten Person: fehlende Schwellen werden aus dem Profil geschätzt
@@ -213,6 +214,8 @@ export interface Profile {
   devices?: string[];
   /** kurze Sätze für Plan und Coach (Schwächen, Schwerpunkte, Ausblick) */
   focus?: string[];
+  /** Auftrag 52: beantwortete Rückfragen zu Widersprüchen in den eigenen Angaben (Frage → Stand bei der Antwort) */
+  doubtsOk?: Record<string, string>;
   /** Tests, deren Werte schon in die Schwellen übernommen wurden (Einheiten-IDs) */
   appliedTests?: string[];
   /** Auftrag 49: Werte vor der Übernahme eines Tests (Ergebnis-Karte, Rückgängig) */ testLog?: any[];
@@ -420,3 +423,19 @@ export function estMaxHr(p: Profile, today: string): number {
 }
 /* Puls-Schwellen ohne Profil (z. B. alte Datensätze): allgemeine Formel für ein mittleres Alter, keine Werte einer Person */
 export const GENERIC_LTHR = { run: Math.round((208 - 0.7 * 35) * 0.89), bike: Math.round((208 - 0.7 * 35) * 0.86) };
+
+/* Minuten pro Wochentag: neue Form (kurz/mittel/lang), alte Zeitfenster oder Standard */
+export function dayCap(p: Profile, dow: number): number {
+  const dl = p.dayLoad || {};
+  if (Object.keys(dl).length) { const v = (dl as any)[dow] || 0; return v === 3 ? Math.max(120, (p.maxDayHours || 2.5) * 60) : DAYLOAD_MIN[v as 0 | 1 | 2 | 3] || 0; }
+  const av = p.availability || {};
+  if (Object.keys(av).length) return Math.min((av[dow] || []).reduce((a, w) => a + Math.max(0, toMin(w.to) - toMin(w.from)), 0), (p.maxDayHours || 2.5) * 60);
+  return dow === 1 ? 0 : (dow === 0 || dow === 6 ? (p.maxDayHours || 2.5) * 60 : 75);
+}
+/* Auftrag 44: Minuten an einem Datum – wie dayCap, an Feiertagen nach Wunsch frei bzw. mit mehr Zeit (wie ein langer Tag) */
+export function dayCapOn(p: Profile, date: string): number {
+  const cap = dayCap(p, new Date(date + 'T12:00:00Z').getUTCDay());
+  if (!p.holidayMode || p.holidayMode === 'normal' || !ownHoliday(date, p.region)) return cap;
+  return p.holidayMode === 'off' ? 0 : Math.max(cap, (p.maxDayHours || 2.5) * 60);
+}
+export function toMin(hhmm: string) { const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : 0; }

@@ -5,6 +5,7 @@ import { GOALS, legsOf } from './goals';
 import { addDays } from './core';
 import type { Prognosis } from './prognosis';
 import { raceFuelPlan, type FuelPlan } from './nutrition';
+import { taperDays } from './periodize';
 
 export function daysUntil(today: string, date: string): number { return Math.round((+new Date(date + 'T12:00:00Z') - +new Date(today + 'T12:00:00Z')) / 86400000); }
 export function raceModeGoal(goals: Goal[], today: string): Goal | null {
@@ -27,13 +28,15 @@ export function briefing(goal: Goal, today: string): { title: string; text: stri
   return { title: `Noch ${d} Tage`, text: long ? 'Das Tapering beginnt: Umfang runter, Intensität kurz halten. Die Fitness ist da, jetzt wirst du frisch.' : 'Letzte richtige Trainingswoche: eine wettkampfnahe Einheit, sonst locker. Ab nächster Woche wird reduziert.' };
 }
 
-/* Tapering-Vorschlag für die letzten 14 Tage (Anteil vom normalen Wochenumfang) */
+/* Tapering-Vorschlag (Anteil vom normalen Wochenumfang). Auftrag 52: dieselbe Länge wie im Plan (periodize.taperDays: nach Distanz und
+   Priorität, A volle Spanne, B kurz, C keins), vorher waren es hier immer 14 Tage – der Plan rechnete anders als die Anzeige. */
 export function taperPlan(goal: Goal): { from: string; to: string; volumePct: number; text: string }[] {
-  const d = goal.date!;
-  const long = GOALS[goal.type].hours[1] >= 4;
-  return long
-    ? [{ from: addDays(d, -13), to: addDays(d, -7), volumePct: 70, text: '70 % Umfang, eine Einheit im Renntempo' }, { from: addDays(d, -6), to: addDays(d, -1), volumePct: 40, text: '40 % Umfang, kurze Steigerungen, 2 Tage vorher Ruhe' }]
-    : [{ from: addDays(d, -13), to: addDays(d, -7), volumePct: 85, text: 'normale Woche, eine wettkampfnahe Einheit' }, { from: addDays(d, -6), to: addDays(d, -1), volumePct: 55, text: '55 % Umfang, kurz und knackig, Tag vorher locker' }];
+  const d = goal.date!; const days = taperDays(goal.type, goal.priority || 'A'); if (!days) return [];
+  const long = GOALS[goal.type].hours[1] >= 4; const last = Math.min(days, 7);
+  const out: { from: string; to: string; volumePct: number; text: string }[] = [];
+  if (days > 7) out.push({ from: addDays(d, -days), to: addDays(d, -8), volumePct: long ? 70 : 80, text: `${long ? 70 : 80} % Umfang, eine Einheit im Renntempo` });
+  out.push(long ? { from: addDays(d, -last), to: addDays(d, -1), volumePct: 40, text: '40 % Umfang, kurze Steigerungen, 2 Tage vorher Ruhe' } : { from: addDays(d, -last), to: addDays(d, -1), volumePct: 55, text: '55 % Umfang, kurz und knackig, Tag vorher locker' });
+  return out;
 }
 
 export interface PaceSegment { leg: string; part: string; target: string; hint: string }

@@ -149,18 +149,37 @@ function markBar(sub: number | null, marks: any[], color: string): string {
   const pc = (v: number) => Math.max(0, Math.min(100, v / max * 100)).toFixed(1);
   return `<div class="mbar" style="--c:${color}" role="img" aria-label="${esc(marks.map(m => m.text).join(', '))}"><i class="fill" style="width:${pc(sub || 0)}%"></i>${marks.map(m => `<b class="mk ${m.kind}${m.done ? ' done' : ''}" style="left:${pc(m.pos)}%"></b>`).join('')}</div>`;
 }
+/* Scores-Fenster (Auftrag 52): oben nur Zahl mit Stufe, Verlauf, höchstens 4 Teil-Balken (die mit dem größten Gewicht) und eine Zeile
+   „Was am meisten bringt“. Alles andere (Warum, Sicherheit, Grundlage, weitere Hebel, übrige Teile, Erklärung) steht unter „Details“;
+   keine Zahl geht verloren. Die gezählten Einheiten bleiben eine eigene aufklappbare Liste. */
+const SHEET_BARS = 4;
+function partRow(p: any, col: string): string {
+  return `<div class="part" data-part="${esc(p.key)}"><span class="small"><b>${esc(p.label)}</b><br><span class="muted">${esc(p.value)}</span></span><span class="small num" style="align-self:center">${p.sub == null ? '–' : Math.round(p.sub)}</span>
+      <div style="grid-column:1/-1">${markBar(p.sub, p.marks || [], col)}</div>${(p.marks || []).length ? `<div class="xs marks" style="grid-column:1/-1">${p.marks.map((m: any) => `<span class="mk-t ${m.kind}">${esc(m.text)}</span>`).join(' · ')}</div>` : p.target ? `<div class="xs muted" style="grid-column:1/-1">${esc(t('prog.good'))} ${esc(p.target)}</div>` : ''}</div>`;
+}
+export function sheetParts(parts: any[]): { top: any[]; rest: any[] } {
+  const order = parts.map((p, i) => ({ p, i })).sort((x, y) => (y.p.weight || 0) - (x.p.weight || 0) || x.i - y.i);
+  const topIdx = new Set(order.slice(0, SHEET_BARS).map(x => x.i));
+  return { top: parts.filter((_, i) => topIdx.has(i)), rest: parts.filter((_, i) => !topIdx.has(i)) };
+}
 function scoreSheet(sport: string): string {
   const s: any = D().scores.find(x => x.sport === sport); if (!s) return '';
   const col = SPORT_COLOR[sport];
-  return `<div class="stack" data-score-sheet><div class="spread"><span class="hero-num" style="color:${col}">${s.score}</span><span class="small muted" style="text-align:right">${esc(s.measured == null ? 'Schätzwert' : s.level)}<br><span data-range>${esc(s.rangeText)}</span><br>${esc(t('prog.basis', { b: s.basis }))}</span></div>
+  const { top, rest } = sheetParts(s.parts || []);
+  const gain = s.gains.find((g: any) => g.delta) || s.gains[0];
+  const moreGains = s.gains.filter((g: any) => g !== gain);
+  const ul = (xs: string[]) => `<ul class="small" style="margin:6px 0 0;padding-left:18px">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  return `<div class="stack" data-score-sheet><div class="spread"><span class="hero-num" style="color:${col}">${s.score}</span><span class="small muted" style="text-align:right" data-level>${esc(s.measured == null ? 'Schätzwert' : s.level)}<br><span data-range>${esc(s.rangeText)}</span></span></div>
     ${sparkline(s.trend.map((x: any) => x.score), col)}
-    <div class="card flat tight"><div class="lbl">${esc(t('prog.why'))}</div><ul class="small" style="margin:6px 0 0;padding-left:18px">${s.why.map((w: string) => `<li>${esc(w)}</li>`).join('')}</ul>
-      <div class="small" style="margin-top:6px" data-conf>${esc(s.confText)}</div></div>
-    ${s.gains.length ? `<div class="card flat tight" data-gains><div class="lbl">${esc(t('prog.gains'))}</div><ul class="small" style="margin:6px 0 0;padding-left:18px">${s.gains.map((g: any) => `<li>${esc(g.text)}</li>`).join('')}</ul></div>` : ''}
-    <div class="card flat tight">${s.parts.map((p: any) => `<div class="part" data-part="${esc(p.key)}"><span class="small"><b>${esc(p.label)}</b><br><span class="muted">${esc(p.value)}</span></span><span class="small num" style="align-self:center">${p.sub == null ? '–' : Math.round(p.sub)}</span>
-      <div style="grid-column:1/-1">${markBar(p.sub, p.marks || [], col)}</div>${(p.marks || []).length ? `<div class="xs marks" style="grid-column:1/-1">${p.marks.map((m: any) => `<span class="mk-t ${m.kind}">${esc(m.text)}</span>`).join(' · ')}</div>` : p.target ? `<div class="xs muted" style="grid-column:1/-1">${esc(t('prog.good'))} ${esc(p.target)}</div>` : ''}</div>`).join('')}</div>
-    ${s.counted.length ? more(t('prog.counted'), `<div class="list">${s.counted.map((c: any) => `<div class="li"><span class="grow small"><b>${esc(fmtDate(c.date))}</b> ${esc(c.title)}<br><span class="muted">${esc(c.value)}${c.manual ? ' · ' + esc(t('prog.byHand')) : ''}</span></span></div>`).join('')}</div>`) : ''}
-    <div class="hint">${esc(t('prog.scoreHint'))}</div></div>`;
+    <div class="card flat tight" data-bars>${top.map(p => partRow(p, col)).join('')}</div>
+    ${gain ? `<div class="small" data-gain-top><b>${esc(t('prog.gains'))}:</b> ${esc(gain.text)}</div>` : ''}
+    <div data-score-details>${more(t('act.details'), `<div class="stack">
+      <div class="card flat tight"><div class="lbl">${esc(t('prog.why'))}</div>${ul(s.why)}
+        <div class="small" style="margin-top:6px" data-conf>${esc(s.confText)}</div><div class="small muted" data-basis>${esc(t('prog.basis', { b: s.basis }))}</div></div>
+      ${moreGains.length ? `<div class="card flat tight" data-gains><div class="lbl">${esc(t('prog.gainsMore'))}</div>${ul(moreGains.map((g: any) => g.text))}</div>` : ''}
+      ${rest.length ? `<div class="card flat tight" data-parts-rest>${rest.map(p => partRow(p, col)).join('')}</div>` : ''}
+      <div class="hint">${esc(t('prog.scoreHint'))}</div></div>`)}</div>
+    ${s.counted.length ? more(t('prog.counted'), `<div class="list">${s.counted.map((c: any) => `<div class="li"><span class="grow small"><b>${esc(fmtDate(c.date))}</b> ${esc(c.title)}<br><span class="muted">${esc(c.value)}${c.manual ? ' · ' + esc(t('prog.byHand')) : ''}</span></span></div>`).join('')}</div>`) : ''}</div>`;
 }
 
 /* „Plan auf Wunschzeit ausrichten“ (Auftrag 23): nur auf Knopfdruck, mit Vorschau. Verschiebt die Schwerpunkte nach dem Rückstand zur

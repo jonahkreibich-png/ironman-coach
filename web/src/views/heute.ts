@@ -30,7 +30,12 @@ import { startSingle } from './onboarding';
 import { saveProfile } from '../store';
 import { invalidate } from '../data';
 import { timeQuestion, removeMorning } from '../../../shared/traintime';
-import { replanFuture } from '../replan';
+import { replanFuture, goalOffer, applyGoalOffer, dismissGoalOffer } from '../replan';
+import { shortTitle } from '../../../shared/texttidy';
+import { profileDoubts, applyProfileDoubt } from '../../../shared/profiledoubts';
+import { testFixOffers, applyTestFix } from '../../../shared/fields';
+import { refreshFuture } from '../../../shared/refresh';
+import { replacePlanInPlace } from '../store';
 
 const STATUS_KEY = ['heute.st.ready', 'heute.st.easy', 'heute.st.rest', 'heute.st.novalues'];
 
@@ -260,6 +265,57 @@ function breakAskCard(): string {
   return `<div class="card stack" data-break-ask style="margin-top:var(--s3)"><b>${esc(t(q.kind === 'winter' ? 'tm.askWinter' : 'tm.askSummer', { n: q.name }))}</b><div class="hint">${esc(t('tm.askHint'))}</div>
     <div class="row wrap"><button class="btn sm" data-act="ba-yes" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askYes', { r: rng }))}</button><button class="btn ghost sm" data-act="ba-other" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askOther'))}</button><button class="btn ghost sm" data-act="ba-no" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askNo'))}</button></div></div>`;
 }
+/* Auftrag 52 (E1): übernommener Test mit verwechselter Einheit („2:31 für 200 m Brust“ war pro 100 m) – Korrektur mit Vorschau */
+function testFixCard(): string {
+  const d = D(); const o = testFixOffers(STATE, PLAN.weeks || [], profile(), d.today)[0]; if (!o) return '';
+  return `<div class="card stack" data-test-fix="${esc(o.sid)}" style="margin-top:var(--s3)"><b>${esc(o.name)} vom ${esc(fmtDate(o.date))}: Wert prüfen</b>${o.doubts.map(x => `<div class="small">${esc(x.text)}</div>`).join('')}
+    ${o.preview.length ? `<div class="small" data-test-fix-preview><b>Korrigiert ändert sich:</b><ul>${o.preview.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    <div class="row wrap"><button class="btn sm" data-act="tf-yes" data-sid="${esc(o.sid)}">Korrigieren</button><button class="btn ghost sm" data-act="tf-no" data-sid="${esc(o.sid)}">Stimmt so</button></div></div>`;
+}
+on('tf-yes', el => {
+  const sid = el.dataset.sid!; const r = applyTestFix(STATE, PLAN.weeks || [], profile(), sid, D().today); if (!r) return;
+  STATE.sessions[sid] = r.st; saveProfile(r.profile);
+  const rf = refreshFuture(BASE_WEEKS, profile(), D().today, STATE); if (rf.changed) replacePlanInPlace({ ...PLAN, weeks: rf.weeks });
+  saveState(); invalidate(); toast('Test-Werte korrigiert'); nav.rerender();
+});
+on('tf-no', el => {
+  const sid = el.dataset.sid!; const st = STATE.sessions[sid]; const o = testFixOffers(STATE, PLAN.weeks || [], profile(), D().today).find(x => x.sid === sid);
+  // „stimmt so“ gilt je Feld (st.testOk wie in der Einheit), damit dieselbe Rückfrage nicht wiederkommt
+  if (st && o) STATE.sessions[sid] = { ...st, testOk: [...new Set([...(Array.isArray(st.testOk) ? st.testOk : []), ...o.doubts.map(x => x.key)])] };
+  saveState(); invalidate(); nav.rerender();
+});
+/* Auftrag 52 (Teil 2): Plan passt nicht zum nächsten A/B-Ziel – neuer Plan als Vorschau, gilt erst nach „Übernehmen“ */
+function goalOfferCard(): string {
+  if (!HAS_PLAN) return '';
+  const o = goalOffer(); if (!o) return '';
+  const why = o.why.slice(0, 2).join(', ');
+  const lines = (v: any) => v.lines.length ? `<ul>${v.lines.map((x: string) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const vs = o.variants.map(v => `<div class="small" data-goal-variant="${v.key}">${o.variants.length > 1 ? `<b>${esc(v.label)}:</b>` : ''}${v.extra ? ` ${esc(v.extra)}` : ''}${lines(v)}</div>`).join('');
+  return `<div class="card stack" data-goal-offer style="margin-top:var(--s3)"><b>${esc(shortTitle(`Plan auf ${o.goalName} ausrichten`))}</b><div class="small">Bisher: ${esc(why)}.</div>
+    <details class="more" data-goal-preview><summary>Vorschau<span class="chev">${ic('down')}</span></summary><div class="body stack">${vs}</div></details>
+    ${o.hint3 ? `<div class="hint" data-goal-hint3>${esc(o.hint3)}</div>` : ''}
+    <div class="row wrap">${o.variants.map(v => `<button class="btn sm" data-act="gp-yes" data-k="${v.key}">${esc(v.label)}</button>`).join('')}<button class="btn ghost sm" data-act="gp-no">Nicht jetzt</button></div></div>`;
+}
+on('gp-yes', el => { const r = applyGoalOffer(el.dataset.k!); invalidate(); toast(r.msg); nav.rerender(); });
+on('gp-no', () => { dismissGoalOffer(); invalidate(); nav.rerender(); });
+/* Auftrag 52 (Nachtrag 3): Widersprüche in den eigenen Angaben – fragen mit Vorschau, nie still ändern (eine Frage auf einmal) */
+function doubtCard(): string {
+  if (!HAS_PLAN) return '';
+  const q = profileDoubts(profile())[0]; if (!q) return '';
+  const pv = q.options.filter(o => o.preview.length).map(o => `<div class="small" data-doubt-preview="${o.key}"><b>${esc(o.label)}:</b><ul>${o.preview.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('');
+  return `<div class="card stack" data-doubt="${q.id}" style="margin-top:var(--s3)"><b>${esc(shortTitle(q.title))}</b><div class="small">${esc(q.text)}</div>${pv}
+    <div class="row wrap">${q.options.map((o, i) => `<button class="btn ${i ? 'ghost ' : ''}sm" data-act="pd-opt" data-id="${q.id}" data-k="${o.key}">${esc(o.label)}</button>`).join('')}</div></div>`;
+}
+on('pd-opt', el => {
+  const id = el.dataset.id!, k = el.dataset.k!; const q = profileDoubts(profile()).find(x => x.id === id); const o = q && q.options.find(x => x.key === k);
+  const r = applyProfileDoubt(profile(), id, k); if (!r) return;
+  saveProfile(r.profile);
+  if (r.replan) { const rr = replanFuture('Angaben abgeglichen', o ? o.preview.join(' ') : 'Profil angepasst.'); toast(rr.ok ? 'Übernommen, Plan angepasst.' : rr.msg); }
+  else if (o && o.preview.length) toast('Übernommen');
+  invalidate();
+  if (o && o.go) { nav.go(o.go); return; }
+  nav.rerender();
+});
 /* Auftrag 46: einmal nachfragen, wenn Trainingszeit bzw. Morgen-Zeitfenster nicht zu den Aufzeichnungen passen */
 function timeAskCard(): string {
   const d = D(); const q = timeQuestion(profile(), STATE, d.today); if (!q) return '';
@@ -312,12 +368,12 @@ export function renderHeute(): string {
   // Auftrag 43 (Vorschlag C): höchstens 2 Hinweis-Karten gleichzeitig (Reihenfolge: Verbindung, offene Einheiten, Mitteilungen, Pflege-Hinweise),
   // der Rest eingeklappt unter „Weitere Hinweise“ – die Einheit des Tages rutscht nicht nach unten
   // Auftrag 44: Wetter (Sicherheit) direkt nach der Verbindung, Pausen-Frage und „Ergänzen“ zuletzt (höchstens eine pro Tag)
-  const hints: [string, () => string][] = [['conn', connBanner], ['weather', weatherCard], ['weekask', weekAskCard], ['breakask', breakAskCard], ['timeask', timeAskCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
+  const hints: [string, () => string][] = [['conn', connBanner], ['testfix', testFixCard], ['weather', weatherCard], ['goaloffer', goalOfferCard], ['weekask', weekAskCard], ['breakask', breakAskCard], ['timeask', timeAskCard], ['doubt', doubtCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
   const shown = hints.map(([k, fn]) => [k, b(k, fn)] as [string, string]).filter(([, h]) => h && h.trim());
   const top = new Map(shown.slice(0, 2)); const rest = shown.slice(2);
   const hint = (k: string) => top.get(k) || '';
   const more = () => rest.length ? `<details class="more" data-more-hints style="margin-top:var(--s3)"><summary>${esc(t('heute.moreHints', { n: rest.length }))}<span class="chev">${ic('down')}</span></summary><div class="body stack">${rest.map(([, h]) => h).join('')}</div></details>` : '';
-  return head + hint('conn') + hint('weather') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('breakask') + hint('timeask') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
+  return head + hint('conn') + hint('testfix') + hint('weather') + hint('goaloffer') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('breakask') + hint('timeask') + hint('doubt') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
 }
 
 on('plan-day', el => { UI.planDate = el.dataset.date; nav.go('plan'); });

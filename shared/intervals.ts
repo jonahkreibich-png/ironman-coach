@@ -229,7 +229,8 @@ export function plannedIntervals(session: any, thr: IvThresholds = {}): IvTarget
     const cue = W.repCue(spec, s); const cueRpe = W.repCueRpe(spec, s); const ttl = steadyTitle(s);
     const hr: [number, number | null] | null = lthr && spec.sport !== 'swim' && !short ? [Math.round(lthr * hrZ.low / 100), hrZ.high >= 999 ? null : Math.round(lthr * hrZ.high / 100)] : null;
     let pace: [number, number] | null = null, power: [number, number] | null = null, speed: [number, number] | null = null, pace100: [number, number] | null = null;
-    if (spec.sport === 'run' && ctx.runThrSec && !hill) pace = W.runPaceRange(ctx, zone);
+    // Auftrag 52: Wettkampftempo aus der Zieldistanz (VDOT), sonst aus der Zone
+    if (spec.sport === 'run' && ctx.runThrSec && !hill) pace = W.racePaceRange(spec, s) || W.runPaceRange(ctx, zone);
     if (spec.sport === 'bike') {
       power = W.powerRange({ kind: spec.kind, ctx }, zone);
       if (ctx.bikeKmh && !ctx.indoor && !hill) { const v = W.bikeKmh(ctx, zone); speed = [Math.round(v * 0.95 * 10) / 10, Math.round(v * 1.05 * 10) / 10]; }

@@ -240,3 +240,41 @@ describe('Auftrag 51: Chat-Antwort zum Tag', () => {
     expect(withBlock).toBeGreaterThan(0);
   });
 });
+
+// Auftrag 52 (Teil 2): Karte „Plan auf … ausrichten“ (Titel, Grund, Vorschau-Zeilen, 3. Lauf, Hinweis ohne freien Tag) und Wochen-Schwerpunkte je Ziel
+import { goalPlanOffer } from '../../shared/replan';
+import { generatePlan, focusText } from '../../shared/plangen';
+import { defaultProfile } from '../../shared/profile';
+describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
+  const T0 = '2026-10-14';
+  const base: any = { ...defaultProfile(), sex: 'm', weightKg: 72, birthYear: 2008, experienceYears: 11, weeklyHours: 15, sports: ['swim', 'bike', 'run', 'strength', 'football'],
+    teamSport: { name: 'Fußball', trainingDays: [1], trainingMinutes: 90, gameDays: [5], gameMinutes: 90, seasonFrom: null, seasonTo: '2027-10-31' },
+    thresholds: { ...defaultProfile().thresholds, thresholdPaceRunSec: 300, lthrRun: 172, ftp: 230, cssSec: 105 } };
+  const slots = (strengthTue: boolean) => [{ dow: 2, sport: 'swim', role: 'swim' }, ...(strengthTue ? [{ dow: 2, sport: 'strength', role: 'full', min: [30, 30] }] : []),
+    { dow: 3, sport: 'bike', role: 'key', min: [60, 90], restEvery: 2, pin: true }, { dow: 4, sport: 'run', role: 'easy', min: [40, 50], pin: true, qualityFrom: '2027-01-11' },
+    { dow: 6, sport: 'swim', role: 'swim' }, { dow: 6, sport: 'bike', role: 'long' }, { dow: 0, sport: 'run', role: 'long', tempoFrom: '2027-01-11', pin: true }];
+  const goals: any = [{ id: 'hm', type: 'run_half', name: 'Halbmarathon', date: '2027-02-07', priority: 'B', targetTimeSec: 6600 }, { id: 'im', type: 'tri_long', name: 'Ironman', date: '2027-08-01', priority: 'A' }];
+  test('Karte: alle Texte ohne Befund, Titel kurz, Teamsport-Name statt „Fußball“ fest', () => {
+    let seen3 = 0, seenHint = 0;
+    for (const strengthTue of [false, true]) for (const team of ['Fußball', 'Handball']) {
+      const p = { ...base, teamSport: { ...base.teamSport, name: team }, weekPattern: { slots: slots(strengthTue), targets: [], hoursByPhase: { base: [6.5, 8], build: [8, 9], specific: [8, 9] }, recoveryRest: [3, 0], longRunStep: 10 } };
+      const o = goalPlanOffer(generatePlan({ profile: p, goals, today: T0, currentWeeklyHours: 12 }).plan, p, goals, T0, {})!;
+      expect(o).not.toBeNull();
+      const title = `Plan auf ${o.goalName} ausrichten`; expect(shortTitle(title)).toBe(title);
+      const texts = [`Bisher: ${o.why.slice(0, 2).join(', ')}.`, ...o.variants.flatMap(v => [v.label, ...(v.extra ? [v.extra] : []), ...v.lines]), ...(o.hint3 ? [o.hint3] : [])];
+      for (const x of texts) expect(textIssues(x), x).toEqual([]);
+      for (const v of o.variants) if (v.extra) { seen3++; expect(v.extra).toContain(team); expect(v.extra).not.toContain(team === 'Fußball' ? 'Handball' : 'Fußball'); }
+      if (o.hint3) { seenHint++; expect(o.hint3).toContain(team); }
+    }
+    expect(seen3).toBeGreaterThan(0); expect(seenHint).toBeGreaterThan(0);
+  });
+  // Schwerpunkt ist eine Unterzeile der Woche (kein Kartentitel), bisherige Texte bis 42 Zeichen
+  test('Wochen-Schwerpunkt je Ziel und Phase ohne Befund und höchstens 50 Zeichen', () => {
+    for (const t of ['run_5k', 'run_10k', 'run_half', 'run_marathon', 'tri_sprint', 'tri_olympic', 'tri_middle', 'tri_long', 'swim_goal', 'bike_event', 'duathlon'] as any[])
+      for (const ph of ['base', 'build', 'specific', 'taper', 'race', 'recovery'] as any[]) {
+        const f = focusText(ph, t); if (!f) continue;
+        expect(textIssues(f), `${t}/${ph}: ${f}`).toEqual([]);
+        expect(f.length, `${t}/${ph}: ${f}`).toBeLessThanOrEqual(50);
+      }
+  });
+});

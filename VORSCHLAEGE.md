@@ -1,3 +1,16 @@
+# Neue Vorschläge (Auftrag 52, 13.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| AL | **4. Lauf pro Woche vor Marathon und Halbmarathon als Vorschlag** (nur mit freiem Tag und genug Zeit) | Mit 3 Läufen ist der lange Lauf oft 45–65 % des Laufens (Ziel höchstens 40 %). Betroffen sind 13 von 82 Test-Plänen, vor allem Marathon. Die App ändert das nicht still. | mittel | ja |
+| AM | **Prüfer für den Jahresumfang** (höchstens etwa 10 % mehr Stunden als im Vorjahr) | Die Regel steht im Wissen, wird aber noch nicht gemessen. Bei mehrjährigen Zielen fällt ein zu schneller Anstieg sonst nicht auf. | klein | ja |
+| AN | **Koppellauf auch, wenn eine B-Rad-Ausfahrt vor dem Triathlon liegt** | 2 von 82 Plänen haben in der wettkampfnahen Phase keinen Koppellauf, weil vorher ein Rad-Ziel die Wochen belegt | klein | ja |
+| AO | **Design: Ecken überall gleich** (Eingabefelder, Abschnitte und Umschalter wie andere kleine Flächen) | Heute 12 px statt 14 px. Kaum sichtbar, aber uneinheitlich (Messung in docs/design.md) | klein | vielleicht |
+| AP | **Design: größere Tippflächen** bei Anstrengung 1–10 und beim Anheften im Coach | 28 px breit, empfohlen sind 44 px. Dafür braucht die Skala zwei Zeilen oder einen Schieber. | mittel | ja |
+| AQ | **Design: etwas mehr Platz oben in geöffneten Fenstern** | Die große Zahl im Scores-Fenster sitzt hell knapp unter dem grauen Titel | klein | vielleicht |
+
+**Stand Vorschläge AH–AK (Auftrag 51):** nicht eingebaut (Auftrag 52 hatte andere Schwerpunkte).
+
 # Neue Vorschläge (Auftrag 51, 13.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |

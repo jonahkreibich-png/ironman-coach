@@ -11,6 +11,8 @@ import type { Estimates } from './scores';
 
 export type Verdict = 'realistisch' | 'ambitioniert' | 'sehr unwahrscheinlich';
 export interface Realism { low: number; high: number; ok: boolean | null; text: string; verdict?: Verdict }
+/* Stunden:Minuten für Zielzeiten ab 1 h („1:50“), sonst wie fmt */
+const fmtH = (s: number) => s >= 3600 ? `${Math.floor(Math.round(s / 60) / 60)}:${String(Math.round(s / 60) % 60).padStart(2, '0')}` : fmt(s);
 const fmt = (s: number) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
 export const hm = (s: number) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60); return h ? `${h}:${String(m).padStart(2, '0')} h` : `${m} min`; };
 
@@ -49,13 +51,21 @@ export function realism(g: Goal, p: Profile, today: string, prog?: Prognosis | n
   if (!pr || !pr.ok || !pr.total) return null;
   const r = pr.race ? pr.race.total : pr.total;
   const est = prog === undefined && ((p.thresholds && p.thresholds.estimated) || []).length > 0;
-  const range = pr.race && pr.race.approx ? `ca. ${pr.race.approx}` : `${fmt(r.low)} bis ${fmt(r.high)}`;
+  // Auftrag 52: „etwa ca. 11–14 h“ – der gerundete Bereich hat sein „ca.“ schon
+  const approx = !!(pr.race && pr.race.approx);
+  const range = approx ? `ca. ${pr.race!.approx}` : `${fmt(r.low)} bis ${fmt(r.high)}`;
   const wish = wishTarget(g, pr);
-  if (!wish) return { low: r.low, high: r.high, ok: null, text: `Realistisch bis zum Termin: etwa ${range}${est ? ' (grob, aus geschätzten Werten)' : ''}.` };
+  if (!wish) return { low: r.low, high: r.high, ok: null, text: `Realistisch bis zum Termin: ${approx ? '' : 'etwa '}${range}${est ? ' (grob, aus geschätzten Werten)' : ''}.` };
   const v = verdictOf(wish, r);
-  const text = v === 'realistisch' ? `Deine Wunschzeit ${fmt(wish)} ist realistisch (Prognose ${range}${est ? ', grob geschätzt' : ''}).`
-    : v === 'ambitioniert' ? `Deine Wunschzeit ${fmt(wish)} ist ambitioniert, aber möglich (Prognose ${range}${est ? ', grob geschätzt' : ''}).`
-      : `${fmt(wish)} ist bis zum Termin sehr unwahrscheinlich. Realistisch wären etwa ${range}${est ? ' (grob geschätzt, ein Test macht es genauer)' : ''}.`;
+  // Auftrag 52: bei reinen Laufzielen zuerst Ziel mit Pace und der Stand von heute („Ziel 1:50 (5:13/km), heute etwa 2:09“), die Zielzeit
+  // steht dann nur einmal auf der Karte
+  const legs = legsOf(g); const runKm = legs.length === 1 && legs[0].sport === 'run' ? legs[0].km : 0;
+  const now = pr.race && pr.total ? pr.total.best : null;
+  const head = runKm && now ? `Ziel ${fmtH(wish)} (${fmt(wish / runKm)}/km), heute etwa ${fmtH(now)}. ` : '';
+  const w = head ? 'Das' : `Deine Wunschzeit ${fmt(wish)}`;
+  const text = head + (v === 'realistisch' ? `${w} ist bis zum Renntag realistisch (Prognose ${range}${est ? ', grob geschätzt' : ''}).`
+    : v === 'ambitioniert' ? `${w} ist bis zum Renntag ambitioniert, aber möglich (Prognose ${range}${est ? ', grob geschätzt' : ''}).`
+      : `${head ? 'Das' : fmt(wish)} ist bis zum Termin sehr unwahrscheinlich. Realistisch wären ${approx ? '' : 'etwa '}${range}${est ? ' (grob geschätzt, ein Test macht es genauer)' : ''}.`);
   return { low: r.low, high: r.high, ok: v !== 'sehr unwahrscheinlich', text, verdict: v };
 }
 

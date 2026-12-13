@@ -325,6 +325,8 @@ export function applyDoubtFix(m: Record<string, any>, key: string, value: string
   const o = { ...(m || {}) };
   if (key === 'swapHr') { const a = o.hr; o.hr = o.maxHr; o.maxHr = a; return o; }
   if (key === 'swapPower') { const a = o.power; o.power = o.maxPower; o.maxPower = a; return o; }
+  // Auftrag 52 (P3): Hauptteil, den die Intervalle ersetzen, als „nicht gemacht“ markieren (bleibt gespeichert, zählt und erscheint nicht)
+  if (key === 'dropMain') { o.sections = (Array.isArray(o.sections) ? o.sections : []).map((r: any) => (r && r.part === 'main' ? { part: 'main', off: true } : r)); return o; }
   if (value === '') delete o[key]; else o[key] = value;
   return o;
 }

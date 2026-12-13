@@ -278,7 +278,9 @@ export function ivUnits(ivRows: any[], sport: string, targets?: any[] | null): (
 /** Gesamtwerte aus Abschnitten (Dauer, Strecke, Ø Puls zeitgewichtet, max. Puls). Nur Felder mit Werten in allen nötigen Abschnitten.
     Auftrag 37: mit den Wiederholungen der Sätze (ivRows) – die Gesamtwerte passen dann zum ganzen Ablauf, nicht nur zu Aufwärmen/Ausklang. */
 export function totalsFromSections(rows: SecRow[], sport: string, ivRows?: any[] | null, targets?: any[] | null, planned?: any): Record<string, string> {
-  const own = rows.filter(r => r && !r.off && Object.keys(r).some(k => !META.has(k) && r[k as keyof SecRow] != null && r[k as keyof SecRow] !== ''));
+  // Auftrag 52 (P3): Wiederholungen mit Werten ersetzen den Hauptteil – ein gespeicherter Hauptteil zählt dann nicht noch einmal (wie die Anzeige)
+  const ivFilled = !!(ivRows && ivRows.some((r: any) => r && ['sec', 'm', 'hr', 'pace', 'pace100', 'power', 'speed'].some(k => r[k] != null && r[k] !== '')));
+  const own = rows.filter(r => r && !r.off && !(ivFilled && r.part === 'main' && !r.added) && Object.keys(r).some(k => !META.has(k) && r[k as keyof SecRow] != null && r[k as keyof SecRow] !== ''));
   // Auftrag 38: nicht eingetragene geplante Abschnitte zählen wie geplant (Dauer bzw. Strecke), gelöschte (off) nicht; „Hauptteil“ nur ohne Sätze
   const fill: any[] = [];
   if (planned && planned.spec) for (const [p] of ((SEC_PARTS as any)[sport] || []) as [SecPart, string][]) {

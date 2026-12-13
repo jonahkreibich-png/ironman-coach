@@ -17,6 +17,7 @@ import { repairSpacing } from './planrules';
 import { easyOf, isHardSession } from './intensity';
 import { rulesOf, evaluate, dayLimit, allowedHard } from './constraints';
 import { parseFor } from './ruleparse';
+import { checkGoalCoverage, isKey } from './goalcover';
 
 /* Ab wann gilt eine Änderung? Heute, ab 18 Uhr morgen. */
 /* Auftrag 50: Steht heute schon eine Einheit im Plan, bleibt der heutige Tag, wie er ist (Soll eingefroren): neu geplant wird ab morgen. */
@@ -260,4 +261,71 @@ export function upkeepMessage(up: Upkeep, weeks: any[], today: string): { title:
   const line = ({ a, x }: any) => { const d = (x && x.date) || ''; const day = d ? `${DOW[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8)}.${+d.slice(5, 7)}.: ` : ''; const t0 = x ? shortTitle(x.s.title) : ''; if (a.type === 'cancel') return `${day}${t0} entfällt`; const t1 = a.set && a.set.title ? shortTitle(a.set.title) : ''; return t1 && t1 !== t0 ? `${day}${t0} → ${t1}` : `${day}${t0} angepasst`; };
   const why = [...new Set(show.map(({ a }) => String(a.reason || '').replace(/^Trainingsregel: /, '')).filter(x => x && !/Trainingsregeln/.test(x)))][0];
   return { title: 'Plan angepasst', text: `${show.slice(0, 2).map(line).join('; ')}${show.length > 2 ? ` und ${show.length - 2} weitere` : ''}.${why ? ` Grund: ${why}.` : ''}`, ids: show.map(({ a }) => a.id) };
+}
+
+/* Auftrag 52: Plan auf das nächste A/B-Ziel ausrichten – als Vorschau, erst nach „Übernehmen“ gültig (nie still).
+   Vorschlag, wenn der neu gerechnete Plan bis zum Ziel weniger Funde des Ziel-Abdeckungs-Prüfers hat (shared/goalcover.ts). Feste Daten
+   im Wochenaufbau („Qualität erst ab …“, „Tempo im langen Lauf erst ab …“) fallen dabei weg: dann gelten die Phasen-Regeln; eigene
+   Wünsche (fester Tag, „pin“) bleiben. Fehlt vor einem Laufziel ein 3. Lauf, gibt es eine zweite Variante mit einem lockeren Lauf an einem
+   Tag ohne Teamsport und mit höchstens einer anderen Einheit. */
+export interface GoalPlanVariant { key: 'plan' | 'run3'; label: string; profile: Profile; lines: string[]; issues: number; extra?: string }
+export interface GoalPlanOffer { goalName: string; goalDate: string; why: string[]; before: number; variants: GoalPlanVariant[]; sig: string; /** kein Tag für einen 3. Lauf frei */ hint3?: string }
+const fmtD = (d: string) => `${+d.slice(8)}.${+d.slice(5, 7)}.`;
+const DOW_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+export function goalPlanOffer(old: any, profile: Profile, goals: Goal[], today: string, o: ReplanOpts = {}): GoalPlanOffer | null {
+  const from = o.from || today;
+  const g = (goals || []).filter(x => x && !x.result && x.date && x.date > from && x.priority !== 'C' && x.type !== 'fitness').sort((a, b) => a.date!.localeCompare(b.date!))[0];
+  if (!old || !g) return null;
+  const until = g.date!;
+  const cut = (ws: any[]) => (ws || []).filter((w: any) => w.startDate <= until && w.endDate >= from);
+  const before = cut(C.applyAdjustments(old.weeks || [], o.adjustments || {}));
+  const covB = checkGoalCoverage(before, goals, { from: mondayOf(from) });
+  if (!covB.length) return null;
+  const today0 = today;
+  const strip = (p: Profile): Profile => {
+    const wp: any = (p as any).weekPattern; if (!wp || !Array.isArray(wp.slots)) return p;
+    const slots = wp.slots.map((s: any) => { const x = { ...s }; if (x.qualityFrom && x.qualityFrom > today0) delete x.qualityFrom; if (x.tempoFrom && x.tempoFrom > today0) delete x.tempoFrom; return x; });
+    return { ...(p as any), weekPattern: { ...wp, slots } } as Profile;
+  };
+  const count = (ws: any[]) => {
+    const c: Record<string, number> = { run: 0, bike: 0, swim: 0, longq: 0, runs: 0 }; let weeks = 0;
+    for (const w of ws) { if (w.startDate < mondayOf(from)) continue; weeks++; for (const d of w.days || []) { if (d.date < from || d.date > until) continue; for (const s of d.sessions || []) {
+      if (!s || s.cancelled || s.race || s.sport === 'rest') continue;
+      if (s.sport === 'run' && !/^(Koppellauf|Wechsel-Lauf)/.test(s.title || '')) c.runs++;
+      if (isKey(s) && (isHardSession(s) || /^swim\./.test(String(s.spec && s.spec.lib && s.spec.lib.key || '')) && g.type === 'swim_goal')) { c[s.sport] = (c[s.sport] || 0) + 1; if (s.spec && s.spec.kind === 'longq' && s.sport === 'run') c.longq++; }
+    } } }
+    return { c, weeks: Math.max(1, weeks) };
+  };
+  const cb = count(before);
+  const lines = (after: any[]) => {
+    const ca = count(after); const L: string[] = [];
+    const row = (k: string, label: string) => { if (cb.c[k] !== ca.c[k]) L.push(`${label} bis ${fmtD(until)}: ${cb.c[k]} → ${ca.c[k]}`); };
+    row('run', 'Lauf-Qualität'); row('longq', 'davon im langen Lauf'); row('bike', 'Rad-Qualität'); row('swim', 'Schwimm-Qualität');
+    if (cb.c.runs !== ca.c.runs) L.push(`Läufe pro Woche: etwa ${Math.round(cb.c.runs / cb.weeks * 10) / 10} → ${Math.round(ca.c.runs / ca.weeks * 10) / 10}`.replace(/\./g, ','));
+    return L;
+  };
+  const variants: GoalPlanVariant[] = []; let hint3: string | undefined;
+  const p1 = strip(profile);
+  const r1 = replanPlan(old, p1, goals, today, o);
+  if (r1) { const a = cut(r1.plan.weeks); const n = checkGoalCoverage(a, goals, { from: mondayOf(from) }).length; if (n < covB.length) variants.push({ key: 'plan', label: 'Übernehmen', profile: p1, lines: lines(a), issues: n }); }
+  // 3. Lauf vor einem Laufziel (fester Wochenaufbau mit 2 Läufen)
+  const wp: any = (p1 as any).weekPattern;
+  if (/^run_/.test(g.type) && wp && Array.isArray(wp.slots) && wp.slots.filter((s: any) => s.sport === 'run' && s.role !== 'brick').length < 3) {
+    const team = (profile as any).teamSport || null; const teamDays = new Set<number>([...((team && team.trainingDays) || []), ...((team && team.gameDays) || [])]);
+    const longDow = (wp.slots.find((s: any) => s.sport === 'run' && s.role === 'long') || { dow: -9 }).dow;
+    // nur ein Tag ohne Lauf und ohne Spiel/Training am Vor- und Folgetag (sonst nimmt die Abstands-Regel der Qualität den Platz)
+    const runAt = (d: number) => wp.slots.some((s: any) => s.dow === ((d + 7) % 7) && s.sport === 'run' && s.role !== 'brick');
+    const cand = [1, 2, 3, 4, 5, 6, 0].filter(d => !teamDays.has(d) && !runAt(d) && !runAt(d - 1) && !runAt(d + 1) && wp.slots.filter((s: any) => s.dow === d).length <= 1 && d !== (longDow + 6) % 7);
+    if (!cand.length) hint3 = `Für den ${g.name} wäre ein 3. Lauf pro Woche gut${team && team.name ? `: ${team.name} ersetzt keinen Lauf` : ""}. In deiner Woche liegt jeder freie Tag neben einem Lauf oder Spiel. Kannst du einen Tag tauschen? Dann im Wochenaufbau ändern.`;
+    for (const dow of cand.slice(0, 2)) {
+      const p3 = { ...(p1 as any), weekPattern: { ...wp, slots: [...wp.slots, { dow, sport: 'run', role: 'easy', min: [30, 40] }] } } as Profile;
+      const r3 = replanPlan(old, p3, goals, today, o); if (!r3) continue;
+      const a = cut(r3.plan.weeks); const n = checkGoalCoverage(a, goals, { from: mondayOf(from) }).length;
+      // nur anbieten, wenn er wirklich etwas behebt (sonst käme die Karte nach „Übernehmen“ gleich wieder)
+      if (n <= (variants[0] ? variants[0].issues : covB.length - 1)) { variants.push({ key: 'run3', label: `Mit 3. Lauf (${DOW_DE[dow]})`, profile: p3, lines: lines(a), issues: n, extra: `${DOW_DE[dow]} zusätzlich 30-40 min locker laufen: vor dem ${g.name} ersetzt ${team && team.name ? team.name : 'Teamsport'} keinen Lauf.` }); break; }
+    }
+  }
+  if (!variants.length) return null;
+  const why = [...new Set(covB.map(i => i.rule === 'goalKey' ? 'Wochen ohne Qualität für dein Ziel' : i.rule === 'focusGoal' ? 'Wochen-Schwerpunkt passt nicht zum Ziel' : i.rule === 'goalPriority' ? 'andere Sportart hat mehr harte Einheiten als die Zielsportart' : i.rule === 'taperLen' ? 'Tapering passt nicht zur Distanz' : i.rule === 'brick' ? 'kein Koppellauf vor dem Triathlon' : i.rule === 'longShare' ? 'langer Lauf ist ein zu großer Teil der Woche' : 'Wettkampftempo nicht aus der Zieldistanz'))];
+  return { goalName: g.name, goalDate: until, why, before: covB.length, variants, ...(hint3 ? { hint3 } : {}), sig: `${g.id}|${until}|${covB.length}|${variants.map(v => v.key + v.issues + v.lines.join(';')).join('|')}` };
 }

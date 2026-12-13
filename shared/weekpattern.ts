@@ -50,7 +50,7 @@ export interface PatternWeekIn {
   /** Phase der Woche im Makrozyklus und Obergrenzen der langen Einheiten (Distanz des nächsten Ziels, Jahreszeit, Alter) */
   phase?: 'base' | 'build' | 'specific' | 'taper' | 'race'; caps?: { run: number; bikeOut: number; swim: number };
   /** Ziel des Zyklus (Art der Schlüsseleinheiten), harte feste Tage (Spiel, Wettkampf), lockere Tage nach einem Wettkampf, unter 18 */
-  goalType?: GoalType; hardDows?: number[]; easyDates?: string[]; minor?: boolean;
+  goalType?: GoalType; hardDows?: number[]; easyDates?: string[]; /** die 6 Tage vor einem A/B-Wettkampf */ raceSoonDates?: string[]; minor?: boolean;
   /** Auftrag 30: Alter (über 50 mehr Kraft) und ob Kraft gewählt ist */ age?: number | null; strengthOn?: boolean;
   /** 400 m Kraul am Stück geschafft: CSS-Test statt Kraul-Check */
   crawl400: boolean;
@@ -120,6 +120,7 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
   const out: (PatternItem & { slot: PatternSlot; adj?: [number, number]; make?: (min: number) => W.Spec; min?: number })[] = [];
   const goal: GoalType = inp.goalType || 'tri_olympic';
   const easyDay = (d: string) => !!inp.easyDates && inp.easyDates.includes(d);
+  const raceSoon = (d: string) => !!inp.raceSoonDates && inp.raceSoonDates.includes(d);
   // Qualitätslauf (Aufbau, spezifisch, Tapering): an einem Lauftag, der nicht zwischen zwei harten Tagen liegt; sonst im langen Lauf
   let runQ = !rec && !inp.entry && ph !== 'race' && !inp.tests.has('run') ? K.runQualityStep(ph, goal, (st.runQN || {})[ph] || 0, !!inp.minor, { noZ5: inp.noZ5, baseWeek: inp.baseWeek, level: inp.level }) : null;
   // Auftrag 14: harte Tage nach Niveau und Alter; reicht es nur für eine Qualität neben den Spielen, wechseln sich Rad und Lauf ab
@@ -133,18 +134,27 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
   // 8 Wochen vor einem Laufziel und nur jede 2. Woche (inp.longQOk). Gibt es keinen Platz, entfällt er (und nimmt dem Rad nichts weg).
   // Auftrag 19: ausdrücklich gewünschter Qualitätslauf unter der Woche (pin, ab qualityFrom): auch am Tag vor einem Spiel, dann aber nur
   // kontrolliert (Zone 3, z. B. Halbmarathon-Tempo) und nie direkt nach einem harten Tag (also in der Woche, in der der harte Tag davor frei ist)
+  // Auftrag 52: Ziel des Zyklus ist ein Lauf → Lauf-Qualität hat Vorrang vor der Rad-Qualität (Erhaltung: Rad-Reiz in der langen Ausfahrt)
+  const runGoal = /^run_/.test(goal);
   const pinQ = runSlots.find(x => x.role !== 'long' && !!x.pin && !!x.qualityFrom && dateOf(x) >= x.qualityFrom);
   const qDayFor = (withKey: boolean) => {
     const hd = new Set<number>([...(inp.hardDows || []), ...(withKey && keySlot0 && !rec && !inp.entry ? [keySlot0.dow] : []), ...(bikeTestDow0 >= 0 ? [bikeTestDow0] : [])]);
-    if (pinQ && !hd.has((pinQ.dow + 6) % 7) && !hd.has(pinQ.dow)) return pinQ.dow;
-    const free = runSlots.find(x => x.role !== 'long' && (!x.qualityFrom || dateOf(x) >= x.qualityFrom) && !hd.has((x.dow + 6) % 7) && !hd.has((x.dow + 1) % 7) && !hd.has(x.dow));
+    if (pinQ && !hd.has((pinQ.dow + 6) % 7) && !hd.has(pinQ.dow) && !raceSoon(dateOf(pinQ))) return pinQ.dow;
+    const free = runSlots.find(x => x.role !== 'long' && (!x.qualityFrom || dateOf(x) >= x.qualityFrom) && !hd.has((x.dow + 6) % 7) && !hd.has((x.dow + 1) % 7) && !hd.has(x.dow) && !raceSoon(dateOf(x)));
     // Tempo im langen Lauf: nur im Fenster vor einem Laufziel, nie zwei Wochen hintereinander, erst ab tempoFrom
-    const lqOk = !!longRunSlot && !!inp.longQOk && (st.longQAgo == null || st.longQAgo >= Math.max(1, (longRunSlot.tempoEvery || 2) - 1)) && (!longRunSlot.tempoFrom || dateOf(longRunSlot) >= longRunSlot.tempoFrom);
-    return free ? free.dow : lqOk && !hd.has((longRunSlot!.dow + 6) % 7) && !hd.has((longRunSlot!.dow + 1) % 7) ? longRunSlot!.dow : -1;
+    const lqOk = !!longRunSlot && !!inp.longQOk && (st.longQAgo == null || st.longQAgo >= Math.max(1, (longRunSlot.tempoEvery || 2) - 1)) && (!longRunSlot.tempoFrom || dateOf(longRunSlot) >= longRunSlot.tempoFrom) && !raceSoon(dateOf(longRunSlot));
+    if (free) return free.dow;
+    // Auftrag 52: vor einem Laufziel gewinnt die Zielsportart: ein Lauftag ohne harten Vortag reicht, liegt danach ein Spiel, wird die
+    // Qualität kontrolliert (Zone 3, Wettkampftempo wie Halbmarathon)
+    const calm = runGoal ? runSlots.find(x => x.role !== 'long' && (!x.qualityFrom || dateOf(x) >= x.qualityFrom) && !hd.has((x.dow + 6) % 7) && !hd.has(x.dow) && !raceSoon(dateOf(x))) : undefined;
+    if (calm) return calm.dow;
+    return lqOk && !hd.has((longRunSlot!.dow + 6) % 7) && !hd.has((longRunSlot!.dow + 1) % 7) ? longRunSlot!.dow : -1;
   };
   let keyOk = budget > 0;
   if (budget <= 0) runQ = null;
-  else if (budget === 1 && runQ) { if (ph === 'base' || ((st.runQN || {})[ph] || 0) >= ((st.keyN || {})[ph] || 0) || qDayFor(false) < 0) runQ = null; else keyOk = false; }
+  else if (budget === 1 && runQ) { if (runGoal && qDayFor(false) >= 0) keyOk = false; else if (ph === 'base' || ((st.runQN || {})[ph] || 0) >= ((st.keyN || {})[ph] || 0) || qDayFor(false) < 0) runQ = null; else keyOk = false; }
+  // Auftrag 52: kein Platz für beide (z. B. Rad-Qualität direkt vor dem einzigen Lauftag unter der Woche): vor einem Laufziel weicht das Rad
+  if (runQ && runGoal && keyOk && qDayFor(true) < 0 && qDayFor(false) >= 0) keyOk = false;
   if (runQ && qDayFor(keyOk) < 0) runQ = null;
   const keySlot = keyOk ? keySlot0 : undefined;
   const hardDays = new Set<number>([...(inp.hardDows || []), ...(keySlot && !rec && !inp.entry ? [keySlot.dow] : []), ...(bikeTestDow0 >= 0 ? [bikeTestDow0] : [])]);
@@ -162,7 +172,7 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
     if (sl.role === 'swim') {
       const first = sl.dow === swimDays[0];
       if (first && inp.tests.has('swim')) {
-        const spec = inp.crawl400 ? W.swimTest(inp.swim) : W.swimCheck(inp.swim, inp.swimStage, swimMin);
+        const spec = inp.crawl400 ? W.swimTest(inp.swim) : W.swimCheck(inp.swim, inp.swimStage, swimMin, inp.swimStage ? (W.SWIM_STAGE_M[inp.swimStage.n] || 25) : inp.repMax);
         // der Kraul-Check ist kein harter Test (der CSS-Test schon)
         out.push({ dow: sl.dow, slot: sl, s: null, test: true, soft: !inp.crawl400, make: () => spec } as any);
         continue;
@@ -239,7 +249,7 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
       const variant = ph === 'base' && !rec && strides && !easyDay(date) && !hardDays.has((sl.dow + 6) % 7) && !hardDays.has((sl.dow + 1) % 7);
       // gewünschter Qualitätslauf am Tag vor einem Spiel: nur kontrolliert (Zone 3, Wettkampftempo wie Halbmarathon), nie Schwelle oder härter
       const beforeHard = (inp.hardDows || []).includes((sl.dow + 1) % 7);
-      const rq = q && sl.pin && beforeHard && runQ!.zone > 3 ? K.calmQuality(goal, (st.runQN || {})[ph] || 0, { noZ5: inp.noZ5 }) : runQ;
+      const rq = q && (sl.pin || runGoal) && beforeHard && runQ!.zone > 3 ? K.calmQuality(goal, (st.runQN || {})[ph] || 0, { noZ5: inp.noZ5 }) : runQ;
       out.push({ dow: sl.dow, slot: sl, s: null, hard: q || undefined, pin: q && !!sl.pin, make: (min) => q ? K.runQuality(inp.run, rq!) : variant ? K.runBaseVariant(inp.run, min, st.weekN || 0) : ph === 'base' && strides && !easyDay(date) ? K.runStridesHills(inp.run, min, st.weekN || 0, strides) : W.runEasy(inp.run, min, { strides: easyDay(date) ? 0 : strides }), min: q ? W.totals(K.runQuality(inp.run, rq!)).min : rec ? Math.max(30, range[0] - 10) : r5(mid(range)), adj: q ? undefined : rec ? [Math.max(30, range[0] - 10), range[1]] : [range[0], range[1]] } as any);
     }
   }

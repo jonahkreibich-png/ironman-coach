@@ -6,7 +6,8 @@
 import { HR_ZONES, POWER_ZONES } from './sports';
 import { speedRange, SPEED_HINT } from './bikespeed';
 import { purposeOf } from './sessiontypes';
-import { testPartOf, testPartLine } from './testguide';
+import { testPartOf, testPartLine, openTotals } from './testguide';
+import { vdotFromThreshold, timeForVdot } from './vdot';
 
 export type WSport = 'run' | 'bike' | 'swim' | 'strength' | 'football';
 export type StrokeMode = 'crawl' | 'breast' | 'drill' | 'kick' | 'mixed' | 'easy' | 'pull';
@@ -96,6 +97,19 @@ const ZNAME: Record<number, string> = { 1: 'ganz locker', 2: 'locker', 3: 'zügi
 const mid = (r: [number, number]) => (r[0] + r[1]) / 2;
 export function runPace(ctx: PaceCtx, zone: number): number { return Math.round((ctx.runThrSec || 390) * mid(RUN_F[zone] || RUN_F[2])); }
 /* Pace-Bereich (s/km, schnell … langsam) einer Zone, für Bewertungen (Auftrag 12) */
+/* Auftrag 52 (Nachtrag 1): Wettkampftempo-Stücke (Hinweis „Halbmarathon-Tempo“ usw.) bekommen das Tempo der Zieldistanz aus der
+   VDOT-Rechnung (Daniels/Gilbert) statt aus der Zone: Halbmarathon etwa Schwelle × 1,02-1,06 (vorher Zone 3 = × 1,06-1,12),
+   Marathon × 1,07-1,08, 10 km × 0,98-1,01, 5 km × 0,94-0,97 – je schneller die Schwelle, desto näher an ihr. */
+const RACE_M: Record<string, number> = { 'Halbmarathon-Tempo': 21097.5, 'Marathon-Tempo': 42195, '10-km-Tempo': 10000, '5-km-Tempo': 5000 };
+export function raceMetersOf(note?: string | null): number | null { const m = /^(Halbmarathon-Tempo|Marathon-Tempo|10-km-Tempo|5-km-Tempo)\b/.exec(note || ''); return m ? RACE_M[m[1]] : null; }
+export function racePaceSec(thrSec: number, meters: number): number { const v = vdotFromThreshold(1000 / thrSec); return timeForVdot(meters, v) * 60 / (meters / 1000); }
+export function racePaceRange(spec: { sport: string; ctx?: PaceCtx }, s: { note?: string } | null | undefined): [number, number] | null {
+  if (!s || spec.sport !== 'run' || !spec.ctx || !spec.ctx.runThrSec) return null;
+  const m = raceMetersOf(s.note); if (!m) return null;
+  const p = racePaceSec(spec.ctx.runThrSec, m); return [Math.round(p * 0.985), Math.round(p * 1.015)];
+}
+/* Pace eines Stücks (s/km): Wettkampftempo aus der Zieldistanz, sonst aus der Zone */
+export function stepRunPace(spec: { ctx?: PaceCtx }, s: Step): number { const r = racePaceRange({ sport: 'run', ctx: spec.ctx }, s); return r ? Math.round((r[0] + r[1]) / 2) : runPace(spec.ctx || {}, s.zone || 2); }
 export function runPaceRange(ctx: PaceCtx, zone: number): [number, number] { const thr = ctx.runThrSec || 390; const f = RUN_F[zone] || RUN_F[2]; return [Math.round(thr * f[0]), Math.round(thr * f[1])]; }
 export function bikeKmh(ctx: PaceCtx, zone: number): number { return (ctx.bikeKmh || 24) * (BIKE_F[zone] || BIKE_F[2]); }
 /* Persönliche Pace je Lage (s/100 m, Auftrag 14): Kraul aus der Schwimm-Schwelle (CSS), ohne gemessene CSS etwa wie Brust;
@@ -163,7 +177,7 @@ export function stepKm(spec: Spec, s: Step): number {
   if (spec.sport === 'swim') return reps * (s.m || 0) / 1000;
   if (spec.sport === 'run') {
     if (s.walkOnly) return reps * (s.min || 0) * 60 / WALK_SEC_KM;
-    const work = reps * (s.min || 0) * 60 / runPace(spec.ctx, s.zone || 2);
+    const work = reps * (s.min || 0) * 60 / stepRunPace(spec, s);
     const rest = Math.max(0, reps - 1) * (s.restMin || 0) * 60 / runPace(spec.ctx, 1);
     const walk = reps * (s.walkMin || 0) * 60 / WALK_SEC_KM;
     return work + rest + walk;
@@ -212,12 +226,13 @@ export function powerRange(spec: Pick<Spec, 'kind' | 'ctx'>, zone: number): [num
   const z = POWER_ZONES[zone - 1]; return [Math.round(ftp * z.low / 100), Math.round(ftp * (z.high >= 999 ? 130 : z.high) / 100)];
 }
 /** Auftrag 38: o.noHr = kurze Wiederholung (unter 1 min, der Puls reagiert nicht so schnell), o.noPace = bergauf (Tempo sagt nichts) */
-export function intensityParts(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean; gear?: string[] } = {}): string[] {
+export function intensityParts(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean; gear?: string[]; step?: Step } = {}): string[] {
   const c = spec.ctx || {};
   const parts: string[] = [];
   if (spec.sport === 'run') {
     const thr = c.runThrSec || 390; const f = RUN_F[zone] || RUN_F[2];
-    if (!o.noPace) parts.push(`${mmss(thr * f[0])}–${mmss(thr * f[1])}/km`);
+    const rr = racePaceRange(spec, o.step);
+    if (!o.noPace) parts.push(rr ? `${mmss(rr[0])}–${mmss(rr[1])}/km` : `${mmss(thr * f[0])}–${mmss(thr * f[1])}/km`);
     if (c.lthrRun && !o.noHr) parts.push(hrRange(c.lthrRun, zone));
   } else if (spec.sport === 'bike') {
     const pw = powerRange(spec, zone); if (pw) parts.push(`${pw[0]}–${pw[1]} W`);
@@ -231,7 +246,7 @@ export function intensityParts(spec: Spec, zone: number, mode?: StrokeMode, o: {
   }
   return parts;
 }
-export function intensity(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean; gear?: string[] } = {}): string {
+export function intensity(spec: Spec, zone: number, mode?: StrokeMode, o: { noHr?: boolean; noPace?: boolean; gear?: string[]; step?: Step } = {}): string {
   const parts = intensityParts(spec, zone, mode, o);
   return `Z${zone}${parts.length ? ': ' + parts.join(', ') : ''}`;
 }
@@ -279,7 +294,7 @@ export function pieceKm(spec: Spec, s: Step): number | null {
   if ((spec.sport !== 'run' && spec.sport !== 'bike') || spec.noDistance || s.walkOnly || s.walkMin || !s.min || isHillStep(spec, s)) return null;
   if (spec.sport === 'bike' && (!spec.ctx || spec.ctx.indoor || !spec.ctx.bikeKmh)) return null;
   const z = s.zone || 2;
-  const km = spec.sport === 'run' ? s.min * 60 / runPace(spec.ctx || {}, z) : s.min / 60 * bikeKmh(spec.ctx || {}, z);
+  const km = spec.sport === 'run' ? s.min * 60 / stepRunPace(spec, s) : s.min / 60 * bikeKmh(spec.ctx || {}, z);
   return roundKm(spec.sport, km);
 }
 const STROKE: Record<StrokeMode, string> = { crawl: 'Kraul', breast: 'Brust', drill: 'Kraul-Technik', kick: 'Kraul-Beinschlag', mixed: 'Lage nach Wahl', easy: 'locker, Lage nach Wahl', pull: 'Kraul mit Pull Buoy' };
@@ -348,7 +363,7 @@ export function stepText(spec: Spec, s: Step): string {
   const pk = pieceKm(spec, s); const piece = pk ? ` (ca. ${distTxt(pk)})` : '';
   const cue = repCue(spec, s);
   if (cue) { const p = intensityParts(spec, z, undefined, { noHr: isShortRep(spec, s), noPace: isHillStep(spec, s) }).filter(x => !/^Gefühl/.test(x)); return `${len}${piece} ${isHillStep(spec, s) ? 'bergauf' : ZNAME[z]}: ${cue}${p.length ? ` (${p.join('; ')})` : ''}${rest}${note ? ', ' + note : ''}`; }
-  return `${len}${piece} ${ZNAME[z]} (${intensity(spec, z)})${rest}${note ? ', ' + note : ''}`;
+  return `${len}${piece} ${ZNAME[z]} (${intensity(spec, z, undefined, { step: s })})${rest}${note ? ', ' + note : ''}`;
 }
 /* Teile einer Schwimmeinheit: Technik = Übungen und Beinschlag im Hauptteil (auch Wassergewöhnung) */
 export function swimParts(spec: Spec): { part: 'warm' | 'tech' | 'main' | 'cool'; label: string; steps: Step[] }[] {
@@ -367,7 +382,9 @@ export function swimDrillNotes(spec: Spec): string[] {
 }
 export function swimSumLine(spec: Spec): string {
   const S = swimSums(spec);
-  return `Summe: ${thousands(S.meters)} m · ca. ${Math.round(S.min)} min (schwimmen ${Math.round(S.swimMin)} min, Pausen ${Math.round(S.restMin)} min)`;
+  // Auftrag 52: offener Test-Teil (so weit wie möglich) → auch die Meter nur ungefähr
+  const ca = openTotals({ sport: spec.sport, spec, title: spec.title }).dist ? 'ca. ' : '';
+  return `Summe: ${ca}${thousands(S.meters)} m · ca. ${Math.round(S.min)} min (schwimmen ${Math.round(S.swimMin)} min, Pausen ${Math.round(S.restMin)} min)`;
 }
 /* „0.25 min“ → „15 s“, „1.5 min“ → „1,5 min“ */
 export const minTxt = (m: number | undefined) => { const v = m || 0; return v > 0 && v < 1 ? `${Math.round(v * 60)} s` : `${String(Math.round(v * 10) / 10).replace('.', ',')} min`; };
@@ -423,7 +440,7 @@ export function describe(spec: Spec): string {
       if (steps.length) L.push(`${PART[part]}: ${steps.map(s => stepText(spec, s)).join('; dann ')}`);
     }
     const t = totals(spec);
-    L.push(`Gesamt: ${t.min} min${t.km ? `, ca. ${de1(t.km)} km` : ''}`);
+    L.push(`Gesamt: ${openTotals({ sport: spec.sport, spec, title: spec.title }).time ? 'ca. ' : ''}${t.min} min${t.km ? `, ca. ${de1(t.km)} km` : ''}`);
     const zmax = Math.max(...spec.steps.filter(s => s.part === 'main').map(s => s.zone || 2), 1);
     L.push(`Wie hart: ${FEEL[zmax]}.`);
     if (spec.sport === 'bike' && spec.ctx.bikeKmh && spec.ctx.speedZones !== false && !spec.ctx.indoor) L.push(SPEED_HINT);
@@ -827,7 +844,9 @@ export function swimLearn(ctx: PaceCtx, stage: { ladder: 'swim' | 'swimBreast'; 
 /* Schwimmtest (Kraul-Check) zu Beginn der Einheit, danach Technik wie gewohnt. Ab 400 m Kraul am Stück: CSS-Test (swimTest). */
 export function swimCheck(ctx: PaceCtx, stage: { ladder: 'swim' | 'swimBreast'; n: number; breast?: boolean } | null, fillMin?: number, maxRep = 50): Spec {
   // Auftrag 15: der Versuch „so weit wie möglich“ nie länger als das Können (wer 25 m schafft, versucht 25 m)
-  const tryM = Math.max(25, Math.min(50, maxRep || 50));
+  // Auftrag 52 (1b): „so weit wie möglich“ ist offen (kein Soll, im Ablauf ohne Meter); die Strecke zählt nur für die Summe (als „ca.“)
+  // und wird aus dem Können geschätzt – vorher höchstens 50 m, obwohl Nutzer 1 schon 100 m schaffte
+  const tryM = Math.max(25, Math.min(400, Math.round((maxRep || 50) / 25) * 25));
   const tech = stage ? swimLearn(ctx, { ...stage, breast: true }).steps.filter(x => x.part === 'main' && x.mode !== 'breast') : [S('main', { reps: 6, m: 25, zone: 1, mode: 'drill', restSec: 20 })];
   const spec: Spec = { sport: 'swim', kind: 'test', title: 'Schwimmtest: Kraul-Check', ctx,
     why: 'Zeigt, wie weit du am Stück kraulen kannst und wie effizient. Daraus kommen Schwimm-Score und Technik-Stufe.',

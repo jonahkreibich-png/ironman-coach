@@ -97,7 +97,7 @@ export function goalAllowedFor(goal: NutritionGoal | null | undefined, age: numb
   if (g === 'lose' && heightCm && weightKg && weightKg / Math.pow(heightCm / 100, 2) < 20) return { goal: 'maintain', note: 'Abnehmen ist bei deinem Gewicht nicht sinnvoll. Die App rechnet mit „Gewicht halten“.' };
   return { goal: g, note: null };
 }
-export function nutritionTargets(o: { age: number; heightCm: number; weightKg: number; pal: number; sex?: 'f' | 'm' | 'd' | null; sessions: DaySession[]; ill: boolean; override?: DayType | null; team?: boolean; goal?: NutritionGoal | null }): Targets & { goal: NutritionGoal; goalNote: string | null } {
+export function nutritionTargets(o: { age: number; heightCm: number; weightKg: number; pal: number; sex?: 'f' | 'm' | 'd' | null; sessions: DaySession[]; ill: boolean; override?: DayType | null; team?: boolean; goal?: NutritionGoal | null; /** Auftrag 52: Tapering- oder Wettkampfwoche (kein Defizit) */ taper?: boolean }): Targets & { goal: NutritionGoal; goalNote: string | null } {
   const w = o.weightKg;
   const bmr = 10 * w + 6.25 * o.heightCm - 5 * o.age + (o.sex === 'f' ? -161 : 5);
   const daily = bmr * o.pal;
@@ -115,7 +115,8 @@ export function nutritionTargets(o: { age: number; heightCm: number; weightKg: n
   if (ga.goal === 'gain') { kcal = [r50(tdee + 200), r50(tdee + 400)]; protein = [r5(1.8 * w), r5(2.2 * w)]; }
   if (ga.goal === 'lose') {
     protein = [r5(1.8 * w), r5(2.2 * w)];
-    if (type === 'rest' || type === 'training') { const low = Math.max(bmr * 1.2, tdee - Math.min(400, tdee * 0.1)); kcal = [r50(low), r50(Math.max(low + 100, tdee * 0.98))]; }
+    if (o.taper) note = note || 'Diese Woche kein Defizit: Vor dem Wettkampf füllst du die Speicher auf.';
+    else if (type === 'rest' || type === 'training') { const low = Math.max(bmr * 1.2, tdee - Math.min(400, tdee * 0.1)); kcal = [r50(low), r50(Math.max(low + 100, tdee * 0.98))]; }
     else note = note || 'Heute kein Defizit: Für lange oder harte Einheiten, Spiele, Wettkämpfe und Krankheit braucht der Körper die volle Energie.';
   }
   return { weight: w, bmr, daily, act, tdee, type, typeAuto, overridden: !!(o.override && NUTRI_TYPES[o.override]), actDetails,
@@ -146,7 +147,7 @@ export function raceFuelPlan(o: { durationMin: number; tempC?: number | null; we
   else for (let m = 20; m < o.durationMin - 5; m += 20) schedule.push({ min: m, what: `ein paar Schlucke Wasser (${Math.round(fluid / 3 / 50) * 50} ml)` });
   return {
     carbsPerHour: carbs, fluidMlPerHour: fluid, sodiumMgPerHour: sodium, schedule,
-    before: ['Abend vorher: kohlenhydratreich und gewohnt essen (Nudeln, Reis), nichts Neues.', `3 h vor dem Start: Frühstück mit ${Math.round(o.weightKg * 2)} g Kohlenhydraten (z. B. Toast mit Honig, Banane).`, '30 min vorher: noch ein paar Schlucke Wasser, bei langen Rennen ein Gel.'],
+    before: [...(o.durationMin > 90 && !o.minor ? [`1-2 Tage vorher (Rennen über 90 min): Kohlenhydrate laden, etwa 10-12 g pro kg am Tag (bei dir ${Math.round(o.weightKg * 10 / 50) * 50}-${Math.round(o.weightKg * 12 / 50) * 50} g), weniger Ballaststoffe und Fett.`] : o.durationMin > 90 ? ['1-2 Tage vorher: zu jeder Mahlzeit reichlich Nudeln, Reis, Brot oder Kartoffeln.'] : []), 'Abend vorher: kohlenhydratreich und gewohnt essen (Nudeln, Reis), nichts Neues.', `3 h vor dem Start: Frühstück mit ${Math.round(o.weightKg * 2)} g Kohlenhydraten (z. B. Toast mit Honig, Banane).`, '30 min vorher: noch ein paar Schlucke Wasser, bei langen Rennen ein Gel.'],
     notes: [
       o.sport === 'tri' ? 'Auf dem Rad essen, beim Laufen eher trinken und Gels: der Magen verträgt im Sitzen mehr.' : 'An jeder Verpflegungsstelle ein paar Schlucke, nicht erst bei Durst.',
       temp > 25 ? 'Heiß: mehr trinken und Salz (Elektrolyt-Getränk), Kühlung über Schwamm oder Wasser über Kopf.' : 'Trinkmenge an Durst und Wetter anpassen, nicht mehr als 900 ml pro Stunde.',

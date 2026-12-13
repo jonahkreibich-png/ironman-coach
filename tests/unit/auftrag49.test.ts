@@ -69,11 +69,11 @@ describe('Ergebnis-Karte: gemessen, Vergleich, was sich ändert, Übernehmen / R
   const profile0: any = { thresholds: { breast100Sec: 135 }, skills: { swimCrawlM: 75 } };
   test('angeboten → übernommen → rückgängig', () => {
     const r = testResult(state, weeks, profile0, s2, s2.date)!;
-    expect(r.measured.map(m => m.label)).toEqual(['Wie weit am Stück?', 'Ø Zeit pro 25 m', 'Züge pro Bahn', 'Zeit 200 m Brust']);
+    expect(r.measured.map(m => m.label)).toEqual(['Wie weit am Stück?', 'Ø Zeit für eine 25-m-Bahn', 'Züge pro Bahn', 'Zeit für die ganzen 200 m']);
     expect(r.compare).toContain('Wie weit am Stück: 75 m → 150 m (75 m besser)');
     for (const l of [...r.compare, ...r.changes, r.note]) expect(textIssues(l), l).toEqual([]);
     expect(textIssues('Wie weit am Stück?: 75 m').join()).toMatch(/Satzzeichen doppelt/);
-    expect(r.compare).toContain('Ø Zeit pro 25 m: 0:40 → 0:36 (4 s besser)');
+    expect(r.compare).toContain('Ø Zeit für eine 25-m-Bahn: 0:40 → 0:36 (4 s besser)');
     expect(r.lastDate).toBe('2026-11-10'); expect(r.status).toBe('offer');
     expect(r.changes).toContain('Kraul am Stück 75 → 150 m');
     const u = testUpdateFor(state, profile0, s2, s2.date)!;
@@ -95,7 +95,7 @@ describe('Ergebnis-Karte: gemessen, Vergleich, was sich ändert, Übernehmen / R
   });
   test('fehlende Werte werden genannt', () => {
     const st: any = { sessions: { cc2: { completed: true, metrics: { longestCrawl: '150' } } }, activities: {} };
-    expect(testResult(st, weeks, profile0, s2, s2.date)!.missing).toEqual(['Ø Zeit pro 25 m', 'Zeit 200 m Brust']);
+    expect(testResult(st, weeks, profile0, s2, s2.date)!.missing).toEqual(['Ø Zeit für eine 25-m-Bahn', 'Zeit für die ganzen 200 m']);
   });
 });
 

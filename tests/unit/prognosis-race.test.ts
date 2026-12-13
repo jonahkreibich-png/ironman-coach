@@ -72,3 +72,32 @@ describe('Ernährung', () => {
     expect(mealsFor('main', { vegan: true }).every(m => m.vegan)).toBe(true);
   });
 });
+
+// Auftrag 52: Tapering-Anzeige rechnet wie der Plan (periodize.taperDays), Kohlenhydrat-Laden vor Rennen über 90 min
+import { taperPlan } from '../../shared/race';
+import { taperDays } from '../../shared/periodize';
+import { textIssues } from '../../shared/texttidy';
+describe('Auftrag 52: Tapering und Kohlenhydrat-Laden', () => {
+  const G = (type: any, priority: any) => ({ id: 'x', type, name: 'x', date: '2027-04-04', priority } as any);
+  test('Tapering-Länge = Plan-Tapering, C ohne Tapering, letzte Woche 40-60 % Umfang', () => {
+    for (const type of ['run_5k', 'run_10k', 'run_half', 'run_marathon', 'tri_sprint', 'tri_olympic', 'tri_middle', 'tri_long', 'bike_event', 'swim_goal'])
+      for (const pr of ['A', 'B', 'C']) {
+        const tp = taperPlan(G(type, pr)); const days = taperDays(type as any, pr as any);
+        if (!days) { expect(tp).toEqual([]); continue; }
+        expect(tp[0].from, type + pr).toBe(new Date(Date.parse('2027-04-04T12:00:00Z') - days * 864e5).toISOString().slice(0, 10));
+        expect(tp[tp.length - 1].to).toBe('2027-04-03');
+        const last = tp[tp.length - 1].volumePct; expect(last).toBeGreaterThanOrEqual(40); expect(last).toBeLessThanOrEqual(60);
+        for (const p of tp) expect(textIssues(p.text)).toEqual([]);
+      }
+    expect(taperPlan(G('tri_long', 'A'))[0].from).toBe('2027-03-14'); // Langdistanz A: 3 Wochen
+    expect(taperPlan(G('run_half', 'B'))).toHaveLength(1); // B: kurz (7 Tage)
+  });
+  test('Kohlenhydrat-Laden: nur vor Rennen über 90 min, Menge aus dem Gewicht, unter 18 ohne g/kg', () => {
+    const a = raceFuelPlan({ durationMin: 120, weightKg: 70, minor: false, sport: 'run' });
+    expect(a.before[0]).toContain('10-12 g pro kg'); expect(a.before[0]).toContain('700-850 g');
+    expect(raceFuelPlan({ durationMin: 60, weightKg: 70, minor: false, sport: 'run' }).before.join(' ')).not.toMatch(/laden|g pro kg am Tag/);
+    const m = raceFuelPlan({ durationMin: 120, weightKg: 60, minor: true, sport: 'run' }).before[0];
+    expect(m).not.toMatch(/g pro kg/); expect(m).toContain('Nudeln');
+    for (const x of [...a.before, m]) expect(textIssues(x)).toEqual([]);
+  });
+});

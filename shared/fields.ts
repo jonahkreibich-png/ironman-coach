@@ -57,8 +57,8 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
     { key: 'paceBreast', label: 'Ø Pace Brust', unit: '/100 m', kind: 'pace', ph: '2:45', more: true }, { key: 'swolf', label: 'SWOLF', kind: 'num', more: true },
     { key: 'poolLen', label: 'Beckenlänge', kind: 'select', more: true, options: [['', '–'], ['25', '25 m'], ['50', '50 m']] },
     { key: 'aids', label: 'benutzte Hilfsmittel', kind: 'text', more: true, ph: 'z. B. Pull Buoy, Kickbrett' },
-    { key: 'crawl25', label: 'Test: Ø Zeit pro 25 m Kraul', kind: 'pace', ph: '0:35', test: true }, { key: 'breast200', label: 'Test: 200 m Brust', unit: 'min', kind: 'pace', ph: '4:10', test: true },
-    { key: 'css400', label: 'Test: 400 m Kraul', unit: 'min', kind: 'pace', ph: '8:30', test: true }, { key: 'css200', label: 'Test: 200 m Kraul', unit: 'min', kind: 'pace', ph: '4:05', test: true },
+    { key: 'crawl25', label: 'Test: Ø Zeit für eine 25-m-Bahn Kraul', kind: 'pace', ph: '0:35', test: true }, { key: 'breast200', label: 'Test: Zeit für die ganzen 200 m Brust', unit: 'min', kind: 'pace', ph: '4:30', test: true },
+    { key: 'css400', label: 'Test: Zeit für die ganzen 400 m Kraul', unit: 'min', kind: 'pace', ph: '8:30', test: true }, { key: 'css200', label: 'Test: Zeit für die ganzen 200 m Kraul', unit: 'min', kind: 'pace', ph: '4:05', test: true },
     { key: 't30m', label: 'Test T30: Meter in 30 min', unit: 'm', kind: 'num', ph: '1500', test: true }
   ],
   strength: [
@@ -273,8 +273,11 @@ export function testUpdateFor(state: any, profile: any, s: any, date: string, o:
   const th = profile.thresholds || {};
   const when = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
   const st = (state.sessions || {})[s.id]; if (!st || !st.completed) return null;
-  const m = st.metrics || {};
   const act = st.activityId ? (state.activities || {})[st.activityId] : null;
+  // Auftrag 52 (E1): Rückfrage offen (Einheit verwechselt, passt nicht zur Uhr, unmöglich) → nie still übernehmen; nach „Übernehmen“ ohne diese Werte
+  const doubts = testValueDoubts(s, st, act, profile); if (doubts.length && !o.force) return null;
+  const m = { ...(st.metrics || {}) }; doubts.forEach(d => { delete m[d.key]; });
+  const far = (v: number | null | undefined, ref: number | null | undefined) => !o.force && v != null && ref != null && ref > 0 && Math.abs(v / ref - 1) > 0.2;
   const laps = ((act && act.laps) || []).filter((l: any) => l.kind !== 'rest');
   // Auftrag 43: Test-Art (5 km, 2 × 8 min, Rampe, T30); ohne Angabe der Standardtest
   const tk = (s.spec && s.spec.testKind) || '';
@@ -288,7 +291,8 @@ export function testUpdateFor(state: any, profile: any, s: any, date: string, o:
     if (tk === '5k') { if (pace) pace = thresholdPaceFromRace(5, pace * 5); if (hr) hr = Math.round((lap ? lap.avgHr : hr) / RACE_HR.run_5k); }
     if (!hr) return null;
     const okHr = !th.lthrRun || (hr >= th.lthrRun * 0.85 && hr <= th.lthrRun * 1.1);
-    const okPace = pace == null || !th.thresholdPaceRunSec || (pace >= th.thresholdPaceRunSec * 0.75 && pace <= th.thresholdPaceRunSec * 1.25);
+    // Auftrag 52: mehr als etwa 20 % neben dem bisherigen Wert → erst fragen (vorher 25 %)
+    const okPace = pace == null || !th.thresholdPaceRunSec || (pace >= th.thresholdPaceRunSec * 0.8 && pace <= th.thresholdPaceRunSec * 1.2);
     if ((!okHr || !okPace) && !o.force) return null;
     const k = th.lthrRun ? hr / th.lthrRun : 1;
     const aet: [number, number] | null = th.aetHr ? [Math.round(th.aetHr[0] * k), Math.round(th.aetHr[1] * k)] : null;
@@ -316,6 +320,7 @@ export function testUpdateFor(state: any, profile: any, s: any, date: string, o:
     const ftpF = tk === '2x8' ? 0.9 : tk === 'ramp' ? 0.75 : 0.95;
     const ftp = trusted && watt && watt > 50 && watt < (tk === 'ramp' ? 900 : 600) ? Math.round(watt * ftpF) : null;
     if (tk === 'ramp' && !ftp) return null;
+    if (far(ftp, th.ftp)) return null;
     // Auftrag 12: Schwellen-Geschwindigkeit des benutzten Rads (20 min → 1 Stunde etwa 3 % langsamer); nur flach (unter 8 Höhenmeter pro km)
     const hilly = act && act.km && act.ascentM && act.ascentM / act.km > 8;
     const kind = kindOf({ indoor: (act && act.indoor) || m.indoor === 'in', bikeType: m.bikeType || (act && act.bikeType), name: act && act.name, title: s.title }, profile);
@@ -331,18 +336,20 @@ export function testUpdateFor(state: any, profile: any, s: any, date: string, o:
   const t30 = num(m.t30m);
   if (tk === 't30' && t30 && t30 >= 500 && t30 <= 3500) {
     const css = Math.round(1800 / (t30 / 100));
+    if (far(css, th.cssSec)) return null;
     if (css >= 60 && css <= 240) return { sport: 'swim', sessionId: s.id, date: date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(t30, profile.skills && profile.skills.swimCrawlM || 0) },
       text: `Aus deinem ${s.title} (${when(date)}): ${t30} m in 30 min, Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
   }
   const t400 = secOf(m.css400), t200 = secOf(m.css200);
   if (t400 && t200 && t400 > t200) {
     const css = Math.round((t400 - t200) / 2);
-    if (css < 60 || css > 240) return null;
+    if (css < 60 || css > 240 || far(css, th.cssSec)) return null;
     return { sport: 'swim', sessionId: s.id, date: date, title: 'Schwimm-Schwelle aktualisiert', thresholds: { cssSec: css }, skills: { swimCrawl: 'yes', swimCrawlM: Math.max(400, profile.skills && profile.skills.swimCrawlM || 0) },
       text: `Aus deinem ${s.title} (${when(date)}): Schwimm-Schwelle (CSS) ${th.cssSec ? mmss(th.cssSec) : '–'} → ${mmss(css)}/100 m. Die Schwimm-Einheiten rechnen ab jetzt damit.` };
   }
   const c25 = secOf(m.crawl25), b200 = secOf(m.breast200);
   if (!longest && !c25 && !b200) return null;
+  if ((c25 && far(c25, ownRef(s, profile, 'crawl25'))) || (b200 && far(b200, ownRef(s, profile, 'breast200')))) return null;
   const t: Record<string, any> = {}; const sk: Record<string, any> = {}; const parts: string[] = [];
   if (longest) { sk.swimCrawlM = Math.max(longest, (profile.skills && profile.skills.swimCrawlM) || 0); sk.swimCrawl = longest >= 400 ? 'yes' : 'some'; parts.push(`Kraul am Stück: ${longest} m${longest >= 400 ? ' (ab jetzt CSS-Test statt Kraul-Check)' : ''}`); }
   if (c25 && c25 >= 12 && c25 <= 90) { t.crawl25Sec = c25; parts.push(`25 m Kraul in Ø ${mmss(c25)}${num(m.spl) ? ` mit ${num(m.spl)} Zügen` : ''}`); }
@@ -351,6 +358,134 @@ export function testUpdateFor(state: any, profile: any, s: any, date: string, o:
     text: `Aus deinem ${s.title} (${when(date)}): ${parts.join(', ')}. Schwimm-Score und Technik-Stufe richten sich danach.` };
 }
 
+
+/* Auftrag 52: Pace statt Zeit bzw. Einheit verwechselt (Fehlerart E1). Nutzer 1 trug beim Kraul-Check „200 m Brust“ = 2:31 ein – das war
+   die Pace pro 100 m, die Uhr zeigte 5:02 für die 200 m; daraus wurde Brust-Tempo 1:16/100 m. Ein Prüfer für alle Zeit- und Pace-Felder
+   aller Tests: (1) Abgleich mit der Einheit selbst (Intervalle bzw. Runden derselben Einheit), (2) sonst mit den eigenen bisherigen Werten.
+   Liegt der Wert mehr als 20 % daneben, eine andere Lesart (pro 100 m statt für die ganze Strecke, Gesamtzeit statt Pace) aber passt,
+   wird gefragt statt übernommen. Bestätigt („stimmt so“) steht der Schlüssel in st.testOk. */
+export interface TestValueSpec { key: string; what: string; per: number; alt: { f: number; what: string } | null; kind: 'time' | 'pace' | 'num' }
+export const TEST_TIME_FIELDS: Record<string, TestValueSpec> = {
+  crawl25: { key: 'crawl25', what: 'eine 25-m-Bahn Kraul', per: 25, alt: { f: 1 / 4, what: 'pro 100 m' }, kind: 'time' },
+  breast200: { key: 'breast200', what: '200 m Brust', per: 200, alt: { f: 2, what: 'pro 100 m' }, kind: 'time' },
+  css200: { key: 'css200', what: '200 m Kraul', per: 200, alt: { f: 2, what: 'pro 100 m' }, kind: 'time' },
+  css400: { key: 'css400', what: '400 m Kraul', per: 400, alt: { f: 4, what: 'pro 100 m' }, kind: 'time' },
+  testPace: { key: 'testPace', what: '1 km (Ø Pace)', per: 1000, alt: null, kind: 'pace' },
+  testPower: { key: 'testPower', what: 'Ø Watt', per: 0, alt: null, kind: 'num' },
+  testHr: { key: 'testHr', what: 'Ø Puls', per: 0, alt: null, kind: 'num' },
+  testSpeed: { key: 'testSpeed', what: 'Ø Tempo', per: 0, alt: null, kind: 'num' }
+};
+/** Physikalische Grenzen (schneller als Weltrekord bzw. unmöglich): nie übernehmen, auch nicht nach „Übernehmen“ */
+export const TEST_LIMITS: Record<string, [number, number]> = { crawl25: [10, 150], breast200: [120, 900], css200: [100, 900], css400: [215, 1800], testPace: [150, 1200], testPower: [30, 900], testHr: [80, 230], testSpeed: [10, 60], t30m: [300, 3500] };
+export interface TestDoubt { key: string; text: string; entered: string; ref: string; src: 'watch' | 'own'; fix: { value: string; label: string } | null; ok: { label: string } }
+const tFmt = (sec: number) => mmss(Math.round(sec));
+/** Runde der Uhr bzw. Intervall des Test-Teils (für Lauf/Rad dieselbe Wahl wie testUpdateFor) */
+function testLap(s: any, act: any): any {
+  const tk = (s.spec && s.spec.testKind) || ''; const laps = ((act && act.laps) || []).filter((l: any) => l.kind !== 'rest');
+  if (s.sport === 'run') return laps.filter((l: any) => (tk === '5k' ? l.sec >= 900 && l.sec <= 2700 : l.sec >= 1200 && l.sec <= 2100) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0] || null;
+  if (s.sport === 'bike') return tk === 'ramp' ? null : laps.filter((l: any) => (tk === '2x8' ? l.sec >= 420 && l.sec <= 560 : l.sec >= 1080 && l.sec <= 1380) && l.avgHr).sort((a: any, b: any) => (b.avgHr || 0) - (a.avgHr || 0))[0] || null;
+  return null;
+}
+/** Wert derselben Einheit zum Testfeld (Sekunden für die ganze Strecke bzw. Pace, Watt, Puls); null ohne Bezug */
+function sessionRef(s: any, st: any, act: any, key: string): { v: number; watch: boolean } | null {
+  const m = (st && st.metrics) || {};
+  const r0 = (v: any, watch: boolean) => (typeof v === 'number' && v > 0 ? { v, watch } : null);
+  if (s.sport === 'swim') {
+    const g = testGuide(s); const part = g && g.parts.find(p => p.fields.some(f => f.key === key)); const spec = TEST_TIME_FIELDS[key]; if (!spec || !spec.per) return null;
+    const stroke = key === 'breast200' ? 'breast' : 'crawl';
+    const rows = (Array.isArray(m.intervals) ? m.intervals : []).filter((r: any) => r && +r.m === spec.per && +r.sec > 0 && (r.stroke || 'crawl') === stroke);
+    const inPart = part ? rows.filter((r: any) => r.set === part.step) : [];
+    let use = inPart.length ? inPart : rows;
+    if (!use.length && act && act.laps) use = act.laps.filter((l: any) => l.kind !== 'rest' && +l.m === spec.per && +l.sec > 0).map((l: any) => ({ sec: l.sec }));
+    if (!use.length) return null;
+    // von Hand eingetragene Intervalle tragen „by“ (Quelle je Wert), Runden der Uhr nicht
+    return r0(use.reduce((a: number, r: any) => a + +r.sec, 0) / use.length, use.every((r: any) => !r.by));
+  }
+  const lap = testLap(s, act); if (!lap) return null;
+  if (key === 'testPace') return r0(lap.m ? lap.sec * 1000 / lap.m : null, true);
+  if (key === 'testHr') return r0(lap.avgHr, true);
+  if (key === 'testPower') return r0(lap.power, true);
+  if (key === 'testSpeed') return r0(lap.speed ? lap.speed * 3.6 : null, true);
+  return null;
+}
+/** eigene bisherige Werte (für dieselbe Strecke bzw. Größe) */
+function ownRef(s: any, profile: any, key: string): number | null {
+  const th = (profile && profile.thresholds) || {}; const sk = (profile && profile.skills) || {}; const p = (v: any) => (typeof v === 'number' && v > 0 ? v : null);
+  const tk = (s.spec && s.spec.testKind) || '';
+  // einzelne Bahnen bzw. „zügig“ sind schneller als das Tempo der Trainings-Einheiten (Nutzer 1: 25 m in 0:29 bei 2:39/100 m im Training)
+  if (key === 'crawl25') return p(th.crawl25Sec) || (p(sk.swimPaceCrawl) ? sk.swimPaceCrawl / 4 * 0.8 : null);
+  if (key === 'breast200') return p(sk.swimPaceBreast) ? sk.swimPaceBreast * 2 * 0.95 : p(th.breast100Sec) ? th.breast100Sec * 2 : null;
+  if (key === 'css400') return p(th.cssSec) ? th.cssSec * 4 : null;
+  if (key === 'css200') return p(th.cssSec) ? th.cssSec * 2 * 0.96 : null;
+  if (key === 'testPace') return p(th.thresholdPaceRunSec) ? th.thresholdPaceRunSec * (tk === '5k' ? 0.95 : 1) : null;
+  if (key === 'testPower') return p(th.ftp) ? th.ftp / (tk === '2x8' ? 0.9 : tk === 'ramp' ? 0.75 : 0.95) : null;
+  if (key === 'testHr') return s.sport === 'bike' ? p(th.lthrBike) : p(th.lthrRun);
+  return null;
+}
+const off = (v: number, ref: number) => Math.abs(v / ref - 1);
+/** alle Rückfragen zu Testfeldern einer erledigten Einheit (leer: alles passt bzw. bestätigt) */
+export function testValueDoubts(s: any, st: any, act: any, profile: any): TestDoubt[] {
+  const g = testGuide(s); if (!g || !st) return [];
+  const m = st.metrics || {}; const ok: string[] = Array.isArray(st.testOk) ? st.testOk : []; const out: TestDoubt[] = [];
+  for (const f of g.parts.flatMap(p => p.fields)) {
+    const spec = TEST_TIME_FIELDS[f.key]; if (!spec || ok.includes(f.key)) continue;
+    const raw = m[f.key]; if (raw == null || raw === '') continue;
+    const v = spec.kind === 'num' ? num(raw) : secOf(raw); if (v == null || !(v > 0)) continue;
+    const fmt = (x: number) => (spec.kind === 'num' ? String(Math.round(x)) : tFmt(x));
+    const lim = TEST_LIMITS[f.key];
+    const sr = sessionRef(s, st, act, f.key); const oref = ownRef(s, profile, f.key);
+    const ref = sr ? sr.v : oref; const src: 'watch' | 'own' = sr ? 'watch' : 'own';
+    const okLabel = { label: `${fmt(v)} stimmt` };
+    if (lim && (v < lim[0] || v > lim[1])) { out.push({ key: f.key, entered: fmt(v), ref: ref ? fmt(ref) : '', src, text: `${fmt(v)} für ${spec.what} ist nicht möglich. Bitte prüfen.`, fix: ref && ref >= lim[0] && ref <= lim[1] ? { value: fmt(ref), label: `${fmt(ref)} eintragen` } : null, ok: okLabel }); continue; }
+    // gleiche Einheit (Uhr bzw. Ablauf): enger (10 %), eigene bisherige Werte: etwa 20 %
+    const tol = sr ? 0.1 : 0.2;
+    if (!ref || off(v, ref) <= tol) continue;
+    const alt = spec.alt ? v * spec.alt.f : null;
+    const where = sr ? (sr.watch ? `Deine Uhr zeigt ${fmt(ref)}` : `Im Ablauf steht ${fmt(ref)}`) : `Bisher lagst du bei etwa ${fmt(ref)}`;
+    if (alt && off(alt, ref) <= tol && (!lim || (alt >= lim[0] && alt <= lim[1])))
+      out.push({ key: f.key, entered: fmt(v), ref: fmt(ref), src, text: `${fmt(v)} für ${spec.what}? ${where}. Meinst du ${fmt(alt)} (Zeit für ${spec.what}) und ${fmt(v)} war ${spec.alt!.what}?`, fix: { value: fmt(alt), label: `${fmt(alt)} eintragen` }, ok: okLabel });
+    else if (src === 'watch')
+      out.push({ key: f.key, entered: fmt(v), ref: fmt(ref), src, text: `${fmt(v)} für ${spec.what}? ${where}.`, fix: { value: fmt(ref), label: `${fmt(ref)} eintragen` }, ok: okLabel });
+    // nur eigene Werte weichen ab (ohne andere Lesart): kein Fehler im Feld, aber erst nach „Übernehmen“ (testUpdateFor streng → Rückfrage)
+  }
+  return out;
+}
+
+/* Auftrag 52: schon übernommener Test mit verwechselter Einheit (Nutzer 1, Kraul-Check 8.12.) – beim nächsten Öffnen zur Korrektur anbieten.
+   Vorschau: was sich an Zonen und Werten ändert. „Korrigieren“ trägt die Werte in die Einheit ein (wie von Hand, geht über den normalen
+   Abgleich), stellt die alten Werte aus testLog.before wieder her und wertet den Test neu aus. Nur Tests der letzten 60 Tage. */
+export interface TestFixOffer { sid: string; date: string; name: string; doubts: TestDoubt[]; preview: string[]; fixed: Record<string, string> }
+function fixedTest(state: any, profile: any, s: any, date: string, fixed: Record<string, string>): { st: any; profile: any } {
+  const st0 = (state.sessions || {})[s.id] || {};
+  const st = { ...st0, metrics: { ...(st0.metrics || {}), ...fixed }, metricsSrc: { ...(st0.metricsSrc || {}), ...Object.fromEntries(Object.keys(fixed).map(k => [k, 'manual'])) } };
+  let p = undoTestUpdate(profile, s.id); p = { ...p, appliedTests: (p.appliedTests || []).filter((x: string) => x !== s.id) };
+  const st2 = { ...state, sessions: { ...(state.sessions || {}), [s.id]: st } };
+  const u = testUpdateFor(st2, p, s, date) || testUpdateFor(st2, p, s, date, { force: true });
+  return { st, profile: u ? applyTestUpdate(p, u) : { ...p, appliedTests: [...(p.appliedTests || []), s.id] } };
+}
+export function testFixOffers(state: any, weeks: any[], profile: any, today: string): TestFixOffer[] {
+  const out: TestFixOffer[] = []; const applied: string[] = profile.appliedTests || [];
+  for (const d of C.planDays(weeks).filter((x: any) => x.date <= today && x.date >= C.addDays(today, -60))) for (const s of d.sessions || []) {
+    const g = testGuide(s); if (!g || !applied.includes(s.id)) continue;
+    const log = ((profile.testLog || []) as TestLogEntry[]).find(x => x && x.id === s.id); if (!log || log.undone) continue;
+    const st = (state.sessions || {})[s.id]; if (!st || !st.completed) continue;
+    const act = st.activityId ? (state.activities || {})[st.activityId] : null;
+    const doubts = testValueDoubts(s, st, act, profile).filter(x => x.fix); if (!doubts.length) continue;
+    const fixed = Object.fromEntries(doubts.map(x => [x.key, x.fix!.value]));
+    const after = fixedTest(state, profile, s, d.date, fixed).profile;
+    const th0 = profile.thresholds || {}, th1 = after.thresholds || {};
+    const preview = Object.keys(CHANGE_LABEL).filter(k => JSON.stringify(th0[k] ?? null) !== JSON.stringify(th1[k] ?? null))
+      .map(k => (th0[k] == null ? `${CHANGE_LABEL[k][0]} neu: ${CHANGE_LABEL[k][1](th1[k])}` : `${CHANGE_LABEL[k][0]} ${CHANGE_LABEL[k][1](th0[k])} → ${th1[k] != null ? CHANGE_LABEL[k][1](th1[k]) : 'wie vor dem Test'}`));
+    out.push({ sid: s.id, date: d.date, name: g.name, doubts, preview, fixed });
+  }
+  return out;
+}
+/** „Korrigieren“: neue Werte der Einheit und neues Profil (alte Werte aus testLog.before, dann neu ausgewertet) */
+export function applyTestFix(state: any, weeks: any[], profile: any, sid: string, today: string): { st: any; profile: any } | null {
+  const o = testFixOffers(state, weeks, profile, today).find(x => x.sid === sid); if (!o) return null;
+  const s = C.planDays(weeks).flatMap((d: any) => d.sessions || []).find((x: any) => x.id === sid); if (!s) return null;
+  return fixedTest(state, profile, s, o.date, o.fixed);
+}
 
 /* Auftrag 39: Ein A/B-Wettkampf mit Ergebnis zählt als Test seiner Sportart und aktualisiert die Zonen (einmal je Wettkampf, Kennung race:<Ziel>).
    Laufen (reines Laufrennen): Schwellen-Pace über VDOT (Tempo, das man etwa 60 min hält), Schwellenpuls aus dem Ø Puls des Rennens

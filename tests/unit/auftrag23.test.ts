@@ -7,6 +7,7 @@ import { wishPacing } from '../../shared/race';
 import { goalsChangePlan, type Goal } from '../../shared/goals';
 import { generatePlan } from '../../shared/plangen';
 import { defaultProfile } from '../../shared/profile';
+import { textIssues } from '../../shared/texttidy';
 
 const T = '2026-10-30';
 const est = (o: any = {}): any => ({ runThrSpeed: null, runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 10, nBike: 10, nSwim: 10, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: T, bikeLatest: T, swimLatest: T, swimCanCrawl: true, ...o });
@@ -107,6 +108,14 @@ describe('Jonah (18 Jahre, 15 h/Woche, Kraul 100 m am Stück)', () => {
     expect(p.race!.total.best).toBeGreaterThan(H(1, 50)); expect(p.race!.total.best).toBeLessThan(H(2, 5));
     expect(wishCheck(g, p)!.verdict).toBe('ambitioniert');
     expect(p.race!.runDistances!.map(x => x.label)).toEqual(['5 km', '10 km', 'Halbmarathon', 'Marathon']);
+    // Auftrag 52: Ziel mit Pace und Stand von heute, die Zielzeit nur einmal; Gegenprobe: Ironman-Bereich ohne „etwa ca.“
+    const r = realism(g, pr, T, p)!;
+    expect(r.text).toMatch(/^Ziel 1:50 \(5:13\/km\), heute etwa \d:\d\d\. Das ist bis zum Renntag ambitioniert/);
+    expect(r.text.match(/1:50/g)!.length).toBe(1);
+    expect(textIssues(r.text)).toEqual([]);
+    const im = goal('tri_long', '2029-09-15');
+    const ri = realism(im, pr, T, prognosis(im, e, { profile: pr, today: T }))!;
+    expect(ri.text).not.toMatch(/etwa ca\./); expect(ri.text).toMatch(/^Realistisch bis zum Termin: ca\. /);
   });
 });
 

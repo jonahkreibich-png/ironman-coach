@@ -8,9 +8,10 @@ import {effectiveCustomBuckets} from './custom-state26';
    - Wer nicht kraulen oder nicht lange laufen kann, bekommt einen Lernweg statt Strecken über dem Können.
    Dieselben Sicherheitsregeln wie bei der Anpassung (shared/rules.ts). Ausgabe im bekannten Plan-Format. */
 import type { Profile, SportKey, TeamSport, Region } from './profile';
+import { repairLongShare } from './trainingrules';
 import { teamActive as teamActiveTS, teamDay, teamWeek, teamsOf, isTeamGame } from './teamseason';
 import { ownHoliday } from './holidays';
-import { isMinor, DAYLOAD_MIN, ageOf, progressionOf, cssFor, swimBase } from './profile';
+import { isMinor, ageOf, progressionOf, cssFor, swimBase, dayCap, dayCapOn } from './profile';
 export { cssFor };
 import type { Goal, GoalType } from './goals';
 import { GOALS, legsOf, mainGoal } from './goals';
@@ -180,31 +181,21 @@ const LONG_CAP: Partial<Record<GoalType, { run: number; bike: number }>> = {
 
 /* Auftrag 17: Tempo-Teil im langen Lauf nur in den letzten 8 Wochen vor einem Ziel mit Laufen (nicht in der Wettkampfwoche),
    nur jede 2. Woche (2, 4, 6, 8 Wochen vorher). Sonst ist der lange Lauf locker. */
+export const longQWeeks = (t: GoalType) => /marathon|tri_long|tri_middle/.test(t) ? 10 : 7;
 export function longRunTempoOk(goals: Goal[], weekStart: string): boolean {
   // nur das nächste Ziel mit Laufen zählt (sonst könnten zwei Ziele zwei Wochen hintereinander erlauben)
   const g = (goals || []).filter(x => x && x.date && x.date > weekStart && x.type !== 'fitness' && x.priority !== 'C' && GOALS[x.type] && legsOf(x).some(l => l.sport === 'run')).sort((a, b) => a.date!.localeCompare(b.date!))[0];
   if (!g) return false;
   const k = Math.floor(daysBetween(weekStart, g.date!) / 7);
   // Auftrag 18: in den letzten 7 Wochen vor dem Laufziel jede Woche eine Lauf-Qualität (unter der Woche oder im langen Lauf)
-  return k >= 1 && k <= 7;
+  // Auftrag 52: vor Marathon und Lang-/Mitteldistanz ist der lange Lauf mit Marathon-Tempo die Schlüsseleinheit der ganzen
+  // wettkampfnahen Phase (8-10 Wochen, Pfitzinger): dort 10 Wochen
+  return k >= 1 && k <= longQWeeks(g.type);
 }
 /* Teamsport aktiv an diesem Tag? Auftrag 44: Saison und Pausen jedes Jahr, Ende, Feiertage – eine Stelle in shared/teamseason.ts */
 export function teamActive(ts: TeamSport | null | undefined, date: string, region?: Region | null): boolean { return teamActiveTS(ts, date, region); }
-/* Minuten pro Wochentag: neue Form (kurz/mittel/lang), alte Zeitfenster oder Standard */
-export function dayCap(p: Profile, dow: number): number {
-  const dl = p.dayLoad || {};
-  if (Object.keys(dl).length) { const v = (dl as any)[dow] || 0; return v === 3 ? Math.max(120, (p.maxDayHours || 2.5) * 60) : DAYLOAD_MIN[v as 0 | 1 | 2 | 3] || 0; }
-  const av = p.availability || {};
-  if (Object.keys(av).length) return Math.min((av[dow] || []).reduce((a, w) => a + Math.max(0, toMin(w.to) - toMin(w.from)), 0), (p.maxDayHours || 2.5) * 60);
-  return dow === 1 ? 0 : (dow === 0 || dow === 6 ? (p.maxDayHours || 2.5) * 60 : 75);
-}
-/* Auftrag 44: Minuten an einem Datum – wie dayCap, an Feiertagen nach Wunsch frei bzw. mit mehr Zeit (wie ein langer Tag) */
-export function dayCapOn(p: Profile, date: string): number {
-  const cap = dayCap(p, new Date(date + 'T12:00:00Z').getUTCDay());
-  if (!p.holidayMode || p.holidayMode === 'normal' || !ownHoliday(date, p.region)) return cap;
-  return p.holidayMode === 'off' ? 0 : Math.max(cap, (p.maxDayHours || 2.5) * 60);
-}
-function toMin(hhmm: string) { const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm || ''); return m ? +m[1] * 60 + +m[2] : 0; }
+/* Auftrag 52: Tagesgrenze jetzt in profile.ts (eine Stelle für Generator und Plan-Check), hier weiter erreichbar */
+export { dayCap, dayCapOn } from './profile';
 
 /* Häufigkeit je Sportart: Wunsch aus dem Fragebogen, sonst aus dem Zeitbudget */
 export function freqOf(p: Profile, sport: SportKey): [number, number] {
@@ -518,7 +509,9 @@ function generatePlanIn(inp: GenInput): GenResult {
       let cap = Math.min(dayCapOn(profile, date), lim.cap), noHard = lim.noHard;
       for (const g of allGoals.filter(x => x.type !== 'fitness')) {
         const d = daysBetween(g.date!, date); // >0: nach dem Rennen
-        if (g.priority !== 'C' && d < 0 && d >= -(g.priority === 'A' ? 3 : 4)) { noHard = true; cap = Math.round(cap * 0.7); }
+        // Auftrag 52: nichts Hartes in den 6 Tagen vor einem A/B-Wettkampf (wie die Regel „Wettkampfwoche“; vorher nur 3-4 Tage, dann machte
+        // der Plan-Check die Qualität locker und sie fehlte in der Woche), weniger Zeit nur in den letzten 3-4 Tagen
+        if (g.priority !== 'C' && d < 0 && d >= -6) { noHard = true; if (d >= -(g.priority === 'A' ? 3 : 4)) cap = Math.round(cap * 0.7); }
         if (d > 0 && d <= easyAfterDays(g.type)) { noHard = true; cap = Math.min(cap, d <= 2 ? 45 : 60); }
         if (g.priority === 'C' && d === -1) noHard = true;
       }
@@ -594,8 +587,10 @@ function generatePlanIn(inp: GenInput): GenResult {
       const sgP = segGoal(wi);
       // lockere Tage nach einem Wettkampf (Sprint 3, Olympisch 5, Mittel 10, Lang/Marathon 14 Tage)
       const easyDates = dates.filter(d => goals.some(g => g.date && g.type !== 'fitness' && d > g.date && daysBetween(g.date, d) <= easyAfterDays(g.type)));
+      // Auftrag 52: die 6 Tage vor einem A/B-Wettkampf (Regel „Wettkampfwoche“) – dort keine Qualität, sie weicht auf einen früheren Tag aus
+      const raceSoonDates = dates.filter(d => goals.some(g => g.date && g.type !== 'fitness' && g.priority !== 'C' && d < g.date && daysBetween(d, g.date) <= 6));
       const items = WP.patternWeek(pat, { mon, dates, recovery: ph.recovery, entry: entryWeek[wi], ownMin: ownVols[wi], target: tg, tests, phase: ph.phase,
-        goalType: sgP.goalType, minor: (ageOf(profile, mon) ?? 30) < 18, age: ageOf(profile, mon), strengthOn: (profile.sports || []).includes('strength'), easyDates,
+        goalType: sgP.goalType, minor: (ageOf(profile, mon) ?? 30) < 18, age: ageOf(profile, mon), strengthOn: (profile.sports || []).includes('strength'), easyDates, raceSoonDates,
         hardDows: slots.filter(x => x.game || x.race).map(x => x.dow),
         caps: { run: capsFor(sgP.goalType, mon, { aGoal: A.type, age: ageOf(profile, mon), runEasySecKm: profile.thresholds.thresholdPaceRunSec ? profile.thresholds.thresholdPaceRunSec * 1.2 : null, swimLearning: !!swimStage }).run,
           bikeOut: capsFor(sgP.goalType, mon, { aGoal: A.type, age: ageOf(profile, mon), indoor: cOut0.indoor }).bike, swim: capsFor(sgP.goalType, mon, { swimLearning: !!swimStage, phase: ph.phase as any }).swim },
@@ -664,6 +659,7 @@ function generatePlanIn(inp: GenInput): GenResult {
       return `${sport === 'swim' ? 'Wassergefühl und Grundlage' : 'Grundlage'} für ${goalName}, ohne müde zu machen.`;
     };
     const cands: Cand[] = [];
+    let runQLost: any = null;
     // Obergrenzen der langen Einheiten: Distanz des Ziels dieses Zyklus, Jahreszeit (drinnen/draußen), Alter (Auftrag 9)
     const sg = segGoal(wi);
     const sgGoal = goals.find(g => g.id === sg.goalId);
@@ -683,7 +679,8 @@ function generatePlanIn(inp: GenInput): GenResult {
     const grp = GOALS[sg.goalType] ? GOALS[sg.goalType].group : '';
     // Auftrag 19: Triathlon: Reihenfolge nach Rückstand zum Ziel (größter Rückstand in 3 von 4 Wochen vorn), sonst im Wechsel
     const defo = grp === 'tri' ? deficitOrder(profile, sgGoal || (A as Goal), !!swimStage, sports as string[]) : null;
-    const prio0 = sg.goalType === 'bike_event' ? ['bike', 'run', 'swim'] : grp === 'run' ? ['run', 'bike', 'swim'] : grp === 'tri' && defo && defo.length ? (() => { const R = defo.length >= 3 ? [defo[0], defo[1], defo[0], defo[2]] : defo; const f = R[wi % R.length]; return [...[f, ...defo.filter(x => x !== f)], ...['bike', 'run', 'swim'].filter(x => !defo.includes(x))]; })() : ['bike', 'run', 'swim'];
+    // Auftrag 52: Schwimmziel zuerst Schwimmen (vorher Rad zuerst: die harten Plätze waren weg, bevor das Schwimmen drankam)
+    const prio0 = sg.goalType === 'bike_event' ? ['bike', 'run', 'swim'] : sg.goalType === 'swim_goal' ? ['swim', 'bike', 'run'] : grp === 'run' ? ['run', 'bike', 'swim'] : grp === 'tri' && defo && defo.length ? (() => { const R = defo.length >= 3 ? [defo[0], defo[1], defo[0], defo[2]] : defo; const f = R[wi % R.length]; return [...[f, ...defo.filter(x => x !== f)], ...['bike', 'run', 'swim'].filter(x => !defo.includes(x))]; })() : ['bike', 'run', 'swim'];
     for (const sport of [...sports].sort((a, b) => [...prio0, 'strength'].indexOf(a) - [...prio0, 'strength'].indexOf(b))) {
       if (sport === 'strength') continue;
       const [fmin, fmax] = freqOf(profile, sport);
@@ -719,7 +716,10 @@ function generatePlanIn(inp: GenInput): GenResult {
         const longCap = Math.min(capsW(false).run, cap ?? 999, ph.phase === 'taper' ? 50 : 999);
         let rest = mins; let left = n;
         // langer Lauf höchstens +10 min pro Woche
-        if (n >= 2 && ph.phase !== 'race') { const L = Math.max(30, Math.min(longCap, lastLR != null ? lastLR + 10 : 999, rest * (n === 2 ? 0.55 : 0.4))); add(W.runLong(ctx, L), { long: true, prio: 1 }); rest -= L; left--; }
+        // Auftrag 52 (Nachtrag 1): langer Lauf höchstens 40 % des Laufumfangs der Woche – die anderen Läufe sind auf 60 min (vor Marathon
+        // und Langdistanz 75 min) begrenzt, deshalb auch höchstens 2/3 ihrer möglichen Summe
+        const easyMax = Math.min(cap ?? 999, /marathon|tri_long/.test(sg.goalType) ? 75 : 60);
+        if (n >= 2 && ph.phase !== 'race') { const L = Math.max(30, Math.min(longCap, lastLR != null ? lastLR + 10 : 999, rest * (n === 2 ? 0.55 : 0.4), n >= 3 && /^run_/.test(sg.goalType) ? r5((n - 1) * easyMax * 2 / 3) : 999)); add(W.runLong(ctx, L), { long: true, prio: 1 }); rest -= L; left--; }
         // Qualitätslauf: Aufbau Schwelle, spezifisch Wettkampftempo je Ziel-Distanz (unter 18 nie Zone 5)
         const rq = hardOk && hardLeft > 0 && runAllowed && left >= 1 && (n >= (ph.phase === 'base' ? 3 : 2) || ph.phase === 'taper') ? K.runQualityStep(ph.phase, sg.goalType, gq.runQN[ph.phase] || 0, (ageOf(profile, mon) ?? 30) < 18, { noZ5, baseWeek: baseWeekOf(wi), level: lv }) : null;
         if (rq) {
@@ -734,7 +734,7 @@ function generatePlanIn(inp: GenInput): GenResult {
           if (spec) { add(spec, { hard: true, prio: 2, easy: W.runEasy(ctx, Math.min(60, W.totals(spec).min)) }); rest -= W.totals(spec).min; left--; hardLeft--; gq.runQN[ph.phase] = (gq.runQN[ph.phase] || 0) + 1; }
         }
         // Grundlage: ein lockerer Lauf mit Hügelsprints, Fahrtspiel oder Steigerungen (im Wechsel)
-        for (let k = 0; k < left; k++) { const m = Math.max(25, Math.min(cap ?? 60, 60, rest / Math.max(1, left - k))); add(ph.phase === 'base' && k === 0 && !eff.runEasyOnly && !ph.recovery ? K.runBaseVariant(ctx, m, wi) : W.runEasy(ctx, m, { strides: ph.phase === 'base' && k === 0 && !eff.runEasyOnly })); rest -= m; }
+        for (let k = 0; k < left; k++) { const m = Math.max(25, Math.min(cap ?? 60, easyMax, rest / Math.max(1, left - k))); add(ph.phase === 'base' && k === 0 && !eff.runEasyOnly && !ph.recovery ? K.runBaseVariant(ctx, m, wi) : W.runEasy(ctx, m, { strides: ph.phase === 'base' && k === 0 && !eff.runEasyOnly })); rest -= m; }
       }
       if (sport === 'bike') {
         const cap = abilityCap(profile, 'bike', wi);
@@ -785,7 +785,7 @@ function generatePlanIn(inp: GenInput): GenResult {
       if (wi === tw && inp.needTests.run && runStage == null && sports.includes('run') && !(skS.runContinuousMin != null && skS.runContinuousMin < 45)) swap('run', W.testFor('run', ctx, profile.testVariants));
       if (wi === tw + 1 && inp.needTests.bike && sports.includes('bike') && !(skS.bikeLongestMin != null && skS.bikeLongestMin < 75)) { const c = bikeChoice(profile, true, month, eff); swap('bike', W.testFor('bike', pc(c.indoor, c.name), profile.testVariants, { watts: !!profile.powerMeter || profile.trainerType === 'smart' })); }
       // Schwimmtest 400/200 m nur, wer 400 m am Stück krault; sonst der Kraul-Check (Auftrag 11: vorher auch für Anfänger)
-      if (wi === tw && inp.needTests.swim && sports.includes('swim') && !swimBlocked && !(swimStage && (swimStage.ladder === 'swimBreast' || swimStage.n < 2))) swap('swim', crawl400 ? W.testFor('swim', ctx, profile.testVariants) : W.swimCheck(ctx, swimStage as any, 40, swimStage ? 25 : repMax));
+      if (wi === tw && inp.needTests.swim && sports.includes('swim') && !swimBlocked && !(swimStage && (swimStage.ladder === 'swimBreast' || swimStage.n < 2))) swap('swim', crawl400 ? W.testFor('swim', ctx, profile.testVariants) : W.swimCheck(ctx, swimStage as any, 40, swimStage ? (W.SWIM_STAGE_M[(swimStage as any).n] || 25) : repMax));
     }
     // Kraft nach Körperbereich an festen Tagen (z. B. Unterkörper Di, Oberkörper Fr), nie Beine am Spieltag oder am Tag davor
     const sp = profile.strengthPlan;
@@ -821,6 +821,11 @@ function generatePlanIn(inp: GenInput): GenResult {
       const bm = (gq.brickN.done || 0) > 0 ? 15 : 10; gq.brickN.done = (gq.brickN.done || 0) + 1;
       const spec = W.runEasy(pc(false, null), bm); spec.title = `Koppellauf ${bm} min (direkt nach dem Rad)`; spec.why = 'gewöhnt die Beine an den Wechsel vom Rad zum Laufen.';
       cands.push({ s: W.build(spec), pairDay: 'bikeLong', prio: 1.5 });
+      // Auftrag 52: Koppellauf vor dem Triathlon gehört zur Vorbereitung: passt er mit der langen Ausfahrt nicht in den Tag, wird die Ausfahrt
+      // um seine Minuten kürzer (Wochenumfang bleibt gleich), statt dass der Koppellauf wegfällt
+      const lb = cands.find(c => (c.long || c.s.long) && c.s.sport === 'bike' && c.s.spec && !c.s.stage);
+      const dayMax = Math.max(...slots.map(sl => sl.cap || 0));
+      if (lb && dayMax > 0 && (lb.s.plannedMinutes || 0) + bm > dayMax) { const rb = W.rebuildScaled(lb.s, Math.max(0.7, (dayMax - bm - 5) / Math.max(1, lb.s.plannedMinutes || 1))); if (rb && rb.plannedMinutes < lb.s.plannedMinutes) lb.s = { ...lb.s, ...rb, plannedKm: rb.plannedKm ?? undefined }; }
     }
 
     // 3) Verteilen: lange Einheiten auf lange Tage, harte nie nebeneinander, Kraft nicht vor harten Tagen
@@ -922,13 +927,43 @@ function generatePlanIn(inp: GenInput): GenResult {
         // harte Einheit findet keinen Platz (z. B. wegen Regeln): lieber locker als gar nicht
         const e = W.build({ ...c.easy, why: c.easy.why || s.spec?.why, tip: s.spec?.tip });
         order.splice(order.indexOf(c) + 1, 0, { s: e, prio: c.prio });
-        dropped.push(`Woche ${wi + 1}: ${s.title} wird locker (kein passender Tag für eine harte Einheit)`); hardLeft++; continue;
+        dropped.push(`Woche ${wi + 1}: ${s.title} wird locker (kein passender Tag für eine harte Einheit)`); hardLeft++;
+        if (s.sport === 'run') runQLost = s;
+        continue;
       }
       if (idx == null) { dropped.push(`Woche ${wi + 1}: ${s.title} passt zeitlich nicht`); if (c.hard) hardLeft++; continue; }
       // weiche Regel nicht einzuhalten: in der Einheit erklären
       const softHit = evaluate(rules, probe, slots[idx].date).soft;
       if (softHit.length) { const note = softNote(softHit[0], probe, slots, idx); placed = { ...placed, ruleNote: note, description: `${placed.description || ''}\nAusnahme: ${note}`.trim() }; }
       put(idx, { ...c, s: placed, slot: morningDay(slots[idx]) ? (amFree(idx, placed) ? 'am' : 'pm') : undefined });
+    }
+    // Auftrag 52: vor einem Laufziel gewinnt die Zielsportart. Fand die Lauf-Qualität keinen Tag, kommt sie (im Fenster vor dem Ziel) in den
+    // langen Lauf; sonst gibt eine harte Einheit einer anderen Sportart ihren Platz ab (wird locker) und ein lockerer Lauf ohne harten
+    // Nachbartag wird die Qualität.
+    if (runQLost && /^run_/.test(sg.goalType) && (ph.phase === 'build' || ph.phase === 'specific') && !ph.recovery && !slots.some(sl => sl.items.some(x => x.s.sport === 'run' && (x.hard || x.s.hard)))) {
+      const lost = runQLost as any; const st = (lost.spec.steps || []).find((x: any) => x.part === 'main' && (x.zone || 0) >= 3);
+      const lr = slots.map((sl, i) => ({ sl, i, x: sl.items.find(x => x.s.sport === 'run' && (x.long || x.s.long) && !x.fixed && !x.frozen && x.s.spec) })).find(o => o.x);
+      const q = st ? { reps: st.reps || 1, min: st.min || 10, zone: st.zone, rest: st.restMin || 2, label: st.note || 'Tempo', why: lost.spec.why || 'Qualität im langen Lauf.', kind: (st.zone >= 4 ? 'threshold' : 'racepace') as any } : null;
+      let done = false;
+      if (q && lr && lr.x && longRunTempoOk(allGoals, mon) && !prevHard(lr.i) && !isHardDay(lr.i + 1)) {
+        const room = (lr.x.s.plannedMinutes || 60) - 25; const rq = { ...q }; while (rq.reps > 1 && rq.reps * rq.min + (rq.reps - 1) * rq.rest > room) rq.reps--;
+        const b = W.build({ ...K.longRunWithQuality(lr.x.s.spec.ctx, lr.x.s.plannedMinutes || 60, rq), why: lr.x.s.spec.why });
+        if (b.plannedMinutes <= (lr.x.s.plannedMinutes || 60) + 2) { lr.x.s = { ...lr.x.s, ...b, id: lr.x.s.id, long: true, hard: true }; lr.x.hard = true; done = true; dropped.push(`Woche ${wi + 1}: Qualität im langen Lauf (Ziel ${sg.goalName})`); }
+      }
+      if (!done && q) {
+        const other = slots.flatMap((sl, i) => sl.items.filter(x => (x.hard || x.s.hard) && !x.fixed && !x.frozen && !x.test && !x.s.race && x.s.sport !== 'run' && x.s.sport !== 'football' && x.s.spec && !x.s.stage).map(x => ({ sl, i, x })))[0];
+        if (other) {
+          const keep = other.x.s; other.x.hard = false; other.x.s = { ...other.x.s, hard: false };
+          const day = slots.map((sl, i) => ({ sl, i, x: sl.items.find(x => x.s.sport === 'run' && !(x.long || x.s.long) && !x.fixed && !x.frozen && !x.test && x.s.spec && !x.s.stage) })).find(o => o.x && !prevHard(o.i) && !isHardDay(o.i + 1) && !isHardDay(o.i));
+          if (day && day.x) {
+            const sp = K.runQuality(day.x.s.spec.ctx, { ...q, rest: q.rest } as any); const b = W.build({ ...sp, why: lost.spec.why });
+            day.x.s = { ...b, id: day.x.s.id, hard: true }; day.x.hard = true;
+            const ez = W.build({ ...(keep.sport === 'bike' ? W.bikeEasy(keep.spec.ctx, keep.plannedMinutes || 45) : W.swimNormal(keep.spec.ctx, 'endurance', keep.plannedMinutes || 40, ph.phase, repMax)), why: 'Locker: diese Woche hat die Lauf-Qualität für dein Laufziel Vorrang.' });
+            other.x.s = { ...ez, id: keep.id };
+            dropped.push(`Woche ${wi + 1}: ${keep.title} locker, dafür Lauf-Qualität (Ziel ${sg.goalName} hat Vorrang)`);
+          } else { other.x.hard = true; other.x.s = keep; }
+        }
+      }
     }
     // Auftrag 17: Hügelsprints und kurze Intervalle nicht direkt neben einem harten Tag (dann lockerer Lauf mit Steigerungen)
     slots.forEach((sl, i) => sl.items.forEach(x => {
@@ -1015,7 +1050,7 @@ function generatePlanIn(inp: GenInput): GenResult {
       weekNumber: wn, label: 'Woche ' + wn, headline, ...blk, cycleGoalType: segGoal(wi).goalType, target: { goalId: A.id, name: A.name, weeks: nTotal, n: wi + 1 }, races,
       startDate: mon, endDate: addDays(mon, 6), isRecoveryWeek: ph.recovery, reduced: otherRaces.some(r => r.priority === 'B') || dates.some(d => goals.some(g => g.date && g.type !== 'fitness' && d > g.date && daysBetween(g.date, d) <= easyAfterDays(g.type))) || undefined,
       entry: entryWeek[wi] || undefined, ...(lightW ? { lightWeek: true } : {}), ...(part ? { partial: true, from } : {}), vorgabe: pat && WP.targetFor(pat, mon) ? true : undefined,
-      phase: ph.phase, focus: ph.recovery ? 'Erholung: weniger Umfang, Körper verarbeitet das Training' : entryWeek[wi] ? 'Wiedereinstieg: locker, Umfang steigt in Stufen' : focusText(ph.phase, GOALS[A.type].group, sports.includes('strength')),
+      phase: ph.phase, focus: ph.recovery ? 'Erholung: weniger Umfang, Körper verarbeitet das Training' : entryWeek[wi] ? 'Wiedereinstieg: locker, Umfang steigt in Stufen' : focusText(ph.phase, segGoal(wi).goalType || A.type, sports.includes('strength')),
       important: patImportant || weekImportant(ph, otherRaces, wi, inp, runStage, swimStage, afterIllness), days
     });
   });
@@ -1107,6 +1142,9 @@ function generatePlanIn(inp: GenInput): GenResult {
   // Auftrag 20: Ruhetage und Kürzungen können neue Paare derselben Sportart an Folgetagen erzeugt haben (z. B. So/Mo): ohne Verschieben
   // eine Einheit locker und kurz, mit Grund
   ruleFixes.push(...repairSpacing(weeks, profile, { from: from || start, keep: (s: any) => keepIds.has(s.id) || !!s.pinned, noMove: true, dayCap: trOpts.dayCap, allowed: trOpts.allowed }));
+  // Auftrag 52: die Umfangsbremse kürzt die lockeren Läufe: danach den Anteil des langen Laufs wieder auf höchstens 40 %
+  trainingFixes.push(...repairLongShare(weeks, profile, { ...trOpts, keep: (s: any) => keepIds.has(s.id) || !!s.pinned }));
+
   // Auftrag 30: zum Schluss die Tagesgrenzen der eigenen Regeln (Prüfungszeit 40 min, Tageslimit) noch einmal genau – Schwimmzeiten aus
   // Metern lagen nach dem Runden knapp darüber (41 statt 40 min)
   for (const w of weeks) for (const d of w.days) {
@@ -1375,8 +1413,15 @@ function enforceLongRun(weeks: any[], start: number | null, keepIds = new Set<st
     if (lr && !w.isRecoveryWeek && w.phase !== 'taper' && w.phase !== 'race') last = lr;
   }
 }
-function focusText(p: Phase, group: string, strength = true): string {
-  return ({ base: strength ? 'Grundlage: viel locker, Technik, Kraft' : 'Grundlage: viel locker, Technik', build: 'Aufbau: Intervalle dazu, lange Einheiten wachsen', specific: group === 'tri' ? 'Wettkampfnah: Koppeltraining und Renntempo' : 'Wettkampfnah: Renntempo üben', taper: 'Tapering: weniger Umfang, kurz und knackig', race: 'Wettkampfwoche: frisch werden' } as Record<Phase, string>)[p];
+/* Auftrag 52: Wochen-Schwerpunkt nach dem Ziel des Zyklus (nicht nach dem Hauptziel): vor einem Halbmarathon kein „Koppeltraining“ */
+export function focusText(p: Phase, goal: GoalType, strength = true): string {
+  const group = GOALS[goal] ? GOALS[goal].group : 'tri';
+  const run = /^run_/.test(goal);
+  const rp = goal === 'run_half' ? 'Halbmarathon-Tempo' : goal === 'run_marathon' ? 'Marathon-Tempo' : goal === 'run_5k' ? '5-km-Tempo' : '10-km-Tempo';
+  const build = run ? (goal === 'run_5k' || goal === 'run_10k' ? 'Aufbau: Schwelle und kurze Intervalle' : 'Aufbau: Schwelle, der lange Lauf wächst')
+    : goal === 'swim_goal' ? 'Aufbau: Schwimm-Intervalle, Technik bleibt' : goal === 'bike_event' ? 'Aufbau: Schwelle und Anstiege auf dem Rad' : 'Aufbau: Intervalle dazu, lange Einheiten wachsen';
+  const spec = run ? `Wettkampfnah: ${rp} und langer Lauf` : group === 'tri' ? 'Wettkampfnah: Koppeltraining und Renntempo' : goal === 'bike_event' ? 'Wettkampfnah: Renntempo und lange Ausfahrten' : 'Wettkampfnah: Renntempo üben';
+  return ({ base: strength ? 'Grundlage: viel locker, Technik, Kraft' : 'Grundlage: viel locker, Technik', build, specific: spec, taper: 'Tapering: weniger Umfang, kurz und knackig', race: 'Wettkampfwoche: frisch werden' } as Record<Phase, string>)[p];
 }
 function weekImportant(ph: { phase: Phase; recovery: boolean }, races: any[], wi: number, inp: GenInput, runStage: number | null, swimStage: any, after = false): string {
   if (races.length) return races.map(r => r.priority === 'C' ? `${r.name} ist ein Trainingswettkampf: zügig, aber nicht am Limit.` : `${r.name}: die Tage davor ruhiger, danach 2-3 Tage locker.`).join(' ');

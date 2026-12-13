@@ -2,9 +2,9 @@ import { storage as localStorage } from "./persistence";
 /* Kommende Wochen neu planen (Auftrag 4 C3): nach geänderten Berücksichtigungen, Können oder Zeiten.
    Erledigte Einheiten und vergangene Wochen bleiben, ebenso vom Nutzer als „fest“ markierte Einheiten.
    Die Änderung erscheint mit Begründung im Coach-Chat. */
-import { STATE, PLAN, BASE_WEEKS, PLAN_KEY, readPlan, saveState, profile, goals, replacePlanInPlace, rebuildPlanIndex } from './store';
+import { STATE, PLAN, BASE_WEEKS, PLAN_KEY, readPlan, saveState, profile, goals, replacePlanInPlace, rebuildPlanIndex, saveProfile } from './store';
 import { todayStr, addDays } from './util';
-import { replanPlan, replanStart, calibrationDue, plannedOn } from '../../shared/replan';
+import { replanPlan, replanStart, calibrationDue, plannedOn, goalPlanOffer, type GoalPlanOffer } from '../../shared/replan';
 import * as C from '../../shared/core';
 import { D } from './data';
 import { repairWeek } from '../../shared/repair';
@@ -147,3 +147,25 @@ export function planRulesOnStart(): boolean {
   saveState();
   return true;
 }
+
+/* Auftrag 52: „Plan auf dein Ziel ausrichten“ – Vorschau (Rechnung einmal je Tag und Planstand), Übernehmen erst auf Knopfdruck */
+let goalOfferMemo: { key: string; val: GoalPlanOffer | null } | null = null;
+export function goalOffer(): GoalPlanOffer | null {
+  const old = readPlan(); const gl = goals().filter(g => !g.result); if (!old || !gl.length) return null;
+  const p = profile(); const today = todayStr();
+  const key = [today, (old.meta && (old.meta.generatedAt || old.meta.from)) || '', (old.weeks || []).length, Object.keys(STATE.adjustments || {}).length, (p as any).updatedAt || '', gl.map(g => g.id + g.date + g.priority).join(',')].join('|');
+  if (goalOfferMemo && goalOfferMemo.key === key) return goalOfferMemo.val;
+  let val: GoalPlanOffer | null = null;
+  try { val = goalPlanOffer(old, p, gl, today, { stages: currentStages(), recentHours: recentHours(), adjustments: STATE.adjustments || {}, state: STATE, from: replanFrom() }); } catch (e) { val = null; }
+  if (val && (STATE.settings as any).goalOfferNo === val.sig) val = null;
+  goalOfferMemo = { key, val };
+  return val;
+}
+export function applyGoalOffer(k: string): { ok: boolean; msg: string } {
+  const o = goalOffer(); const v = o && o.variants.find(x => x.key === k); if (!o || !v) return { ok: false, msg: 'Kein Vorschlag mehr offen.' };
+  saveProfile(v.profile);
+  const r = replanFuture(`Plan auf ${o.goalName} ausgerichtet`, `Bis ${o.goalName}: ${v.lines.join(', ')}.`);
+  goalOfferMemo = null;
+  return { ok: r.ok, msg: r.ok ? 'Plan auf dein Ziel ausgerichtet.' : r.msg };
+}
+export function dismissGoalOffer(): void { const o = goalOffer(); if (o) { (STATE.settings as any).goalOfferNo = o.sig; saveState(); } goalOfferMemo = null; }

@@ -57,12 +57,12 @@ export function testGuide(s: any): TestGuide | null {
     const c = find(x => x.mode === 'breast' && (x.m || 0) === 200 && (x.zone || 2) >= 3);
     add(a, { name: 'Kraul am Stück', size: 'max. am Stück', open: true, todo: 'Kraul so weit wie möglich am Stück, ruhig atmen.', note: 'Strecke merken.', fields: [F('longestCrawl', 'Wie weit am Stück?', 'm', 'num', '75')] });
     const n = b >= 0 ? steps[b].reps || 4 : 4;
-    add(b, { name: `${n}×25 m Kraul`, size: `${n}×25 m auf Zeit`, open: false, todo: 'Locker-zügig kraulen, nach jeder Bahn kurz Pause.', note: 'Zeit und Züge pro Bahn merken.', fields: [F('crawl25', 'Ø Zeit pro 25 m', undefined, 'pace', '0:35'), F('spl', 'Züge pro Bahn', undefined, 'num', '22')] });
-    add(c, { name: '200 m Brust', size: '200 m auf Zeit', open: false, todo: 'Brust zügig und gleichmäßig.', note: 'Zeit merken.', fields: [F('breast200', 'Zeit 200 m Brust', 'min', 'pace', '4:10')] });
+    add(b, { name: `${n}×25 m Kraul`, size: `${n}×25 m auf Zeit`, open: false, todo: 'Locker-zügig kraulen, nach jeder Bahn kurz Pause.', note: 'Zeit und Züge pro Bahn merken.', fields: [F('crawl25', 'Ø Zeit für eine 25-m-Bahn', undefined, 'pace', '0:35'), F('spl', 'Züge pro Bahn', undefined, 'num', '22')] });
+    add(c, { name: '200 m Brust', size: '200 m auf Zeit', open: false, todo: 'Brust zügig und gleichmäßig.', note: 'Zeit merken.', fields: [F('breast200', 'Zeit für die ganzen 200 m', 'min', 'pace', '4:30')] });
   } else if (key === 'swim.css') {
     const a = find(x => (x.m || 0) === 400); const b = find(x => (x.m || 0) === 200, [a]);
-    add(a, { name: '400 m Kraul', size: '400 m auf Zeit', open: false, todo: 'So schnell, wie du 400 m gleichmäßig schaffst.', note: 'Zeit merken.', fields: [F('css400', 'Zeit 400 m', 'min', 'pace', '8:30')] });
-    add(b, { name: '200 m Kraul', size: '200 m auf Zeit', open: false, todo: 'Nach 5 min Pause noch einmal voll.', note: 'Zeit merken.', fields: [F('css200', 'Zeit 200 m', 'min', 'pace', '4:05')] });
+    add(a, { name: '400 m Kraul', size: '400 m auf Zeit', open: false, todo: 'So schnell, wie du 400 m gleichmäßig schaffst.', note: 'Zeit merken.', fields: [F('css400', 'Zeit für die ganzen 400 m', 'min', 'pace', '8:30')] });
+    add(b, { name: '200 m Kraul', size: '200 m auf Zeit', open: false, todo: 'Nach 5 min Pause noch einmal voll.', note: 'Zeit merken.', fields: [F('css200', 'Zeit für die ganzen 200 m', 'min', 'pace', '4:05')] });
   } else if (key === 'swim.t30') {
     add(find(x => !!x.m), { name: '30 min Kraul', size: 'max. in 30 min', open: true, todo: 'So weit wie möglich am Stück, gleichmäßig.', note: 'Bahnen zählen.', fields: [F('t30m', 'Meter in 30 min', 'm', 'num', '1500')] });
   } else if (key === 'run.30') {
@@ -80,6 +80,13 @@ export function testGuide(s: any): TestGuide | null {
   }
   if (!parts.length) return null;
   return { key, sport, name: NAME[key], parts, after: 'Danach die Werte im Ablauf eintragen. Die App rechnet daraus deine Zonen.' };
+}
+/** Auftrag 52 (1b): Was am Ergebnis eines offenen Test-Teils hängt, ist vorher nur geschätzt – Summe der Einheit als „ca.“.
+    dist: Strecke offen (Kraul so weit wie möglich, T30, Lauf 30 min); time: Dauer offen (5 km auf Zeit, Rampe bis zum Ende). */
+export function openTotals(s: any): { dist: boolean; time: boolean } {
+  const g = testGuide(s); if (!g) return { dist: false, time: false };
+  const open = g.parts.some(p => p.open);
+  return { dist: open && (g.key === 'swim.check' || g.key === 'swim.t30' || g.key === 'run.30'), time: open && (g.key === 'swim.check' || g.key === 'run.5k' || g.key === 'bike.ramp') };
 }
 /** Test-Teil zu einem Schritt (gleiches Objekt bzw. gleicher Index) */
 export function testPartOf(s: any, step: Step | number): TestPart | null {

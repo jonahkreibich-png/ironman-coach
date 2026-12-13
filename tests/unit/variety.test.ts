@@ -88,7 +88,8 @@ describe('Rad und Lauf: Fortschritt der Schlüsseleinheiten', () => {
     const ol = applyOnboarding(PERSONAS.find(p => p.id === 'olympisch-erfahren')!.answers, today).gen!.plan;
     const runs = (p: any, phase: string) => p.weeks.filter((w: any) => w.phase === phase).flatMap((w: any) => own(w).filter((s: any) => s.sport === 'run' && s.hard).map((s: any) => s.title + ' ' + s.description)).join(' ');
     expect(runs(ol, 'build')).toMatch(/Schwelle/);
-    expect(runs(ol, 'specific')).toMatch(/10-km-Tempo/);
+    // Auftrag 52: spezifisch das Tempo der Zieldistanz des Zyklus (Sprint: 5 km, Olympisch: 10 km)
+    expect(runs(ol, 'specific')).toMatch(/(5|10)-km-Tempo/);
   });
   // Auftrag 17: Do liegt zwischen Mi (Rad hart) und Fr (Spiel): nie hart. Tempo im langen Lauf nur in den letzten 8 Wochen vor einem Laufziel,
   // nur jede 2. Woche – hier (Ironman 2029, kein Laufziel) also nie; der lange Lauf bleibt locker.
