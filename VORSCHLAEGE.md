@@ -1,3 +1,14 @@
+# Neue Vorschläge (Auftrag 51, 13.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| AH | **Ohne Morgenwerte: einmal erklären, dann nicht mehr jeden Tag „Ampel unsicher“** | Ein Nutzer bekommt seit Wochen jeden Morgen denselben Satz „noch keine Morgenwerte“. Besser: nach 7 Tagen einmal zeigen, wie man Uhr oder Werte verbindet, danach nur noch der Plan | klein | ja |
+| AI | **Alte Coach-Nachrichten mit dem neuen Text zeigen** (beim Öffnen neu erzeugen, nur wenn sich die Werte nicht geändert haben) | Neue Nachrichten sind zu 100 % ohne Befund, gespeicherte alte nur zu 71 % | mittel | vielleicht (du hast die alten Texte schon gelesen) |
+| AJ | **Chat „Was steht heute an?“: ganzer Ablauf beim Antippen** | Die Antwort nennt jetzt die erste Übung; den Rest muss man in der Einheit öffnen | klein | ja |
+| AK | **Browser-Tests, die nur unter Last scheitern, gezielt stabil machen** | Im grünen Pflichtlauf scheiterten 36 Tests zuerst und liefen allein durch; das kostet bei jeder Veröffentlichung Zeit | mittel | ja |
+
+**Stand Vorschläge AD–AG (Auftrag 50):** **alle vier eingebaut** (Version 3.42.0, Entscheidungen 814–817).
+
 # Neue Vorschläge (Auftrag 50, 10.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |

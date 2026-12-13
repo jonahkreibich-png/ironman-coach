@@ -5301,5 +5301,415 @@
   "gefunden": "2026-12-12",
   "behoben": true,
   "ursache": "T10: Pflichtlauf abgebrochen, Test-Server schon beendet; danach in Chromium und WebKit grün"
+ },
+ {
+  "who": "demo",
+  "seed": 174441904,
+  "found": "Schritt 97 (tab „coach“): Z5 App reagiert über 45 s nicht",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"essen\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#app input[data-ch=\"food-date\"]",
+    "v": "5:30"
+   },
+   {
+    "a": "select",
+    "sel": "#food-goal",
+    "v": "4"
+   },
+   {
+    "a": "select",
+    "sel": "#food-type",
+    "v": "5"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"snack\"][data-n=\"Banane\\ mit\\ Nüssen\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#app input[data-ch=\"food-date\"]",
+    "v": "abc"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Pasta\\ mit\\ Puten-Bolognese\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Pasta\\ mit\\ Puten-Bolognese\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"w4-mi-kraft\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-09\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-11\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"hrv\"][data-trend=\"hrv\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "5:30"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"bests\"][data-trend=\"bests\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"runpace\"][data-trend=\"runpace\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"bike\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"swim\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"bodytemp\"][data-trend=\"bodytemp\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"hrv\"][data-trend=\"hrv\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "scroll",
+    "v": "410"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"intensity\"][data-trend=\"intensity\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "139"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"bike\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"efficiency\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"fitness\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"volume\"][data-trend=\"volume\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Mir\\ geht\\ es\\ nicht\\ gut\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-w4-mi-kraft\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-11\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"custom-save\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-open\"][data-sid=\"w3-fr-team\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#f-time",
+    "v": "1.500"
+   },
+   {
+    "a": "scroll",
+    "v": "807"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-sprints",
+    "v": "1:05:00"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-min",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\34 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-notes",
+    "v": "1:05:00"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\33 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-km",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\35 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#f-time",
+    "v": "12,5"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-adjustments\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-open\"][data-cid=\"custom-demo-1\"][data-date=\"\\32 026-10-09\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-open\"][data-key=\"sec\\:warm\"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"sub-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sign-flip\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-hr",
+    "v": "1:05:00"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\36 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-strideLen",
+    "v": " 7 "
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-10\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\31 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-09\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-18\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-09-23\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-cadence",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\31 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"template-add\"][data-date=\"\\32 026-09-23\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-09-22\"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   }
+  ],
+  "gefunden": "2026-12-13",
+  "behoben": true,
+  "ursache": "T8: Last während des Release-Laufs 3.42.0 (Rechner zeitweise 3× langsamer); allein in Chromium und WebKit grün"
  }
 ]

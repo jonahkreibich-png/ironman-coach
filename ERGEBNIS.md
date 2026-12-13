@@ -1,3 +1,54 @@
+# Auftrag 51, Schritte 5 und 6: Coach geprüft, Vorschläge AD–AG (13.12.)
+
+**Stand:** Version **3.42.0**, **veröffentlicht am 13.12.** (3. Versuch). Erst Test-App, dann echte App mit Sicherung. Start-Test aller echten Nutzer ok, 10 Minuten ohne Startfehler. Pflichtlauf 70 min: 3898 Logik- und 1104 Browser-Tests bestanden.
+
+**Warum erst im 3. Versuch:**
+- Versuch 1: Der Rechner war 3× langsamer als sonst. Ein langer Logik-Test kam über seine Zeitgrenze (allein 25 s, grün). Für Logik-Tests gab es noch keine Nachprüfung. Jetzt gibt es sie (T8).
+- Versuch 2: Ein Browser-Test erwartete noch die alte Kopfzeile der Chat-Antwort. Der Schnelllauf hatte ihn nicht ausgewählt. Jetzt nimmt er bei Coach-Änderungen alle Coach-Browser-Tests mit (T11, neu).
+
+## 5. Coach geprüft
+Geprüft wurden echte Nachrichten der letzten 30 Tage, alle echten Chat-Fragen und die Mitteilungen. Alles lief auf einer Kopie der Daten, die nur gelesen wurde (`scripts/coach-pruefung.ts`). Dazu kamen das Testlabor und die neuen Nachrichtenarten im Text-Prüfer.
+
+| Was | vorher ohne Befund | nachher ohne Befund |
+|---|---|---|
+| Morgen-Nachrichten und Bewertungen (112), mit dem neuen Code neu erzeugt | 64 % | **100 %** |
+| Chat-Fragen (20, alle seit Oktober; in den letzten 30 Tagen gab es keine) | 95 % | **100 %** |
+| alle gespeicherten Nachrichten (193), so wie die App sie heute zeigt | 66 % | 71 % |
+
+Alte Nachrichten werden nicht umgeschrieben. Die Fehler sind dort behoben, wo die Texte entstehen, und gelten für alle neuen Nachrichten.
+
+**Beispiele vorher → nachher**
+- Morgen: „… Heute ist kein Training geplant. Genieß den Ruhetag.“ (4 Sätze) → „… Heute ist Ruhetag, genieß ihn.“
+- Bewertung, Titel „Langer Lauf 70 min“: „Mo 23.11.: 70 min, 10 km … Dauer passt: 70 von 70 min.“ → „Mo 23.11.: 10 km … Dauer genau wie geplant.“
+- Etappenziel: „Laufen: Etappenziel erreicht, Schwellen-Pace 5:29/km (Ziel war 5:29/km).“ → „Laufen: Schwellen-Pace 5:29/km. Nächstes Etappenziel: 5:19/km.“
+- Ruhepuls: „10 Schläge höher als normal“ wurde vom Zahlen-Prüfer zu „67 Schläge höher“ verfälscht → bleibt jetzt „10 Schläge höher“.
+- Mitteilung: „Heute: Lange Ausfahrt 75 min, Kadenz-Blöcken, Schwimmtest …“ → „Heute: Lange Ausfahrt 75 min mit Kadenz-Blöcken und Schwimmtest …“
+- Chat „Was steht heute an?“: endete beim Schwimmen mit „Einschwimmen:“ → jetzt mit der ersten Übung. Kopfzeile „Woche 13 (Block 3, Woche 4)“ → „Woche 13, 4. Woche im Block 3“.
+- **Oura:** Beim Umformulieren durch die KI gingen Warnungen, Hinweise und Wochenrückblicke mit Oura-Werten an die KI. Jetzt geht keine Nachricht mit Oura-Werten mehr an die KI. Ein Test prüft alle Nachrichtenarten.
+
+## 6. Vorschläge AD–AG
+- **AD:** Lädst du dieselbe Schwimmdatei noch einmal, werden fehlende Bahnen und Lagen ergänzt. Zuordnung und eigene Werte bleiben.
+- **AE:** Beim Rampentest kommen die Watt aus der besten Minute der Uhrdatei.
+- **AF:** „Test fällig“ kommt mit Vorschlag. „Übernehmen“ macht eine passende Einheit zum Test.
+- **AG:** Ab 4 Tests zeigt der Testverlauf eine kleine Kurve (oben = besser).
+
+## Geprüft
+- Vergleichslauf mit Kopien der echten Daten (243 Einheiten): 40 Abweichungen, alle nur in Bewertungstexten, alle mit genauer Ersetzung erklärt. Die neue Dauer wird dabei nachgerechnet.
+- Text-Prüfer (`auftrag46-texte`) für alle neuen Texte, 428 Coach-Browser-Tests in Chromium und WebKit.
+
+## Gefundene Fehler
+| Prüfer | Fehler | Fehlerart | Behoben |
+|---|---|---|---|
+| Coach-Prüfung (echte Daten) | Ruhetag: Kernaussage mit 4 Sätzen | C5 (neu) | ein Satz; Test für 5 Personen × 14 Tage |
+| Coach-Prüfung (Mitteilungen) | Kürzen ließ „mit“ weg, Einheiten mit Komma statt „und“ | C6 (neu) | Prüfer über alle Titel und Morgen-Mitteilungen |
+| Coach-Prüfung (Chat) | Antwort endete mit „Einschwimmen:“, Klammer in Klammer | C7 (neu) | Test mit 4 Fragen × 5 Personen |
+| Coach-Prüfung | Prüfer zählte „/100 m“ als doppelte Zahl | C8 (neu) | Prüfer korrigiert, echte Wiederholung bleibt Befund |
+| Coach-Prüfung | Zahl oder Titel doppelt auf der Karte, Zahlen-Prüfer verfälschte Text, gleicher Hinweis zweimal, Oura an die KI | C2, C3, C4, O1 | behoben, je ein Prüfer |
+| Vergleichslauf | eigener Fehler: neue Dauer-Formulierung verschob die Reihenfolge, „1000 m von geplant 1800 m“ fiel weg | K2 (neu) | Reihenfolge wird beim Erzeugen festgelegt |
+| Pflichtlauf | Logik-Test unter Last zu langsam, ohne Nachprüfung rot | T8 | rote Logik-Dateien werden allein nachgeprüft |
+| Pflichtlauf (Schnelllauf) | Browser-Test mit altem Wortlaut nicht ausgewählt | T11 (neu) | Coach-Änderung nimmt alle Coach-Browser-Tests mit |
+| Logik-Test | AD-Test schrieb mit Zeitstempel in der Zukunft, die Ergänzung verlor | – | Test korrigiert |
+
 # Auftrag 51, Schritt 4: Watt-Messung je Rad (12.12.)
 
 **Stand:** Version **3.41.0**, **veröffentlicht am 13.12.** Ablauf: erst Test-App, dann echte App mit Sicherung. Vergleichslauf mit 243 Einheiten: 12 Abweichungen, alle erklärt. Start-Test aller echten Nutzer ok, 10 Minuten ohne Startfehler. Pflichtlauf 60 min: 3868 Logik- und 1100 Browser-Tests bestanden.
