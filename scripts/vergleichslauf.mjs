@@ -44,8 +44,11 @@ export function diffRuns(a, b) {
 /* Auftrag 51: eine Erklärung kann „ersetze“ angeben ([[Regex, Ersatz], …]): dann gilt sie nur, wenn der alte Text nach genau diesen Ersetzungen
    dem neuen gleicht (ohne den Prüfwert vorn) – so ist eine Textänderung erklärt, aber keine andere Änderung im selben Wert. */
 const textOf = (v) => String(v ?? '').replace(/^[0-9a-f]{12} /, '');
+/* Auftrag 51 (3.42.0): Ersatz, der rechnet – „=> `${n[2] - n[1]} min kürzer`“ (n[1], n[2] … = Klammern des Musters als Zahl, wenn möglich).
+   So ist „Nur 32 von 45 min“ → „13 min kürzer als geplant“ genau geprüft, nicht nur „irgendein Text an der Stelle“. */
+const ersatz = (b) => { if (!String(b).startsWith('=> ')) return b; const fn = new Function('n', 'return ' + String(b).slice(3)); return (...m) => { const g = m.slice(0, -2).filter(x => typeof x === 'string' || x === undefined); return String(fn(g.map(x => (x != null && /^-?\d+(?:\.\d+)?$/.test(x) ? +x : x)))); }; };
 export function explain(diffs, rules) {
-  return diffs.map(d => { const r = (rules || []).find(x => { const s = `Nutzer ${d.user} ${d.key}`; let hit; try { hit = new RegExp(x.muster).test(s); } catch { hit = s.includes(x.muster); } if (!hit || !x.ersetze) return hit; return x.ersetze.reduce((t, [a, b]) => t.replace(new RegExp(a, 'g'), b), textOf(d.alt)) === textOf(d.neu); }); return { ...d, grund: r ? r.grund : null }; });
+  return diffs.map(d => { const r = (rules || []).find(x => { const s = `Nutzer ${d.user} ${d.key}`; let hit; try { hit = new RegExp(x.muster).test(s); } catch { hit = s.includes(x.muster); } if (!hit || !x.ersetze) return hit; return x.ersetze.reduce((t, [a, b]) => t.replace(new RegExp(a, 'g'), ersatz(b)), textOf(d.alt)) === textOf(d.neu); }); return { ...d, grund: r ? r.grund : null }; });
 }
 export async function vergleichslauf(src, { ref = null, day = localDay(), oldVersion = null, log = console.log } = {}) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'vergleich-'));
@@ -73,10 +76,12 @@ export async function vergleichslauf(src, { ref = null, day = localDay(), oldVer
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const src = process.argv[2];
-  if (!src || src.startsWith('--')) { console.error('Aufruf: node scripts/vergleichslauf.mjs <sicherung.sql|kopie.sqlite> [--ref <git-ref>] [--alt-version X.Y.Z] [--tag JJJJ-MM-TT] [--bericht <datei>]'); process.exit(2); }
+  if (!src || src.startsWith('--')) { console.error('Aufruf: node scripts/vergleichslauf.mjs <sicherung.sql|kopie.sqlite> [--ref <git-ref>] [--alt-version X.Y.Z] [--tag JJJJ-MM-TT] [--bericht <datei>] [--abweichungen <datei.json>]'); process.exit(2); }
   const lines = [];
   const r = await vergleichslauf(src, { ref: arg('ref', null), day: arg('tag', localDay()), oldVersion: arg('alt-version', null), log: s => { lines.push(s); console.log(s); } });
   if (arg('bericht')) fs.writeFileSync(arg('bericht'), lines.join('\n') + '\n');
+  // Auftrag 51: alle Abweichungen ungekürzt (zum Erklären mit genauer Ersetzung, siehe „ersetze“)
+  if (arg('abweichungen')) fs.writeFileSync(arg('abweichungen'), JSON.stringify(r.diffs, null, 1));
   console.log(r.ok ? 'OK: keine ungeklärte Abweichung.' : 'ACHTUNG: ungeklärte Abweichungen – Release anhalten.');
   process.exit(r.ok ? 0 : 1);
 }

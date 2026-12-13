@@ -1,0 +1,12 @@
+[
+ {
+  "muster": "Coach-Bewertung$",
+  "grund": "gewollt: Schritt 5 (echte Coach-Nachrichten). Jede Zahl nur einmal pro Karte: „Dauer passt: 56 von 55 min“ → „Dauer passt (1 min länger als geplant)“, gleiche Dauer → „Dauer genau wie geplant“, „Nur 32 von 45 min“ → „13 min kürzer als geplant“. Titel kürzen behält „mit“, daher fällt der Rest „, Zone-3-Blöcken“ weg. Sonst gleich (geprüft mit genauer Ersetzung, Differenz nachgerechnet).",
+  "ersetze": [
+   ["Dauer passt: (\\d+) von \\1 min\\.", "Dauer genau wie geplant."],
+   ["Dauer passt: (\\d+) von (\\d+) min\\.", "=> `Dauer passt (${Math.abs(n[1] - n[2])} min ${n[1] < n[2] ? 'kürzer' : 'länger'} als geplant).`"],
+   ["Nur (\\d+) von (\\d+) min", "=> `${n[2] - n[1]} min kürzer als geplant`"],
+   [", Zone-3-Blöcken\\.", "."]
+  ]
+ }
+]

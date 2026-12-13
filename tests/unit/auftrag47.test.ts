@@ -15,7 +15,7 @@ import { weeklyReview } from '../../shared/coach/engine';
 import { weekReport } from '../../shared/coach/weekly';
 import { loadLines, change } from '../../shared/meaning';
 import { unsupportedClaims } from '../../shared/coach/claims';
-import { doneItems, autoReview } from '../../shared/coach/review';
+import { doneItems, autoReview, reviewOne } from '../../shared/coach/review';
 
 const CTX: W.PaceCtx = { css: null, crawl100: 159, breast100: 169, pool: 25, gear: ['buoy', 'board'], runThrSec: 320, lthrRun: 170, lthrBike: 169, bikeKmh: 30, ftp: 250 } as any;
 const THR: any = { runThrSec: 320, lthrRun: 170, lthrBike: 169, ftp: 250 };
@@ -203,6 +203,10 @@ describe('Bewertung: Kernaussage über die Einheit, getrennte Bestwerte (Release
     expect(textIssues('Bewertung: ' + shortTitle(d.title) + '\n' + lead, { card: true }).filter(x => /steht \d+×/.test(x))).toEqual([]);
     // 65 min gelaufen: weicht vom Titel ab, bleibt
     c.state.sessions.ll.metrics.min = '65'; expect(autoReview(c, doneItems(c, D0, D0)[0], 'full').split('\n\n')[0]).toMatch(/^Mo 23\.11\.: 65 min, 10 km/); expect(autoReview(c, doneItems(c, D0, D0)[0], 'full')).toContain('Dauer passt (5 min kürzer als geplant).');
+    // Auftrag 51 (Vergleichslauf 3.42.0): „13 min kürzer als geplant“ kommt wie vorher „Nur 32 von 45 min“ nach den anderen Punkten
+    c.state.sessions.ll.metrics.min = '40'; c.state.sessions.ll.metrics.hr = '178';
+    const b = reviewOne(c, doneItems(c, D0, D0)[0]).better;
+    expect(b.length).toBeGreaterThan(1); expect(b[b.length - 1]).toMatch(/^30 min kürzer als geplant/);
   });
 });
 describe('Behauptungs-Prüfer: Tempo ist keine Strecke', () => {

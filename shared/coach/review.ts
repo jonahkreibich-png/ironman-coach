@@ -152,6 +152,9 @@ const stripTitle = (t: string) => String(t).replace(/^(Rad|Lauf)-Intervalles*/, 
 export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: string[]; next: string[]; missing: string[]; head: string; fatigue: number; /** Auftrag 47: der eine Satz, der die Einheit beurteilt */ verdict: string | null } {
   const v = valsOf(d); const p = ctx.profile; const th = p.thresholds;
   const good: string[] = [], better: string[] = [...v.conflicts], missing: string[] = [];
+  // Auftrag 51: Punkte, die nach hinten gehören (Dauer und Strecke unter Plan) – beim Erzeugen markiert, nicht am Wortlaut erkannt
+  // (vorher /^(Strecke|Nur \d+ von)/: nach der neuen Formulierung „13 min kürzer als geplant“ rutschte die Dauer nach vorn)
+  const late = new Set<string>(); const pushLate = (t: string) => { better.push(t); late.add(t); };
   let fatigue = 0;
   const s = d.planned;
   const hard = isHardDone(d, v);
@@ -204,7 +207,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     // jetzt wie bei „länger als geplant“ nur der Unterschied (jede Zahl nur einmal pro Karte)
     const diff = Math.round(v.min - s.plannedMinutes);
     if (r >= 0.9 && r <= 1.15) good.push(!diff ? 'Dauer genau wie geplant.' : `Dauer passt (${Math.abs(diff)} min ${diff < 0 ? 'kürzer' : 'länger'} als geplant).`);
-    else if (r < 0.8) better.push(`${-diff} min kürzer als geplant${v.deviation ? ` (${v.deviation})` : ''}. Wenn die Zeit fehlte, ist das okay; fehlt sie öfter, plane ich kürzer.`);
+    else if (r < 0.8) pushLate(`${-diff} min kürzer als geplant${v.deviation ? ` (${v.deviation})` : ''}. Wenn die Zeit fehlte, ist das okay; fehlt sie öfter, plane ich kürzer.`);
     else if (r > 1.25 && !hard) {
       // Auftrag 21: konkrete Aussage aus den eigenen Daten statt Textbaustein (vorher: „prüfe zusätzliche Dauer anhand …“)
       const extra = diff;
@@ -340,7 +343,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   // Auftrag 17: Strecke gegen Vorgabe (nach den wichtigeren Punkten, damit Technik-Hinweise nicht verdrängt werden) (nur mit eingetragener oder gemessener Strecke)
   if (s && s.plannedKm && (d.sport === 'run' || d.sport === 'bike') && v.km) {
     const r = v.km / s.plannedKm;
-    if (r < 0.85) better.push(`Strecke ${de(v.km)} von geplant ${de(s.plannedKm)} km.`);
+    if (r < 0.85) pushLate(`Strecke ${de(v.km)} von geplant ${de(s.plannedKm)} km.`);
     else if (r <= 1.15) good.push(`Strecke passt: ${de(v.km)} von ${de(s.plannedKm)} km.`);
   }
   if (s && s.plannedKm && d.sport === 'swim' && v.meters) {
@@ -391,7 +394,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   }
   else { const tr = (ctx.state.trend || []).find((x: any) => x && x.date === d.date); if (tr && tr.sleepHours != null && tr.sleepHours >= 7.5) good.push(`Gut geschlafen (${de(tr.sleepHours)} h).`); }
   // Müdigkeit und Gefühl zuerst (die Antwort zeigt nur die ersten zwei Punkte), Strecke und Dauer danach
-  const pri = (t: string) => /müde gefühlt|Gefühl \d+\/10/.test(t) ? 2 : /^(Strecke|Nur \d+ von)/.test(t) ? -1 : 0;
+  const pri = (t: string) => /müde gefühlt|Gefühl \d+\/10/.test(t) ? 2 : late.has(t) ? -1 : 0;
   better.sort((a, b) => pri(b) - pri(a));
   return { good, better, next: ivr.next, missing, head, fatigue, verdict: ivr.lead || ivr.better[0] || null };
 }

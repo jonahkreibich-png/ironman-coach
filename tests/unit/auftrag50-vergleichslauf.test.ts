@@ -28,3 +28,12 @@ test('Erklärung mit „ersetze“ deckt nur genau diese Textänderung', () => {
   const r = explain(diffRuns(alt, neu), [{ muster: 'Coach-Bewertung$', grund: 'gewollt: Wort', ersetze: [['\\(geschätzt, ohne Wattmessung\\)', '(ungenau)']] }]);
   expect(r.map((x: any) => [x.user, !!x.grund])).toEqual([['1', true], ['2', false]]);
 });
+// Auftrag 51 (3.42.0): Ersatz, der rechnet – nur die richtige Differenz gilt als erklärt
+test('Erklärung mit rechnendem Ersatz („=> …“) prüft die Zahl nach', () => {
+  const k = '2026-10-29 w3 | Coach-Bewertung';
+  const alt = { 1: { [k]: 'aaaaaaaaaaaa Rad: 32 min. Nur 32 von 45 min. Dauer passt: 56 von 55 min.' }, 2: { [k]: 'bbbbbbbbbbbb Rad: 32 min. Nur 32 von 45 min. Dauer passt: 56 von 55 min.' } };
+  const neu = { 1: { [k]: 'cccccccccccc Rad: 32 min. 13 min kürzer als geplant. Dauer passt (1 min länger als geplant).' }, 2: { [k]: 'dddddddddddd Rad: 32 min. 12 min kürzer als geplant. Dauer passt (1 min länger als geplant).' } };
+  const rule = { muster: 'Coach-Bewertung$', grund: 'gewollt: Dauer', ersetze: [['Dauer passt: (\\d+) von (\\d+) min\\.', "=> `Dauer passt (${Math.abs(n[1] - n[2])} min ${n[1] < n[2] ? 'kürzer' : 'länger'} als geplant).`"], ['Nur (\\d+) von (\\d+) min', '=> `${n[2] - n[1]} min kürzer als geplant`']] };
+  const r = explain(diffRuns(alt, neu), [rule]);
+  expect(r.map((x: any) => [x.user, !!x.grund])).toEqual([['1', true], ['2', false]]);
+});
