@@ -64,7 +64,8 @@ describe('Lage je Bahn nachtragen (AD)', () => {
     const a0 = (await recs()).find(r => r.kind === 'activity')!;
     expect(a0.data.laps.some((l: any) => l.lens && l.lens.length)).toBe(true);
     const old = { ...a0.data, laps: a0.data.laps.map((l: any) => { const { lens, stroke, ...x } = l; return x; }) };
-    await call(env, 'POST', '/api/sync', { since: 0, changes: [{ kind: 'activity', key: a0.key, data: old, updatedAt: Date.now() + 5000 }] }, token);
+    await call(env, 'POST', '/api/sync', { since: 0, changes: [{ kind: 'activity', key: a0.key, data: old, updatedAt: Date.now() }] }, token);
+    expect((await recs()).find(r => r.kind === 'activity' && r.key === a0.key)!.data.laps.some((l: any) => l.lens)).toBe(false);
     const st0 = await session(env, token);
     const res = await (await import('../src/index')).default.fetch(new Request('http://x/api/import/file?name=Schwimmen.fit', { method: 'POST', body: FILE, headers: { Authorization: 'Bearer ' + token } }), env, { waitUntil() {} } as any);
     const body: any = await res.json();
