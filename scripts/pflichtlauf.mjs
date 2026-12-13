@@ -63,6 +63,9 @@ function changedSpecs() {
     if (!/^(web|shared)\//.test(f) || base.length < 3) continue;
     for (const s of specs) { const src = fs.readFileSync(path.join(ROOT, 'tests', 'e2e', s), 'utf8'); if (src.includes(base)) pick.add(s); }
     if (f.startsWith('web/src/') && /\.css$|kit\.ts$|main\.ts$/.test(f)) ['layout.spec.ts', 'auftrag29-ueberlauf.spec.ts', 'auftrag35-kontrast.spec.ts'].forEach(x => pick.add(x));
+    // Fehlerart T11 (Release-Lauf 3.42.0): Coach-Text geändert (shared/coach/explain.ts), der Browser-Test mit dem alten Wortlaut nennt die
+    // Datei nicht und lief im Schnelllauf nicht mit – erst der volle Lauf fand ihn. Coach- und Text-Code → alle Tests, die Coach-Nachrichten lesen.
+    if (/^shared\/(coach\/|texttidy\.ts)/.test(f)) for (const s of specs) { if (/\.msg\.coach|#coach-in|go=coach/.test(fs.readFileSync(path.join(ROOT, 'tests', 'e2e', s), 'utf8'))) pick.add(s); }
   }
   return [...pick].filter(s => specs.includes(s));
 }

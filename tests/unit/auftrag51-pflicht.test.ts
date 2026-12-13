@@ -105,6 +105,19 @@ describe('Pflichtlauf: ein Arbeiter je Test-Server (T9)', () => {
   });
 });
 
+/* Fehlerart T11: Release-Lauf 3.42.0 – Coach-Kopfzeile geändert, auftrag7.spec.ts erwartete noch „Heute (“ und lief im Schnelllauf nicht mit
+   (nennt explain.ts nicht). Coach- und Text-Code wählen im Schnelllauf alle Browser-Tests, die Coach-Nachrichten lesen. */
+describe('Schnelllauf: Coach-Änderung nimmt alle Coach-Browser-Tests mit (T11)', () => {
+  it('Regel steht in changedSpecs und trifft auftrag7.spec.ts', () => {
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    const fn = src.slice(src.indexOf('function changedSpecs'), src.indexOf('function readJson'));
+    expect(fn).toContain("/^shared\\/(coach\\/|texttidy\\.ts)/.test(f)");
+    const re = /\.msg\.coach|#coach-in|go=coach/;
+    expect(fn).toContain(re.toString());
+    expect(re.test(fs.readFileSync(path.resolve('tests/e2e/auftrag7.spec.ts'), 'utf8'))).toBe(true);
+  });
+});
+
 /* Fehlerart T10: Befund beim Abbruch des Laufs – der Zufalls-Tester hält einen Ablauf nur fest, wenn der Test-Server noch antwortet */
 describe('Zufalls-Tester: nichts festhalten, wenn der Lauf abgebrochen wurde (T10)', () => {
   it('Server-Prüfung steht vor dem Speichern', () => {

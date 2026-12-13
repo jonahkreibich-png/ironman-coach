@@ -41,7 +41,10 @@ test('Coach ohne KI: „Was genau soll ich heute machen?“ → Schritte mit Zah
   await open(page, '/?go=coach');
   await page.fill('#coach-in', 'Was genau soll ich heute machen?');
   await page.locator('[data-act="coach-send"]').click();
-  await expect(page.locator('.msg.coach').last()).toContainText(/Heute \(/);
+  // Auftrag 51 (S5, Fehlerart C7): Kopfzeile „Heute, Mi 14.10. – Woche 4, …“ statt „Heute (…)“; Schritte nummeriert mit Zahlen
+  const msg = page.locator('.msg.coach').last();
+  await expect(msg).toContainText(/Heute, \S+ \d+\.\d+\./);
+  await expect(msg).toContainText(/1\. \S+: \d+/);
 });
 
 test('Coach: Bereich „Was der Coach gerade sieht“ mit Begründung und Tipp', async ({ page }) => {
