@@ -16,7 +16,7 @@ import { duplicateMsgIds, compactDecided } from '../../shared/coach/feed';
 import { foldNews } from '../../shared/coach/onemsg';
 import { testDue } from '../../shared/fields';
 import { verifyCoachText, valueFacts, claimFacts, type ClaimFacts } from '../../shared/coach/claims';
-import { valueStories } from '../../shared/coach/analysis';
+import { valueStories, testSlot } from '../../shared/coach/analysis';
 import { withWeeks } from '../../shared/coach/review';
 
 export interface Derived {
@@ -114,7 +114,14 @@ function afterCompute(d: Derived) {
     testDue(STATE, DAYS, d.today, (profile() as any).sports || []).forEach(x => {
       const pre = `msg-testdue-${x.sport}-`; const id = pre + d.today; if (STATE.coachMsgs[id]) return;
       if (Object.values(STATE.coachMsgs || {}).some((m: any) => m && String(m.id || '').startsWith(pre) && Date.now() - (m.at || 0) < 14 * 86400000)) return;
-      STATE.coachMsgs[id] = { id, at: Date.now(), date: d.today, kind: 'info', from: 'coach', title: x.title, text: x.text, unread: true };
+      // nicht neben dem Test-Vorschlag der Analyse (Nutzer ohne Wettkampfziel) für dieselbe Sportart
+      if (Object.values(STATE.coachMsgs || {}).some((m: any) => m && String(m.id || '').startsWith(`msg-ana-prop-test-due-${x.sport}-`) && m.proposal && m.proposal.status === 'open')) return;
+      // Auftrag 51 (Vorschlag AF): mit Knopf „Test einplanen“ – derselbe Vorschlag wie in der Analyse (testSlot): ersetzt eine passende Einheit,
+      // zeigt vorher, was sich ändert, und lässt sich unter Plan → Änderungen rückgängig machen. Ohne passenden Tag bleibt es ein Hinweis.
+      const slot = testSlot(PLAN.weeks || [], STATE, profile(), d.today, x.sport, 'Letzter Test vor über 8 Wochen');
+      STATE.coachMsgs[id] = slot
+        ? { id, at: Date.now(), date: d.today, kind: 'proposal', from: 'coach', title: x.title, text: `${x.text} Vorschlag: „${slot.from}“ am ${+slot.date.slice(8, 10)}.${+slot.date.slice(5, 7)}. wird zum ${slot.title}.`, unread: true, proposal: { changes: [{ kind: 'adjust', key: slot.adj.id, data: slot.adj }], status: 'open' } }
+        : { id, at: Date.now(), date: d.today, kind: 'info', from: 'coach', title: x.title, text: x.text, unread: true };
       changed = true;
     });
     // Auftrag 21: doppelte Coach-Meldungen (gleicher Anlass) aufräumen; die Löschung geht per Abgleich auch an den Server

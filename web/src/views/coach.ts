@@ -7,7 +7,7 @@ import { storage } from '../persistence';
 import { esc, fmtDate, dowShort, todayStr, addDays, ymd } from '../util';
 import { t } from '../../../shared/i18n';
 import { D, invalidate, coachText } from '../data';
-import { shortTitle, plainText, splitMsg } from '../../../shared/texttidy';
+import { shortTitle, plainText, splitMsg, cardTitle } from '../../../shared/texttidy';
 import { loadLines } from '../../../shared/meaning';
 import { WEATHER_Q } from '../../../shared/weather';
 import { weatherFor } from '../weather';
@@ -89,7 +89,7 @@ function streamUpdate() {
 on('typing-skip', el => { const id = el.dataset.msg!; if (TYPING[id]) { finishTyping(id); nav.rerender(); } });
 
 /* ältere Überschriften in einfacher Sprache */
-const titleOf = (x: any) => { const t0 = plainText(x).replace(/^Bewertung aktualisiert: /, 'Bewertung: ').replace(/^Plan an die Trainingsregeln angepasst$/, 'Plan angepasst'); const m = /^(Bewertung: )(.+)$/.exec(t0); return m ? m[1] + shortTitle(m[2]) : t0; };
+const titleOf = cardTitle; // Auftrag 51: eine Stelle (shared/texttidy.ts)
 function msgHtml(m: any, latest: boolean): string {
   if (isTyping(m.id)) {
     const ty = TYPING[m.id]; const before = ty.ms < 0;
@@ -390,7 +390,8 @@ on('prop', async el => {
     if (accept) (p.changes || []).forEach((c: any, i: number) => { if (c.kind === 'adjust') STATE.adjustments[c.key] = { ...c.data, createdAt: acceptedAt + i, accepted: true /* Auftrag 50: angenommen = eigene Entscheidung (gilt auch heute) */ }; else if (p.skillsOnly && c.kind === 'profile') saveProfile({ ...profile(), skills: { ...profile().skills, ...c.data.skills } }); });
     p.status = accept ? 'accepted' : 'rejected'; rebuildPlanIndex(); saveState(); invalidate(); nav.rerender(); return;
   }
-  try { await apiCall('POST', '/api/coach/proposal/' + el.dataset.id, { accept: el.dataset.ok === '1' }); await syncNow(); toast(el.dataset.ok === '1' ? t('coach.accepted') : t('coach.rejected')); }
+  // Auftrag 51 (AF): Vorschläge, die die App selbst erzeugt („Test fällig“ → Test einplanen), erst zum Server bringen
+  try { if (/^msg-testdue-/.test(el.dataset.id || '')) await syncNow(); await apiCall('POST', '/api/coach/proposal/' + el.dataset.id, { accept: el.dataset.ok === '1' }); await syncNow(); toast(el.dataset.ok === '1' ? t('coach.accepted') : t('coach.rejected')); }
   catch (e) { toast((e as Error).message); }
 });
 

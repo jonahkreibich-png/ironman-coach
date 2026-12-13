@@ -2,6 +2,7 @@
    Erfundene Test-Nutzer (fixtures/personas), keine echten Daten. */
 import { test, expect, describe } from 'vitest';
 import { world } from '../helpers/chat-world';
+import { splitMsg, leadSentences, textIssues } from '../../shared/texttidy';
 import * as C from '../../shared/core';
 import { analyze, seenInsight } from '../../shared/coach/analysis';
 import { morningBriefing, sessLabel, runEngine } from '../../shared/coach/engine';
@@ -131,6 +132,21 @@ describe('Briefing ohne doppelte Angaben', () => {
       const w = world(id, T0);
       for (const d of days(T0, 14)) { w.today = d; const m = morningBriefing(w.ctx() as any, d, []); expect(m.text).not.toMatch(/(\d+) min \(\1 min\)/); }
     }
+  });
+  // Auftrag 51 (echte Daten): an Ruhetagen hatte die Kernaussage 4 Sätze („Heute ist kein Training geplant. Genieß den Ruhetag.“)
+  test('Kernaussage höchstens 3 Sätze (Gruß zählt nicht), auch an Ruhetagen', () => {
+    let rest = 0;
+    for (const id of ['jugend-langdistanz', 'vater-rad-lauf', 'laeuferin-hm', 'einsteiger-sprint', 'erfahren-md-marathon']) {
+      const w = world(id, T0);
+      for (const d of days(T0, 14)) {
+        w.today = d; const m = morningBriefing(w.ctx() as any, d, []); const lead = splitMsg(m.text).lead;
+        if (/Ruhetag/.test(m.text)) rest++;
+        expect(leadSentences(lead), `${id} ${d}: ${lead}`).toBeLessThanOrEqual(3);
+        expect(textIssues(lead, { title: m.title, card: true }), `${id} ${d}`).toEqual([]);
+      }
+    }
+    expect(rest).toBeGreaterThan(0);
+    expect(leadSentences('Morgen! Ampel rot (44/100): Ruhe oder nur ganz locker. Belastung zuletzt viel zu hoch. Heute ist kein Training geplant. Genieß den Ruhetag.')).toBe(4);
   });
 });
 

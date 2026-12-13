@@ -297,7 +297,10 @@ const VALUE_METRICS: { key: string; scope: 'session' | 'trend'; sport?: string; 
 ];
 // Ist-Behauptung nur mit Bezug auf Gemessenes; Ziele, Bereiche, Durchschnitte, Bedingungen und Pläne zählen nicht
 const MEASURED = /\b(war|waren|lag|lagen|hattest|hatte|hast|gemessen|eingetragen|erreicht|zeigte|zeigt|betrug|gelaufen|gefahren|geschwommen|dein|deine|deinem|deinen|deiner|zuletzt|gestern|vorgestern|heute morgen|heute früh|letzte[nrm]?)\b/i;
-const NOT_CLAIM = /\b(schnitt|durchschnitt der|im mittel|mittelwert|trend|basis|normalbereich|zielbereich|ziel|soll|sollte|solltest|halte|halten|bleib\w*|versuch\w*|höchstens|mindestens|zwischen|unter|über|bis zu|bis|ab|zone|schwelle|lthr|ftp|grenze|plan\w*|nächste\w*|morgen|wenn|falls|sobald|ob|etwa|ca|rund|ungefähr|prognose|score)\b|\?/i;
+// Auftrag 51: Zahl als Unterschied („10 Schläge höher“, „41 % unter“, „1,5 h weniger als sonst“)
+const RELATIVE_AFTER = /^\s*(?:%|schläge|schlägen|bpm|ms|h|std\.?|stunden|w|watt|min|minuten|s|sek\w*)?\s*(?:höher|niedriger|tiefer|mehr|weniger|schneller|langsamer|kürzer|länger|über|unter|erhöht|gesunken|gestiegen|gefallen)\b/i;
+// Auftrag 51: „Schwellen-Pace 5:29/km“ ist ein Schwellenwert, kein gemessenes Tempo (\bschwelle\b traf „Schwellen-“ nicht)
+const NOT_CLAIM = /\b(schnitt|durchschnitt der|im mittel|mittelwert|trend|basis|normalbereich|zielbereich|ziel|soll|sollte|solltest|halte|halten|bleib\w*|versuch\w*|höchstens|mindestens|zwischen|unter|über|bis zu|bis|ab|zone|schwelle\w*|lthr|ftp|grenze|plan\w*|nächste\w*|morgen|wenn|falls|sobald|ob|etwa|ca|rund|ungefähr|prognose|score)\b|\?/i;
 const DOW_RE = /\b(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)\b/i;
 function refDates(s: string, ref: string): string[] {
   const out: string[] = []; const y = +ref.slice(0, 4);
@@ -340,6 +343,9 @@ export function checkValueClaims(text: string, f: ValueFacts, refDate: string): 
         const toC = [masked.indexOf(',', at), masked.indexOf(';', at)].filter(x => x >= 0);
         const clause = masked.slice(from, toC.length ? Math.min(...toC) : masked.length);
         if (NOT_CLAIM.test(clause)) continue;
+        // Auftrag 51 (echte Nachricht: „dein Ruhepuls ist 10 Schläge höher als normal“ wurde zu „67 Schläge höher“): eine Zahl vor
+        // „höher/niedriger/mehr/weniger …“ bzw. nach „um“ ist ein Unterschied, kein Messwert
+        if (RELATIVE_AFTER.test(masked.slice(at + numTxt.length)) || /\bum\s*$/i.test(masked.slice(0, at))) continue;
         const stated = M.sec ? secOf(numTxt) : +numTxt.replace(',', '.');
         if (!Number.isFinite(stated)) continue;
         const dates = refDates(masked, refDate); const sport = M.sport || sportOfSentence(masked);

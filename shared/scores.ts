@@ -1015,7 +1015,10 @@ function addMarks(sport: ScoreSport, now: ReturnType<typeof scoreAt>, past: Retu
     if (st && hit) {
       // Auftrag 29: die Entkopplung ist ein gewichteter Schnitt mehrerer Einheiten – so benennen und den zuletzt eingetragenen Wert dazu
       // (vorher klang „aerobe Entkopplung 4,5 %“ wie der heutige Wert, eingetragen waren 3 %)
-      let text = `${SPORT_LABEL[sport]}: Etappenziel erreicht, ${p.label}${p.key === 'dec' ? ` im Schnitt deiner letzten ${sport === 'run' ? 'Läufe' : 'Fahrten'}` : ''} ${fmt(p.raw)} (Ziel war ${fmt(st.target)}).`;
+      // Auftrag 51 (echte Daten): „Etappenziel erreicht“ steht schon im Titel bzw. in der Bewertung davor; „(Ziel war 5:29/km)“ bei
+      // erreichten 5:29/km nannte dieselbe Zahl zweimal
+      const was = fmt(st.target) === fmt(p.raw) ? '' : ` (Ziel war ${fmt(st.target)})`;
+      let text = `${SPORT_LABEL[sport]}: ${p.label}${p.key === 'dec' ? ` im Schnitt deiner letzten ${sport === 'run' ? 'Läufe' : 'Fahrten'}` : ''} ${fmt(p.raw)}${was}.`;
       if (p.key === 'dec') { const last = inp.activities.filter(a => a.sport === sport && a.decouplingPct != null && a.date <= inp.today).sort((x, y) => y.date.localeCompare(x.date))[0]; if (last) text += ` Zuletzt eingetragen: ${fmt(last.decouplingPct!)} am ${last.date.slice(8, 10)}.${last.date.slice(5, 7)}.`; }
       reached.push({ key: id, text }); st = undefined;
     }

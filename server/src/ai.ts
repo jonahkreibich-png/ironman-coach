@@ -36,11 +36,15 @@ const NARRATIVE = new Set(['reason', 'why', 'rationale', 'explanation', 'details
 function withoutAdjustmentReasons(adjustments: any): any {
   return Object.fromEntries(Object.entries(adjustments || {}).map(([id, a]: any) => [id, a && a.aiExcluded ? Object.fromEntries(Object.entries(a).map(([k, v]) => [k, NARRATIVE.has(k) && typeof v === 'string' ? '' : v])) : a]));
 }
+/* Hat der Nutzer Werte aus einer Quelle, die nicht an die KI darf? Dann gehen auch keine Coach-Nachrichten an die KI (sie können diese Werte nennen). */
+export function aiWithheld(ctx: EngineCtx): boolean {
+  return !!ctx.readinessWithheld || (ctx.state.trend || []).some((p: any) => NO_AI_SOURCES.some(src => hasSource(p, src))) || Object.values(ctx.state.activities || {}).some((a: any) => a && NO_AI_SOURCES.some(src => a.source === src || a.sources?.includes(src)));
+}
 export function aiSafeCtx(ctx: EngineCtx): EngineCtx {
   let trend = ctx.state.trend || [];
   for (const s of NO_AI_SOURCES) trend = withoutSource(trend, s);
   const acts = Object.fromEntries(Object.entries(ctx.state.activities || {}).filter(([, a]: any) => !a || !NO_AI_SOURCES.includes(a.source)));
-  const withheld = !!ctx.readinessWithheld || (ctx.state.trend || []).some((p: any) => NO_AI_SOURCES.some(src => hasSource(p, src))) || Object.values(ctx.state.activities || {}).some((a: any) => a && NO_AI_SOURCES.some(src => a.source === src || a.sources?.includes(src)));
+  const withheld = aiWithheld(ctx);
   const snapshot = withheld ? withheldReadiness(ctx.today) : readinessSnapshot(ctx.state, C.applyAdjustments(ctx.baseWeeks || [], ctx.state.adjustments || {}), ctx.profile, ctx.today);
   const coachMsgs = Object.fromEntries(Object.entries(ctx.state.coachMsgs || {}).filter(([, m]: any) => !m?.aiExcluded && !(withheld && m?.from !== 'user')));
   // Auftrag 47: auch alte, schon gespeicherte Anpassungen in einfacher Sprache
@@ -227,9 +231,10 @@ export async function aiRephrase(env: Env, uid: number, ctx: EngineCtx, msg: Coa
   try {
     const st = await aiStatus(env, uid, ctx.state.settings, needsParentConsent(ageOf(ctx.profile, ctx.today)));
     if (!st.active || st.monthUsd > st.budgetUsd * 0.8) return msg;
-    // Nachrichten, die auf Oura-Werten beruhen, nie an die KI geben
-    const p = (ctx.state.trend || []).find((x: any) => x && x.date === msg.date);
-    if ((msg.kind === 'briefing' || msg.kind === 'adjust') && NO_AI_SOURCES.some(src => hasSource(p, src))) return msg;
+    /* Nachrichten, die auf Oura-Werten beruhen, nie an die KI geben. Auftrag 51 (echte Daten): vorher galt das nur für Briefing und
+       Anpassung am Tag mit Oura-Wert; Warnungen, Hinweise und Wochenrückblicke mit Ruhepuls/HFV/Schlaf aus Oura gingen ans Routine-Modell.
+       Jetzt dieselbe Regel wie im Chat (aiSafeCtx): mit Oura-Daten geht keine Coach-Nachricht an die KI, aiExcluded nie. */
+    if (msg.aiExcluded || aiWithheld(ctx)) return msg;
     if (msg.refs && msg.refs.activityId && NO_AI_SOURCES.some(src => String(msg.refs!.activityId).startsWith(src))) return msg;
     const res = await creator(env)({
       model: MODELS.routine, max_tokens: 2000, output_config: { effort: EFFORT.routine },

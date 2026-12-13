@@ -5,6 +5,7 @@ import { defaultProfile } from '../../shared/profile';
 import { addDays } from '../../shared/core';
 import { vdotFromThreshold } from '../../shared/vdot';
 import type { Activity } from '../../shared/activity/analyze';
+import { textIssues } from '../../shared/texttidy';
 
 const today = '2026-10-14';
 const profile = { ...defaultProfile(), birthYear: 2000, weightKg: 70, thresholds: { ...defaultProfile().thresholds, lthrRun: 170, lthrBike: 162, thresholdPaceRunSec: 300, thresholdSpeedBikeKmh: 30 } };
@@ -71,7 +72,7 @@ describe('Laufen', () => {
   test('Etappenziel bleibt gespeichert und wird gemeldet, wenn es erreicht ist', () => {
     const stages = { 'run.thr': { target: 305, from: 315, set: addDays(today, -20) } };
     const [s] = sportScores({ ...base, activities: [], stages }, ['run']);
-    expect(s.reached[0].text).toMatch(/Etappenziel erreicht, Schwellen-Pace 5:00\/km \(Ziel war 5:05\/km\)/);
+    expect(s.reached[0].text).toMatch(/^Laufen: Schwellen-Pace 5:00\/km \(Ziel war 5:05\/km\)\.$/); expect(textIssues(s.reached[0].text, { title: "Etappenziel erreicht 🎉" })).toEqual([]);
     expect(s.stages['run.thr'].target).toBeLessThan(300);
     const [s2] = sportScores({ ...base, activities: [], stages: { 'run.thr': { target: 290, from: 300, set: addDays(today, -5) } } }, ['run']);
     expect(s2.reached).toEqual([]); expect(s2.stages['run.thr'].target).toBe(290);

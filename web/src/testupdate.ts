@@ -3,7 +3,7 @@ import {swimReviewMessages} from '../../shared/coach/analysis';
    Derselbe Schritt läuft auf dem Server (Werte von der Uhr ohne App). */
 import { STATE, PLAN, BASE_WEEKS, profile, saveProfile, rebuildPlanIndex, replacePlanInPlace, dataVersion } from './store';
 import { refreshFuture, refreshAdjustments } from '../../shared/refresh';
-import { swimBests, swimSkillUpdate, legacySwimReview, swimRateUpdate, swimPaceUpdate, swimStrokeUpdate, swimRateText } from '../../shared/swimskill';
+import { swimBests, swimSkillUpdate, legacySwimReview, swimRateUpdate, swimPaceUpdate, swimStrokeUpdate, swimRateNotice } from '../../shared/swimskill';
 import { todayStr } from './util';
 import { runTestUpdate, applyTestUpdate } from '../../shared/fields';
 import { invalidate } from './data';
@@ -30,8 +30,9 @@ export function checkSwimSkill(): boolean {
     const rf = refreshFuture(BASE_WEEKS, profile(), today, STATE);
     if (rf.changed) {
       replacePlanInPlace({ ...PLAN, weeks: rf.weeks });
-      const mid = 'msg-swimrate-' + today;
-      if (!STATE.coachMsgs[mid]) STATE.coachMsgs[mid] = { id: mid, at: Date.now(), date: today, kind: 'adjust', from: 'coach', title: 'Schwimmen an dein Tempo angepasst', text: swimRateText(rate ?? profile().skills?.swimMPerMin ?? null, pace ?? null, strokes?.swimPacePull ?? null), unread: true };
+      // Auftrag 51: nur Geändertes, kein gleicher Text innerhalb von 7 Tagen (gleiche Funktion wie auf dem Server)
+      const n = swimRateNotice(p0.skills, profile().skills, STATE.coachMsgs, today);
+      if (n) STATE.coachMsgs[n.id] = { ...n, at: Date.now(), unread: true };
     }
   }
   // Auftrag 21: kommende automatische Anpassungen mit dem aktuellen Tempo/den Zonen neu rechnen (alte Vorgaben nie stehen lassen)

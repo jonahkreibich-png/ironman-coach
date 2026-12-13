@@ -105,6 +105,48 @@ test('AC: letzter Lauftest vor 11 Wochen, keiner geplant → „Lauftest fällig
   expect(Object.keys((await stored(page)).coachMsgs || {}).filter(k => k.startsWith('msg-testdue-run-'))).toHaveLength(1);
 });
 
+// Auftrag 51 (Vorschlag AF): „Test fällig“ mit „Übernehmen“ = Test einplanen (ersetzt eine passende Einheit), bleibt nach dem Neuladen
+// Auftrag 51 (Vorschlag AG): ab 4 Tests eine kleine Kurve über der Liste, bei 320 px ohne gequetschten Text
+test('AG: Verlauf mit Kurve ab 4 Schwimmtests, auch bei 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seed(page, { extra: (d: any) => {
+    const days = d.plan.weeks.flatMap((w: any) => w.days).filter((x: any) => x.date < TODAY);
+    const pick = [days[0], days[Math.floor(days.length / 3)], days[Math.floor(days.length * 2 / 3)], days[days.length - 2]];
+    const times = ['8:30', '8:20', '8:25', '7:52'];
+    pick.forEach((x: any, i: number) => { x.sessions = [...x.sessions, unit('g' + i, W.swimTest(ctx))]; });
+    d.sessions = { ...(d.sessions || {}), ...Object.fromEntries(times.map((x, i) => ['g' + i, { completed: true, metrics: { css400: x, css200: '3:50' } }])) };
+  } });
+  await open(page, '/?go=zonen');
+  const h = page.locator('[data-test-history="swim.css"]');
+  await expect(h.locator('[data-test-curve] svg.spark')).toBeVisible();
+  await expect(h.locator('[data-test-curve]')).toContainText('Zeit 400 m (oben = besser)');
+  await expect(h.locator('.li')).toHaveCount(4);
+  expect(await narrowText(page)).toEqual([]);
+});
+
+test('AF: „Lauftest fällig“ → Übernehmen plant den Lauftest ein, nach dem Neuladen gleich', async ({ page }) => {
+  await seed(page, { extra: (d: any) => {
+    const days = d.plan.weeks.flatMap((w: any) => w.days);
+    days.forEach((x: any) => { x.sessions = (x.sessions || []).filter((s: any) => !(s.sport === 'run' && /test/i.test(s.title || ''))); });
+    const d0 = addDays(TODAY, -77);
+    d.plan.weeks.unshift({ ...d.plan.weeks[0], days: Array.from({ length: 7 }, (_, i) => ({ date: addDays(d0, i), sessions: i ? [] : [unit('lt-old', W.runTest(ctx))] })) });
+    d.sessions = { ...(d.sessions || {}), 'lt-old': { completed: true, metrics: { testPace: '5:00', testHr: '168' } } };
+  } });
+  await open(page, '/?go=coach');
+  const card = page.locator('.msg', { hasText: 'Lauftest fällig' }).first();
+  await expect(card).toContainText('Vorschlag:');
+  const id = Object.keys((await stored(page)).coachMsgs || {}).find(k => k.startsWith('msg-testdue-run-'))!;
+  const p0 = (await stored(page)).coachMsgs[id].proposal; expect(p0.status).toBe('open');
+  const sid = p0.changes[0].data.sessionId;
+  await card.locator('button[data-act="prop"][data-ok="1"]').click();
+  await expect.poll(async () => (await stored(page)).coachMsgs[id].proposal.status).toBe('accepted');
+  await page.reload(); await expect(page.locator('#app')).not.toBeEmpty();
+  const s1 = await stored(page);
+  expect(s1.coachMsgs[id].proposal.status).toBe('accepted');
+  expect(s1.adjustments[p0.changes[0].key]).toMatchObject({ sessionId: sid, accepted: true });
+  expect(await narrowText(page)).toEqual([]);
+});
+
 test('AA bei 320 px: Vorschau ohne gequetschten Text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await seedAA(page); await open(page, '/?go=plan'); await openPlanSession(page, 'css50');

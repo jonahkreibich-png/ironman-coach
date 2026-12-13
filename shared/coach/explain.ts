@@ -145,12 +145,14 @@ export function explainDay(ctx: EngineCtx, date: string, sport: string | null, l
   // Lage: Woche/Phase, Krankheit, Wiedereinstieg, Ampel mit HFV und Ruhepuls
   const w = weeks.find((x: any) => (x.days || []).some((d: any) => d.date === date));
   const PH: Record<string, string> = { base: 'Grundlage', build: 'Aufbau', specific: 'wettkampfnah', taper: 'Tapering', race: 'Wettkampfwoche', Base: 'Grundlage' };
-  const weekLine = w ? `${w.label || 'Woche ' + w.weekNumber}${w.block ? ` (Block ${w.block}, Woche ${w.blockWeek})` : ''}${w.phase ? `, ${PH[w.phase] || w.phase}` : ''}${w.isRecoveryWeek ? ', Erholungswoche' : ''}` : '';
+  const weekLine = w ? `${w.label || 'Woche ' + w.weekNumber}${w.block ? `, ${w.blockWeek}. Woche im Block ${w.block}` : ''}${w.phase ? `, ${PH[w.phase] || w.phase}` : ''}${w.isRecoveryWeek ? ', Erholungswoche' : ''}` : '';
   const ill = C.illnessAt(ctx.state.illnessPeriods, date);
   const ret = !ill && C.returnStageActive(ctx.state.illnessPeriods, date);
   const R = date === ctx.today ? readinessOf(ctx, date) : null;
   const vals = R && R.point ? R.crits.filter((c: any) => c.k === 'Ruhepuls' || c.k === 'HFV').map((c: any) => `${c.k} ${c.v}${c.t && /normal/.test(c.t) ? ` (${c.t.split('·')[0].trim()})` : ''}`) : [];
+  // Auftrag 51 (echte Chat-Fragen): vorher „Heute (Sa 12.12., Woche 13 (Block 3, Woche 4), …):“ – Klammer in Klammer, allein in der Zeile mit „:“ am Ende
   const head = `${when} (${fmtD(date)}${weekLine ? ', ' + weekLine : ''}):`;
+  const headLine = weekLine ? `${when}, ${fmtD(date)} – ${weekLine}.` : `${when}, ${fmtD(date)}`;
   if (ill) return { intent: 'explain', text: `${head} Du bist krank eingetragen${ill.note ? ` (${ill.note})` : ''}. Heute kein Training, auch nicht locker. Wenn du 24 Stunden ohne Fieber und Symptome bist, tipp auf „Wieder gesund“, dann steigen wir in Stufen ein.`, options: [{ label: 'Wieder gesund', say: 'Ich bin wieder gesund' }] };
 
   const blocks: string[] = []; const ops: Op[] = []; let yes = '';
@@ -219,7 +221,7 @@ Soll ich das so ändern?`, ops, yes: 'Ja, so machen' };
     }
   }
   const valuesLine = R && R.level === 3 ? (date === ctx.today ? (R.uncertain === 'few' ? C.readinessLine(R) : 'Für heute fehlen noch die Morgenwerte, die Ampel ist unsicher.') + ' Fühlst du dich nicht fit, sag Bescheid, dann mache ich es lockerer.' : '') : R && R.level !== 3 && !ops.length ? `Deine Werte heute: ${vals.length ? vals.join(', ') + ', ' : ''}Ampel ${['grün', 'gelb', 'rot'][R.level]}${R.level === 0 ? ', du kannst wie geplant trainieren' : ''}.` : ret ? 'Wiedereinstieg nach Krankheit: alles locker, keine Intervalle.' : '';
-  const text = [head, ...blocks, valuesLine].filter(Boolean).join('\n\n');
+  const text = [headLine, ...blocks, valuesLine].filter(Boolean).join('\n\n');
   return ops.length ? { intent: 'explain', text: text + '\n\nSoll ich das so ändern?', ops, yes } : { intent: 'explain', text };
 }
 

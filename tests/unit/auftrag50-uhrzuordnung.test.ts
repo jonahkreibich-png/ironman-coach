@@ -175,3 +175,32 @@ describe('Vorschau: Tausenderpunkt', () => {
     expect(thousands(1050)).toBe('1.050'); expect(thousands(700)).toBe('700'); expect(thousands(12345.4)).toBe('12.345');
   });
 });
+
+// Auftrag 51 (Vorschlag AD): ältere Aufzeichnung (gespeichert ohne Lage je Bahn) + dieselbe Datei noch einmal → nur Lage/Züge nachgetragen
+describe('Lage je Bahn nachtragen (AD)', () => {
+  const full = act(swimLapFit('2026-12-05T08:00:00Z', pieces512));
+  const old = { ...full, laps: full.laps.map((l: any) => { const { lens, stroke, ...x } = l; return x; }) } as any;
+  test('gleiche Runden: nur lens/stroke kommen dazu, alles andere bleibt', async () => {
+    const { addLengths } = await import('../../shared/activity/merge');
+    const r: any = addLengths(old, full)!;
+    expect(r.laps.map((l: any) => l.lens)).toEqual(full.laps.map((l: any) => l.lens));
+    expect(r.laps.map((l: any) => { const { lens, stroke, ...x } = l; return x; })).toEqual(old.laps);
+    expect({ ...r, laps: null }).toEqual({ ...old, laps: null });
+    expect(mapWatch(PLAN_512, r, {}).ok).toBe(true);
+  });
+  test('nichts zu ergänzen: schon vorhanden, andere Runden, kein Schwimmen, neue Datei ohne Lage', async () => {
+    const { addLengths } = await import('../../shared/activity/merge');
+    expect(addLengths(full, full)).toBeNull();
+    expect(addLengths(old, { ...full, laps: full.laps.slice(1) })).toBeNull();
+    expect(addLengths(old, { ...full, laps: full.laps.map((l: any, i: number) => i === 3 ? { ...l, sec: l.sec + 10 } : l) })).toBeNull();
+    expect(addLengths({ ...old, sport: 'run' }, { ...full, sport: 'run' })).toBeNull();
+    expect(addLengths(old, old)).toBeNull();
+  });
+  test('zwei Quellen zusammenführen: Lage je Bahn aus der Datei, Rest nach Vorrang', async () => {
+    const { mergeActivities } = await import('../../shared/activity/merge');
+    const fromFile = { ...full, id: 'file-swim-1', source: 'file', sources: ['file'] } as any;
+    const m: any = mergeActivities(old, fromFile, {});
+    expect(m.laps.some((l: any) => Array.isArray(l.lens) && l.lens.length)).toBe(true);
+    expect(m.sources.sort()).toEqual(['file', 'healthfit']);
+  });
+});

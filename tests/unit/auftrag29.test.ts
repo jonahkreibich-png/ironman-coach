@@ -177,6 +177,21 @@ describe('3. Coach-Prüfer: 300 Fälle', () => {
     const r = checkValueClaims('Gut gemacht. Dein Lauf am Montag hatte eine Entkopplung von 2 %.', { items: [], trend: {} }, today);
     expect(r.text).toBe('Gut gemacht.');
   });
+  // Auftrag 51 (Fehlerart C2): Unterschiede sind keine Messwerte – echte Nachricht „Ruhepuls ist 10 Schläge höher als normal“ wurde zu „67“
+  test('Unterschiede („10 Schläge höher“, „41 % unter“, „um 0,6 erhöht“) bleiben unverändert', () => {
+    const f: ValueFacts = { items: [{ date: today, sport: 'run', v: { hr: 150, dec: 3, power: 200 } }], trend: { [today]: { restingHR: 67, hrv: 40, sleepHours: 5 } } };
+    for (const t of ['Deine HFV liegt 41 % unter deinem Normalwert, dein Ruhepuls ist 10 Schläge höher als normal und deine Temperatur ist um 0,6 °C erhöht.',
+      'Dein Ruhepuls ist heute 8 bpm niedriger als sonst.', 'Du hast heute 2 h weniger geschlafen als sonst.', 'Dein Puls lag heute 12 Schläge über dem Plan.',
+      'Deine HFV ist um 15 ms gesunken.', 'Deine Ausfahrt heute: Leistung 20 W höher als letzte Woche.'])
+      expect(checkValueClaims(t, f, today).text, t).toBe(t);
+    // ein echter Messwert im selben Satz wird weiter geprüft
+    expect(checkValueClaims('Dein Ruhepuls lag heute bei 58, das sind 9 Schläge mehr als sonst.', f, today).text).toContain('bei 67');
+  });
+  test('Schwellenwerte („Schwellen-Pace 5:29/km“) sind keine gemessenen Werte', () => {
+    const f: ValueFacts = { items: [{ date: today, sport: 'run', v: { pace: 400 } }], trend: {} };
+    const t = 'Laufen: Etappenziel erreicht, Schwellen-Pace 5:29/km (Ziel war 5:29/km). Nächstes Etappenziel: 5:19/km.';
+    expect(checkValueClaims(t, f, today).text).toBe(t);
+  });
   test('Jonahs Meldung: „Etappenziel erreicht, aerobe Entkopplung 4,5 %“ bei eingetragenen 3 %', () => {
     const f: ValueFacts = { items: [{ date: '2026-11-04', sport: 'run', v: { dec: 3 } }], trend: {} };
     expect(checkValueClaims('Laufen: Etappenziel erreicht, aerobe Entkopplung 4,5 % (Ziel war 5,0 %).', f, today).text).toBe('Laufen: Etappenziel erreicht, aerobe Entkopplung 3 % (Ziel war 5,0 %).');

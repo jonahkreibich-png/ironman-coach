@@ -307,7 +307,8 @@ export function testFromWatch(planned: any, act: any, thr: IvThresholds = {}): {
       t30m: m || null,
       testPace: m && sec && g.sport === 'run' ? clk(sec / (m / 1000)) : null,
       testHr: (g.key === 'bike.2x8' ? wsum(ps.slice(-1), 'hr') : wsum(ps, 'hr')),
-      testPower: g.key === 'bike.ramp' ? null : wsum(ps, 'power'),
+      // Auftrag 51 (AE): Rampentest – beste Minute aus dem Verlauf der Datei (beim Einlesen berechnet); ohne Verlauf bleibt das Feld leer
+      testPower: g.key === 'bike.ramp' ? (num(act.best60W) || null) : wsum(ps, 'power'),
       testSpeed: wsum(ps, 'speed')
     };
     for (const f of p.fields) {

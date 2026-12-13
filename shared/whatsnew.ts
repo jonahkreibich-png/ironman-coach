@@ -1,5 +1,12 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.42.0', items: [
+    'Coach: Ein fälliger Test kommt jetzt mit Vorschlag. Mit „Übernehmen“ wird eine passende Einheit zum Test.',
+    'Testverlauf: Ab vier Tests siehst du unter Zonen und Tests eine kleine Kurve (oben = besser).',
+    'Rampentest: Der Wattwert kommt aus der besten Minute deiner Uhrdatei.',
+    'Schwimmen: Lädst du eine Datei noch einmal, werden fehlende Bahnen und Lagen ergänzt.',
+    'Coach: Morgen-Nachricht, Mitteilung und Antworten im Chat sind klarer und vollständig.'
+  ] },
   { version: '3.41.0', items: [
     'Watt: Unter Ausrüstung wählst du je Rad und Rolle, wie genau deine Watt sind: genau, ungenau oder keine. Gilt ab heute.',
     'Frühere Fahrten kannst du danach neu bewerten lassen. Vorher siehst du, was sich ändert.'

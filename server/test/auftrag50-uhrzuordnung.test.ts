@@ -54,3 +54,28 @@ describe('Einlesen über den Server', () => {
     expect(st.metrics.intervals).toEqual(own.metrics.intervals); expect(st.metricsSrc.intervals).toBe('manual'); expect(st.watchMap).toBeUndefined();
   });
 });
+
+// Auftrag 51 (Vorschlag AD): gespeicherte Aufzeichnung ohne Lage je Bahn (wie vor Auftrag 50) + dieselbe Datei noch einmal
+describe('Lage je Bahn nachtragen (AD)', () => {
+  test('nur Lage/Züge kommen in die gespeicherte Aufzeichnung, Einheit und Zuordnung bleiben, Meldung zählt sie', async () => {
+    const { env, token } = await setup();
+    expect(await upload(env, token)).toBe(200);
+    const recs = async () => (await call(env, 'POST', '/api/sync', { since: 0, changes: [] }, token)).data.records as any[];
+    const a0 = (await recs()).find(r => r.kind === 'activity')!;
+    expect(a0.data.laps.some((l: any) => l.lens && l.lens.length)).toBe(true);
+    const old = { ...a0.data, laps: a0.data.laps.map((l: any) => { const { lens, stroke, ...x } = l; return x; }) };
+    await call(env, 'POST', '/api/sync', { since: 0, changes: [{ kind: 'activity', key: a0.key, data: old, updatedAt: Date.now() }] }, token);
+    expect((await recs()).find(r => r.kind === 'activity' && r.key === a0.key)!.data.laps.some((l: any) => l.lens)).toBe(false);
+    const st0 = await session(env, token);
+    const res = await (await import('../src/index')).default.fetch(new Request('http://x/api/import/file?name=Schwimmen.fit', { method: 'POST', body: FILE, headers: { Authorization: 'Bearer ' + token } }), env, { waitUntil() {} } as any);
+    const body: any = await res.json();
+    expect(body).toMatchObject({ activities: 0, lengths: 1 });
+    const a1 = (await recs()).find(r => r.kind === 'activity' && r.key === a0.key)!;
+    expect(a1.data.laps.map((l: any) => l.lens)).toEqual(a0.data.laps.map((l: any) => l.lens));
+    expect({ ...a1.data, laps: null }).toEqual({ ...old, laps: null });
+    expect(await session(env, token)).toEqual(st0);
+    // ein drittes Mal: nichts mehr zu ergänzen
+    const again: any = await (await (await import('../src/index')).default.fetch(new Request('http://x/api/import/file?name=Schwimmen.fit', { method: 'POST', body: FILE, headers: { Authorization: 'Bearer ' + token } }), env, { waitUntil() {} } as any)).json();
+    expect(again.lengths || 0).toBe(0); expect(again.duplicates).toBe(1);
+  });
+});

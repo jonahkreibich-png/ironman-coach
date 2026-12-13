@@ -110,6 +110,18 @@ export function sameWorkout(a: Activity, b: Activity): boolean {
   const sp = (x: string) => (x === 'walk' ? 'run' : x);
   return a.date === b.date && sp(a.sport) === sp(b.sport) && Math.abs(a.startMs - b.startMs) <= SAME_WINDOW_MS;
 }
+/* Auftrag 51 (Vorschlag AD): Lage und Züge je Bahn nachtragen. Seit Auftrag 50 kommen sie beim Einlesen in die Runden; ältere gespeicherte
+   Aufzeichnungen (z. B. 5.12.) haben sie nicht. Kommt dieselbe Aufzeichnung noch einmal (Datei-Import, andere Quelle), werden NUR diese
+   Angaben ergänzt – gleiche Runden (Anzahl, Dauer ±2 s), sonst nichts. Keine stille Neubewertung: die Zuordnung zum Ablauf bleibt, bis
+   man „Uhrdaten neu zuordnen“ wählt. null = nichts zu ergänzen. */
+export function addLengths(stored: Activity, incoming: Activity): Activity | null {
+  if (!stored || !incoming || stored.sport !== 'swim' || incoming.sport !== 'swim') return null;
+  const A: any[] = (stored as any).laps || [], B: any[] = (incoming as any).laps || [];
+  const has = (l: any) => Array.isArray(l && l.lens) && l.lens.length > 0;
+  if (!A.length || A.length !== B.length || A.some(has) || !B.some(has)) return null;
+  if (A.some((l, i) => Math.abs((l.sec || 0) - (B[i].sec || 0)) > 2)) return null;
+  return { ...stored, laps: A.map((l, i) => has(B[i]) ? { ...l, lens: B[i].lens, ...(B[i].stroke ? { stroke: B[i].stroke } : {}) } : l) } as Activity;
+}
 /* Führt zwei Aufzeichnungen derselben Einheit zusammen. Die Quelle mit Vorrang gewinnt, Lücken werden aufgefüllt. */
 export function mergeActivities(a: Activity, b: Activity, settings: any): Activity {
   const order = priorityOf(settings, 'workouts');
@@ -120,7 +132,7 @@ export function mergeActivities(a: Activity, b: Activity, settings: any): Activi
   out.manual = { ...(lose.manual || {}), ...(win.manual || {}) };
   out.sessionId = win.sessionId || lose.sessionId || null;
   out.id = win.id;
-  return out;
+  return addLengths(out, lose) || out; // Auftrag 51 (AD): Lage je Bahn aus der anderen Quelle, wenn die gewinnende sie nicht hat
 }
 
 /* Was eine Aufzeichnung in die Felder einer Einheit schreibt (gleiche Namen wie bisher in der App) */

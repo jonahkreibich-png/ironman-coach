@@ -93,6 +93,24 @@ function slope(pts: { x: number; y: number }[]): number | null {
 }
 const dayNo = (d: string) => Math.round(Date.parse(d + 'T12:00:00Z') / 86400000);
 
+/* Auftrag 51 (Vorschlag AF): passender Tag für einen Test – eine Stelle für den Test-Vorschlag ohne Wettkampfziel (Auftrag 40) und den
+   Knopf „Test einplanen“ am Hinweis „Test fällig“ (web/src/data.ts). Ersetzt eine passende Einheit derselben Sportart in den nächsten
+   3 Wochen (nicht in Erholungswochen, nichts Festes, nichts Erledigtes; harte Einheiten zuerst, sonst die früheste). */
+export function testSlot(weeks: any[], st: any, prof: any, today: string, sp: 'run' | 'bike' | 'swim', reason: string): { date: string; from: string; title: string; adj: any } | null {
+  const days = C.planDays(weeks);
+  const isTestS = (s: any) => !!s && !s.cancelled && ((s.spec && s.spec.kind === 'test') || /test/i.test(s.title || ''));
+  const MINS: Record<string, number> = { run: 40, bike: 45, swim: 30 };
+  const wk = (d: string) => weeks.find((w: any) => w.days.some((x: any) => x.date === d));
+  const cand = days.filter((d: any) => d.date > today && d.date <= C.addDays(today, 21) && !(wk(d.date) || {}).isRecoveryWeek)
+    .flatMap((d: any) => d.sessions.filter((s: any) => s.sport === sp && !s.cancelled && !s.race && !s.stage && !s.fixed && !s.pinned && !isTestS(s) && (s.plannedMinutes || 0) >= MINS[sp] && !((st && st.sessions) || {})[s.id]).map((s: any) => ({ d, s })))
+    .sort((a: any, b: any) => (C.isHard(b.s) ? 1 : 0) - (C.isHard(a.s) ? 1 : 0) || a.d.date.localeCompare(b.d.date))[0];
+  if (!cand) return null;
+  const th = (prof && prof.thresholds) || {};
+  const pctx = { ...((cand.s.spec && cand.s.spec.ctx) || {}), lthrRun: th.lthrRun || null, lthrBike: th.lthrBike || null, ftp: th.ftp || null, runThrSec: th.thresholdPaceRunSec || null, cssSec: th.cssSec || null };
+  const b = W.build(W.testFor(sp as any, pctx as any, prof.testVariants, { watts: hasWattMeter(prof) }));
+  const adj = { id: `test-due-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} → ${b.title}`, reason };
+  return { date: cand.d.date, from: cand.s.title, title: b.title, adj };
+}
 export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   const today = ctx.today; const st = ctx.state; const prof = ctx.profile;
   const ins: Insight[] = []; const auto: any[] = []; const proposals: Analysis['proposals'] = []; const testMsgs: { id: string; title: string; text: string; ids: string[] }[] = [];
@@ -283,25 +301,18 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
     const dnum = (d: string) => Math.round(Date.parse(d + 'T12:00:00Z') / 86400000);
     const sk: any = prof.skills || {};
     const EST: Record<string, string[]> = { run: ['lthrRun', 'thresholdPaceRunSec'], bike: ['ftp', 'lthrBike'], swim: ['cssSec'] };
-    const MINS: Record<string, number> = { run: 40, bike: 45, swim: 30 };
     const can: Record<string, boolean> = { run: (sk.runContinuousMin ?? 99) >= 45, bike: (sk.bikeLongestMin ?? 999) >= 75, swim: (sk.swimCrawlM ?? 400) >= 400 };
-    const wk = (d: string) => weeks.find((w: any) => w.days.some((x: any) => x.date === d));
     const due = (['run', 'bike', 'swim'] as const).filter(sp => (prof.sports || []).includes(sp) && can[sp])
       .filter(sp => !days.some((d: any) => d.date >= today && d.date <= C.addDays(today, 28) && d.sessions.some((s: any) => s.sport === sp && isTestS(s))))
       .map(sp => ({ sp, last: days.filter((d: any) => d.date < today && d.sessions.some((s: any) => s.sport === sp && isTestS(s) && ((st.sessions || {})[s.id] || {}).completed)).map((d: any) => d.date).sort().pop() || null }))
       .filter(x => x.last ? dnum(today) - dnum(x.last) >= 56 : EST[x.sp].some(k => (est as string[]).includes(k)))
       .sort((a, b) => (a.last || '').localeCompare(b.last || ''));
     for (const x of due) {
-      const cand = days.filter((d: any) => d.date > today && d.date <= C.addDays(today, 21) && !(wk(d.date) || {}).isRecoveryWeek)
-        .flatMap((d: any) => d.sessions.filter((s: any) => s.sport === x.sp && !s.cancelled && !s.race && !s.stage && !s.fixed && !s.pinned && !isTestS(s) && (s.plannedMinutes || 0) >= MINS[x.sp] && !(st.sessions || {})[s.id]).map((s: any) => ({ d, s })))
-        .sort((a: any, b: any) => (C.isHard(b.s) ? 1 : 0) - (C.isHard(a.s) ? 1 : 0) || a.d.date.localeCompare(b.d.date))[0];
-      if (!cand) continue;
-      const pctx = { ...((cand.s.spec && cand.s.spec.ctx) || {}), lthrRun: prof.thresholds.lthrRun || null, lthrBike: prof.thresholds.lthrBike || null, ftp: prof.thresholds.ftp || null, runThrSec: prof.thresholds.thresholdPaceRunSec || null, cssSec: prof.thresholds.cssSec || null };
-      const b = W.build(W.testFor(x.sp as any, pctx as any, prof.testVariants, { watts: hasWattMeter(prof) }));
-      const a = { id: `test-due-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} → ${b.title}`, reason: x.last ? 'Letzter Test vor über 8 Wochen' : 'Zonen noch geschätzt' };
+      const slot = testSlot(weeks, st, prof, today, x.sp, x.last ? 'Letzter Test vor über 8 Wochen' : 'Zonen noch geschätzt');
+      if (!slot) continue;
       const SPN: Record<string, string> = { run: 'Lauf', bike: 'Rad', swim: 'Schwimm' };
       const why = x.last ? `Dein letzter ${SPN[x.sp]}test war am ${+x.last.slice(8, 10)}.${+x.last.slice(5, 7)}. – seitdem hat sich deine Form verändert.` : `Deine ${SPN[x.sp]}-Zonen sind noch geschätzt.`;
-      proposals.push({ id: `test-due-${x.sp}-${x.last || 'nie'}`, title: `Vorschlag: ${b.title} am ${+cand.d.date.slice(8, 10)}.${+cand.d.date.slice(5, 7)}.`, text: `${why} Ich würde „${cand.s.title}“ durch den ${b.title} ersetzen. Danach stimmen Zonen und Plan wieder genau.`, changes: [{ kind: 'adjust', key: a.id, data: a }] });
+      proposals.push({ id: `test-due-${x.sp}-${x.last || 'nie'}`, title: `Vorschlag: ${slot.title} am ${+slot.date.slice(8, 10)}.${+slot.date.slice(5, 7)}.`, text: `${why} Ich würde „${slot.from}“ durch den ${slot.title} ersetzen. Danach stimmen Zonen und Plan wieder genau.`, changes: [{ kind: 'adjust', key: slot.adj.id, data: slot.adj }] });
       break; // höchstens ein Test-Vorschlag auf einmal
     }
   }

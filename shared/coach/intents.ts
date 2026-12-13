@@ -197,6 +197,12 @@ const IRON = (ctx: EngineCtx) => `Anhaltende Müdigkeit trotz Erholung kann viel
 interface Intent { id: string; when: (toks: string[], raw: string) => boolean; answer: (ctx: EngineCtx, toks: string[], raw: string, x: Extra) => ChatReply | string }
 const A = (...g: string[][]) => (toks: string[]) => g.every(words => has(toks, words));
 
+/* Auftrag 51 (Chat-Prüfung): erste Zeile der Anleitung – bei Schwimmen ist sie nur die Überschrift „Einschwimmen:“, dann mit der nächsten Zeile */
+function firstStep(desc: any): string {
+  const ls = String(desc || '').split('\n').map(x => x.trim()).filter(Boolean); if (!ls.length) return '';
+  const t = /:$/.test(ls[0]) ? (ls[1] && !/:$/.test(ls[1]) ? `${ls[0]} ${ls[1].replace(/^[•·–-]\s*/, '')}` : '') : ls[0];
+  return t ? ' ' + t : '';
+}
 export const INTENTS: Intent[] = [
   // Auftrag 40 (Vorschlag 5): vorher „nicht verstanden“
   { id: 'overtrained', when: t => /\b(ue?bertrain\w*|overtrain\w*|zu viel trainiert)\b/.test(t.join(' ')), answer: ctx => overtrainedAnswer(ctx) },
@@ -283,7 +289,7 @@ export const INTENTS: Intent[] = [
   { id: 'week', when: t => has(t, ['woche', 'wochenrueckblick']) && has(t, ['wie war', 'war', 'rueckblick', 'bilanz', 'zusammenfassung']), answer: (ctx, _t, _r, x) => answerQuick(ctx, 'week', x) },
   { id: 'improved', when: t => has(t, ['verbessert', 'besser geworden', 'fortschritt', 'fortschritte', 'entwicklung']), answer: (ctx, _t, _r, x) => answerQuick(ctx, 'improved', x) },
   { id: 'today', when: t => has(t, ['heute']) && has(t, ['was', 'steht', 'training', 'plan', 'mache', 'machen']),
-    answer: ctx => { const l = live(dayOf(ctx, ctx.today)); return l.length ? `Heute: ${joinDe(l.map(sessLine))}.${l[0].description ? ' ' + String(l[0].description).split('\n')[0] : ''}` : 'Heute ist Ruhetag. Erholung ist Teil des Trainings.'; } },
+    answer: ctx => { const l = live(dayOf(ctx, ctx.today)); return l.length ? `Heute: ${joinDe(l.map(sessLine))}.${firstStep(l[0].description)}` : 'Heute ist Ruhetag. Erholung ist Teil des Trainings.'; } },
   { id: 'tomorrow', when: t => has(t, ['morgen']) && !has(t, ['guten']) && has(t, ['was', 'steht', 'training', 'plan', 'mache']),
     answer: ctx => { const d = C.addDays(ctx.today, 1); const l = live(dayOf(ctx, d)); return l.length ? `Morgen: ${joinDe(l.map(sessLine))}.` : 'Morgen ist Ruhetag.'; } },
   { id: 'readiness', when: t => has(t, ['ampel', 'erholt', 'wie geht es mir', 'readiness', 'bereit', 'form heute']),

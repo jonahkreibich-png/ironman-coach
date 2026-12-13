@@ -47,6 +47,20 @@ describe('AA: Test-Felder aus der Uhr', () => {
 });
 
 describe('AB: Verlauf der Tests gleicher Art', () => {
+  // Auftrag 51 (Vorschlag AG): ab 4 Tests eine Kurve des Hauptwerts, oben = besser (Zeit umgedreht)
+  test('AG: Kurve erst ab 4 Tests, älteste zuerst, schnellere Zeit liegt höher', async () => {
+    const { testHistory } = await import('../../shared/fields');
+    const t = (id: string) => ({ id, sport: 'swim', ...W.build(W.swimTest(ctx)) });
+    const dates = ['2026-06-01', '2026-08-01', '2026-10-01', '2026-12-01'], times = ['8:30', '8:20', '8:25', '7:52'];
+    const weeks = [{ days: dates.map((d, i) => ({ date: d, sessions: [t('k' + i)] })) }];
+    const state = { sessions: Object.fromEntries(times.map((x, i) => ['k' + i, { completed: true, metrics: { css400: x, css200: '3:50' } }])) };
+    const h = testHistory(state, weeks, '2026-12-10')[0];
+    expect(h.curve!.label).toBe('Zeit 400 m');
+    expect(h.curve!.up).toEqual([-510, -500, -505, -472]);
+    expect(Math.max(...(h.curve!.up as number[]))).toBe(h.curve!.up[3]);
+    expect(testHistory({ sessions: { ...state.sessions, k0: { completed: false } } }, weeks, '2026-12-10')[0].curve).toBeUndefined();
+    expect(textIssues(h.curve!.label + ' (oben = besser)')).toEqual([]);
+  });
   test('je Art die Tests mit Werten, neueste zuerst, Unterschied zum vorigen', async () => {
     const { testHistory } = await import('../../shared/fields');
     const t = (id: string) => ({ id, sport: 'swim', ...W.build(W.swimTest(ctx)) });
@@ -78,6 +92,26 @@ describe('AC: „Test fällig“ im Coach', () => {
     expect(testDue(state, days, '2026-11-15', ['run'])).toEqual([]);
     expect(testDue(state, days, '2026-12-10', ['bike'])).toEqual([]);
   });
+  // Auftrag 51 (Vorschlag AF): passender Tag für „Test einplanen“ (gleiche Stelle wie der Test-Vorschlag ohne Wettkampfziel)
+  test('AF: Test einplanen – harte Einheit zuerst, nichts Erledigtes/Festes/zu Kurzes, nicht in der Erholungswoche', async () => {
+    const { testSlot } = await import('../../shared/coach/analysis');
+    const s = (id: string, title: string, min: number, extra: any = {}) => ({ id, sport: 'run', title, plannedMinutes: min, ...extra });
+    const wk = (start: string, rec: boolean, days: any[]) => ({ startDate: start, isRecoveryWeek: rec, days });
+    const prof: any = { sports: ['run'], thresholds: { lthrRun: 170, thresholdPaceRunSec: 300 }, skills: {} };
+    const weeks = [
+      wk('2026-12-07', false, [{ date: '2026-12-11', sessions: [s('a', 'Lockerer Lauf 45 min', 45), s('b', 'Lauf kurz', 20)] }, { date: '2026-12-12', sessions: [s('c', 'Schwelle 3×10 min', 60, { hard: true, zone: 'Zone 4' }), s('f', 'Lauf fest', 50, { fixed: true })] }]),
+      wk('2026-12-14', true, [{ date: '2026-12-15', sessions: [s('d', 'Intervalle', 50, { hard: true, zone: 'Zone 5' })] }])
+    ];
+    const r = testSlot(weeks, { sessions: {} }, prof, '2026-12-10', 'run', 'Letzter Test vor über 8 Wochen')!;
+    expect(r.date).toBe('2026-12-12'); expect(r.from).toBe('Schwelle 3×10 min'); expect(r.title).toMatch(/Lauftest/);
+    expect(r.adj).toMatchObject({ id: 'test-due-c', type: 'modify', sessionId: 'c', reason: 'Letzter Test vor über 8 Wochen' });
+    // erledigt → nächste passende (locker, früher)
+    expect(testSlot(weeks, { sessions: { c: { completed: true } } }, prof, '2026-12-10', 'run', 'x')!.adj.sessionId).toBe('a');
+    // nichts Passendes
+    expect(testSlot(weeks, { sessions: { a: { completed: true }, c: { completed: true } } }, prof, '2026-12-10', 'run', 'x')).toBeNull();
+    const text = `Dein letzter Lauftest ist 11 Wochen her. Ein neuer Test hält deine Zonen aktuell. Vorschlag: „${r.from}“ am 12.12. wird zum ${r.title}.`;
+    expect(textIssues(text, { title: 'Lauftest fällig', card: true })).toEqual([]);
+  });
   test('kommt mit den anderen Hinweisen des Tages in eine Nachricht', async () => {
     const { foldNews } = await import('../../shared/coach/onemsg');
     const now = Date.parse('2026-12-10T12:00:00Z');
@@ -89,5 +123,29 @@ describe('AC: „Test fällig“ im Coach', () => {
     const due = ch.find(m => m.id === 'msg-testdue-run-2026-12-10'); const host = ch.find(m => m.id === 'msg-stage-run.long-2026-12-10');
     expect(due.folded).toBe('msg-stage-run.long-2026-12-10');
     expect(host.text).toContain('Lauftest fällig: Dein letzter Lauftest ist 11 Wochen her.');
+  });
+});
+
+// Auftrag 51 (Vorschlag AE): Rampentest-Wert aus dem Verlauf der Datei
+describe('AE: Rampentest aus der Datei', () => {
+  // 10 min Einfahren 120 W, dann Rampe 100 W + 20 W je Minute, Abbruch 30 s in Minute 16
+  const recs = (() => { const r: any[] = []; let t = 0; for (; t < 600; t++) r.push({ t, power: 120 }); for (let k = 0; k < 15; k++) for (let s = 0; s < 60; s++) r.push({ t: t++, power: 100 + 20 * k }); for (let s = 0; s < 30; s++) r.push({ t: t++, power: 400 }); for (let s = 0; s < 300; s++) r.push({ t: t++, power: 90 }); return r; })();
+  test('beste Minute = Ende der Rampe; zu kurz oder ohne Watt: nichts', async () => {
+    const { bestPower60 } = await import('../../shared/activity/analyze');
+    expect(bestPower60(recs)).toBe(390);
+    expect(bestPower60(recs.slice(0, 120))).toBeNull();
+    expect(bestPower60(recs.map(r => ({ ...r, power: null })))).toBeNull();
+  });
+  test('Test-Felder aus der Uhr: Rampentest bekommt die beste Minute, FTP = 75 %', async () => {
+    const { testFromWatch } = await import('../../shared/watchmap');
+    const planned = { id: 'rt', sport: 'bike', ...W.build(W.bikeRampTest(ctx)) };
+    const laps = [{ n: 1, sec: 600, m: 5000, avgHr: 120, maxHr: 130, speed: 30, power: 120, kind: 'warmup' }, { n: 2, sec: 930, m: 9000, avgHr: 165, maxHr: 186, speed: 35, power: 250, kind: 'work' }, { n: 3, sec: 300, m: 2000, avgHr: 120, maxHr: 140, speed: 24, power: 90, kind: 'cooldown' }];
+    const act: any = { id: 'a-rt', sport: 'bike', date: '2026-12-10', startMs: Date.parse('2026-12-10T17:00:00Z'), min: 31, laps, best60W: 390, avgPower: 200 };
+    const r = testFromWatch(planned, act, {});
+    expect(r.ok, r.reason).toBe(true);
+    expect(r.fill!.values.testPower).toBe('390');
+    // ohne Verlauf (ältere Aufzeichnung): Feld bleibt leer statt Ø der Rampe
+    const r2 = testFromWatch(planned, { ...act, best60W: null }, {});
+    expect(r2.ok ? r2.fill.values.testPower : undefined).toBeUndefined();
   });
 });

@@ -520,7 +520,9 @@ export function testDue(state: any, days: any[], today: string, sports: string[]
   return out;
 }
 export interface TestHistoryRow { date: string; sid: string; values: { label: string; value: string }[]; vs: string[] }
-export interface TestHistory { key: string; name: string; rows: TestHistoryRow[] }
+export interface TestHistory { key: string; name: string; rows: TestHistoryRow[];
+  /** Auftrag 51 (Vorschlag AG): Hauptwert aller Tests dieser Art, älteste zuerst; up = höher ist besser (Zeiten/Pace: umgedreht). Erst ab 4 Tests. */
+  curve?: { label: string; up: (number | null)[] } }
 export function testHistory(state: any, weeks: any[], today: string, max = 6): TestHistory[] {
   const by = new Map<string, { name: string; fields: any[]; list: { date: string; sid: string; m: any }[] }>();
   C.planDays(weeks).filter((d: any) => d.date <= today).forEach((d: any) => (d.sessions || []).forEach((x: any) => {
@@ -540,7 +542,10 @@ export function testHistory(state: any, weeks: any[], today: string, max = 6): T
       }
       return { date: t.date, sid: t.sid, values: e.fields.filter(f => t.m[f.key] != null && t.m[f.key] !== '').map(f => ({ label: f.label.replace(/[?:]\s*$/, ''), value: fieldVal(f, t.m[f.key]) })), vs };
     });
-    out.push({ key, name: e.name, rows: rows.reverse().slice(0, max) });
+    // Auftrag 51 (AG): Kurve des Hauptwerts (erstes Feld mit Wert in allen Tests, nicht der Puls), ab 4 Tests
+    const main = e.fields.find(f => !NEUTRAL.has(f.key) && e.list.every(t => valNum(f, t.m[f.key]) != null));
+    const curve = main && e.list.length >= 4 ? { label: main.label.replace(/[?:]\s*$/, ''), up: e.list.map(t => { const v = valNum(main, t.m[main.key]); return v == null ? null : (LOWER_BETTER.has(main.key) ? -v : v); }) } : undefined;
+    out.push({ key, name: e.name, rows: rows.reverse().slice(0, max), ...(curve ? { curve } : {}) });
   }
   return out;
 }
