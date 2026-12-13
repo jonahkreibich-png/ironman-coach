@@ -87,3 +87,13 @@ describe('Pflichtlauf: ein Arbeiter je Test-Server (T9)', () => {
     expect(fs.readFileSync(path.resolve('playwright.config.ts'), 'utf8')).toMatch(/workers: 1,/);
   });
 });
+
+/* Fehlerart T10: Befund beim Abbruch des Laufs – der Zufalls-Tester hält einen Ablauf nur fest, wenn der Test-Server noch antwortet */
+describe('Zufalls-Tester: nichts festhalten, wenn der Lauf abgebrochen wurde (T10)', () => {
+  it('Server-Prüfung steht vor dem Speichern', () => {
+    const src = fs.readFileSync(path.resolve('tests/e2e/auftrag51-zufall.spec.ts'), 'utf8');
+    const check = src.indexOf('serverDa'), save = src.indexOf('fs.writeFileSync(FALL_DATEI');
+    expect(check).toBeGreaterThan(0); expect(check).toBeLessThan(save);
+    expect(src).toMatch(/test\.skip\(found\.length > 0 && !serverDa/);
+  });
+});

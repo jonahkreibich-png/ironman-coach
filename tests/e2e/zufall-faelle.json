@@ -5242,5 +5242,64 @@
   "gefunden": "2026-12-12",
   "behoben": true,
   "ursache": "T8: Lastspitze des Rechners während des Pflichtlaufs (Release 3.41.0); allein und unter normaler Last grün"
+ },
+ {
+  "who": "demo",
+  "seed": 113155109,
+  "found": "Schritt 9 (reload): Z5 App reagiert über 45 s nicht",
+  "steps": [
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-no\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "165"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ill-start\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-16\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-13\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-split-add\"][data-tk=\"custom\"][data-tid=\"custom-draft27-run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\35 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "reload"
+   }
+  ],
+  "gefunden": "2026-12-12",
+  "behoben": true,
+  "ursache": "T10: Pflichtlauf abgebrochen, Test-Server schon beendet; danach in Chromium und WebKit grün"
+ },
+ {
+  "who": "frisch",
+  "seed": 113209629,
+  "found": "Schritt 1 (tab „coach“): Z3 Start fehlgeschlagen (render)",
+  "steps": [
+   {
+    "a": "tab",
+    "v": "coach"
+   }
+  ],
+  "gefunden": "2026-12-12",
+  "behoben": true,
+  "ursache": "T10: Pflichtlauf abgebrochen, Test-Server schon beendet; danach in Chromium und WebKit grün"
  }
 ]
