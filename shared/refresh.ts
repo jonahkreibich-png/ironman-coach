@@ -10,15 +10,37 @@ import { speedTrend, bikeSpeedsOf, mainKind, BIKE_KIND_LABEL, hasWattMeter, type
 
 const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 
+/* Auftrag 52 (Fehlerart P5): Distanz mit einer älteren Rechnung gespeichert (z. B. Halbmarathon-Tempo vorher aus Zone 3, jetzt aus der
+   Zieldistanz) – die Bausteine ergeben heute eine andere Distanz als die gespeicherte. Dann wird die Einheit auch ohne neue Zonen neu
+   gebaut (gleicher Bauplan, nur Zahlen und Text neu gerechnet). Gleiche Grenze wie der Plan-Check (consistencyIssues). */
+export function staleNumbers(x: any): boolean {
+  if (!x || !x.spec || !Array.isArray(x.spec.steps) || !x.spec.steps.length || x.spec.sport !== x.sport || !['run', 'bike'].includes(x.sport)) return false;
+  if (['team', 'game', 'race'].includes(x.spec.kind) || x.plannedKm == null) return false;
+  let t: { km: number | null }; try { t = W.totals(x.spec); } catch (e) { return false; }
+  return t.km != null && t.km > 0 && Math.abs(t.km - x.plannedKm) > 0.051;
+}
+
 export function refreshFuture(weeks: any[], profile: any, today: string, state?: any): { weeks: any[]; changed: number; example: string | null } {
   let changed = 0; let example: string | null = null;
   // Locks and edits live in adjustments, not necessarily in the unmodified base plan.
   const protectedIds = new Set<string>();
-  const protectedSession = (s: any) => s && (s.race || s.fixed || s.locked || s.pinned || s.frozen || s._done || s.completed || s.cancelled);
+  // Auftrag 52 (P5): „gesperrt“ = fest eingeplant (Tag/Inhalt bleibt) – nur Zahlen nachrechnen darf man dort; „ruhend“ = nie anfassen
+  const lockedSession = (s: any) => s && (s.fixed || s.locked || s.pinned || s.frozen);
+  const doneSession = (s: any) => s && (s.race || s._done || s.completed || s.cancelled);
+  const lockedIds = new Set<string>();
+  // nur Zahlen und Text neu (gleicher Bauplan, gleiche Dauer); ändert der Bau etwas am Inhalt, bleibt die Einheit wie sie ist
+  const renumber = (s: any) => {
+    if (!staleNumbers(s)) return s;
+    let b: any; try { b = W.build(s.spec); } catch (e) { return s; }
+    if (Math.abs((b.plannedMinutes || 0) - (s.plannedMinutes || 0)) > 1 || b.spec.kind !== s.spec.kind || b.spec.steps.length !== s.spec.steps.length) return s;
+    changed++;
+    return { ...s, title: s.title === W.title(s.spec) ? b.title : s.title, description: b.description, plannedKm: b.plannedKm ?? s.plannedKm, spec: b.spec };
+  };
   if (state) {
     C.planDays(C.applyAdjustments(weeks, state.adjustments || {})).forEach((d: any) => (d.sessions || []).forEach((s: any) => {
       // Auftrag 50: heute oder vorbei – nach dem Tag, an dem die Einheit wirklich liegt (auch nach Verschieben), nicht nach dem Basisplan
-      if (protectedSession(s) || state.sessions?.[s.id]?.completed || d.date <= today) protectedIds.add(s.id);
+      if (doneSession(s) || state.sessions?.[s.id]?.completed || d.date <= today) protectedIds.add(s.id);
+      else if (lockedSession(s)) lockedIds.add(s.id);
     }));
     for (const a of C.activeAdjustments(state.adjustments || {}) as any[]) {
       if (a.from_user && (a.sessionId || a.session?.id)) protectedIds.add(a.sessionId || a.session.id);
@@ -27,10 +49,12 @@ export function refreshFuture(weeks: any[], profile: any, today: string, state?:
   const out = weeks.map((w: any) => ({ ...w, days: (w.days || []).map((d: any) => {
     if (d.date <= today) return d;
     return { ...d, sessions: (d.sessions || []).map((s: any) => {
-      if (!s || !s.spec || protectedSession(s) || protectedIds.has(s.id) || !['run', 'bike', 'swim'].includes(s.sport)) return s;
+      if (!s || !s.spec || doneSession(s) || protectedIds.has(s.id) || !['run', 'bike', 'swim'].includes(s.sport)) return s;
+      // fest eingeplant: Bauplan, Dauer und Tag bleiben; nur eine mit älterer Rechnung gespeicherte Distanz (und der Text dazu) wird neu gerechnet
+      if (lockedSession(s) || lockedIds.has(s.id)) return renumber(s);
       const old = s.spec.ctx || {};
       const ctx = { ...paceCtx(profile, !!old.indoor, old.bikeName ?? null, today), indoor: old.indoor, bikeName: old.bikeName };
-      if (JSON.stringify({ ...old, indoor: undefined, bikeName: undefined }) === JSON.stringify({ ...ctx, indoor: undefined, bikeName: undefined })) return s;
+      if (JSON.stringify({ ...old, indoor: undefined, bikeName: undefined }) === JSON.stringify({ ...ctx, indoor: undefined, bikeName: undefined })) return renumber(s);
       let spec = { ...s.spec, ctx };
       // Schwimmen (Auftrag 17): mit der eigenen Pace neu auf die geplante Dauer bringen (weniger Meter statt längerer Einheit)
       if (s.sport === 'swim' && s.plannedMinutes && W.totals(spec).min > s.plannedMinutes + 3) spec = K.fitSwim(JSON.parse(JSON.stringify(spec)), s.plannedMinutes);
@@ -63,8 +87,10 @@ export function refreshAdjustments(weeks: any[], adjustments: any, profile: any,
     const sport = set.spec.sport; if (!['run', 'bike', 'swim'].includes(sport)) continue;
     const old = set.spec.ctx || {};
     const ctx = { ...old, ...paceCtx(profile, !!old.indoor, old.bikeName ?? null, today), indoor: old.indoor, bikeName: old.bikeName, ...(sport === 'swim' ? {} : { gear: old.gear }) };
-    if (JSON.stringify(old) === JSON.stringify(ctx)) continue;
-    let spec = { ...set.spec, ctx };
+    const same = JSON.stringify(old) === JSON.stringify(ctx);
+    // Auftrag 52 (P5): gleiche Zonen, aber Distanz mit älterer Rechnung gespeichert → nur Zahlen und Text neu
+    if (same && !staleNumbers({ ...set, sport: set.sport || sport })) continue;
+    let spec = same ? set.spec : { ...set.spec, ctx };
     if (sport === 'swim' && set.plannedMinutes && W.totals(spec).min > set.plannedMinutes + 3) spec = K.fitSwim(JSON.parse(JSON.stringify(spec)), set.plannedMinutes);
     const b = W.build(spec);
     out.push({ ...a, set: { ...set, title: set.title === W.title(set.spec) ? b.title : set.title, description: b.description, plannedKm: b.plannedKm ?? set.plannedKm ?? null, ...(sport === 'swim' ? { plannedMinutes: b.plannedMinutes } : {}), spec: b.spec, zone: b.zone ?? set.zone } });

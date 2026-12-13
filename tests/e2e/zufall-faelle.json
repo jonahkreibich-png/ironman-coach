@@ -5711,5 +5711,320 @@
   "gefunden": "2026-12-13",
   "behoben": true,
   "ursache": "T8: Last während des Release-Laufs 3.42.0 (Rechner zeitweise 3× langsamer); allein in Chromium und WebKit grün"
+ },
+ {
+  "who": "frisch",
+  "seed": 194458589,
+  "found": "Schritt 1 (tab „mehr“): Z3 Start fehlgeschlagen (render)",
+  "steps": [
+   {
+    "a": "tab",
+    "v": "mehr"
+   }
+  ],
+  "gefunden": "2026-12-13",
+  "behoben": true,
+  "ursache": "T8: Last während des Release-Laufs 3.43.0 (26 Browser-Tests unter Last rot, in Ruhe grün); allein in Chromium und WebKit grün"
+ },
+ {
+  "who": "n60-team-tri",
+  "seed": 194636994,
+  "found": "Schritt 72 (tab „plan“): Z5 App reagiert über 45 s nicht",
+  "steps": [
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-block\"][data-b=\"person\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ob-yn\"][data-q=\"hq_heart\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ob-single-cancel\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"swim\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "scroll",
+    "v": "1029"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\33 m\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-15\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-toggle\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 6\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-02-09\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 7\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 9\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-03-05\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "973"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 5\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-02-05\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-maxHr",
+    "v": "-3"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "select",
+    "sel": "#sec-main-terrain",
+    "v": "0"
+   },
+   {
+    "a": "fill",
+    "sel": "#sec-main-km",
+    "v": "12,5"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"sub-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\31 0\"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\35 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Gesamt-Form\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1.500"
+   },
+   {
+    "a": "scroll",
+    "v": "544"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "scroll",
+    "v": "103"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "999999"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"CTL\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"sleep\"][data-trend=\"sleep\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-3"
+   },
+   {
+    "a": "scroll",
+    "v": "36"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"all\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"swim\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"relations\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"relations\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "884"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"recovery\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "scroll",
+    "v": "781"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"fitness\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1.500"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ms-add\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   }
+  ],
+  "gefunden": "2026-12-13",
+  "behoben": true,
+  "ursache": "T8: Last während des Release-Laufs 3.43.0 (26 Browser-Tests unter Last rot, in Ruhe grün); allein in Chromium und WebKit grün"
  }
 ]

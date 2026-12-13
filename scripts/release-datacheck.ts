@@ -22,6 +22,7 @@ import { mainGoal } from '../shared/goals';
 import { localDate } from '../shared/tz';
 import * as C from '../shared/core';
 import { consistencyIssues } from '../shared/plancheck';
+import { refreshFuture, refreshAdjustments } from '../shared/refresh';
 import { checkValueClaims, valueFacts } from '../shared/coach/claims';
 
 export async function releaseDataCheck(src: string, today = localDate()): Promise<{ ok: boolean; users: any[]; migrated: string[]; counts: { before: number; after: number } }> {
@@ -58,9 +59,14 @@ export async function releaseDataCheck(src: string, today = localDate()): Promis
         }
         stats.intervalSessions = iv;
         // Auftrag 29: Plan-Check – Titel, Beschreibung, Dauer, Distanz und Summe der Bausteine jeder Einheit stimmen überein (Pflicht)
+        // Auftrag 52 (Fehlerart P5): geprüft wird der Plan, wie ihn der Server nach seinem nächsten Analyse-Lauf ausliefert
+        // (runAnalysis: refreshFuture + refreshAdjustments rechnen kommende Einheiten mit veralteter Distanz neu). Vergangenes bleibt streng.
         await step('Plan-Check', () => {
           const bad: string[] = []; let n = 0;
-          for (const d of C.planDays(C.applyAdjustments(L.baseWeeks, L.state.adjustments || {}))) for (const s of d.sessions) { if (s.sport === 'rest' || s.cancelled) continue; n++; const is = consistencyIssues(s); if (is.length) bad.push(d.date + ' ' + s.title + ': ' + is.join(' / ')); }
+          const rf = refreshFuture(L.baseWeeks, L.profile, today, L.state);
+          const adj = { ...(L.state.adjustments || {}) }; refreshAdjustments(rf.weeks, adj, L.profile, today).forEach((x: any) => { adj[x.id] = x; });
+          stats.refreshed = rf.changed;
+          for (const d of C.planDays(C.applyAdjustments(rf.weeks, adj))) for (const s of d.sessions) { if (s.sport === 'rest' || s.cancelled) continue; n++; const is = consistencyIssues(s); if (is.length) bad.push(d.date + ' ' + s.title + ': ' + is.join(' / ')); }
           stats.planSessions = n;
           if (bad.length) throw new Error(bad.length + ' Einheit(en) widersprüchlich: ' + bad.slice(0, 3).join(' | '));
         });
