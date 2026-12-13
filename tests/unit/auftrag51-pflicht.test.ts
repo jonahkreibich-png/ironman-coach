@@ -68,6 +68,23 @@ describe('Pflichtlauf startet nicht neben einem anderen Test-Lauf (T8)', () => {
     expect(src).toMatch(/failed\.length && failed\.length <= 300\)/);
     expect(src).toMatch(/summary\.last = LOAD\.stop\(\)/);
   });
+  // Release-Lauf 3.42.0: ein Logik-Test über seiner Zeitgrenze (allein 25 s) und 3 Melde-Zeitüberschreitungen, Logik rot ohne Nachprüfung
+  it('Logik: rote Dateien unter Last werden allein nachgeprüft, echte Fehler nicht', async () => {
+    const { vitestFailures } = await import('../../scripts/lib/fremdlast.mjs');
+    const E = '\x1b[31m', R = '\x1b[39m';
+    const rpc = '⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯\nError: [vitest-worker]: Timeout calling "onTaskUpdate"\n ❯ x.js:1:1\n';
+    const sum = ' Test Files  1 failed | 188 passed (190)\n      Tests  1 failed | 3895 passed | 1 skipped (3897)\n';
+    const last = `${E} FAIL ${R} tests/unit/storage-longitudinal24.test.ts > 4 Nutzer\nError: Test timed out in 60000ms.\n${rpc}${rpc}${sum}`;
+    expect(vitestFailures(last)).toEqual({ files: ['tests/unit/storage-longitudinal24.test.ts'], unhandled: Array(2).fill('Error: [vitest-worker]: Timeout calling "onTaskUpdate"'), loadOnly: true, counted: true });
+    // anderer unbehandelter Fehler: kein Last-Zeichen → bleibt rot
+    const echt = last + '⎯⎯⎯⎯⎯⎯ Unhandled Rejection ⎯⎯⎯⎯⎯⎯⎯\nTypeError: x is not a function\n';
+    expect(vitestFailures(echt).loadOnly).toBe(false);
+    // abgebrochener Lauf ohne Zusammenfassung → bleibt rot
+    expect(vitestFailures(` FAIL  tests/unit/a.test.ts > x\n`).counted).toBe(false);
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    expect(src).toMatch(/lf\.counted && lf\.loadOnly && lf\.files\.length <= 10\)/);
+    expect(src).toMatch(/run\('logik-nachpruefung', NODE, \[bin\('vitest\/vitest\.mjs'\), 'run', \.\.\.lf\.files\]\)/);
+  });
 });
 
 /* Fehlerart T9: mehrere Arbeiter an einem Test-Server. Browser-Tests mit Server-Zustand (Meldungen beim Betreiber, Abgleich, KI-Zähler)

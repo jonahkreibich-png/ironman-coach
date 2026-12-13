@@ -87,7 +87,7 @@ function vitestCounts(log) {
 }
 
 // Fehlerart T8: kein Pflichtlauf neben einem anderen Test-Lauf (sonst rote Browser-Tests durch Last statt durch Fehler)
-const { otherRuns, processList, loadWatch } = await import('./lib/fremdlast.mjs');
+const { otherRuns, processList, loadWatch, vitestFailures } = await import('./lib/fremdlast.mjs');
 {
   const others = process.env.PFLICHT_TROTZ_LAST ? [] : otherRuns(processList());
   if (others.length) { console.error(`Abbruch: es läuft schon ein anderer Test-Lauf (Fehlerart T8), Ergebnisse wären durch die Last verfälscht:\n${others.map(p => `  ${p.pid} ${p.cmd.slice(0, 160)}`).join('\n')}\nErst beenden (oder PFLICHT_TROTZ_LAST=1).`); process.exit(2); } }
@@ -105,6 +105,22 @@ const summary = { art: FAST ? 'schnell' : 'voll', kerne: CORES, teile: `${SHARDS
 for (const r of step1) summary.schritte[r.name] = r.s;
 summary.logik = vitestCounts(path.join(OUT, 'logik.log'));
 let red = step1.filter(r => r.code !== 0).map(r => r.name);
+// Logik unter Last gescheitert (Fehlerart T8, Release-Lauf 3.42.0) → rote Dateien einmal allein nachprüfen. Nur wenn höchstens 10 Dateien
+// rot sind und alle sonstigen Fehler reine Zeitüberschreitungen von Vitest beim Melden sind; ein echter Fehler scheitert allein wieder.
+if (red.includes('logik')) {
+  const lf = vitestFailures(fs.readFileSync(path.join(OUT, 'logik.log'), 'utf8'));
+  if (lf.counted && lf.loadOnly && lf.files.length <= 10) {
+    const t1 = Date.now();
+    const again = lf.files.length ? await run('logik-nachpruefung', NODE, [bin('vitest/vitest.mjs'), 'run', ...lf.files]) : { code: 0 };
+    summary.schritte.logik_nachpruefung = Math.round((Date.now() - t1) / 1000);
+    if (again.code === 0) {
+      const c = lf.files.length ? vitestCounts(path.join(OUT, 'logik-nachpruefung.log')) : { passed: 0 };
+      summary.logik.passed += summary.logik.failed; summary.logik.failed = 0;
+      summary.logik.nachgeprueft = { dateien: lf.files, bestanden: c.passed, lastfehler: lf.unhandled.length };
+      red = red.filter(n => n !== 'logik');
+    }
+  }
+}
 if (step1.find(r => r.name === 'build').code !== 0) { console.error('Build rot – Browser-Tests nicht möglich.'); finish(); }
 
 // 2. Browser-Tests in Teilen
@@ -164,6 +180,7 @@ function finish() {
   fs.writeFileSync(OUT + '.json', JSON.stringify(summary, null, 2));
   const mm = s => `${Math.floor(s / 60)} min ${s % 60} s`;
   console.log(`\nPflichtlauf ${summary.art}: ${mm(summary.dauer_s)} · Logik ${summary.logik ? summary.logik.passed : 0} bestanden${summary.logik && summary.logik.failed ? `, ${summary.logik.failed} ROT` : ''} · Browser ${summary.browser.passed} bestanden${summary.browser.failed ? `, ${summary.browser.failed} ROT` : ''}, ${summary.browser.skipped} übersprungen`);
+  if (summary.logik && summary.logik.nachgeprueft) console.log(`Logik unter Last gescheitert, allein bestanden: ${summary.logik.nachgeprueft.dateien.join(', ') || '–'} (${summary.logik.nachgeprueft.lastfehler} Zeitüberschreitungen beim Melden)`);
   if (summary.browser.flaky.length) console.log(`Unter Last gescheitert, allein bestanden (${summary.browser.flaky.length}): ` + summary.browser.flaky.join(' | '));
   console.log(summary.last.text + (summary.last.spitzenMinuten && summary.last.spitzenMinuten.length ? ` (Spitzen in Minute ${summary.last.spitzenMinuten.slice(0, 12).join(', ')}${summary.last.spitzenMinuten.length > 12 ? ' …' : ''})` : ''));
   if (summary.browser.rot && summary.browser.rot.length) console.log('ROT: ' + summary.browser.rot.join('\n     '));

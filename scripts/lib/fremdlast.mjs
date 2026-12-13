@@ -49,3 +49,16 @@ export function loadSummary(samples) {
   const minutes = [...new Set(high.map(x => Math.floor(x.s / 60)))];
   return { messpunkte: samples.length, cpuUeber90Prozent: pct, minFreiGB: minFree, spitzenMinuten: minutes, text: `Last: CPU über 90 % in ${pct} % der Zeit, freier Speicher mindestens ${minFree} GB` };
 }
+
+/* Release-Lauf 3.42.0 (13.12.): Logik-Stufe 3× langsamer als sonst (1186 s statt 380 s), ein langer Logik-Test über seiner Zeitgrenze
+   (60 s; allein 25 s) und drei interne Zeitüberschreitungen von Vitest beim Melden („Timeout calling onTaskUpdate“). Für Logik-Tests gab es
+   keine Nachprüfung wie für Browser-Tests, der Lauf war damit rot, obwohl der Code in Ordnung war (Fehlerart T8).
+   Liefert die roten Test-Dateien und ob alle sonstigen Fehler reine Last-Zeichen sind. */
+export function vitestFailures(log) {
+  const txt = String(log).replace(/\x1b\[[0-9;]*m/g, '');
+  const files = [...new Set([...txt.matchAll(/^\s*FAIL\s+(\S+\.test\.ts)\b/gm)].map(m => m[1].replace(/\\/g, '/')))];
+  const unhandled = [...txt.matchAll(/Unhandled (?:Error|Rejection)\s*⎯*\s*\n\s*(.+)/g)].map(m => m[1].trim());
+  const loadOnly = unhandled.every(u => /^Error: \[vitest-worker\]: Timeout calling "\w+"$/.test(u));
+  const counted = /Tests\s+(?:\d+ failed \| )?\d+ passed/.test(txt);
+  return { files, unhandled, loadOnly, counted };
+}
