@@ -9,8 +9,9 @@ export function shortTitle(title: any): string {
   let t = String(title == null ? '' : title).trim();
   t = t.replace(/^Schwimmen: (?:Kraul|Schwimmen|Brust) lernen, Stufe \d+: ([^·(→;]+?)(?:\s*·[^(→;]*)?\s*(?:\(([\d.]+ m)\))?$/, (_m, a, m) => `Schwimmen: ${String(a).trim()}${m ? ', ' + m : ''}`);
   if (t.length <= TITLE_MAX) return t;
-  t = t.replace(/\s*\((?:Gravelbike|Rennrad|Mountainbike|Zeitfahrrad|Trekkingrad|E-Bike)\)/g, '').replace(/ mit (\d+ min )/, ', $1').replace(/, mit /g, ', ').trim();
-  while (t.length > TITLE_MAX) { const i = Math.max(t.lastIndexOf(' · '), t.lastIndexOf(', '), t.lastIndexOf(' (')); if (i < 12) break; t = t.slice(0, i).trim(); }
+  t = t.replace(/\s*\((?:Gravelbike|Rennrad|Mountainbike|Zeitfahrrad|Trekkingrad|E-Bike)\)/g, '').replace(/ mit (\d+ min )/, ', $1').replace(/, mit /g, ' mit ').trim();
+  // Auftrag 51 (Mitteilung vom 12.12.): „…, mit Kadenz-Blöcken“ wurde zu „…, Kadenz-Blöcken“ – ohne „mit“ falsch und wie eine eigene Einheit
+  while (t.length > TITLE_MAX) { const i = Math.max(t.lastIndexOf(' · '), t.lastIndexOf(', '), t.lastIndexOf(' ('), t.lastIndexOf(' mit ')); if (i < 12) break; t = t.slice(0, i).trim(); }
   return t;
 }
 /* Auftrag 51: Titel einer Coach-Karte, wie die App ihn zeigt (vorher nur in web/src/views/coach.ts; der Coach-Prüfer prüfte deshalb den
@@ -49,6 +50,12 @@ export function cleanAdj<T extends any>(a0: T): T {
   return ch ? out : a0;
 }
 /** Kernaussage und höchstens 2 kurze Sätze; Rest = Details */
+/* Auftrag 51 (echte Daten): Sätze der Kernaussage zählen (Regel: eine Kernaussage + höchstens 2 kurze Sätze = 3).
+   Ein Gruß am Anfang („Guten Morgen!“, „Moin Jonah!“) zählt nicht als Satz. */
+const GREET = /^(?:Guten Morgen|Morgen|Moin|Hey|Hallo|Hi|Servus)\b[^.!?]{0,30}[!.,]\s*/;
+export function leadSentences(s: string): number {
+  return String(s || '').replace(GREET, '').split(/(?<=[.!?])\s+(?=[A-ZÄÖÜ„])/).filter(x => x.trim().length > 2).length;
+}
 export function splitMsg(text: string, max = 200): { lead: string; more: string } {
   const t = String(text || '').trim();
   // Auftrag 47: der erste Absatz ist schon die Kernaussage (Bewertung, Wochenrückblick) → Rest beim Antippen
@@ -92,6 +99,8 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
     if (/\s[.,;:](?![0-9A-Za-z])|[.]{2}(?!\.)|[,;]\s*[.](?![0-9A-Za-z])|[?!][:;,]/.test(line.replace(/\.\.\./g, '…'))) out.push(`Satzzeichen doppelt: ${line.slice(0, 80)}`);
   }
   // Auftrag 51: der Titel gehört zur Karte (echte Daten: Titel „Langer Lauf 70 min“, Text „70 min … 70 von 70 min“)
-  if (o.card) { const seen = new Map<string, number>(); for (const m of ((o.title ? o.title + "\n" : "") + t).matchAll(/(?<![\d.,:])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu)) { const k = m[0].replace(/[.\s]/g, ''); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
+  /* Auftrag 51 (echte Daten): „2:59/100 m“ ist eine Einheit (Pace), keine Zahl; im Titel zählt jede Zahl einmal („3 × 100 m + 4 × 100 m Kraul“ ist
+     der Name der Einheit, keine Wiederholung) */
+  if (o.card) { const NUM = /(?<![\d.,:/])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu; const key = (x: string) => x.replace(/[.\s]/g, ''); const seen = new Map<string, number>(); for (const k of new Set([...String(o.title || '').matchAll(NUM)].map(m => key(m[0])))) seen.set(k, 1); for (const m of t.matchAll(NUM)) { const k = key(m[0]); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
   return out;
 }

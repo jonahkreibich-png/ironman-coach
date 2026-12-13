@@ -10,6 +10,7 @@ import { ironWho } from '../../shared/coach/analysis';
 import { storyText, STORY_METRICS } from '../../shared/valuestory';
 import { briefLabel, monthlyReview } from '../../shared/coach/engine';
 import { world } from '../helpers/chat-world';
+import { converse } from '../../shared/coach/dialog';
 import { doneItems, intervalReview, withWeeks } from '../../shared/coach/review';
 import { verifyCoachText, valueFacts, claimFacts } from '../../shared/coach/claims';
 import { valueStories } from '../../shared/coach/analysis';
@@ -48,9 +49,9 @@ describe('Text-Prüfer', () => {
     // Anpassungen (Plan → Änderungen, Coach-Kontext): was und warum ohne interne Wörter
     for (const a of Object.values(st.adjustments || {}) as any[]) if (a) { const t = [a.what, a.reason].filter(Boolean).join('. '); n++; bad.push(...textIssues(t, { sex }).map(x => `Anpassung ${a.rule || a.type}: ${x} | ${t.slice(0, 160)}`)); if (plainText(t, sex) !== t.trim()) bad.push(`Quelle Anpassung ${a.rule || a.type}: ${t.slice(0, 160)}`); }
     const weeks = C.applyAdjustments(r.plan.weeks, st.adjustments || {});
-    for (const d of C.planDays(weeks)) for (const s of d.sessions) if (s.sport !== 'rest') { const t = shortTitle(s.title); if (t.length > TITLE_MAX + 8) bad.push(`Titel ${t.length}: ${t}`); if (/Stufe \d/.test(t)) bad.push('Stufe im Titel: ' + t); }
+    for (const d of C.planDays(weeks)) for (const s of d.sessions) if (s.sport !== 'rest') { const t = shortTitle(s.title); const mw = /,? mit (\S+)/.exec(s.title || ''); if (mw && t.includes(mw[1]) && !t.includes('mit ' + mw[1])) bad.push(`„mit“ verloren: ${s.title} → ${t}`); if (t.length > TITLE_MAX + 8) bad.push(`Titel ${t.length}: ${t}`); if (/Stufe \d/.test(t)) bad.push('Stufe im Titel: ' + t); }
     const L: any = { plan: {}, profile: r.profile, goals: r.goals || [], baseWeeks: weeks, state: { ...st, adjustments: {} } };
-    for (let i = 0; i < 7; i++) { const date = C.addDays(T, i); for (const j of buildJobs(L, { date, dow: new Date(date + 'T12:00:00Z').getUTCDay(), hour: 23, minute: 59 }, prefsOf({}), -1) as any[]) { n++; bad.push(...textIssues(j.body, { title: j.title, sex, maxTitle: 70 }).map(x => `Push ${j.key}: ${x} | ${j.body.slice(0, 80)}`)); } }
+    for (let i = 0; i < 7; i++) { const date = C.addDays(T, i); const nDay = (C.planDays(weeks).find((d: any) => d.date === date)?.sessions || []).filter((x: any) => x.sport !== 'rest' && !x.skipped).length; for (const j of buildJobs(L, { date, dow: new Date(date + 'T12:00:00Z').getUTCDay(), hour: 23, minute: 59 }, prefsOf({}), -1) as any[]) { n++; if (j.key === 'morning' && nDay >= 2 && /^(?:Heute|Auf dem Plan): /.test(j.body) && !/ und /.test(j.body)) bad.push(`Push morning: Einheiten ohne „und“: ${j.body.slice(0, 100)}`); bad.push(...textIssues(j.body, { title: j.title, sex, maxTitle: 70 }).map(x => `Push ${j.key}: ${x} | ${j.body.slice(0, 80)}`)); } }
     expect(n, 'geprüfte Texte').toBeGreaterThan(15);
     expect([...new Set(bad)]).toEqual([]);
   });
@@ -59,6 +60,8 @@ describe('Beispiele aus dem Auftrag', () => {
   test('lange Titel und alte, schon gespeicherte Nachrichten', () => {
     expect(shortTitle('Schwimmen: Kraul lernen, Stufe 5: 100-m-Stücke Kraul · Beinschlag (1.250 m)')).toBe('Schwimmen: 100-m-Stücke Kraul, 1.250 m');
     expect(shortTitle('Lockerer Lauf 40 min')).toBe('Lockerer Lauf 40 min');
+    // Auftrag 51 (Mitteilung vom 12.12.: „Lange Ausfahrt 75 min, Kadenz-Blöcken, Schwimmtest …“)
+    expect(shortTitle('Lange Ausfahrt 75 min (Gravelbike), mit Kadenz-Blöcken')).toBe('Lange Ausfahrt 75 min mit Kadenz-Blöcken');
     const old = plainText('Korrigiert: neu bewertet mit deinen geänderten Werten. Die alte Bewertung gilt nicht mehr.\n\nSchwimmen (Di 01.12.): 42 min. 👍 150 m mit Pull Buoy am Stück (eigener Nachweis, kein Kraulnachweis ohne Hilfsmittel). 🔧 2 von 2 Intervallen zu hart. Im Ziel bringt es denselben Reiz bei weniger Müdigkeit.');
     expect(old).toMatch(/^Schwimmen/); expect(old).toContain('Neu: 150 m am Stück mit Pull Buoy.'); expect(textIssues(old)).toEqual([]);
   });
@@ -198,6 +201,10 @@ describe('Auftrag 51: Coach-Texte', () => {
     expect(card('Etappenziel erreicht 🎉', 'Laufen: Etappenziel erreicht, Schwellen-Pace 5:29/km (Ziel war 5:29/km).').join()).toMatch(/Titel im Text wiederholt/);
     expect(card('Guten Morgen', 'Guten Morgen! Ampel unsicher – noch keine Morgenwerte.').join()).toMatch(/Titel im Text wiederholt/);
     expect(card('Schwimmen an dein Tempo angepasst', 'Dein Schwimmtempo: Brust etwa 3:00 min pro 100 m (vorher 3:10), ohne Pausen etwa 2:30 min pro 100 m.').join()).toMatch(/100m steht 2×/);
+    // Auftrag 51: Pace-Einheit „/100 m“ und Zahlen im Namen der Einheit sind keine Wiederholung; echte Wiederholung bleibt ein Befund
+    expect(card('Bewertung: Schwimmen 3 × 100 m + 4 × 100 m Kraul', 'So 22.11.: 50 min, 1250 m, Puls 133. 6 von 7 Intervallen im Ziel, z. B. 2:59/100 m.')).toEqual([]);
+    expect(card('Bewertung: Schwimmen: 100-m-Stücke Kraul, 1.200 m', 'So 15.11.: 48 min, 1020 m. Neuer Bestwert: 150 m am Stück (vorher 100 m), Ziel 2:41/100 m.')).toEqual([]);
+    expect(card('Bewertung: Schwimmen 3 × 100 m', 'So 22.11.: 100 m am Stück.').join()).toMatch(/100m steht 2×/);
     // die neuen Texte derselben Fälle ohne Befund
     expect(card('Bewertung: Langer Lauf 70 min', 'Mo 23.11.: 10 km, 7:02/km, Puls 149. Dauer genau wie geplant.')).toEqual([]);
     expect(card('Bewertung: Lockerer Lauf 60 min mit Steigerungen', 'Mi 21.10.: 55 min. Dauer passt (5 min kürzer als geplant).')).toEqual([]);
@@ -213,5 +220,23 @@ describe('Auftrag 51: Coach-Texte', () => {
     const cases: [any, any][] = [[{}, { swimPace100: 157, swimMPerMin: 35.4 }], [{ swimMPerMin: 22.4, swimPaceCrawl: 170 }, { swimMPerMin: 22.4, swimPaceCrawl: 160 }],
       [{ swimMPerMin: 22.4 }, { swimMPerMin: 22.4, swimPacePull: 155 }], [{ swimPacePull: 155 }, { swimPacePull: 162 }], [{ swimPaceBreast: 190 }, { swimPaceBreast: 180, swimPace100: 150 }]];
     for (const [a, b] of cases) { const n = swimRateNotice(a, b, {}, '2026-12-05')!; expect(textIssues(n.text, { title: n.title, card: true }), n.text).toEqual([]); expect(splitMsg(n.text).more || '').toBe(''); }
+  });
+});
+
+// Auftrag 51 (echte Chat-Fragen): „Heute (Sa 12.12., Woche 13 (Block 3, Woche 4), …):“ – Klammer in Klammer, Kopfzeile mit „:“ am Ende
+// und „Was steht heute an?“ endete bei Schwimmen mit der Überschrift „Einschwimmen:“ (erste Zeile der Anleitung)
+describe('Auftrag 51: Chat-Antwort zum Tag', () => {
+  test('Kopfzeile ohne Klammer in Klammer, Antwort ohne Befund des Text-Prüfers', () => {
+    let withBlock = 0;
+    for (const id of ['jugend-langdistanz', 'vater-rad-lauf', 'laeuferin-hm', 'einsteiger-sprint', 'erfahren-md-marathon']) {
+      const w: any = world(id); const ctx = w.ctx(); ctx.baseWeeks = ctx.baseWeeks.map((x: any) => ({ ...x, block: 3, blockWeek: 4 })); // Block wie im echten Plan
+      for (const q of ['was genau soll ich heute machen', 'was genau soll ich morgen machen', 'Was steht heute an?', 'Was steht morgen an?']) {
+        const a = plainText(String(converse(ctx, {} as any, q).reply.text || ''));
+        if (/Woche im Block/.test(a)) withBlock++;
+        expect(a, id + ': ' + q).not.toMatch(/\([^()]*\(/);
+        expect(textIssues(a).filter(x => /Klammer|abgehackt/.test(x)), id + ': ' + q).toEqual([]);
+      }
+    }
+    expect(withBlock).toBeGreaterThan(0);
   });
 });

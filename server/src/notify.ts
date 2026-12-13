@@ -10,6 +10,7 @@ import { raceModeGoal, daysUntil, briefing } from '../../shared/race';
 import { normText } from '../../shared/repeatcheck';
 import { slotContradicted, statedSlot } from '../../shared/traintime';
 import { shortTitle as tidyTitle } from '../../shared/texttidy';
+import { joinDe } from '../../shared/coach/texts';
 import { testEveText } from '../../shared/testguide';
 import { type Env, berlinParts, addDaysStr, getMeta, setMeta } from './store';
 import { loadState } from './coach';
@@ -361,7 +362,7 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
   const mEnd = mAt != null && mSrc === 'auto' ? morningDeadline(prefs, mAt, b.dow) : null;
   if (T.morning && mAt != null && (ill || mEnd == null ? due(mAt) : mHas ? due(mAt) || (min >= mAt && min <= mEnd) : due(mEnd))) {
     const mWhy = `Morgenzeit ${hhmm(mAt)}${mSrc === 'auto' ? (mHas ? ', Uhr-Werte da' : ', ohne Uhr-Werte bis ' + hhmm(mEnd!)) : ''}`;
-    const sess = list.length ? list.map(s => sessLine(s, L)).join(', ') : 'Kein Training geplant.';
+    const sess = list.length ? joinDe(list.map(s => sessLine(s, L))) : 'Kein Training geplant.'; // Auftrag 51: „A und B“ wie im Coach, nicht „A, B“
     // Auftrag 46: nur, wenn es etwas Neues gibt (Einheit heute, Ampel anders als gestern, krank) – und jeden Tag anders formuliert, mit echten Daten
     const yR = C.readinessFor(L.state.trend, L.state.illnessPeriods, addDaysStr(date, -1), L.state.settings.readiness);
     const has = mHas; const plan = list.length ? `Heute: ${sess}.` : ''; const changed = has && C.hasRecovery(L.state.trend.find(p => p.date === addDaysStr(date, -1))) && yR.level !== R.level;
