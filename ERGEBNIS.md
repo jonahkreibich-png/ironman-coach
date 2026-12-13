@@ -1,6 +1,19 @@
 # Auftrag 51, Schritt 4: Watt-Messung je Rad (12.12.)
 
-**Stand:** Version **3.41.0**, Veröffentlichung folgt.
+**Stand:** Version **3.41.0**, **veröffentlicht am 13.12.** Ablauf: erst Test-App, dann echte App mit Sicherung. Vergleichslauf mit 243 Einheiten: 12 Abweichungen, alle erklärt. Start-Test aller echten Nutzer ok, 10 Minuten ohne Startfehler. Pflichtlauf 60 min: 3868 Logik- und 1100 Browser-Tests bestanden.
+
+**Warum erst im 5. Versuch:** Die App hatte keinen Fehler, die Ursache lag jedes Mal am Testlauf selbst:
+- Versuch 1: Neben dem Pflichtlauf lief ein zweiter Testlauf (T8).
+- Versuch 2: Der Rechner war zeitweise stark ausgelastet (T8).
+- Versuch 3: Drei Nachprüfungen liefen an einem gemeinsamen Test-Server (T9).
+- Versuch 4: auf Jonahs Wunsch gestoppt. Der Abbruch hinterließ 2 falsche Funde (T10).
+
+Für jede dieser Fehlerarten gibt es jetzt einen eigenen Prüfer:
+- Der Pflichtlauf bricht ab, wenn schon ein anderer Testlauf läuft, und schreibt die Last des Rechners mit.
+- Fehlschläge werden bis zu 300 Stück einzeln nachgeprüft, jede Nachprüfung mit eigenem Server.
+- Nach einem Abbruch speichert der Zufalls-Tester keine Funde.
+
+Im grünen Lauf sind 36 Tests unter Last zunächst gescheitert und haben allein bestanden.
 
 ## Was sich ändert
 - Unter **Ausrüstung** gibt es je Rad bzw. Rolle eine Auswahl: **genau** (Wattmesser, Smart-Trainer), **ungenau** (nur geschätzt), **keine**. Das ersetzt „Wattmesser am Rad“ und „Smart-Trainer oder einfache Rolle“. Dieselbe Frage steht im Fragebogen.
