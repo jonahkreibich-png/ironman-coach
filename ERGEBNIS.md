@@ -1,3 +1,33 @@
+# Auftrag 51, Schritt 7: Abschluss (13.12.)
+
+**Stand:** **3.42.0 ist live.** Alle Schritte 1–7 sind fertig. `entwicklung` ist gepusht; `main` wird erst nach deinem Wort nachgezogen.
+
+## Mutationstest
+Er baut absichtlich kleine Fehler in die Rechen-Teile ein und prüft, ob die Tests sie finden.
+
+**95/168 gefunden (57 %)**, so viel wie nach Schritt 3, also nicht gesunken. Werte je Teil: Felder 18, Zwei-von-drei 16, Zuordnung 15, Prognose 15, Plan 11, Ablauf 10 und Scores 10 (jeweils von 24).
+
+## Gefundene Fehler je Prüfer (ganzer Auftrag)
+| Prüfer | echte Fehler in der App | Fehler im Testen selbst |
+|---|---|---|
+| Feld-Prüfer | 5: Minus auf dem iPhone, Komma im Datum, 21 Felder ohne Grenzen, 10,4 → 10, unsichtbare Fehler (F1–F4) | – |
+| Zufalls-Tester | 1: Essen-Datum „999999“ ließ einen Bereich abstürzen (F5) | 3 Fehlalarme des Testers (T6), 2 Funde beim Abbruch (T10), 5 Funde unter Last (T8). Alle 11 Abläufe bleiben als feste Tests. |
+| Anzeige-Prüfer | 0 (alle Bildschirme, klein und groß, hell und dunkel) | – |
+| Coach-Prüfung mit echten Daten | 8: Prüfer verfälschte Zahlen, Zahl oder Titel doppelt, Hinweis wiederholt, Ruhetag zu lang, „mit“ verloren, Chat-Antwort abgehackt, Oura an die KI (C2–C7, O1) | 1 Fehlalarm des Prüfers bei „/100 m“ (C8) |
+| Vergleichslauf | 1: eigener Fehler, Reihenfolge der Bewertungs-Punkte hing am Wortlaut (K2) | 1: Erklärung zu grob (V1) |
+| Watt-Tests | 2: Kommentar mitten in der Zeile schaltete Plan-Angaben ab (K1), E-Bike falsch zugeordnet | – |
+| Mutationstests | Testlücken: Felder 8 → 18, Zwei-von-drei 12 → 16 und Prognose 11 → 15 von 24 | 1: Kommentare mitgezählt (M1) |
+| Pflichtlauf und Veröffentlichung | – | 9: Seite-verlassen-Fenster (T1), fester Port (T4), zu viele Browser (T5), Test mit echter Wirkung (T7), fremde Last (T8, auch bei Logik-Tests), ein Server für mehrere Arbeiter (T9), Abbruch-Funde (T10), Schnelllauf ohne betroffenen Test (T11) |
+
+Jede Fehlerart steht in `docs/fehlerarten.md` und hat einen eigenen Prüfer für die ganze Art.
+
+Die meisten Fehlversuche bei Veröffentlichungen lagen am Testlauf, nicht an der App:
+- 3.41.0 brauchte 5 Versuche.
+- 3.42.0 brauchte 3 Versuche.
+- Bei 3.42.0 kam nach dem Fehlversuch nur eine Test-Erwartung an den neuen Text dazu (T11).
+
+Um Fehlschläge unter Last direkt zu verringern statt sie nur nachzuprüfen, gibt es Vorschlag AK.
+
 # Auftrag 51, Schritte 5 und 6: Coach geprüft, Vorschläge AD–AG (13.12.)
 
 **Stand:** Version **3.42.0**, **veröffentlicht am 13.12.** (3. Versuch). Erst Test-App, dann echte App mit Sicherung. Start-Test aller echten Nutzer ok, 10 Minuten ohne Startfehler. Pflichtlauf 70 min: 3898 Logik- und 1104 Browser-Tests bestanden.
