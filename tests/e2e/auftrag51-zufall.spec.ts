@@ -146,6 +146,10 @@ for (const who of USERS) {
       if (p.length) found.push(...p.map(x => `Schritt ${steps.length} (${s.a}${s.sel ? ' ' + s.sel : ''}${s.v != null ? ' „' + s.v + '“' : ''}): ${x}`));
     }
     console.log(`Zufalls-Tester ${who}: ${steps.length} Schritte, Startwert ${seedNo}`);
+    // Fehlerart T10: Lauf abgebrochen (Test-Server schon beendet) → kein Befund der App, nichts festhalten. Gefunden 13.12.: zwei
+    // Abläufe („Start fehlgeschlagen“, „reagiert nicht“) beim Stoppen des Pflichtlaufs gespeichert, beide danach grün.
+    const serverDa = await page.context().request.get('/', { timeout: 5000 }).then(x => x.ok()).catch(() => false);
+    test.skip(found.length > 0 && !serverDa, 'Test-Server nicht mehr erreichbar (Lauf abgebrochen) – kein Befund der App');
     if (found.length) {
       // Ablauf festhalten (dauerhafter Test), dann rot
       const all = fs.existsSync(FALL_DATEI) ? JSON.parse(fs.readFileSync(FALL_DATEI, 'utf8')) : [];
