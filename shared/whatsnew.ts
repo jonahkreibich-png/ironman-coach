@@ -1,5 +1,11 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.43.0', items: [
+    'Plan: Er richtet sich nach deinem nächsten Ziel. Passt etwas nicht, zeigt Heute einen Vorschlag mit Vorschau. Ohne dein Okay ändert sich nichts.',
+    'Widersprechen sich deine Angaben, fragt die App einmal nach (zum Beispiel Räder oder wie oft pro Woche).',
+    'Tests: Bei Zeit oder Pace fragt die App nach, wenn ein Wert nicht passt. Teile „so weit wie möglich“ haben keine feste Zahl mehr.',
+    'Scores: Das Fenster zeigt oben nur das Wichtigste, der Rest steht unter „Details“.'
+  ] },
   { version: '3.42.0', items: [
     'Coach: Ein fälliger Test kommt jetzt mit Vorschlag. Mit „Übernehmen“ wird eine passende Einheit zum Test.',
     'Testverlauf: Ab vier Tests siehst du unter Zonen und Tests eine kleine Kurve (oben = besser).',

@@ -245,6 +245,7 @@ describe('Auftrag 51: Chat-Antwort zum Tag', () => {
 import { goalPlanOffer } from '../../shared/replan';
 import { generatePlan, focusText } from '../../shared/plangen';
 import { defaultProfile } from '../../shared/profile';
+import { WHATS_NEW } from '../../shared/whatsnew';
 describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
   const T0 = '2026-10-14';
   const base: any = { ...defaultProfile(), sex: 'm', weightKg: 72, birthYear: 2008, experienceYears: 11, weeklyHours: 15, sports: ['swim', 'bike', 'run', 'strength', 'football'],
@@ -276,5 +277,10 @@ describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
         expect(textIssues(f), `${t}/${ph}: ${f}`).toEqual([]);
         expect(f.length, `${t}/${ph}: ${f}`).toBeLessThanOrEqual(50);
       }
+  });  // Auftrag 52: „Neu in dieser Version“ und neue Beschriftungen im Scores-Fenster
+  test('Neu in 3.43.0 und Scores-Fenster: ohne Befund', () => {
+    const wn = WHATS_NEW.find(x => x.version === '3.43.0')!;
+    expect(wn).toBeTruthy();
+    for (const x of [...wn.items, DE['prog.gainsMore'], DE['prog.gains']]) expect(textIssues(x), x).toEqual([]);
   });
 });
