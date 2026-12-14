@@ -67,7 +67,7 @@ let breakMain = false;
    id beginnt mit „gone“ → 410 (abgelaufen), sonst 201. GET /__push-log zeigt, was angekommen ist. */
 let pushLog = [];
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
-http.createServer(async (req, res) => {
+const handle = async (req, res) => {
   const u = new URL(req.url, `http://localhost:${port}`);
   if (u.pathname.startsWith('/__push/') && req.method === 'POST') {
     const chunks = []; for await (const c of req) chunks.push(c);
@@ -97,4 +97,13 @@ http.createServer(async (req, res) => {
   if (!fs.existsSync(p)) p = path.join(root, 'index.html');
   res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(p).pipe(res);
+};
+/* Fehlerart T13 (Release-Lauf 3.43.0, 14.12.): bricht der Browser eine Anfrage ab, während der Server noch liest (ECONNRESET „aborted“),
+   beendete der unbehandelte Fehler den ganzen Test-Server – alle folgenden Tests: „Could not connect to server“. Jetzt bleibt er stehen:
+   nur diese eine Anfrage endet (500, falls noch möglich). */
+http.createServer((req, res) => {
+  handle(req, res).catch(e => {
+    if (!(e && (e.code === 'ECONNRESET' || /aborted/.test(String(e.message))))) console.error('Testserver:', e && e.stack || e);
+    try { if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' }); res.end(); } catch (x) { /* Verbindung schon zu */ }
+  });
 }).listen(port, () => console.log(`Testserver auf http://localhost:${port}`));
