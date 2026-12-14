@@ -1,3 +1,111 @@
+# Auftrag 52: Plan nach Zielen, Testwerte, Rückfragen, Scores, Design (13.12.)
+
+**Stand:** Version 3.43.0. **3.43.0 ist live** (14.12., geprüft, ohne Startfehler). `entwicklung` ist gepusht; `main` ziehe ich erst nach deinem Wort nach.
+
+**Vorab:** 3.40–3.42 sind auf `main` (origin/main = 87d8495).
+
+## Was neu ist
+| Teil | Vorher | Jetzt |
+|---|---|---|
+| 1a Schwimmtest | „Zeit 200 m Brust“ 2:31 wurde als Zeit gelesen. Gemeint war die Pace der Uhr. Ergebnis: Brust-Tempo 1:16/100 m | Passt ein Wert nicht zur Uhr oder liegt er über 20 % neben deinen Werten, fragt die App erst. Unmögliche Werte nimmt sie nie. Deinen Wert vom 8.12. kannst du mit Vorschau korrigieren. |
+| 1b Offene Test-Teile | „so weit wie möglich“ hatte eine feste Meterzahl | keine feste Zahl, Summe mit „ca.“ |
+| 2 Plan nach Zielen | Lauf-Qualität erst ab einem festen Datum, obwohl der Halbmarathon das nächste Ziel ist | Karte „Plan auf Halbmarathon ausrichten“ mit Vorschau. Ohne „Übernehmen“ ändert sich nichts. |
+| 3 Hauptteil doppelt | unter 3 × 1 km stand noch „Hauptteil 22,4 min“ | nicht mehr angezeigt und nicht mitgezählt |
+| 4 Scores-Fenster | lange Liste | Zahl mit Stufe, Verlauf, 3–4 Balken, eine Zeile „Was am meisten bringt“, Rest unter „Details“. Keine Zahl fehlt. |
+| 5 Design | – | Fotos vorher/nachher, 3 kleine Angleichungen, neuer Prüfer (siehe unten) |
+| Nachtrag 3 | Widersprüche in deinen Angaben blieben unbemerkt | einmal nachfragen, mit Vorschau (Räder, wie oft pro Woche, Kraul-Strecke) |
+
+## Dein Plan vorher / nachher (Halbmarathon 4.4.)
+Vorher waren es 11 Funde: Wochen ohne Lauf-Qualität, ein Schwerpunkt, der nicht zum Ziel passt, mehr harte Rad- als Lauf-Einheiten und ein Tapering, das nicht zur Distanz passt.
+
+Mit „Übernehmen“ gibt es 0 Funde:
+- Lauf-Qualität bis 4.4.: 7 → 12
+- Rad-Qualität bis 4.4.: 9 → 5
+- Schwimm-Qualität bis 4.4.: 2 → 1
+
+Ein 3. Lauf pro Woche wäre gut, weil Fußball keinen Lauf ersetzt. In deiner Woche liegt aber jeder freie Tag neben einem Lauf oder Spiel. Deshalb fragt die Karte nur nach, ob du einen Tag tauschen kannst.
+
+Prognose: „Ziel 1:50 (5:13/km), heute etwa 2:09. Bis zum Renntag ist das ambitioniert, aber möglich (Prognose 1:52:11 bis 2:12:05).“
+
+## Ziel-Abdeckung (82 Test-Pläne: 4 Testnutzer und ein fester Wochenaufbau × Zielarten × A/B)
+| Regel | bestanden |
+|---|---|
+| Qualität für das nächste Ziel | 99 % (1 Fund: Jugendlicher mit Fußball, Schwimmziel B, 2 Wochen ohne Schwimm-Qualität) |
+| Vorrang der Zielsportart | 100 % |
+| Koppellauf vor Triathlon | 98 % (2 Funde, Vorschlag AN) |
+| Schwerpunkt passt zum Ziel | 100 % |
+| Tapering nach Distanz und Priorität | 100 % |
+| langer Lauf höchstens 40 % | 84 % (13 Funde, alle mit 3 Läufen pro Woche, Vorschlag AL) |
+| Wettkampftempo aus VDOT | 100 % |
+
+## Regeln (Nachtrag 1): 72 Regeln, 23 mit Plan-Prüfer
+Gezählt werden nur Pläne, für die eine Regel gilt („gilt nur, wenn“). Alle Prüfer liegen bei 100 %, außer:
+
+| Regel | Prüfer | bestanden | Fehler |
+|---|---|---|---|
+| Qualität passend zum Ziel | ja | 99 % (81/82) | Schwimmziel B, Jugendlicher |
+| Koppellauf vor dem Triathlon | ja | 95 % (40/42) | Rad-Ziel B vor Langdistanz; fester Wochenaufbau |
+| Langer Lauf höchstens 40 % | ja | 59 % (19/32) | Marathon/HM mit 3 Läufen |
+
+Ohne Plan-Prüfer (49) sind Coach- und Text-Regeln, zum Beispiel Schlaf, Hitze oder Verpflegung. Teils prüfen andere Tests sie, etwa Kohlenhydrat-Laden und Abnehmen (`prognosis-race`, `auftrag44`). Der Passt-Prüfer findet nichts: Keine Regel steht im Plan, wenn sie für den Nutzer nicht gilt. Die ganze Liste steht in `docs/TRAININGSREGELN.md`.
+
+## Nachtrag 2: je Punkt
+| Punkt | Stand | Quelle |
+|---|---|---|
+| Vorrang für das nächste Ziel | neu | Spiering 2021, Bickel 2011 |
+| Langer Lauf höchstens 40 % | neu | Daniels, Pfitzinger |
+| Kohlenhydrate laden (über 90 min, 10–12 g/kg, unter 18 ohne g/kg) | neu | Thomas/Erdman/Burke 2016 |
+| Jahresumfang langsam steigern | neu (ohne Prüfer, Vorschlag AM) | Friel |
+| Tapering nach Distanz und Priorität | verbessert | Bosquet 2007, Mujika |
+| Wettkampftempo aus VDOT | verbessert | Daniels |
+| Teamsport ersetzt keinen Lauf vor Laufziel mit Zielzeit | verbessert | Daniels, Friel |
+| VO2max im HM-Aufbau (alle 2–3 Wochen) | verbessert | Seiler, Coggan |
+| Koppellauf nur vor Triathlon/Duathlon | verbessert | Friel |
+| Wochen-Schwerpunkt passt zum Ziel | verbessert | dein Plan |
+| Kraft: schwer + Sprünge | verbessert | Rønnestad 2014, Balsalobre-Fernández 2016 |
+| Pacing im Rennplan | verbessert | Abbiss & Laursen 2008 |
+| Abnehmen langsam, im Tapering kein Defizit | verbessert | Thomas 2016, IOC RED-S |
+| Wiedereinstieg nach Verletzung | verbessert | Mujika & Padilla |
+| 75–80 % locker | schon da | Seiler 2010, Stöggl & Sperlich 2014 |
+| Übergangsphase, Intervall-Auswertung, Freiwasser | schon da | Bompa, Auftrag 38, Harris 2010 |
+
+## Gefundene Fehler und Fehlerart (docs/fehlerarten.md)
+| Fehler | Art | Prüfer |
+|---|---|---|
+| Pace als Zeit gelesen | E1 | alle Zeit- und Pace-Felder aller Tests |
+| feste Zahl bei „so weit wie möglich“ | E2 | alle Tests |
+| Hauptteil doppelt | P3 | viele Einheiten × Datenquellen |
+| widersprüchliche Angaben | P4 | `profiledoubts` |
+| Plan trainiert am Ziel vorbei | G1 | Ziel-Abdeckung, 82 Pläne |
+| Regel ohne Prüfer oder am Nutzer vorbei | G2 | Regel-Tabelle und Passt-Prüfer |
+| Vorschlag kommt nach „Übernehmen“ wieder | G3 | Test je Variante |
+| Prüfung meldet Unbehebbares | G4 | gleiche Funktion für Prüfung und Korrektur |
+| zwei Korrekturen drehen hin und her | G5 | alle Regeln auf denselben Plänen |
+| Tapering-Anzeige ≠ Plan | G6 | eine Rechnung |
+| „etwa ca.“ | G7 | Text-Prüfer |
+| veralteter Schwerpunkt-Text | G8 | P4-Prüfer, Text-Prüfer |
+| 6 deiner Läufe Feb.–Apr. mit alter Distanz (8,9 statt 9,1 km), gefunden vom Start-Test | P5 | Auffrischung rechnet neu (auch fest eingeplante), Test über viele Einheiten |
+| Test-App nach dem Hochladen nicht erneuert (Cloudflare ohne Abschluss), Release hielt richtig an | T12 | Prüfung nach dem Test-Deploy |
+| Test-Server stürzt ab, wenn der Browser eine Anfrage abbricht | T13 | `testserver-abbruch`: Abbruch an allen lesenden Stellen |
+| „VON 100“ mit 9 px, Symbol 0 px, „Details“ ohne Pfeil | D1–D3 | Design-Prüfer, 6 Bildschirme × 2 iPhones × hell/dunkel |
+
+## Start-Test hat etwas gefunden
+Der 1. Veröffentlichungs-Versuch hielt vor der echten App an. Sechs deiner Läufe mit Halbmarathon-Tempo hatten noch die Distanz aus der alten Rechnung. Jetzt rechnet der Server solche Einheiten bei seinem nächsten Lauf neu: gleicher Tag, gleicher Ablauf, gleiche Dauer, nur die Distanz stimmt. Die Änderung kommt über den normalen Sync, ohne Coach-Meldung.
+
+## Design
+Fotos: `docs/design/a52-vorher/` und `docs/design/a52-nachher/` (Heute, Plan, Einheit, Coach, Scores, Mehr; iPhone SE und 15 Pro; hell und dunkel). Erklärung in `docs/design.md`.
+Geändert habe ich nur Gefahrloses. Weitere Ideen stehen als Vorschläge AO–AQ in VORSCHLAEGE.md.
+
+## Tests
+- Pflichtlauf voll: Logik 3957 grün, Browser 1136 grün (Chromium und WebKit), 204 übersprungen. 44 Tests waren nur unter Last rot und allein grün.
+- Start-Test mit Kopien der echten Daten: alle 3 Nutzer laden fehlerfrei, 0 Befunde.
+- Mutationstest 98/168 = 58 % (vorher 57 %).
+- Vergleich alte/neue Version: 243 Einheiten, 0 ungewollte Abweichungen.
+- Design-Prüfer und Text-Prüfer grün.
+- Die Veröffentlichung brauchte 5 Anläufe. Gestoppt haben sie P5 (siehe oben), einmal du (Pause), T12 und T13. Die echte App war dabei nie betroffen.
+
+Neue Ideen: VORSCHLAEGE.md, AL–AQ.
+
 # Auftrag 51, Schritt 7: Abschluss (13.12.)
 
 **Stand:** **3.42.0 ist live.** Alle Schritte 1–7 sind fertig. `entwicklung` ist gepusht; `main` wird erst nach deinem Wort nachgezogen.
