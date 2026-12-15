@@ -1,0 +1,380 @@
+{
+ "id": "v37-bike-event-treadmill",
+ "case": "treadmill",
+ "plan": [
+  "2026-10-26 base: r55:test f90:team b70:sweetspot s30:strength - f80:game+b45:easy b70:long+r30:long",
+  "2026-11-02 base: s30:strength f90:team+r25:easy b54:force s30:strength - f80:game+b45:easy b75:long+r30:long",
+  "2026-11-09 base: s30:strength f90:team+r25:easy b69:sweetspot s30:strength - f80:game+b45:easy b85:long+r30:long",
+  "2026-11-16 base R: s15:strength f90:team+b50:easy - b50:easy+r15:easy - f80:game b55:long+r20:long",
+  "2026-11-23 base: s30:strength f90:team+r30:easy b70:sweetspot s30:strength - f80:game+b45:easy b100:long+r30:long",
+  "2026-11-30 base: s30:strength f90:team+r25:easy b60:sweetspot s30:strength - f80:game+b45:easy b115:long+r30:long",
+  "2026-12-07 base: s30:strength f90:team+b85:easy r30:easy b58:force+s25:strength - f80:game+r25:easy b115:long",
+  "2026-12-14 base R: r20:long f90:team+b55:easy - b55:easy+s15:strength - f80:game+r15:easy b85:long",
+  "2026-12-21 base: r30:long f90:team b70:sweetspot s30:strength+r25:easy - b45:easy+s30:strength b130:long",
+  "2026-12-28 base: r30:long+s30:strength f90:team b90:sweetspot s30:strength+r25:easy - f80:game+b45:easy b145:long",
+  "2027-01-04 base: r30:long+s30:strength f90:team b80:sweetspot s30:strength+r25:easy - f80:game+b45:easy b150:long",
+  "2027-01-11 base R: r20:long f90:team+b55:easy - b55:easy+s20:strength - f80:game+r15:easy b95:long",
+  "2027-01-18 base: r30:long+s30:strength f90:team b66:force s30:strength+r25:easy - f80:game+b45:easy b150:long",
+  "2027-01-25 base: r30:long+s30:strength f90:team b80:sweetspot s30:strength+r30:easy - f80:game+b45:easy b150:long",
+  "2027-02-01 base: r30:long+s30:strength f90:team b85:force s30:strength+r25:easy - f80:game+b45:easy b150:long",
+  "2027-02-08 base R: r20:long f90:team+b55:easy - b55:easy+s20:strength - f80:game+r15:easy b100:long",
+  "2027-02-15 base: r30:long+s30:strength f90:team b70:sweetspot s30:strength+r25:easy - f80:game+b45:easy b150:long",
+  "2027-02-22 build: r30:long+s30:strength f90:team b69:threshold s30:strength+r25:easy - f80:game+b45:easy b150:long",
+  "2027-03-01 build: r30:long+s30:strength f90:team b54:force+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-03-08 build R: r20:long f90:team+b50:easy - b50:easy+s15:strength - f80:game+r15:easy b90:long",
+  "2027-03-15 build: r30:long+s30:strength f90:team b63:sweetspot+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-03-22 build: r30:long+s30:strength f90:team b52:vo2+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-03-29 build: r30:long+s30:strength f90:team b63:threshold+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-04-05 specific R: r20:long f90:team+b50:easy - b50:easy+s20:strength - f80:game+r15:easy b95:long",
+  "2027-04-12 specific: r30:long f90:team b54:force+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-04-19 specific: r30:long f90:team b65:racepace+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-04-26 specific: r30:long f90:team b69:threshold s30:strength+r25:easy - f80:game+b45:easy b150:long",
+  "2027-05-03 specific R: r20:long f90:team+b45:easy - b45:easy+s15:strength - f80:game+r15:easy b90:long",
+  "2027-05-10 specific: r30:long f90:team b52:vo2+r25:easy s30:strength - f80:game+b45:easy b150:long",
+  "2027-05-17 race: - f90:team+r25:easy b70:easy r25:easy - f80:game+b70:easy b270:race"
+ ],
+ "scores": [
+  {
+   "sport": "bike",
+   "score": 27,
+   "measured": null,
+   "confidence": 0,
+   "level": "Einsteiger",
+   "range": 10,
+   "trend": [
+    27,
+    27,
+    27,
+    27,
+    27,
+    27
+   ],
+   "why": [
+    "ignoriert – Rad: 15.11. Rolle, 27,0 km, Puls 129: Rolle ohne Watt – Geschwindigkeit und Watt nicht aussagekräftig",
+    "ignoriert – Rad: 09.11. Rolle, 24,0 km, Puls 153: Rolle ohne Watt – Geschwindigkeit und Watt nicht aussagekräftig",
+    "ignoriert – Rad: 08.11. Rolle, 33,0 km, Puls 129: Rolle ohne Watt – Geschwindigkeit und Watt nicht aussagekräftig"
+   ],
+   "gains": [
+    {
+     "key": "thr",
+     "text": "Schwellen-Tempo auf 25,7 km/h → +3",
+     "delta": 3
+    },
+    {
+     "key": "long",
+     "text": "Längste Fahrt auf 140 min → +2",
+     "delta": 2
+    },
+    {
+     "key": "eff",
+     "text": "Effizienz locker messen → Score genauer",
+     "delta": 0
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "thr",
+     "label": "Schwellen-Tempo",
+     "raw": 25,
+     "weight": 0.65,
+     "value": "25,0 km/h (Gravel, flach)",
+     "marks": [
+      [
+       "need",
+       23.8,
+       "Für dein Ziel nötig: 23,8 km/h, du bist schon 1,2 km/h weiter ✓",
+       true
+      ],
+      [
+       "next",
+       25.7,
+       "Nächstes Etappenziel: 25,7 km/h",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "eff",
+     "label": "Effizienz locker",
+     "raw": null,
+     "weight": 0,
+     "value": "–",
+     "marks": []
+    },
+    {
+     "key": "long",
+     "label": "Längste Fahrt",
+     "raw": 112,
+     "weight": 0.2,
+     "value": "112 min",
+     "marks": [
+      [
+       "need",
+       240,
+       "Für dein Ziel nötig: 240 min, es fehlen noch 128 min",
+       false
+      ],
+      [
+       "next",
+       140,
+       "Nächstes Etappenziel: 140 min",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "dec",
+     "label": "Puls-Anstieg (Entkopplung)",
+     "raw": null,
+     "weight": 0.15,
+     "value": "–",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "sport": "run",
+   "score": 34,
+   "measured": 34,
+   "confidence": 0.53,
+   "level": "fortgeschritten",
+   "range": 2,
+   "trend": [
+    32,
+    33,
+    33,
+    33,
+    34,
+    34
+   ],
+   "why": [
+    "±0 Laufen: 13.11. Laufband, 6:07/km bei Puls 166: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark, Laufband, zählt weniger)",
+    "±0 Laufen: 07.11. Laufband, 7:30/km bei Puls 137: gezählt, wie erwartet (Tempo bei bekanntem Puls, Laufband, zählt weniger)",
+    "±0 Laufen: 06.11. Laufband, 7:30/km bei Puls 137: gezählt, wie erwartet (Tempo bei bekanntem Puls, Laufband, zählt weniger)",
+    "±0 Laufen: 31.10. Laufband, 6:07/km bei Puls 166: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark, Laufband, zählt weniger)",
+    "±0 Laufen: 30.10. Laufband, 7:30/km bei Puls 137: gezählt, wie erwartet (Tempo bei bekanntem Puls, Laufband, zählt weniger)"
+   ],
+   "gains": [
+    {
+     "key": "thr",
+     "text": "Schwellen-Pace auf 5:46/km → +2",
+     "delta": 2
+    },
+    {
+     "key": "long",
+     "text": "Längster lockerer Lauf auf 85 min → +2",
+     "delta": 2
+    },
+    {
+     "key": "dec",
+     "text": "Eine lockere Einheit ab 60 min mit Puls aufzeichnen (Entkopplung) → Score genauer",
+     "delta": 0
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "thr",
+     "label": "Schwellen-Pace",
+     "raw": 359.7444,
+     "weight": 0.65,
+     "value": "6:00/km",
+     "marks": [
+      [
+       "next",
+       346,
+       "Nächstes Etappenziel: 5:46/km",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "eff",
+     "label": "Effizienz locker",
+     "raw": 351.5263,
+     "weight": 0,
+     "value": "–",
+     "marks": []
+    },
+    {
+     "key": "long",
+     "label": "Längster lockerer Lauf",
+     "raw": 70,
+     "weight": 0.2,
+     "value": "70 min",
+     "marks": [
+      [
+       "next",
+       85,
+       "Nächstes Etappenziel: 85 min",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "dec",
+     "label": "Puls-Anstieg (Entkopplung)",
+     "raw": null,
+     "weight": 0.15,
+     "value": "–",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "sport": "strength",
+   "score": 1,
+   "measured": null,
+   "confidence": 0.05,
+   "level": "Einsteiger",
+   "range": 8,
+   "trend": [
+    1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "why": [
+    "Nur Regelmäßigkeit bekannt: Trag nach dem Training die Übungen ein (Vorlage wählen oder „Wie letztes Mal“, dann nur Gewichte anpassen) – dann zählen Umfang, Abdeckung und Steigerung.",
+    "Zu wenig neue Messungen für eine Veränderung. Der Score bewegt sich, sobald Einheiten mit Puls und Tempo dazukommen."
+   ],
+   "gains": [
+    {
+     "key": "reg",
+     "text": "Regelmäßigkeit auf 0,5 pro Woche → +20",
+     "delta": 20
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "reg",
+     "label": "Regelmäßigkeit",
+     "raw": 0,
+     "weight": 1,
+     "value": "0,0 pro Woche",
+     "marks": [
+      [
+       "next",
+       0.5,
+       "Nächstes Etappenziel: 0,5 pro Woche",
+       false
+      ]
+     ]
+    }
+   ]
+  }
+ ],
+ "form": {
+  "ctl": null,
+  "target": 55,
+  "score": 0,
+  "bySport": {},
+  "tsb": null,
+  "why": [
+   "Zählt: deine Trainingsbelastung der letzten Wochen (Fitness-Wert 0) im Vergleich zu dem, was Radmarathon etwa braucht (55) = 0 von 100.",
+   "Frische (TSB –) zählt nicht mit: Sie schwankt jeden Tag und soll im Aufbau niedrig, vor dem Wettkampf hoch sein. Sie steht bei der Trainingsampel.",
+   "Die Leistungs-Scores (Tempo, Watt, Schwimm-Tempo, Kraft) zählen hier nicht mit: Sie stehen darunter und fließen in die Prognose – sonst würde Leistung doppelt zählen."
+  ]
+ },
+ "prog": {
+  "ok": true,
+  "missing": [
+   "Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer."
+  ],
+  "confidence": "mittel",
+  "confReasons": [
+   "Wettkampf in 27 Wochen: bis dahin kann sich viel ändern"
+  ],
+  "total": {
+   "label": "Radmarathon",
+   "best": 16373.5548,
+   "low": 15292.9002,
+   "high": 17994.5367
+  },
+  "parts": [
+   {
+    "label": "Rad",
+    "sport": "bike",
+    "best": 16373.5548,
+    "low": 15292.9002,
+    "high": 17994.5367
+   }
+  ],
+  "race": {
+   "date": "2027-05-23",
+   "total": {
+    "label": "Radmarathon",
+    "best": 15457.2391,
+    "low": 14383.299,
+    "high": 17068.1492
+   },
+   "parts": [
+    {
+     "label": "Rad",
+     "sport": "bike",
+     "best": 15457.2391,
+     "low": 14383.299,
+     "high": 17068.1492
+    }
+   ],
+   "bike": {
+    "watts": null,
+    "kmh": 23.3,
+    "intensity": 0.675
+   },
+   "notes": [],
+   "weeks": 27,
+   "horizon": "mittel",
+   "confidence": "mittel",
+   "approx": null,
+   "growth": [
+    {
+     "sport": "bike",
+     "level": "Einsteiger",
+     "gain": 0.1287,
+     "from": 1.963,
+     "to": 2.2285,
+     "ceiling": 3.7308,
+     "years": 0.4955,
+     "basis": "typisch",
+     "trendWeeks": 8,
+     "trendShare": 0.0486
+    }
+   ]
+  },
+  "improve": "Am meisten bringt dir längere Ausfahrten (lange Ausfahrt bis 225 min): etwa 5 min schneller.",
+  "assumptions": [
+   "Rad ohne Watt: Schwellen-Tempo 25,0 km/h (Gravel, flach), im Rennen 64 % der Schwellen-Leistung auf dem Gravelbike, flach gerechnet."
+  ],
+  "bike": {
+   "watts": null,
+   "kmh": 22,
+   "intensity": 0.641
+  }
+ },
+ "legacy": [
+  "2026-10-26 run Lauftest 30 min 52 5.2",
+  "2026-10-28 bike Rad-Intervalle 3×10 min Sweet Spot (Rolle) 55",
+  "2026-10-31 bike Lockere Ausfahrt 45 min (Gravelbike) 40 13",
+  "2026-11-01 bike Lockere Ausfahrt 70 min (Gravelbike), gleichmäßig 52 16",
+  "2026-11-01 run Lockerer Lauf 30 min 22 2.8",
+  "2026-11-02 strength Kraft 30 min 18",
+  "2026-11-03 run Lockerer Lauf 25 min mit Steigerungen 18 2.2",
+  "2026-11-04 bike Rad-Intervalle 4×5 min Kraftausdauer (Rolle) 28",
+  "2026-11-05 strength Kraft 30 min 26",
+  "2026-11-07 bike Lockere Ausfahrt 45 min (Gravelbike) 27 8",
+  "2026-11-08 bike Lange Ausfahrt 75 min (Gravelbike), hügelig 39 12",
+  "2026-11-08 run Lockerer Lauf 30 min 18 2.2",
+  "2026-11-09 strength Kraft 30 min 19",
+  "2026-11-11 bike Rad-Intervalle 3×12 min Sweet Spot (Rolle) 38",
+  "2026-11-15 bike Lange Ausfahrt 85 min (Gravelbike), mit Kadenz-Blöcken 52 17",
+  "2026-11-15 run Lockerer Lauf 30 min 21 2.6",
+  "2026-10-29 bike Extra-Einheit 35",
+  "2026-11-05 bike Extra-Einheit 35",
+  "2026-11-12 bike Extra-Einheit 35"
+ ]
+}

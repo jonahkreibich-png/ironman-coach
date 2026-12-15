@@ -1,0 +1,377 @@
+{
+ "id": "v14-run-half-outlier",
+ "case": "outlier",
+ "plan": [
+  "2026-10-26 base: r35:easy - r35:easy - - b45:long r45:long",
+  "2026-11-02 base: - r40:long - r41:hills - b45:long r40:easy",
+  "2026-11-09 base R: - r30:easy - - - b40:long r40:long",
+  "2026-11-16 base: - r45:long - r40:easy - b45:long r40:easy",
+  "2026-11-23 base: r30:easy r40:long - r31:fartlek - b45:long r30:easy",
+  "2026-11-30 base R: - r40:long - r40:easy - b40:long -",
+  "2026-12-07 base: r35:long - r35:easy - r35:easy b45:long r32:hills",
+  "2026-12-14 base: r35:easy r40:long - r34:fartlek - b45:long r35:easy",
+  "2026-12-21 base R: - r25:easy - r25:easy - b35:long r35:long",
+  "2026-12-28 build: r35:easy r40:long - r43:threshold - b45:long r35:easy",
+  "2027-01-04 build: r40:easy r40:long - r41:threshold - b45:long r40:easy",
+  "2027-01-11 build R: - r35:long - r30:easy - b35:long r30:easy",
+  "2027-01-18 build: r40:easy r45:long - r41:fartlek - b45:long r45:easy",
+  "2027-01-25 build: r45:easy r45:long - r40:threshold - b45:long r45:easy",
+  "2027-02-01 build R: r25:easy r35:long - r25:easy - b35:long r25:easy",
+  "2027-02-08 specific: r45:easy r45:long - r35:racepace - b45:long r45:easy",
+  "2027-02-15 specific: r45:easy r45:long - r40:racepace - b45:long r45:easy",
+  "2027-02-22 specific R: r30:easy r30:long - r30:easy - b30:long r30:easy",
+  "2027-03-01 specific: r45:easy r45:long - r43:threshold - b45:long r45:easy",
+  "2027-03-08 specific: r45:easy r45:long - r37:racepace - b45:long r45:easy",
+  "2027-03-15 specific: r45:easy r45:long - r45:racepace - b45:long r45:easy",
+  "2027-03-22 race: b30:easy r35:easy - r30:easy - - r129:race"
+ ],
+ "scores": [
+  {
+   "sport": "bike",
+   "score": 30,
+   "measured": 30,
+   "confidence": 0.52,
+   "level": "fortgeschritten",
+   "range": 3,
+   "trend": [
+    28,
+    29,
+    29,
+    29,
+    29,
+    30
+   ],
+   "why": [
+    "±0 Rad: 14.11., 21,5 km/h Rennrad bei Puls 132: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 13.11., 21,5 km/h Rennrad bei Puls 132: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 07.11., 21,4 km/h Rennrad bei Puls 132: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 06.11., 21,4 km/h Rennrad bei Puls 132: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 31.10., 21,4 km/h Rennrad bei Puls 132: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "+1 Rad: Schwellen-Tempo 26,4 km/h (Rennrad, flach) (vor 3 Wochen 26,1 km/h (Rennrad, flach))"
+   ],
+   "gains": [
+    {
+     "key": "thr",
+     "text": "Schwellen-Tempo auf 27,5 km/h → +7",
+     "delta": 7
+    },
+    {
+     "key": "long",
+     "text": "Längste Fahrt auf 180 min → +2",
+     "delta": 2
+    },
+    {
+     "key": "dec",
+     "text": "Eine lockere Einheit ab 60 min mit Puls aufzeichnen (Entkopplung) → Score genauer",
+     "delta": 0
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "thr",
+     "label": "Schwellen-Tempo",
+     "raw": 26.4026,
+     "weight": 0.65,
+     "value": "26,4 km/h (Rennrad, flach)",
+     "marks": [
+      [
+       "next",
+       27.5,
+       "Nächstes Etappenziel: 27,5 km/h",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "eff",
+     "label": "Effizienz locker",
+     "raw": 26.778,
+     "weight": 0,
+     "value": "≈ 26,8 km/h an der Schwelle (aus lockeren Fahrten)",
+     "marks": []
+    },
+    {
+     "key": "long",
+     "label": "Längste Fahrt (Fragebogen)",
+     "raw": 150,
+     "weight": 0.2,
+     "value": "150 min",
+     "marks": [
+      [
+       "next",
+       180,
+       "Nächstes Etappenziel: 180 min",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "dec",
+     "label": "Puls-Anstieg (Entkopplung)",
+     "raw": null,
+     "weight": 0.15,
+     "value": "–",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "sport": "run",
+   "score": 44,
+   "measured": 44,
+   "confidence": 0.55,
+   "level": "fortgeschritten",
+   "range": 2,
+   "trend": [
+    43,
+    43,
+    43,
+    44,
+    44,
+    44
+   ],
+   "why": [
+    "±0 Laufen: 09.11., 7:54/km bei Puls 140: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "±0 Laufen: 01.11., 7:54/km bei Puls 140: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "±0 Laufen: 26.10., 6:31/km bei Puls 170: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark)",
+    "±0 Laufen: 19.10., 8:00/km bei Puls 140: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "±0 Laufen: 12.10., 8:00/km bei Puls 140: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "Laufen: 2 Schläge weniger Puls bei gleicher Pace wie vor 3 Wochen"
+   ],
+   "gains": [
+    {
+     "key": "thr",
+     "text": "Schwellen-Pace auf 6:03/km → +3",
+     "delta": 3
+    },
+    {
+     "key": "long",
+     "text": "Laufen am Stück auf 105 min → +2",
+     "delta": 2
+    },
+    {
+     "key": "dec",
+     "text": "Eine lockere Einheit ab 60 min mit Puls aufzeichnen (Entkopplung) → Score genauer",
+     "delta": 0
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "thr",
+     "label": "Schwellen-Pace",
+     "raw": 377.5358,
+     "weight": 0.65,
+     "value": "6:18/km",
+     "marks": [
+      [
+       "need",
+       400,
+       "Für dein Ziel nötig: 6:40/km, du bist schon 22 s schneller ✓",
+       true
+      ],
+      [
+       "next",
+       363,
+       "Nächstes Etappenziel: 6:03/km",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "eff",
+     "label": "Effizienz locker",
+     "raw": 369.4737,
+     "weight": 0,
+     "value": "0,90 m pro Herzschlag (≈ 6:09/km an der Schwelle)",
+     "marks": []
+    },
+    {
+     "key": "long",
+     "label": "Laufen am Stück (Fragebogen)",
+     "raw": 90,
+     "weight": 0.2,
+     "value": "90 min",
+     "marks": [
+      [
+       "need",
+       110,
+       "Für dein Ziel nötig: 110 min, es fehlen noch 20 min",
+       false
+      ],
+      [
+       "next",
+       105,
+       "Nächstes Etappenziel: 105 min",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "dec",
+     "label": "Puls-Anstieg (Entkopplung)",
+     "raw": null,
+     "weight": 0.15,
+     "value": "–",
+     "marks": []
+    }
+   ]
+  }
+ ],
+ "form": {
+  "ctl": null,
+  "target": 48,
+  "score": 0,
+  "bySport": {},
+  "tsb": null,
+  "why": [
+   "Zählt: deine Trainingsbelastung der letzten Wochen (Fitness-Wert 0) im Vergleich zu dem, was Halbmarathon im Frühjahr etwa braucht (48) = 0 von 100.",
+   "Frische (TSB –) zählt nicht mit: Sie schwankt jeden Tag und soll im Aufbau niedrig, vor dem Wettkampf hoch sein. Sie steht bei der Trainingsampel.",
+   "Die Leistungs-Scores (Tempo, Watt, Schwimm-Tempo, Kraft) zählen hier nicht mit: Sie stehen darunter und fließen in die Prognose – sonst würde Leistung doppelt zählen."
+  ]
+ },
+ "prog": {
+  "ok": true,
+  "missing": [
+   "Ein 30-min-Lauftest macht die Lauf-Prognose genauer."
+  ],
+  "confidence": "mittel",
+  "confReasons": [
+   "Wettkampf in 19 Wochen: bis dahin kann sich viel ändern"
+  ],
+  "total": {
+   "label": "Halbmarathon im Frühjahr",
+   "best": 8438.0278,
+   "low": 7888.0429,
+   "high": 9263.0053
+  },
+  "parts": [
+   {
+    "label": "Laufen",
+    "sport": "run",
+    "best": 8438.0278,
+    "low": 7888.0429,
+    "high": 9263.0053
+   }
+  ],
+  "race": {
+   "date": "2027-03-28",
+   "total": {
+    "label": "Halbmarathon im Frühjahr",
+    "best": 8112.469,
+    "low": 7565.922,
+    "high": 8932.2896
+   },
+   "parts": [
+    {
+     "label": "Laufen",
+     "sport": "run",
+     "best": 8112.469,
+     "low": 7565.922,
+     "high": 8932.2896
+    }
+   ],
+   "bike": null,
+   "notes": [],
+   "weeks": 19,
+   "horizon": "mittel",
+   "confidence": "mittel",
+   "approx": null,
+   "growth": [
+    {
+     "sport": "run",
+     "level": "Fortgeschritten",
+     "gain": 0.0282,
+     "from": 2.6488,
+     "to": 2.7251,
+     "ceiling": 3.2835,
+     "years": 0.3422,
+     "basis": "typisch",
+     "trendWeeks": 8,
+     "trendShare": 0.066
+    }
+   ],
+   "runDistances": [
+    {
+     "label": "5 km",
+     "sport": "run",
+     "best": 1768.3037,
+     "low": 1649.1709,
+     "high": 1947.0029
+    },
+    {
+     "label": "10 km",
+     "sport": "run",
+     "best": 3676.3229,
+     "low": 3428.6445,
+     "high": 4047.8405
+    },
+    {
+     "label": "Halbmarathon",
+     "sport": "run",
+     "best": 8111.4501,
+     "low": 7564.9718,
+     "high": 8931.1677
+    },
+    {
+     "label": "Marathon",
+     "sport": "run",
+     "best": 18121.8623,
+     "low": 16900.9701,
+     "high": 19953.2006
+    }
+   ]
+  },
+  "runDistances": [
+   {
+    "label": "5 km",
+    "sport": "run",
+    "best": 1820.9265,
+    "low": 1702.2398,
+    "high": 1998.9567
+   },
+   {
+    "label": "10 km",
+    "sport": "run",
+    "best": 3786.9178,
+    "low": 3540.0891,
+    "high": 4157.1609
+   },
+   {
+    "label": "Halbmarathon",
+    "sport": "run",
+    "best": 8436.9551,
+    "low": 7887.0401,
+    "high": 9261.8276
+   },
+   {
+    "label": "Marathon",
+    "sport": "run",
+    "best": 18883.2675,
+    "low": 17652.4689,
+    "high": 20729.4654
+   }
+  ],
+  "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller.",
+  "assumptions": [
+   "Laufen 21,1 km: Riegel-Exponent 1,07 (längster Lauf 90 min)."
+  ],
+  "bike": null
+ },
+ "legacy": [
+  "2026-10-26 run Lockerer Lauf 35 min mit Steigerungen 33 2.9",
+  "2026-10-28 run Lockerer Lauf 35 min 27 3.4",
+  "2026-10-31 bike Lockere Ausfahrt 45 min (Rennrad), gleichmäßig 32 10",
+  "2026-11-01 run Lockerer Lauf 45 min 42 5.2",
+  "2026-11-03 run Lockerer Lauf 40 min 24 2.9",
+  "2026-11-05 run Lockerer Lauf 41 min mit Hügelsprints 30 3.6",
+  "2026-11-07 bike Lockere Ausfahrt 45 min (Rennrad), hügelig 33 10",
+  "2026-11-08 run Lockerer Lauf 40 min 29 3.6",
+  "2026-11-14 bike Lockere Ausfahrt 40 min (Rennrad), mit Kadenz-Blöcken 23 7",
+  "2026-11-15 run Lockerer Lauf 40 min 35 4.3",
+  "2026-10-29 run Extra-Einheit 35",
+  "2026-11-05 run Extra-Einheit 35",
+  "2026-11-12 run Extra-Einheit 35"
+ ]
+}

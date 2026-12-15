@@ -286,6 +286,11 @@ describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
   });
 });
 describe('Auftrag 53: neue Texte', () => {
+  test('Neu in 3.44.0: ohne Befund und ohne Fachwort', () => {
+    const wn = WHATS_NEW.find(x => x.version === '3.44.0')!;
+    expect(wn).toBeTruthy(); expect(wn.items.length).toBeLessThanOrEqual(4);
+    for (const x of wn.items) { expect(textIssues(x), x).toEqual([]); expect(jargonIssues(x), x).toEqual([]); }
+  });
   test('Ausgelassen-Zeile, freier Tag, Design-Schalter, Diagramm-Zeilen: ohne Befund', () => {
     const xs = [DE['heute.skippedLine'].replace('{t}', 'Kraft 30 min'), DE['heute.freeNow'], DE['heute.freeNowLine'],
       'Neues Design ausprobieren', 'Nur in der Test-Umgebung. Alt und neu jederzeit wechselbar.', 'Antippen zeigt Datum und Wert',

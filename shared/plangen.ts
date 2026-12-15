@@ -1250,15 +1250,6 @@ export function openWaterWeek(p: Profile, mon: string, wi: number, goals: Goal[]
   return triSoon || wi % 2 === 0;
 }
 
-/* Schlüsseleinheit Laufen passend zum Ziel */
-function keyRun(ctx: W.PaceCtx, type: GoalType, phase: Phase, wi: number): W.Spec {
-  if (phase === 'build' || phase === 'taper') return W.runIntervals(ctx, phase === 'taper' ? 4 : 5, 3, 2, 4);
-  if (type === 'run_half' || type === 'tri_middle') return W.runTempo(ctx, Math.min(30, 15 + wi), 3);
-  if (type === 'run_marathon' || type === 'tri_long') return W.runTempo(ctx, Math.min(40, 20 + wi), 3);
-  if (type === 'run_5k') return W.runIntervals(ctx, 6, 2, 2, 5);
-  return W.runIntervals(ctx, 4, 6, 2, 4);
-}
-
 const ownMin = (w: any, sport?: string) => sport ? weekMinutes(w, sport) : ownWeekMinutes(w);
 /* Auftrag 15: bei kleinem Umfang ist +10 % kleiner als eine kurze Einheit (z. B. 78 min + 15 min Kraft); dann sind bis +15 min erlaubt */
 export const SMALL_STEP = 15;

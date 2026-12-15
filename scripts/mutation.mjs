@@ -66,9 +66,25 @@ export const EQUIV = [
   { why: 'twoPart() bei „min“: nur eine Lesart, „ask“ wirkt erst ab zwei Lesarten (pick: ask && ok.length > 1)',
     test: (c, line) => c.from === 'false' && /kind === 'min'\) return \{ c: \[[^,\]]*\], ask: false \}/.test(line) },
   { why: 'Rundungs-Toleranz 1e-9 → 1e-10: Eingaben haben höchstens 2–3 Nachkommastellen, beide Grenzen trennen gleich',
-    test: (c, line) => c.from === '9' && line.slice(c.col - 3, c.col + 1) === '1e-9' }
+    test: (c, line) => c.from === '9' && line.slice(c.col - 3, c.col + 1) === '1e-9' },
+  // Auftrag 53: stetige Übergänge – an der Grenze liefern beide Zweige denselben Wert
+  { why: 'longDecay: bei a = WINDOW ist exp(0) = 1, gleich dem anderen Zweig',
+    test: (c, line) => c.from.trim() === '<=' && line.includes('a <= WINDOW ? 1 : Math.exp(-Math.LN2 * (a - WINDOW)') },
+  { why: 'Alters-Faktor: bei 35 bzw. 60 Jahren ist der Abzug (age − 35) bzw. (age − 60) genau 0',
+    test: (c, line) => c.from.trim() === '>' && /age > 35\) f \/= Math\.max\(0\.45, 1 - 0\.0075 \* \(age - 35\) - \(age > 60 \? 0\.006 \* \(age - 60\)/.test(line) },
+  { why: 'Prognose-Rückgang: bei weeks = R sind beide Zweige 0',
+    test: (c, line) => c.from.trim() === '<=' && line.includes('gain = weeks <= R ? -loss * (1 - weeks / R) : gain * (weeks - R) / weeks') },
+  { why: 'inWindow: a = b ist vorher schon ausgeschlossen, „a > b“ und „a >= b“ sind gleich',
+    test: (c, line) => c.from.trim() === '>' && line.includes('a === b) return false; return a > b ?') && line.slice(c.col - 1, c.col + 4) === 'a > b' },
+  { why: 'markText: cur ist immer p.raw und nie leer (Aufrufer überspringen p.raw == null) – die Zeile wird nie erreicht',
+    test: (c, line) => c.from === 'false' && line.includes('if (cur == null) return { text: `${label}: ${fmt(raw)}`, done: false };') }
 ];
 export const equivOf = (c, src) => { const line = src.split('\n')[c.line]; const e = EQUIV.find(x => x.test(c, line)); return e ? e.why : null; };
+/** Auftrag 53 (Fehlerart T16): nicht exportierte Funktionen, die in der Datei nie aufgerufen werden (toter Code – ihre Fehler kann kein Test finden) */
+export function deadFunctions(src) {
+  const names = [...src.matchAll(/^(?:async )?function (\w+)\(|^const (\w+) = (?:\([^)]*\)|\w+) =>/gm)].map(m => m[1] || m[2]);
+  return names.filter(n => (src.match(new RegExp('\\b' + n + '\\b', 'g')) || []).length === 1);
+}
 /** gleichmäßig verteilt, reproduzierbar (je Fehler-Art reihum, damit nicht nur Zahlen geändert werden) */
 export function sample(list, n) {
   const byOp = new Map(); for (const c of list) { if (!byOp.has(c.op)) byOp.set(c.op, []); byOp.get(c.op).push(c); }
@@ -92,6 +108,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const tests = testsFor(t.file, WT); const abs = path.join(WT, t.file); const orig = fs.readFileSync(abs, 'utf8');
       const base = runTests(tests);
       if (!base.ok) { console.error(`${t.name}: Tests ohne eingebauten Fehler schon rot – übersprungen`); report.teile.push({ ...t, tests, fehler: 'Basis rot' }); continue; }
+      const dead = deadFunctions(orig); if (dead.length) console.log(`${t.name}: nie aufgerufen (toter Code): ${dead.join(', ')}`);
       const picks = sample(candidates(orig), N); const res = [];
       for (const c of picks) {
         const eq = equivOf(c, orig);
@@ -106,7 +123,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       }
       const valid = res.filter(x => x.status !== 'ungültig' && x.status !== 'gleichwertig'); const killed = valid.filter(x => x.status === 'gefunden').length;
       console.log(`\n${t.name} (${t.file}): ${killed}/${valid.length} gefunden (${valid.length ? Math.round(killed / valid.length * 100) : 0} %), Tests: ${tests.length} Dateien, Basis ${Math.round(base.s)} s`);
-      report.teile.push({ name: t.name, file: t.file, tests, gefunden: killed, eingebaut: valid.length, ueberlebt: valid.filter(x => x.status === 'überlebt'), gleichwertig: res.filter(x => x.status === 'gleichwertig') });
+      report.teile.push({ name: t.name, file: t.file, tests, toterCode: dead, gefunden: killed, eingebaut: valid.length, ueberlebt: valid.filter(x => x.status === 'überlebt'), gleichwertig: res.filter(x => x.status === 'gleichwertig') });
     }
   } finally {
     // erst die Verknüpfung auf node_modules lösen (sonst würde das Entfernen der Arbeitskopie hineinlaufen), dann die Kopie

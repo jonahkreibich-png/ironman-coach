@@ -1,5 +1,11 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.44.0', items: [
+    'Ausgelassenes verschwindet überall. Lässt du etwas öfter aus, fragt die App einmal, ob du es verschieben oder pausieren willst.',
+    'Einfache Wörter: zum Beispiel „Fitness“ und „Müdigkeit“ statt Abkürzungen. Fachwörter stehen nur noch mit Erklärung da.',
+    'Plan: Vor Marathon und Halbmarathon schlägt die App bei Bedarf einen 4. lockeren Lauf vor. Der Umfang steigt höchstens etwa 10 % pro Jahr.',
+    'Morgens fragt der Coach nach Werten, wenn eine Woche lang keine kamen. „Was steht heute an?“ zeigt den Ablauf.'
+  ] },
   { version: '3.43.0', items: [
     'Plan: Er richtet sich nach deinem nächsten Ziel. Passt etwas nicht, zeigt Heute einen Vorschlag mit Vorschau. Ohne dein Okay ändert sich nichts.',
     'Widersprechen sich deine Angaben, fragt die App einmal nach (zum Beispiel Räder oder wie oft pro Woche).',

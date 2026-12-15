@@ -1,0 +1,530 @@
+{
+ "id": "v25-tri-sprint-pause",
+ "case": "pause",
+ "plan": [
+  "2026-10-26 base: - s28:test - b45:long - r55:test -",
+  "2026-11-02 base: - b40:long - r30:long - b70:test -",
+  "2026-11-09 base R: - s25:technique - r15:easy - b30:long+r20:long -",
+  "2026-11-16 base: - s42:technique - r25:easy - b45:long+r30:long -",
+  "2026-11-23 base: - s41:css - r28:fartlek - b50:long+r30:long -",
+  "2026-11-30 base R: - s31:technique - r15:easy - b30:long+r20:long -",
+  "2026-12-07 base: - s41:technique - r25:easy - b55:long+r30:long -",
+  "2026-12-14 base: - s42:technique - r25:easy - b60:long+r30:long -",
+  "2026-12-21 base R: - s29:technique - r20:easy - b35:long+r25:long -",
+  "2026-12-28 base: - r30:long - s42:technique - b65:long+r25:easy -",
+  "2027-01-04 base: - r30:long - s45:css - b70:long -",
+  "2027-01-11 base R: - s30:technique - r15:easy - b30:long+r20:long -",
+  "2027-01-18 base: - r30:long - s42:technique - b75:long -",
+  "2027-01-25 base: - r35:long - s42:technique - b80:long -",
+  "2027-02-01 base R: - s25:technique - r20:easy - b40:long+r20:long -",
+  "2027-02-08 base: - r35:long - s42:technique - b80:long -",
+  "2027-02-15 build: - r35:long - s37:endurance - b80:long+r10:easy -",
+  "2027-02-22 build R: - s31:technique - r15:easy - b40:long+r20:long -",
+  "2027-03-01 build: - r35:long - s41:css - b80:long -",
+  "2027-03-08 build: - r35:long - s42:css - b80:long -",
+  "2027-03-15 build R: - s28:technique - r20:easy - b40:long+r20:long -",
+  "2027-03-22 specific: - r30:long - r33:racepace - s25:endurance+b60:long+r20:easy -",
+  "2027-03-29 specific: - r35:long - s37:endurance - b75:long -",
+  "2027-04-05 specific R: - s30:technique - r15:easy - b35:long+r20:long -",
+  "2027-04-12 specific: - r35:long - s45:css - b80:long -",
+  "2027-04-19 race: - b35:easy - r25:easy - s44:technique b84:race"
+ ],
+ "scores": [
+  {
+   "sport": "swim",
+   "score": 45,
+   "measured": 45,
+   "confidence": 0.62,
+   "level": "solider Hobbysportler",
+   "range": 1,
+   "trend": [
+    44,
+    44,
+    45,
+    45,
+    45,
+    45
+   ],
+   "why": [
+    "±0 Schwimmen: 09.11., 2:28/100 m: gezählt, wie erwartet (Tempo der Einheit)",
+    "±0 Schwimmen: 08.11., 2:38/100 m: gezählt, wie erwartet (Tempo der Einheit)",
+    "±0 Schwimmen: 26.10., 2:29/100 m: gezählt, wie erwartet (Tempo der Einheit)",
+    "±0 Schwimmen: 12.10., 2:40/100 m: gezählt, wie erwartet (Tempo der Einheit)",
+    "±0 Schwimmen: 11.10., 2:40/100 m: gezählt, wie erwartet (Tempo der Einheit)"
+   ],
+   "gains": [
+    {
+     "key": "css",
+     "text": "CSS (Schwellen-Pace) auf 2:26/100 m → +2",
+     "delta": 2
+    },
+    {
+     "key": "cont",
+     "text": "Kraul am Stück auf 2000 m → +2",
+     "delta": 2
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "css",
+     "label": "CSS (Schwellen-Pace)",
+     "raw": 152.294,
+     "weight": 0.45,
+     "value": "2:32/100 m",
+     "marks": [
+      [
+       "need",
+       145,
+       "Für dein Ziel nötig: 2:25/100 m, es fehlen noch 7 s pro 100 m",
+       false
+      ],
+      [
+       "next",
+       146,
+       "Nächstes Etappenziel: 2:26/100 m",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "cont",
+     "label": "Kraul am Stück",
+     "raw": 1500,
+     "weight": 0.3,
+     "value": "1500 m",
+     "marks": [
+      [
+       "need",
+       900,
+       "Für dein Ziel nötig: 900 m, du bist schon 600 m weiter ✓",
+       true
+      ],
+      [
+       "next",
+       2000,
+       "Nächstes Etappenziel: 2000 m",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "tech",
+     "label": "Meter pro Zug",
+     "raw": 1.1111,
+     "weight": 0.25,
+     "value": "1,11 m (18 Züge/Bahn)",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "sport": "bike",
+   "score": 32,
+   "measured": 32,
+   "confidence": 0.64,
+   "level": "fortgeschritten",
+   "range": 1,
+   "trend": [
+    31,
+    31,
+    32,
+    32,
+    32,
+    32
+   ],
+   "why": [
+    "±0 Rad: 14.11., 23,5 km/h Rennrad bei Puls 130: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark)",
+    "±0 Rad: 06.11., 20,6 km/h Rennrad bei Puls 109: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 24.10., 20,5 km/h Rennrad bei Puls 109: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 17.10., 20,5 km/h Rennrad bei Puls 109: gezählt, wie erwartet (Tempo bei bekanntem Puls, Puls niedrig, nur vorsichtig hochgerechnet)",
+    "±0 Rad: 16.10., 23,4 km/h Rennrad bei Puls 130: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark)"
+   ],
+   "gains": [
+    {
+     "key": "thr",
+     "text": "Schwellen-Tempo auf 22,6 km/h → +1",
+     "delta": 1
+    },
+    {
+     "key": "long",
+     "text": "Längste Fahrt auf 270 min → +1",
+     "delta": 1
+    },
+    {
+     "key": "dec",
+     "text": "Eine lockere Einheit ab 60 min mit Puls aufzeichnen (Entkopplung) → Score genauer",
+     "delta": 0
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "thr",
+     "label": "Schwellen-Tempo",
+     "raw": 21.9491,
+     "weight": 0.65,
+     "value": "21,9 km/h (Gravel, flach)",
+     "marks": [
+      [
+       "need",
+       22.2,
+       "Für dein Ziel nötig: 22,2 km/h, es fehlen noch 0,3 km/h",
+       false
+      ],
+      [
+       "next",
+       22.6,
+       "Nächstes Etappenziel: 22,6 km/h",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "eff",
+     "label": "Effizienz locker",
+     "raw": 25.7238,
+     "weight": 0,
+     "value": "≈ 23,2 km/h an der Schwelle (aus lockeren Fahrten)",
+     "marks": []
+    },
+    {
+     "key": "long",
+     "label": "Längste Fahrt (Fragebogen)",
+     "raw": 240,
+     "weight": 0.2,
+     "value": "240 min",
+     "marks": [
+      [
+       "need",
+       75,
+       "Für dein Ziel nötig: 75 min, du bist schon 165 min weiter ✓",
+       true
+      ],
+      [
+       "next",
+       270,
+       "Nächstes Etappenziel: 270 min",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "dec",
+     "label": "Puls-Anstieg (Entkopplung)",
+     "raw": null,
+     "weight": 0.15,
+     "value": "–",
+     "marks": []
+    }
+   ]
+  },
+  {
+   "sport": "run",
+   "score": 56,
+   "measured": 56,
+   "confidence": 0.76,
+   "level": "solider Hobbysportler",
+   "range": 2,
+   "trend": [
+    55,
+    55,
+    55,
+    55,
+    56,
+    56
+   ],
+   "why": [
+    "±0 Laufen: 12.11., 8:00/km bei Puls 116: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "±0 Laufen: 11.11., 8:00/km bei Puls 116: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "±0 Laufen: 04.11., 6:31/km bei Puls 141: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark)",
+    "±0 Laufen: 29.10., 8:00/km bei Puls 116: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "±0 Laufen: 28.10., 8:00/km bei Puls 116: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
+    "+1 Laufen: Schwellen-Pace 6:21/km (vor 3 Wochen 6:25/km)",
+    "Laufen: 3 Schläge weniger Puls bei gleicher Pace wie vor 3 Wochen"
+   ],
+   "gains": [
+    {
+     "key": "thr",
+     "text": "Schwellen-Pace auf 6:06/km → +3",
+     "delta": 3
+    },
+    {
+     "key": "long",
+     "text": "Laufen am Stück auf 135 min → +1",
+     "delta": 1
+    },
+    {
+     "key": "dec",
+     "text": "Eine lockere Einheit ab 60 min mit Puls aufzeichnen (Entkopplung) → Score genauer",
+     "delta": 0
+    }
+   ],
+   "reached": [],
+   "parts": [
+    {
+     "key": "thr",
+     "label": "Schwellen-Pace",
+     "raw": 380.8751,
+     "weight": 0.65,
+     "value": "6:21/km",
+     "marks": [
+      [
+       "need",
+       392,
+       "Für dein Ziel nötig: 6:32/km, du bist schon 11 s schneller ✓",
+       true
+      ],
+      [
+       "next",
+       366,
+       "Nächstes Etappenziel: 6:06/km",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "eff",
+     "label": "Effizienz locker",
+     "raw": 374.4,
+     "weight": 0,
+     "value": "1,08 m pro Herzschlag (≈ 6:14/km an der Schwelle)",
+     "marks": []
+    },
+    {
+     "key": "long",
+     "label": "Laufen am Stück (Fragebogen)",
+     "raw": 120,
+     "weight": 0.2,
+     "value": "120 min",
+     "marks": [
+      [
+       "need",
+       45,
+       "Für dein Ziel nötig: 45 min, du bist schon 75 min weiter ✓",
+       true
+      ],
+      [
+       "next",
+       135,
+       "Nächstes Etappenziel: 135 min",
+       false
+      ]
+     ]
+    },
+    {
+     "key": "dec",
+     "label": "Puls-Anstieg (Entkopplung)",
+     "raw": null,
+     "weight": 0.15,
+     "value": "–",
+     "marks": []
+    }
+   ]
+  }
+ ],
+ "form": {
+  "ctl": null,
+  "target": 38,
+  "score": 0,
+  "bySport": {},
+  "tsb": null,
+  "why": [
+   "Zählt: deine Trainingsbelastung der letzten Wochen (Fitness-Wert 0) im Vergleich zu dem, was Sprint-Triathlon etwa braucht (38) = 0 von 100.",
+   "Frische (TSB –) zählt nicht mit: Sie schwankt jeden Tag und soll im Aufbau niedrig, vor dem Wettkampf hoch sein. Sie steht bei der Trainingsampel.",
+   "Die Leistungs-Scores (Tempo, Watt, Schwimm-Tempo, Kraft) zählen hier nicht mit: Sie stehen darunter und fließen in die Prognose – sonst würde Leistung doppelt zählen."
+  ]
+ },
+ "prog": {
+  "ok": true,
+  "missing": [
+   "Ein Schwimmtest (400 m und 200 m Kraul) macht die Schwimm-Prognose genauer.",
+   "Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer.",
+   "Ein 30-min-Lauftest macht die Lauf-Prognose genauer."
+  ],
+  "confidence": "mittel",
+  "confReasons": [
+   "Wettkampf in 23 Wochen: bis dahin kann sich viel ändern"
+  ],
+  "total": {
+   "label": "Sprint-Triathlon",
+   "best": 6832.9392,
+   "low": 6304.2098,
+   "high": 7635.7832
+  },
+  "parts": [
+   {
+    "label": "Schwimmen",
+    "sport": "swim",
+    "best": 1199.6464,
+    "low": 1127.6677,
+    "high": 1307.6146
+   },
+   {
+    "label": "Rad",
+    "sport": "bike",
+    "best": 3526.8842,
+    "low": 3233.5847,
+    "high": 3966.8334
+   },
+   {
+    "label": "Laufen",
+    "sport": "run",
+    "best": 1911.4085,
+    "low": 1786.9575,
+    "high": 2098.0851,
+    "note": "Abschlag nach dem Rad 4 %"
+   },
+   {
+    "label": "Wechsel",
+    "sport": "trans",
+    "best": 195,
+    "low": 156,
+    "high": 263.25
+   }
+  ],
+  "race": {
+   "date": "2027-04-25",
+   "total": {
+    "label": "Sprint-Triathlon",
+    "best": 6746.8656,
+    "low": 6215.3465,
+    "high": 7552.8249
+   },
+   "parts": [
+    {
+     "label": "Schwimmen",
+     "sport": "swim",
+     "best": 1186.5386,
+     "low": 1112.7612,
+     "high": 1297.2046
+    },
+    {
+     "label": "Rad",
+     "sport": "bike",
+     "best": 3500.243,
+     "low": 3203.756,
+     "high": 3944.9735
+    },
+    {
+     "label": "Laufen",
+     "sport": "run",
+     "best": 1886.4737,
+     "low": 1759.941,
+     "high": 2076.2727,
+     "note": "Abschlag nach dem Rad 4 %"
+    },
+    {
+     "label": "Wechsel",
+     "sport": "trans",
+     "best": 173.6104,
+     "low": 138.8883,
+     "high": 234.374
+    }
+   ],
+   "bike": {
+    "watts": null,
+    "kmh": 20.6,
+    "intensity": 0.9
+   },
+   "notes": [],
+   "weeks": 23,
+   "horizon": "mittel",
+   "confidence": "mittel",
+   "approx": null,
+   "growth": [
+    {
+     "sport": "run",
+     "level": "Fortgeschritten",
+     "gain": 0.0079,
+     "from": 2.6255,
+     "to": 2.6395,
+     "ceiling": 2.9118,
+     "years": 0.4189,
+     "basis": "typisch",
+     "trendWeeks": 8,
+     "trendShare": 0.0755
+    },
+    {
+     "sport": "bike",
+     "level": "Einsteiger",
+     "gain": 0.023,
+     "from": 1.398,
+     "to": 1.4394,
+     "ceiling": 2.1539,
+     "years": 0.4189,
+     "basis": "typisch",
+     "trendWeeks": 8,
+     "trendShare": 0.0566
+    },
+    {
+     "sport": "swim",
+     "level": "Erfahren",
+     "gain": 0.0113,
+     "from": 0.6566,
+     "to": 0.655,
+     "ceiling": 0.6673,
+     "years": 0.4189,
+     "basis": "typisch",
+     "trendWeeks": 8,
+     "trendShare": 0.0944
+    }
+   ]
+  },
+  "runDistances": [
+   {
+    "label": "5 km",
+    "sport": "run",
+    "best": 1837.8928,
+    "low": 1718.2283,
+    "high": 2017.3895
+   },
+   {
+    "label": "10 km",
+    "sport": "run",
+    "best": 3822.5795,
+    "low": 3573.6928,
+    "high": 4195.9094
+   },
+   {
+    "label": "Halbmarathon",
+    "sport": "run",
+    "best": 8434.1511,
+    "low": 7885.0068,
+    "high": 9257.8675
+   },
+   {
+    "label": "Marathon",
+    "sport": "run",
+    "best": 18440.2492,
+    "low": 17239.6118,
+    "high": 20241.2052
+   }
+  ],
+  "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 2 min schneller.",
+  "assumptions": [
+   "Rad ohne Watt: Schwellen-Tempo 21,9 km/h (Gravel, flach), im Rennen 90 % der Schwellen-Leistung auf dem Mountainbike, flach gerechnet.",
+   "Schwimmen: Kraul mit 2:40/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
+   "Laufen nach dem Rad: 4 % langsamer (0 Koppeleinheiten, mehr Koppeltraining verkleinert den Abschlag)."
+  ],
+  "bike": {
+   "watts": null,
+   "kmh": 20.4,
+   "intensity": 0.9
+  }
+ },
+ "legacy": [
+  "2026-10-27 swim Schwimmtest 400/200 m 18 0.9",
+  "2026-10-29 bike Lockere Ausfahrt 45 min (Mountainbike), gleichmäßig 40 12",
+  "2026-10-31 run Lauftest 30 min 40 5.3",
+  "2026-11-03 bike Lockere Ausfahrt 40 min (Mountainbike), hügelig 31 9",
+  "2026-11-05 run Lockerer Lauf 30 min 21 2.6",
+  "2026-11-07 bike Radtest 20 min 50",
+  "2026-11-10 swim Schwimmen: Technik + Ausdauer · Pull Buoy (750 m) 23 0.7",
+  "2026-11-12 run Lockerer Lauf 15 min mit Steigerungen 10 1.2",
+  "2026-11-14 run Lockerer Lauf 20 min 12 1.3",
+  "2026-10-29 swim Extra-Einheit 35",
+  "2026-11-05 swim Extra-Einheit 35",
+  "2026-11-12 swim Extra-Einheit 35"
+ ]
+}

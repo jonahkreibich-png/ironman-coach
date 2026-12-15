@@ -3,9 +3,11 @@
 import { describe, it, expect } from 'vitest';
 import { readTimeInput, checkField, crossCheck, parseNum, sessionInputSpec } from '../../shared/validate';
 import { tripleRead, tripleConflict, tripleSet, IV_T, SEC_T } from '../../shared/triple';
-import { swimRaceAdd, wetsuitF } from '../../shared/prognosis';
-import { repIst, doneSummary, buildAblauf } from '../../shared/ablauf';
+import { swimRaceAdd, wetsuitF, watchVo2max, runSourceCheck, planFactsOf } from '../../shared/prognosis';
+import { repIst, doneSummary, buildAblauf, ivRowsFor } from '../../shared/ablauf';
 import * as W from '../../shared/workouts';
+import { longRunTempoOk, longQWeeks, deficitOrder, phasePlan } from '../../shared/plangen';
+import { base as gpBase, goal as gpGoal } from '../helpers/goal-people';
 
 describe('Felder (validate.ts): Grenzen', () => {
   it('leer ist leer, nicht ungültig', () => {
@@ -118,6 +120,27 @@ describe('Prognose: Zuschläge an den Grenzen', () => {
   it('Neopren: schnelle Schwimmer unter 1:50/100 m profitieren weniger', () => {
     expect(wetsuitF(109)).toBe(0.96); expect(wetsuitF(110)).toBe(0.94); expect(wetsuitF(null)).toBe(0.94); expect(wetsuitF(0)).toBe(0.94);
   });
+  // Auftrag 53 (Mutationstest)
+  it('VO2max der Uhr: nur 20–95 gilt, Komma geht', () => {
+    const at = (v: any) => watchVo2max({ trend: [{ date: '2026-12-01', vo2max: v }] }, {}, '2026-12-15');
+    expect(at(20)!.v).toBe(20); expect(at(95)!.v).toBe(95); expect(at('52,5')!.v).toBe(52.5);
+    expect(at(19.9)).toBeNull(); expect(at(95.1)).toBeNull(); expect(at('')).toBeNull();
+    expect(watchVo2max({ trend: [] }, { thresholds: { vo2max: 48 } }, '2026-12-15')).toMatchObject({ v: 48, from: 'Profil' });
+  });
+  it('Lauf-Quelle: ohne Schwelle (0 oder leer) keine Prüfung', () => {
+    expect(runSourceCheck({ thresholds: { thresholdPaceRunSec: 0 } } as any, { runThrSpeed: null } as any, null)).toBeNull();
+    expect(runSourceCheck({ thresholds: {} } as any, { runThrSpeed: null } as any, null)).toBeNull();
+    expect(runSourceCheck({ thresholds: { thresholdPaceRunSec: 300 } } as any, { runThrSpeed: null } as any, null)!.thrSec).toBe(300);
+  });
+  it('Plan-Fakten: Koppeltraining nur gezählt, wenn erledigt und in den letzten 12 Wochen', () => {
+    const T = '2026-12-15'; const g: any = { date: '2027-03-01' };
+    const S = [{ id: 'a', date: '2026-12-10', sport: 'bike', title: 'Koppeltraining', plannedMinutes: 90 }, { id: 'b', date: '2026-12-12', sport: 'run', title: 'Lauf', plannedMinutes: 50 },
+      { id: 'c', date: '2026-09-01', sport: 'bike', title: 'Koppeltraining' }, { id: 'd', date: '2027-01-10', sport: 'bike', title: 'Koppeltraining', plannedMinutes: 120 }];
+    const f1 = planFactsOf(S, s => s.id !== 'x', {}, g, T, () => false);
+    expect(f1.bricksDone).toBe(1); expect(f1.bricksPlanned).toBe(1);
+    expect(planFactsOf(S, s => s.id === 'c', {}, g, T, () => false).bricksDone).toBe(0);
+    expect(planFactsOf(S, () => true, {}, g, T, () => false).longRidePlanned).toBe(120);
+  });
 });
 
 describe('Ablauf (ablauf.ts): Ist einer Wiederholung', () => {
@@ -160,6 +183,15 @@ describe('Ablauf (ablauf.ts): Grenzen der Zusammenfassung (Auftrag 53)', () => {
     expect(ch(100)).toEqual([]);
     expect(ch(101)).toEqual(['4 × 101 m Brust statt 4 × 100 m Brust']);
   });
+  it('alte Liste ohne lockere Teile: der lockere Teil kommt an seine Stelle (zwischen die Sätze), als „locker“ markiert', () => {
+    const p: any = { id: 'x', sport: 'run', title: 'Lauf', plannedMinutes: 60, ...W.build({ sport: 'run', kind: 'tempo', ctx: CTX, steps: [{ part: 'warm', min: 10, zone: 1 }, { part: 'main', reps: 2, min: 5, zone: 4, restMin: 2 }, { part: 'main', min: 10, zone: 2 }, { part: 'main', reps: 2, min: 5, zone: 4, restMin: 2 }, { part: 'cool', min: 5, zone: 1 }] } as any) };
+    const s0 = st([{ ti: 0, set: 1, sec: 300 }, { ti: 1, set: 1, sec: 300 }, { ti: 2, set: 3, sec: 300 }, { ti: 3, set: 3, sec: 300 }]);
+    expect(ivRowsFor(p, s0, null, THR, 'run').rows.map((x: any) => [x.ti, !!x.steady])).toEqual([[0, false], [1, false], [4, true], [2, false], [3, false]]);
+    // lockerer Teil in Zone 3 gelaufen: zählt ab Zone 3 als Belastung („mehr“), in Zone 2 nicht
+    const z = (zone: number) => doneSummary(p, st([0, 1].map(i => ({ ti: i, set: 1, sec: 300, full: true })).concat([{ ti: 4, set: 2, sec: 600, zone, full: true } as any], [2, 3].map(i => ({ ti: i, set: 3, sec: 300, full: true })))), null, THR, 'run')!;
+    expect([z(2).workDone, z(2).more]).toEqual([1200, null]);
+    expect([z(3).workDone, z(3).more]).toEqual([1800, 'more']); expect(z(3).changes).toEqual(['10 min in Zone 3 statt 2']);
+  });
   it('Uhr-Zeile ohne Soll wie das Aufwärmen (15 min): bis 5 % bzw. 15 s Abstand nur dort, sonst eigene Zeile', () => {
     const labels = (sec: number) => buildAblauf(run(3, 3), st([...rows([180, 180, 180]), { set: 1000, ti: null, full: true, sec }], { sections: [{ part: 'warm', min: '15' }, { part: 'cool', min: '10' }] }), null, THR, 'run', { done: true })
       .items.filter((x: any) => x.kind === 'set').length;
@@ -181,5 +213,29 @@ describe('Felder (validate.ts): Beschriftung und Rückfragen an den Grenzen (Auf
   it('0 km: nur „Distanz leeren“, nicht zusätzlich „langsamer als Gehen“', () => {
     const d = crossCheck('run', { km: 0, min: 30 });
     expect(d.map(x => x.key)).toEqual(['dist0']);
+  });
+});
+
+describe('Plan (plangen.ts): Grenzen (Auftrag 53)', () => {
+  it('Lauf-Qualität im langen Lauf: in den letzten 10 (Marathon) bzw. 7 Wochen vor dem Laufziel, nie ohne Ziel', () => {
+    expect(longQWeeks('run_marathon')).toBe(10); expect(longQWeeks('run_half')).toBe(7);
+    const m: any = { id: 'm', type: 'run_marathon', name: 'M', date: '2027-03-01', priority: 'A' };
+    expect(longRunTempoOk([m], '2026-12-21')).toBe(true);    // 70 Tage = 10 Wochen vorher
+    expect(longRunTempoOk([m], '2026-12-14')).toBe(false);   // 11 Wochen
+    expect(longRunTempoOk([m], '2027-02-23')).toBe(false);   // Rennwoche (0 Wochen)
+    expect(longRunTempoOk([], '2026-12-21')).toBe(false);
+    expect(longRunTempoOk([{ ...m, type: 'swim_goal' }], '2026-12-21')).toBe(false);
+  });
+  it('Erholungswoche alle 4 Wochen, aber nie direkt vor dem Tapering', () => {
+    const p = phasePlan(10, 'run_10k', 4);
+    expect(p[3].recovery).toBe(true);
+    expect(p[7]).toEqual({ phase: 'specific', recovery: false });   // letzte Woche vor dem Tapering
+    expect(p[8].phase).toBe('taper'); expect(p[9].phase).toBe('race');
+  });
+  it('Schwerpunkte: Lauf-Schwelle 0 zählt wie „nicht bekannt“', () => {
+    const g = gpGoal('tri_olympic', 16, 'A');
+    const without = deficitOrder({ ...gpBase, sports: ['swim', 'bike', 'run'], thresholds: { ...gpBase.thresholds, thresholdSpeedBikeKmh: 45, thresholdPaceRunSec: undefined } }, g, false);
+    expect(deficitOrder({ ...gpBase, sports: ['swim', 'bike', 'run'], thresholds: { ...gpBase.thresholds, thresholdSpeedBikeKmh: 45, thresholdPaceRunSec: 0 } }, g, false)).toEqual(without);
+    expect(without.indexOf('run')).toBeLessThan(without.indexOf('bike'));   // schnelles Rad: Rad zuletzt
   });
 });

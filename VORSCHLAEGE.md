@@ -1,3 +1,21 @@
+# Neue Vorschläge (Auftrag 53, 15.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| AR | **Mittellanger Lauf statt nur 4. Lauf** vor Marathon, wenn schon 4 Läufe in der Woche sind | Bei erfahrenen Läufern und Ü60-Marathon ist der lange Lauf trotz 4 Läufen noch über 40 % des Laufens. Ein zweiter, mittellanger Lauf (60–75 min) würde das lösen. | mittel | ja |
+| AS | **Jahresumfang im Fortschritt zeigen** (Stunden pro Woche: Vorjahr, jetzt, Plan) | Der neue Prüfer misst das schon. Für dich sichtbar wäre, ob der Anstieg passt. | klein | vielleicht |
+| AT | **Fachwort antippen = kurze Erklärung** an den Stellen, wo ein Fachwort bleiben muss (z. B. FTP, Pace) | Der neue Prüfer hält Fachwörter aus den Texten. Wo eins nötig ist, fehlt noch eine Erklärung direkt an der Stelle. | klein | ja |
+| AU | **Ausgelassene Einheiten: Grund wählen** (krank, keine Zeit, Wetter) | Heute erkennt die App wiederholtes Auslassen nur am Wochentag. Mit Grund könnte sie gezielter fragen (z. B. bei „krank“ nie nachfragen). | mittel | vielleicht |
+
+## Design-Ideen (Bilder in docs/design/a53)
+| Nr. | Was | Bild |
+|---|---|---|
+| AV | **Neues Design als Standard** (nach deinem „ja“): ruhigere Karten, einheitliche Diagramme, größere Tippflächen | docs/design/a53/vergleich.png |
+| AW | **Plan: eine Leiste „geplant / gemacht“** statt zwei großer Kästen im Trainingsdashboard (spart eine halbe Bildschirmhöhe) | docs/design/a53/nachher/plan-15pro-light.png |
+| AX | **Einheit: Ablauf als farbige Zeitleiste** (ein Balken je Teil, Höhe = Zone) über der Textliste | docs/design/a53/nachher/einheit-15pro-light.png |
+
+**Stand frühere Vorschläge:** AH, AJ, AL, AM, AN und AP sind jetzt eingebaut. AO und AQ gibt es im neuen Design (nur Test-Umgebung). AI ist nicht eingebaut.
+
 # Neue Vorschläge (Auftrag 52, 13.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |
