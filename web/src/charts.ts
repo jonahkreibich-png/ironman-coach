@@ -3,6 +3,7 @@ import { STATE } from './store';
 import { chartSegments } from '../../shared/chartdata';
 import { validDate } from '../../shared/load';
 import { $, esc, de, daysBetween, addDays, fmtDate, dowShort, todayStr } from './util';
+import { newLook } from './look';
 
 export const CHARTS = {};
 export let chartSeq = 0;
@@ -14,6 +15,7 @@ export function niceStep(range, target) {
 export function fmtTick(v, step) { const dec = step < 1 ? (step < 0.1 ? 2 : 1) : 0; return de(v, dec); }
 export function lineChart(pts, series, o) {
   o = o || {};
+  if (newLook() && o.endLabel === false) o = { ...o, endLabel: true }; // Auftrag 53: aktueller Wert immer beschriftet
   pts = (pts || []).filter(p => p && validDate(p.date)).slice().sort((a, b) => a.date.localeCompare(b.date));
   const vals = [];
   series.forEach(s => pts.forEach(p => { if (typeof p[s.key] === 'number' && Number.isFinite(p[s.key])) vals.push(p[s.key]); }));
@@ -24,6 +26,9 @@ export function lineChart(pts, series, o) {
   let lo = o.min != null ? o.min : Math.min(...vals), hi = o.max != null ? o.max : Math.max(...vals);
   // Auftrag 29: ein einzelner großer Wert (z. B. 19.999 m) bekam Achsen in 0,5er-Schritten (19997,5 …), die links herausragten
   if (lo === hi) { const pad = Math.max(1, Math.abs(lo) * 0.05); lo -= pad; hi += pad; }
+  // Auftrag 53 (neues Design): Skala nicht übertreiben – kleine Änderungen sehen klein aus (Spanne mindestens minSpan, Standard 15 % des Werts)
+  const NEW = newLook();
+  if (NEW && o.min == null && o.max == null) { const want = o.minSpan != null ? o.minSpan : Math.max(1, Math.abs((lo + hi) / 2) * 0.15); if (hi - lo < want) { const m = (lo + hi) / 2; lo = m - want / 2; hi = m + want / 2; if (o.floor != null && lo < o.floor) { hi += o.floor - lo; lo = o.floor; } } }
   const step = niceStep(hi - lo, 3);
   if (o.min == null) lo = Math.floor((lo - (hi - lo) * 0.06) / step) * step;
   if (o.max == null) hi = Math.ceil((hi + (hi - lo) * 0.06) / step) * step;
@@ -77,7 +82,7 @@ export function lineChart(pts, series, o) {
       if (o.endLabel !== false && si < 3) s += `<text class="end-l" x="${(e[0] + 8).toFixed(1)}" y="${(e[1] + 4).toFixed(1)}" style="fill:${ser.color}">${esc((ser.fmt || fmt)(e[2]))}</text>`;
     }
   });
-  const want = Math.min(span + 1, W < 400 ? 4 : 6);
+  const want = NEW ? 2 : Math.min(span + 1, W < 400 ? 4 : 6); // neues Design: Datum am Anfang und am Ende
   const ds = [...new Set(Array.from({ length: want }, (_, k) => Math.round(k * span / Math.max(1, want - 1))))];
   ds.forEach(d => {
     const anchor = d === 0 ? 'start' : (d === span ? 'end' : 'middle');
@@ -88,7 +93,8 @@ export function lineChart(pts, series, o) {
   s += '</svg>';
   CHARTS[id] = { pts, series, fmt, x, W, L, R, n, span, di };
   const legend = o.legend ? `<div class="legend">${series.map(se => `<span><i class="${se.dashed ? 'dash' : ''}" style="--c:${se.color}"></i>${esc(se.name)}</span>`).join('')}${(o.legendExtra || '')}</div>` : '';
-  return `<div class="chart" data-chart="${id}">${legend}${s}<div class="readout" id="ro-${id}" aria-live="polite"></div></div>`;
+  const mean = NEW && o.meaning !== false ? meaningLine(pts, series[0], o) : '';
+  return `<div class="chart" data-chart="${id}">${mean ? `<div class="meaning" data-chart-meaning>${esc(mean)}</div>` : ''}${legend}${s}<div class="readout" id="ro-${id}" aria-live="polite">${NEW ? esc('Antippen zeigt Datum und Wert') : ''}</div></div>`;
 }
 export function chartTap(e) {
   const hit = e.target.closest('[data-chart-hit]'); if (!hit) return false;
@@ -105,3 +111,25 @@ export function chartTap(e) {
   return true;
 }
 export function illnessShades() { return STATE.illnessPeriods.filter(p => p.start).map(p => ({ from: p.start, to: p.end || todayStr() })); }
+
+/* Auftrag 53 (neues Design): eine Zeile Bedeutung über jedem Diagramm, z. B. „Gestiegen um 3 in 4 Wochen“. Gleiche Regel für alle Diagramme. */
+export function meaningLine(pts: any[], ser: any, o: any = {}): string {
+  if (!ser) return '';
+  const l = (pts || []).filter(p => p && typeof p[ser.key] === 'number' && Number.isFinite(p[ser.key]));
+  if (l.length < 2) return '';
+  const a = l[0][ser.key], b = l[l.length - 1][ser.key]; const days = Math.max(1, daysBetween(l[0].date, l[l.length - 1].date));
+  const when = days >= 14 ? `${Math.round(days / 7)} Wochen` : days === 1 ? '1 Tag' : `${days} Tagen`;
+  const d = b - a; const tiny = Math.max(Math.abs(a) * 0.01, o.tiny != null ? o.tiny : 0.05);
+  const unit = o.unit ? ' ' + o.unit : '';
+  const dec = Math.abs(d) < 10 && Math.round(d) !== d ? 1 : 0;
+  const amt = o.fmtDelta ? o.fmtDelta(Math.abs(d)) : de(Math.abs(d), dec) + unit;
+  if (Math.abs(d) <= tiny) return `Etwa gleich geblieben in ${when}`;
+  return `${d > 0 ? 'Gestiegen' : 'Gesunken'} um ${amt} in ${when}${o.better ? (o.better === (d > 0 ? 'up' : 'down') ? ' (gut)' : '') : ''}`;
+}
+/* Auftrag 53 (neues Design): kleiner Verlauf statt der Mini-Linie ohne Achse – gleicher Aufbau wie alle Diagramme
+   (Achse mit Zahlen, Datum am Anfang und Ende, aktueller Wert beschriftet, Antippen zeigt Datum und Wert, Bedeutungs-Zeile). */
+export function trendChart(pts: { date: string; v: number | null }[], o: { name: string; color?: string; band?: { from: number; to: number } | null; min?: number; max?: number; minSpan?: number; floor?: number; better?: 'up' | 'down'; fmt?: (v: number) => string; invert?: boolean } ): string {
+  const p = (pts || []).filter(x => x && x.v != null).map(x => ({ date: x.date, v: x.v }));
+  return lineChart(p, [{ key: 'v', name: o.name, color: o.color || 'var(--accent)', fmt: o.fmt }], { h: 120, invert: o.invert, minSpan: o.minSpan, floor: o.floor, min: o.min, max: o.max, better: o.better,
+    bands: o.band ? [{ from: o.band.from, to: o.band.to, color: 'var(--good)' }] : [], label: o.name, maxGapDays: 60 });
+}

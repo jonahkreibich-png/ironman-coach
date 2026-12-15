@@ -3,7 +3,7 @@
 import { describe, test, expect, afterEach } from 'vitest';
 import { parseFit } from '../../shared/activity/fit';
 import { analyze } from '../../shared/activity/analyze';
-import { mapWatch, applyWatchMap, undoWatchMap, confirmWatchMap, autoWatchMap, ownAblauf } from '../../shared/watchmap';
+import { mapWatch, applyWatchMap, undoWatchMap, confirmWatchMap, autoWatchMap, ownAblauf, watchPieces, planItems } from '../../shared/watchmap';
 import { actualRows, evaluateIntervals, setWatchMapOn } from '../../shared/intervals';
 import { sectionsOf } from '../../shared/sections';
 import { buildAblauf } from '../../shared/ablauf';
@@ -202,5 +202,52 @@ describe('Lage je Bahn nachtragen (AD)', () => {
     const m: any = mergeActivities(old, fromFile, {});
     expect(m.laps.some((l: any) => Array.isArray(l.lens) && l.lens.length)).toBe(true);
     expect(m.sources.sort()).toEqual(['file', 'healthfit']);
+  });
+});
+
+// Auftrag 53 (Mutationstest): Grenzen der Zuordnung, die bisher kein Test festhielt
+describe('Zuordnung: Pausen, Lage bei Gleichstand, Zusatzstück im Hauptteil (Auftrag 53)', () => {
+  const lap = (m: number, sec: number, stroke: string | null, extra: any = {}) => ({ kind: 'work', m, sec, stroke, ...extra });
+  const rest = (sec: number, extra: any = {}) => ({ kind: 'rest', m: 0, sec, ...extra });
+  const swimAct = (laps: any[]) => ({ id: 'syn-swim', sport: 'swim', source: 'healthfit', laps });
+  const plan: any = { sport: 'swim', spec: { sport: 'swim', kind: 'endurance', ctx: { css: 150, breast100: 165, crawl100: 150, pool: 25 },
+    steps: [{ part: 'warm', m: 200, zone: 1, mode: 'easy' }, { part: 'main', reps: 4, m: 100, zone: 2, mode: 'crawl', restSec: 20 }, { part: 'cool', m: 100, zone: 1, mode: 'easy' }] } };
+  const main4 = [lap(100, 100, 'crawl'), rest(20), lap(100, 100, 'crawl'), rest(20), lap(100, 100, 'crawl'), rest(20), lap(100, 100, 'crawl'), rest(40)];
+
+  test('Pausen-Runden zählen zum Stück davor, Erholungspuls = niedrigster Wert', () => {
+    const { pieces } = watchPieces(swimAct([lap(100, 100, 'crawl', { avgHr: 150 }), rest(20, { endHr: 120 }), rest(15, { avgHr: 110 }), lap(100, 100, 'crawl')]), 'swim');
+    expect(pieces).toHaveLength(2);
+    expect(pieces[0].rest).toBe(35); expect(pieces[0].restHr).toBe(110);
+    expect(pieces[1].rest).toBe(0);
+  });
+  test('Laufen: Minuten-Schritt wird zu Sekunden (15 min = 900 s)', () => {
+    const { items } = planItems({ sport: 'run', spec: { sport: 'run', steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', reps: 2, min: 3, zone: 4, restMin: 2 }] } }, { runThrSec: 300 }, 'run');
+    expect(items[0]).toMatchObject({ part: 'warm', size: 900, unit: 'sec' });
+  });
+  test('Einschwimmen in zwei Stücken mit 30 s Pause: zusammengefasst; Lage bei Gleichstand = erstes Stück', () => {
+    const r = mapWatch(plan, swimAct([lap(100, 110, 'breast'), rest(30), lap(100, 100, 'crawl'), rest(40), ...main4, lap(100, 110, 'crawl')]), {}, { manual: true });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.map.lines.find(l => l.label === 'Einschwimmen')!.ist).toBe('100 + 100 m');
+    expect(r.map.sections.find(s => s.part === 'warm')).toMatchObject({ meters: '200', stroke: 'breast' });
+  });
+  test('Pause über 30 s innerhalb des Einschwimmens: nicht zusammengefasst', () => {
+    const r = mapWatch(plan, swimAct([lap(100, 110, 'breast'), rest(31), lap(100, 100, 'crawl'), rest(40), ...main4, lap(100, 110, 'crawl')]), {}, { manual: true });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.map.lines.find(l => l.label === 'Einschwimmen')!.ist).not.toMatch(/\+/);
+  });
+  test('Zusätzliches Stück mitten im Hauptteil steht an seiner Stelle in den Zeilen', () => {
+    const mid = [lap(100, 100, 'crawl'), rest(20), lap(100, 100, 'crawl'), rest(40), lap(25, 30, 'crawl'), rest(40), lap(100, 100, 'crawl'), rest(20), lap(100, 100, 'crawl'), rest(40)];
+    const r = mapWatch(plan, swimAct([lap(200, 220, 'breast'), rest(40), ...mid, lap(100, 110, 'crawl')]), {}, { manual: true });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.map.rows.map(x => x.m)).toEqual([100, 100, 25, 100, 100]);
+  });
+  test('Laufen ohne Strecke: Abschnitt ohne km, Minuten auf eine Stelle gerundet', () => {
+    const run: any = { sport: 'run', spec: { sport: 'run', kind: 'intervals', ctx: { runThrSec: 300, lthrRun: 170 }, steps: [{ part: 'warm', min: 10, zone: 1 }, { part: 'main', reps: 3, min: 3, zone: 4, restMin: 2 }, { part: 'cool', min: 5, zone: 1 }] } };
+    const w = (sec: number, kind = 'work') => ({ kind, sec, avgHr: 160 });
+    const a = { id: 'syn-run', sport: 'run', source: 'healthfit', laps: [w(596, 'warmup'), w(180), w(120, 'rest'), w(180), w(120, 'rest'), w(180), w(120, 'rest'), w(300, 'cooldown')] };
+    const r = mapWatch(run, a, { runThrSec: 300, lthrRun: 170 });
+    if (!r.ok) throw new Error(r.reason);
+    const warm = r.map.sections.find(s => s.part === 'warm')!;
+    expect(warm.min).toBe('9.9'); expect(warm.km).toBeUndefined();
   });
 });

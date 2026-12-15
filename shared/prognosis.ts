@@ -119,7 +119,7 @@ export function runSourceCheck(prof: Partial<Profile>, est: Pick<Estimates, 'run
   const how = (th.estimated || []).includes('thresholdPaceRunSec') ? 'geschätzt aus dem Profil' : /^Trend/i.test(src) ? 'aus lockeren Läufen hochgerechnet' : src ? 'aus „' + src + '“' : 'ohne Test';
   const test = 'Ein 30-min-Lauftest (15 min einlaufen, dann 30 min so schnell, wie du es gleichmäßig halten kannst) klärt das.';
   let text: string | null = null;
-  if (far) text = 'Deine Uhr schätzt VO2max ' + String(vo2!.v).replace('.', ',') + ' – das passt zu einer Schwelle von etwa ' + mmss(vo2ThrSec!) + '/km. Gerechnet wird mit ' + mmss(thrSec) + '/km (' + how + ', etwa VDOT ' + Math.round(vdotThr) + '). Beides liegt weit auseinander, die Lauf-Prognose ist darum unsicher.';
+  if (far) text = 'Deine Uhr schätzt VO2max ' + String(vo2!.v).replace('.', ',') + ' – das passt zu einer Schwelle von etwa ' + mmss(vo2ThrSec!) + '/km. Gerechnet wird mit ' + mmss(thrSec) + '/km (' + how + '). Beides liegt weit auseinander, die Lauf-Prognose ist darum unsicher.';
   else if (extrapolated && /^Trend/i.test(src)) text = 'Die Schwelle ' + mmss(thrSec) + '/km ist ' + how + ', nicht gemessen.';
   return { thrSec, vdotThr: Math.round(vdotThr * 10) / 10, vo2, vo2ThrSec, diffPct, extrapolated, uncertain: far, text, test: text ? test : null };
 }

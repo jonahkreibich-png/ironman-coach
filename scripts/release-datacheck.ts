@@ -22,6 +22,7 @@ import { mainGoal } from '../shared/goals';
 import { localDate } from '../shared/tz';
 import * as C from '../shared/core';
 import { consistencyIssues } from '../shared/plancheck';
+import { yearVolumeOf, YEAR_INC } from '../shared/trainingrules';
 import { refreshFuture, refreshAdjustments } from '../shared/refresh';
 import { checkValueClaims, valueFacts } from '../shared/coach/claims';
 
@@ -88,6 +89,16 @@ export async function releaseDataCheck(src: string, today = localDate()): Promis
           if (open.length) throw new Error('nach der Pflege noch: ' + open.map(x => x.text).join(' | ').slice(0, 300));
         });
       }
+      // Auftrag 53 (Vorschlag AM): Jahresumfang – eigene Stunden pro Woche im Plan gegen das Vorjahr (eingetragenes Training der letzten bis zu
+      // 52 Wochen, ohne Teamsport; erst ab 8 Wochen Daten). Nur gemessen und im Protokoll, kein Release-Stopp (keine automatische Korrektur).
+      await step('Jahresumfang', () => {
+        const mon = C.weekRange(today)[0]; const first = (C.planDays(L.baseWeeks)[0] || {} as any).date || today; const mins: number[] = [];
+        for (let k = 1; k <= 52; k++) { const m = C.addDays(mon, -7 * k); if (m < first) break; mins.push(C.ownDoneMinutes(L.state, L.baseWeeks, m, C.addDays(m, 6)).min); }
+        if (mins.length < 8) { stats.jahresumfang = `zu wenig Daten (${mins.length} Wochen)`; return; }
+        const prev = mins.reduce((a, b) => a + b, 0) / mins.length / 60;
+        const yv = yearVolumeOf(C.applyAdjustments(L.baseWeeks, L.state.adjustments || {}), today, prev);
+        stats.jahresumfang = yv ? `Plan ${yv.plan.toFixed(1)} h/W, vorher ${prev.toFixed(1)} h/W (${mins.length} Wochen), ${yv.inc >= 0 ? '+' : ''}${Math.round(yv.inc * 100)} %${yv.inc > YEAR_INC + 0.05 && yv.plan - yv.prev > 1 ? ' – über dem Ziel' : ''}` : 'Plan zu kurz';
+      });
       await step('Scores', () => { const acts = [...namedFromPlan(L.state, L.baseWeeks, C.recordedActivities(L.state)), ...legacyActivities(L.state, L.baseWeeks, L.profile)] as any[]; const chosen = ['swim', 'bike', 'run', 'strength'].filter(x => ((L.profile && L.profile.sports) || []).includes(x)); // wie die App (Auftrag 24): nur gewählte Sportarten
         const sc = sportScores({ today, activities: acts, trend: L.state.trend, illness: L.state.illnessPeriods, profile: L.profile, goal: mainGoal(L.goals, today) } as any, chosen.length ? chosen as any : undefined); stats.scores = sc.map(x => `${x.sport} ${x.score}`).join(', '); for (const x of sc) if (!Number.isFinite(x.score)) throw new Error(`${x.sport}: ungültig`); });
       // Auftrag 23: Prognose für jedes Ziel (mit Platzhalter-Terminen) muss für jeden Nutzer rechnen und plausible Zeiten liefern

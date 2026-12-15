@@ -11,6 +11,7 @@ import { backupDue } from './daten';
 import { APP, APP_RELEASE } from '../config';
 import { daysUntil } from '../../../shared/race';
 import { notifySummary, themeLabel } from './einstellungen';
+import { LOOK_ALLOWED, newLook } from '../look';
 
 interface Row { sub: string; icon: string; color: string; title: string; sub2?: string; value?: string; badge?: string; keys?: string }
 interface Group { title: string; rows: Row[] }
@@ -88,10 +89,15 @@ function profileCard(): string {
     <span class="grow"><span class="t" style="font-size:var(--t-lg)">${esc(name)}</span><br><span class="s">${esc(t('mehr.profilCard'))}</span></span><span class="chev">${ic('right')}</span></span></button>`;
 }
 
+export function lookSwitch(): string {
+  return `<div class="card look-switch" data-look-switch><div class="spread"><span class="grow"><b>Neues Design ausprobieren</b><br><span class="xs muted">Nur in der Test-Umgebung. Alt und neu jederzeit wechselbar.</span></span></div><div class="seg" role="group" aria-label="Design">${[['alt', 'Bisher'], ['neu', 'Neu']].map(([v, l]) => `<button class="${(newLook() ? 'neu' : 'alt') === v ? 'on' : ''}" data-act="set-look" data-v="${v}" aria-pressed="${(newLook() ? 'neu' : 'alt') === v}">${l}</button>`).join('')}</div></div>`;
+}
 export function renderMehr(): string {
   const q = norm(QUERY.trim());
   const groups = mehrGroups();
   let h = `<div class="mehr-search"><span class="ic" aria-hidden="true">${ic('search')}</span><input class="inp" type="search" id="mehr-q" data-ch="mehr-q" placeholder="${esc(t('mehr.search'))}" aria-label="${esc(t('mehr.search'))}" value="${esc(QUERY)}" autocomplete="off" enterkeyhint="search"></div>`;
+  // Auftrag 53: Design-Vorschau – nur in der Test-Umgebung, ganz oben, damit man schnell zwischen alt und neu wechseln kann
+  if (LOOK_ALLOWED && !q) h += lookSwitch();
   h += `<div data-mgroup="profile" ${q && !norm(String((profile() as any).name || '') + ' profil ziele').includes(q) ? 'hidden' : ''}>${profileCard()}</div>`;
   for (const g of groups) {
     const any = g.rows.some(r => hit(r, g, q));

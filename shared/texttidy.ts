@@ -4,9 +4,10 @@
    - splitMsg: Kernaussage + höchstens 2 kurze Sätze, der Rest erst beim Antippen
    - textIssues: Text-Prüfer (Titel, Wiederholung des Titels, doppelte Zahlen, interne Wörter, Geschlecht, Widersprüche) für Tests über
      alle Bildschirme, Coach-Nachrichten und Mitteilungen. In sich geschlossen wie repeatcheck.ts (läuft per toString() auch im Browser). */
+import { plainWords } from './plainwords';
 export const TITLE_MAX = 40;
 export function shortTitle(title: any): string {
-  let t = String(title == null ? '' : title).trim();
+  let t = plainWords(String(title == null ? '' : title), 'title').trim(); // Auftrag 53: einfache Wörter statt Fachwörter
   t = t.replace(/^Schwimmen: (?:Kraul|Schwimmen|Brust) lernen, Stufe \d+: ([^·(→;]+?)(?:\s*·[^(→;]*)?\s*(?:\(([\d.]+ m)\))?$/, (_m, a, m) => `Schwimmen: ${String(a).trim()}${m ? ', ' + m : ''}`);
   if (t.length <= TITLE_MAX) return t;
   t = t.replace(/\s*\((?:Gravelbike|Rennrad|Mountainbike|Zeitfahrrad|Trekkingrad|E-Bike)\)/g, '').replace(/ mit (\d+ min )/, ', $1').replace(/, mit /g, ' mit ').trim();
@@ -17,7 +18,7 @@ export function shortTitle(title: any): string {
 /* Auftrag 51: Titel einer Coach-Karte, wie die App ihn zeigt (vorher nur in web/src/views/coach.ts; der Coach-Prüfer prüfte deshalb den
    gespeicherten Titel „Plan an die Trainingsregeln angepasst“, den niemand sieht). Eine Stelle für App, Prüfer und Tests. */
 export function cardTitle(title: any): string {
-  const t0 = plainText(title).replace(/^Bewertung aktualisiert: /, 'Bewertung: ').replace(/^Plan an die Trainingsregeln angepasst$/, 'Plan angepasst');
+  const t0 = plainWords(plainText(title), 'title').replace(/^Bewertung aktualisiert: /, 'Bewertung: ').replace(/^Plan an die Trainingsregeln angepasst$/, 'Plan angepasst');
   const m = /^(Bewertung: )(.+)$/.exec(t0); return m ? m[1] + shortTitle(m[2]) : t0;
 }
 const SWAP: [RegExp, string | ((...a: any[]) => string)][] = [

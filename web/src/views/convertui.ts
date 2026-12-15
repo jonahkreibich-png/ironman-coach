@@ -6,6 +6,7 @@
    „Andere Vorschläge“ mit 2-3 weiteren Varianten; direkt nach dem Übernehmen „Rückgängig“ im Hinweis; an der Einheit „Original
    wiederherstellen“, solange sie umgewandelt ist (auch Tage später und nach dem Neuladen – die Umwandlung ist eine gespeicherte Anpassung).
    Übernommen wird als eigene Anpassung; Coach, Bewertung, Woche und Chat lesen den Plan mit Anpassungen. */
+import { shortTitle } from '../../../shared/texttidy';
 import { STATE, PLAN, SESS_BY_ID, saveState, rebuildPlanIndex } from '../store';
 import { esc, todayStr, fmtDate, dowShort } from '../util';
 import { on, openSheet, closeSheet, refreshSheet } from '../kit';
@@ -78,7 +79,7 @@ function sheet(): string {
   const { s, list, pick, warn } = CUR; const o = list[pick];
   const ns = { ...s, ...o.set, _adj: null };
   const others = list.map((x, i) => ({ x, i })).filter(z => z.i !== pick);
-  return `<div class="stack" data-conv-sheet data-pick="${pick}"><div class="hint">${esc(dowShort(s.date))} ${esc(fmtDate(s.date))}: statt „${esc(s.title)}“</div>
+  return `<div class="stack" data-conv-sheet data-pick="${pick}"><div class="hint">${esc(dowShort(s.date))} ${esc(fmtDate(s.date))}: statt „${esc(shortTitle(s.title))}“</div>
     <div class="card flat stack" data-conv-main><b>${esc(o.set.title)}</b><div class="small muted">${esc(metaLine(ns))}</div></div>
     ${compare(s, o, warn)}
     <button class="btn block" data-act="conv-apply" data-v="${pick}">${warn.length ? 'Trotzdem übernehmen' : 'Übernehmen'}</button>

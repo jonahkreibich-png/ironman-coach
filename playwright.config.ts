@@ -8,6 +8,8 @@ const TEST_VAPID = JSON.stringify(generateKeyPairSync('ec', { namedCurve: 'P-256
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 30000,
+  /* Auftrag 53 (AK): unter Last braucht der App-Start in WebKit länger als die Standard-5 s („#app leer“, allein grün) */
+  expect: { timeout: 10000 },
   fullyParallel: true,
   // Ein Worker: mehrere Tests nutzen denselben lokalen Server mit Datenbank (Nutzer anlegen, zurücksetzen)
   workers: 1,

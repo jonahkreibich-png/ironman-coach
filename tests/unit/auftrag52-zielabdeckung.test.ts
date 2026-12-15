@@ -25,8 +25,8 @@ describe('Ziel-Abdeckung (Simulation vieler Testnutzer)', () => {
     console.log('ZIELABDECKUNG\n' + rows.join('\n'));
     const fails = results.flatMap(r => r.issues.map(i => `${r.who}/${r.goal}/${r.prio}: ${i.msg}`));
     if (fails.length) console.log('FUNDE\n' + fails.join('\n'));
-    // Untergrenze je Regel (Stand Auftrag 52): darf nicht sinken. Die restlichen Funde stehen mit Grund im ERGEBNIS.
-    const FLOOR: Record<string, number> = { goalKey: 98, goalPriority: 100, brick: 97, focusGoal: 100, taperLen: 100, longShare: 84, racePace: 100 };
+    // Untergrenze je Regel (Stand Auftrag 53: brick 100, goalKey 99): darf nicht sinken. Die restlichen Funde stehen mit Grund im ERGEBNIS.
+    const FLOOR: Record<string, number> = { goalKey: 99, goalPriority: 100, brick: 100, focusGoal: 100, taperLen: 100, longShare: 84, racePace: 100 };
     for (const rule of Object.keys(COVER_RULES)) {
       const ok = Math.round((1 - results.filter(r => r.issues.some(i => i.rule === rule)).length / results.length) * 100);
       expect(ok, rule).toBeGreaterThanOrEqual(FLOOR[rule] ?? 100);

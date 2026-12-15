@@ -266,3 +266,12 @@ describe('Erholungswoche nie unter der Hälfte (lockere Einheit an freiem Tag)',
     expect(w.days.flatMap((d: any) => d.sessions).length).toBe(n);
   });
 });
+
+/* Auftrag 53: kein Satzende nach „ca.“ – Ein- und Auslaufen mit gleicher Zone sind keine Wiederholung, ein echter doppelter Satz schon */
+import { sentenceRepeats as sr53 } from '../../shared/repeatcheck';
+describe('Wiederholungs-Prüfer: Abkürzungen (Auftrag 53)', () => {
+  test('„ca. 1,3 km“ trennt keinen Satz', () => {
+    expect(sr53('1. Einlaufen: 10 min (ca. 1,3 km) ganz locker (Z1: 7:42–8:17/km, Puls unter 119)\n3. Auslaufen: 5 min (ca. 600 m) ganz locker (Z1: 7:42–8:17/km, Puls unter 119)')).toEqual([]);
+    expect(sr53('Heute locker laufen, etwa 40 Minuten. Heute locker laufen, etwa 40 Minuten.').length).toBe(1);
+  });
+});

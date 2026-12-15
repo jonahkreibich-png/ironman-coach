@@ -1263,16 +1263,19 @@ const ownMin = (w: any, sport?: string) => sport ? weekMinutes(w, sport) : ownWe
 /* Auftrag 15: bei kleinem Umfang ist +10 % kleiner als eine kurze Einheit (z. B. 78 min + 15 min Kraft); dann sind bis +15 min erlaubt */
 export const SMALL_STEP = 15;
 export function enforceVolume(weeks: any[], maxInc: number, budgetMin = Infinity, prev: any = null, keepN: ((w: any, sport: string, allowMin?: number) => number) | null = null, keepIds = new Set<string>()) {
-  const scaleWeek = (w: any, sport: string | undefined, f: number) => w.days.forEach((d: any) => { d.sessions = d.sessions.map((s: any) => {
-    if (keepIds.has(s.id) || s.fixed || s.race || !s.plannedMinutes || (sport && s.sport !== sport) || s.sport === 'rest' || (s.spec && s.spec.title)) return s;
+  // Auftrag 53 (Fehlerart P6): eine Stelle für „lässt sich kürzen“ – die Kürzung unten zieht genau das als fest ab, was hier nicht
+  // gekürzt wird. Vorher zählten Kraul-Lernstufen als fest, wurden beim Kürzen aber mitgekürzt: jede Woche wurde zu stark gekürzt und war
+  // dann der Bezug der nächsten, der Plan schrumpfte nach einem Wettkampf Woche für Woche (Langdistanz: 8 h → unter 3 h pro Woche).
+  const scalable = (s: any, f: number) => !keepIds.has(s.id) && !s.fixed && !s.race && !!s.plannedMinutes && s.sport !== 'rest' && !(s.spec && s.spec.title)
     // Auftrag 19: Kraft aus dem festen Wochenaufbau bleibt so lang wie gewünscht (z. B. Ganzkörper 30 min)
-    if (s.sport === 'strength' && s.pattern) return s;
-    if (!keepIds.has(s.id) && s.spec && (!s.stage || (s.sport === 'swim' && f < 1))) { const r = W.rebuildScaled(s, f); return r ? keepExcuse(s, { ...s, ...r, plannedKm: r.plannedKm ?? undefined }) : s; }
-    return s;
+    && !(s.sport === 'strength' && s.pattern) && !!s.spec && (!s.stage || (s.sport === 'swim' && f < 1));
+  const scaleWeek = (w: any, inPass: (s: any) => boolean, f: number) => w.days.forEach((d: any) => { d.sessions = d.sessions.map((s: any) => {
+    if (!inPass(s) || !scalable(s, f)) return s;
+    const r = W.rebuildScaled(s, f); return r ? keepExcuse(s, { ...s, ...r, plannedKm: r.plannedKm ?? undefined }) : s;
   }); });
   // Zeitbudget pro Woche (ohne feste Termine wie Teamsport und Wettkampf)
   const own = (w: any) => w.days.reduce((a: number, d: any) => a + d.sessions.filter((s: any) => !s.fixed && !s.race && s.sport !== 'rest' && !s.cancelled).reduce((b: number, s: any) => b + (s.plannedMinutes || 0), 0), 0);
-  for (const w of weeks) for (let guard = 0; guard < 6 && own(w) > budgetMin + 5; guard++) scaleWeek(w, undefined, Math.max(0.5, budgetMin / own(w) * 0.98));
+  for (const w of weeks) for (let guard = 0; guard < 6 && own(w) > budgetMin + 5; guard++) scaleWeek(w, () => true, Math.max(0.5, budgetMin / own(w) * 0.98));
   const all = prev ? [prev, ...weeks] : weeks;
   for (let i = 1; i < all.length; i++) {
     // Wochen mit eigener Vorgabe bleiben, wie sie vorgegeben sind
@@ -1283,7 +1286,14 @@ export function enforceVolume(weeks: any[], maxInc: number, budgetMin = Infinity
     let j0 = i - 1; while (j0 > 0 && (runTestW(all[j0]) || all[j0].isRecoveryWeek || all[j0].lightWeek || all[j0].reduced || all[j0].entry || all[j0].partial || all[j0].phase === 'taper' || all[j0].phase === 'race' || (all[j0].races || []).length)) j0--;
     // angebrochene Woche (Plan ab heute) ist kein Bezug für die Steigerung
     if (all[j0].partial || all[i].partial) continue;
-    for (const sport of [undefined, 'run'] as (string | undefined)[]) {
+    // Auftrag 53 (Fehlerart P6): erst das Laufen begrenzen, dann den Gesamtumfang – und wurde das Laufen schon begrenzt, kürzt der Gesamt-
+    // Durchgang nur die anderen Sportarten. Vorher kürzte erst der Gesamt-Durchgang alle Sportarten (auch das Laufen) und danach der Lauf-
+    // Durchgang das Laufen noch einmal (gemessen am kleinen Laufumfang einer Rad-Phase): beides zusammen drückte jede Woche unter den Bezug
+    // der nächsten, nach einem B-Rad-Rennen schrumpfte der Plan zur Langdistanz Woche für Woche (8 h → unter 3 h, Koppelläufe fielen weg).
+    let runCut = false;
+    for (const sport of ['run', undefined] as (string | undefined)[]) {
+      const skipRun = !sport && runCut;
+      const inPass = (x: any) => sport ? x.sport === sport : !(skipRun && x.sport === 'run');
       // Auftrag 18: Laufumfang nie gegen eine Woche mit Lauftest messen (der Test ersetzt den langen Lauf), sondern gegen die normale Woche davor
       const runTestWeek = (w: any) => (w.days || []).some((d: any) => (d.sessions || []).some((s: any) => s && s.sport === 'run' && s.spec && s.spec.kind === 'test'));
       // Auftrag 19: für das Laufen zählen Wochen mit dem abwechselnden Ruhetag als Bezug (Laufumfang meist voll)
@@ -1298,25 +1308,32 @@ export function enforceVolume(weeks: any[], maxInc: number, budgetMin = Infinity
         const incL = Math.pow(maxInc, stepsL);
         const allow = sport ? ref * incL : Math.max(ref * incL, ref + SMALL_STEP);
         if (ref < (sport ? 40 : 60) || cur <= allow) break;
-        const fixed = all[i].days.reduce((a: number, d: any) => a + d.sessions.filter((s: any) => (s.fixed || s.stage) && !s.race && s.sport !== 'football' && !s.cancelled && (!sport || s.sport === sport)).reduce((b: number, s: any) => b + (s.plannedMinutes || 0), 0), 0);
+        if (sport) runCut = true;
+        const fixed = all[i].days.reduce((a: number, d: any) => a + d.sessions.filter((s: any) => (!scalable(s, 0.9) || !inPass(s)) && !s.race && s.sport !== 'football' && s.sport !== 'rest' && !s.cancelled && (!sport || s.sport === sport)).reduce((b: number, s: any) => b + (s.plannedMinutes || 0), 0), 0);
         const f = Math.max(0.3, (allow - fixed) / Math.max(1, cur - fixed) * 0.98);
         const before = ownMin(all[i], sport);
-        scaleWeek(all[i], sport, f);
+        scaleWeek(all[i], inPass, f);
         if (ownMin(all[i], sport) >= before) {
           // Auftrag 18: der Reihe nach probieren (eine harte Einheit mit festen Intervallen lässt sich oft nicht kürzen)
-          const cands = all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !x.fixed && !x.race && !x.long && !/^Langer/.test(x.title || '') && (!sport || x.sport === sport) && ['run', 'bike', 'swim'].includes(x.sport) && x.plannedMinutes >= 25).sort((a: any, b: any) => (+!!a.hard - +!!b.hard) || b.plannedMinutes - a.plannedMinutes);
+          const cands = all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !x.fixed && !x.race && !x.long && !/^Langer/.test(x.title || '') && inPass(x) && ['run', 'bike', 'swim'].includes(x.sport) && x.plannedMinutes >= 25).sort((a: any, b: any) => (+!!a.hard - +!!b.hard) || b.plannedMinutes - a.plannedMinutes);
           let did = false;
           for (const cand of cands) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb, { plannedKm: rb.plannedKm ?? undefined }); did = true; break; } }
           // zuletzt: kurze lockere Einheiten (ab 20 min) um 5 min, sonst den Koppellauf weglassen (er ist freiwillig)
-          if (!did) for (const cand of all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !x.fixed && !x.race && !x.hard && (!sport || x.sport === sport) && ['run', 'bike', 'swim'].includes(x.sport) && x.plannedMinutes >= 20 && !/^(Koppellauf|Wechsel-Lauf)/.test(x.title || ''))) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb, { plannedKm: rb.plannedKm ?? undefined }); did = true; break; } }
+          if (!did) for (const cand of all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !x.fixed && !x.race && !x.hard && inPass(x) && ['run', 'bike', 'swim'].includes(x.sport) && x.plannedMinutes >= 20 && !/^(Koppellauf|Wechsel-Lauf)/.test(x.title || ''))) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb, { plannedKm: rb.plannedKm ?? undefined }); did = true; break; } }
           // Auftrag 46: lässt sich sonst nichts kürzen, Kraft (nicht aus dem festen Aufbau) um 5 min – vorher blieb die Woche über der Grenze
           if (!did && !sport) for (const cand of all[i].days.flatMap((d: any) => d.sessions).filter((x: any) => x.sport === 'strength' && !keepIds.has(x.id) && x.spec && !x.pattern && !x.fixed && x.plannedMinutes >= 20)) { const rb = W.rebuildScaled(cand, (cand.plannedMinutes - 5) / cand.plannedMinutes); if (rb && rb.plannedMinutes < cand.plannedMinutes) { Object.assign(cand, rb); did = true; break; } }
-          if (!did) for (const d of all[i].days) { const b = (d.sessions || []).find((x: any) => /^(Koppellauf|Wechsel-Lauf)/.test(x.title || '') && !keepIds.has(x.id) && !x.fixed && !x.frozen && (!sport || x.sport === sport)); if (b) { d.sessions = d.sessions.filter((x: any) => x !== b); did = true; break; } }
+          // Auftrag 53 (Vorschlag AN): vor einem Triathlon gehört der Koppellauf zur Vorbereitung – dort fällt zuerst ein lockerer Lauf weg,
+          // der Koppellauf nur ganz zuletzt (vorher fiel er nach einem B-Rad-Rennen weg, weil der Laufumfang dort noch klein war)
+          const triW = /^tri/.test(all[i].cycleGoalType || '') && all[i].phase !== 'race';
+          const brickX = (x: any) => /^(Koppellauf|Wechsel-Lauf)/.test(x.title || '');
+          const dropBrick = () => { for (const d of all[i].days) { const b = (d.sessions || []).find((x: any) => brickX(x) && !keepIds.has(x.id) && !x.fixed && !x.frozen && inPass(x)); if (b) { d.sessions = d.sessions.filter((x: any) => x !== b); return true; } } return false; };
+          if (!did && !triW) did = dropBrick();
           // ganz zuletzt: die kürzeste lockere Einheit dieser Sportart fällt weg (lockere Einheiten verfallen eher als die Steigerung zu brechen)
-          if (!did) { const pool = all[i].days.flatMap((d: any) => (d.sessions || []).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !keepIds.has(x.id) && !x.fixed && !x.frozen && !x.race && !x.hard && !x.long && !/test/i.test(x.title || '') && (!sport || x.sport === sport) && ['run', 'bike', 'swim'].includes(x.sport)).map((x: any) => ({ d, x }))).sort((a: any, b: any) => a.x.plannedMinutes - b.x.plannedMinutes);
+          if (!did) { const pool = all[i].days.flatMap((d: any) => (d.sessions || []).filter((x: any) => !keepIds.has(x.id) && x.spec && !x.stage && !keepIds.has(x.id) && !x.fixed && !x.frozen && !x.race && !x.hard && !x.long && !/test/i.test(x.title || '') && !(triW && brickX(x)) && inPass(x) && ['run', 'bike', 'swim'].includes(x.sport)).map((x: any) => ({ d, x }))).sort((a: any, b: any) => a.x.plannedMinutes - b.x.plannedMinutes);
             const same = (sp: string) => all[i].days.reduce((n: number, d: any) => n + (d.sessions || []).filter((x: any) => x.sport === sp && !x.cancelled).length, 0);
             const pick = pool.find((p: any) => same(p.x.sport) > Math.max(1, keepN ? keepN(all[i], p.x.sport, sport ? ref * maxInc : undefined) : 0));
             if (pick) { pick.d.sessions = pick.d.sessions.filter((x: any) => x !== pick.x); if (!pick.d.sessions.length) pick.d.sessions.push({ id: pick.x.id + '-rest', sport: 'rest', title: 'Ruhetag' }); did = true; } }
+          if (!did && triW) did = dropBrick();
           if (!did) break;
         }
       }

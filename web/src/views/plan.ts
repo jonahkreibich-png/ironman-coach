@@ -1,3 +1,4 @@
+import { shortTitle } from '../../../shared/texttidy';
 import {renderPlanDashboard} from './plan-dashboard27';
 /* Plan: Woche wählen, Tage mit Einheiten, Anpassungen mit Rückgängig. Hauptaktion: Einheit antippen. */
 import { STATE, PLAN, UI, saveState, rebuildPlanIndex, currentWeekIdx, findDay, saveUi, effectiveCustomWorkouts, SESS_BY_ID } from '../store';
@@ -184,7 +185,7 @@ export function centerWeekBar(): void {
 }
 
 function editRow(s: any): string {
-  return `<button class="li ${s.locked ? 'locked' : ''}" data-act="sess-edit" data-sid="${esc(s.id)}">${sportIc(s.sport)}<span class="grow"><span class="t">${esc(s.title)}</span><br><span class="s">${esc(metaLine(s))}</span></span><span class="pill">${esc(t('edit.short'))}</span></button>`;
+  return `<button class="li ${s.locked ? 'locked' : ''}" data-act="sess-edit" data-sid="${esc(s.id)}">${sportIc(s.sport)}<span class="grow"><span class="t">${esc(shortTitle(s.title))}</span><br><span class="s">${esc(metaLine(s))}</span></span><span class="pill">${esc(t('edit.short'))}</span></button>`;
 }
 /* Auftrag 43 (Vorschlag D): Plan-Änderungen je Einheit statt je Anlass, mit dem Netto-Unterschied wie in der Einheit („80 → 50 min“
    statt „80 → 60“ und „60 → 50“ einzeln). Wochen-Nachrichten ohne Einheit (z. B. „Woche leichter“) bleiben eigene Zeilen. */

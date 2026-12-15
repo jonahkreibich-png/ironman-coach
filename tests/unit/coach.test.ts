@@ -114,7 +114,7 @@ describe('Erholung und Ampel', () => {
   test('13 Morgen-Briefing bei grün: Ampel, Einheit und Pulsbereich', () => {
     const out = runEngine(ctx(), { type: 'trend', dates: [TODAY] });
     const b = out.messages.find(m => m.kind === 'briefing')!;
-    expect(b.text).toMatch(/Alex/); expect(b.text).toMatch(/Sweet-Spot 3×8 \(60 min, Puls \d+-\d+\)/); // Auftrag 46: Puls direkt beim Teil
+    expect(b.text).toMatch(/Alex/); expect(b.text).toMatch(/zügig 3×8 \(60 min, Puls \d+-\d+\)/ /* Auftrag 53: Fachwort im Titel umschrieben */); // Auftrag 46: Puls direkt beim Teil
     clean(b.text);
   });
   test('14 Keine Morgenwerte → Briefing bittet darum, keine Anpassung', () => {
@@ -204,7 +204,7 @@ describe('Einheiten-Kommentare und Wochenrückblick', () => {
     const out = runEngine(ctx({ state: { activities: { x1: a } } }), { type: 'activity', activityIds: ['x1'] });
     const m = out.messages.find(x => x.kind === 'session')!;
     // Auftrag 12: Bewertung in 3 Teilen statt kurzem Kommentar
-    expect(m.title).toBe('Bewertung: Sweet-Spot 3×8'); clean(m.text); expect(m.text).toMatch(/^\w\w \d\d\.\d\d\.: [^\n]+\n\n[\s\S]*Besser:[\s\S]*Nächste Tage:/); // Auftrag 47: Kernaussage, dann Details
+    expect(m.title).toBe('Bewertung: zügig 3×8'); clean(m.text); expect(m.text).toMatch(/^\w\w \d\d\.\d\d\.: [^\n]+\n\n[\s\S]*Besser:[\s\S]*Nächste Tage:/); // Auftrag 47: Kernaussage, dann Details
   });
   test('30 Wochenrückblick am Sonntag: Umsetzung, Ampel, nächste Woche mit Stunden', () => {
     const c = ctx({ today: '2026-10-18' });

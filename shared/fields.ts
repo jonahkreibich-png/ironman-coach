@@ -22,7 +22,7 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
     // Auftrag 48: Strecke → Pace bzw. Tempo → Dauer (zwei eintragen, das dritte rechnet die App: shared/triple tripleTotals)
     { key: 'km', label: 'Distanz', unit: 'km', kind: 'num' }, { key: 'pace', label: 'Ø Pace', unit: '/km', kind: 'pace', ph: '6:20' },
     { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'hr', label: 'Ø Puls', unit: 'bpm', kind: 'num' }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm', kind: 'num' },
-    { key: 'decoupling', label: 'aerobe Entkopplung', unit: '%', kind: 'num' }, { key: 'efficiency', label: 'aerobe Effizienz', kind: 'num' },
+    { key: 'decoupling', label: 'Puls-Anstieg (Entkopplung)', unit: '%', kind: 'num' }, { key: 'efficiency', label: 'aerobe Effizienz', kind: 'num' },
     { key: 'cadence', label: 'Kadenz', unit: 'spm', kind: 'num' }, { key: 'vertRatio', label: 'vertikales Verhältnis', unit: '%', kind: 'num', more: true },
     { key: 'vo2max', label: 'VO2max', kind: 'num', more: true }, { key: 'cardioRecovery', label: 'Cardio-Erholung', unit: 'bpm', kind: 'num', more: true },
     { key: 'splits', label: 'Splits je km', kind: 'splits', more: true },
@@ -657,7 +657,7 @@ export function testDue(state: any, days: any[], today: string, sports: string[]
 export interface TestHistoryRow { date: string; sid: string; values: { label: string; value: string }[]; vs: string[] }
 export interface TestHistory { key: string; name: string; rows: TestHistoryRow[];
   /** Auftrag 51 (Vorschlag AG): Hauptwert aller Tests dieser Art, älteste zuerst; up = höher ist besser (Zeiten/Pace: umgedreht). Erst ab 4 Tests. */
-  curve?: { label: string; up: (number | null)[] } }
+  curve?: { label: string; up: (number | null)[]; /** Auftrag 53: echte Werte mit Datum (neues Design) */ pts: { date: string; v: number | null }[]; lower: boolean } }
 export function testHistory(state: any, weeks: any[], today: string, max = 6): TestHistory[] {
   const by = new Map<string, { name: string; fields: any[]; list: { date: string; sid: string; m: any }[] }>();
   C.planDays(weeks).filter((d: any) => d.date <= today).forEach((d: any) => (d.sessions || []).forEach((x: any) => {
@@ -679,7 +679,7 @@ export function testHistory(state: any, weeks: any[], today: string, max = 6): T
     });
     // Auftrag 51 (AG): Kurve des Hauptwerts (erstes Feld mit Wert in allen Tests, nicht der Puls), ab 4 Tests
     const main = e.fields.find(f => !NEUTRAL.has(f.key) && e.list.every(t => valNum(f, t.m[f.key]) != null));
-    const curve = main && e.list.length >= 4 ? { label: main.label.replace(/[?:]\s*$/, ''), up: e.list.map(t => { const v = valNum(main, t.m[main.key]); return v == null ? null : (LOWER_BETTER.has(main.key) ? -v : v); }) } : undefined;
+    const curve = main && e.list.length >= 4 ? { label: main.label.replace(/[?:]\s*$/, ''), up: e.list.map(t => { const v = valNum(main, t.m[main.key]); return v == null ? null : (LOWER_BETTER.has(main.key) ? -v : v); }), pts: e.list.map(t => ({ date: t.date, v: valNum(main, t.m[main.key]) })), lower: LOWER_BETTER.has(main.key) } : undefined;
     out.push({ key, name: e.name, rows: rows.reverse().slice(0, max), ...(curve ? { curve } : {}) });
   }
   return out;

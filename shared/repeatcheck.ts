@@ -35,7 +35,9 @@ export function lineRepeats(text: string): string[] {
 }
 /** Sätze bzw. Zeilen eines Textes, die (fast) gleich zweimal vorkommen */
 export function sentenceRepeats(text: string): string[] {
-  const parts = String(text || '').split(/\n|(?<=[.!?])\s+/).map(normText).filter(l => l.length >= 8);
+  // Auftrag 53: kein Satzende nach Abkürzungen („ca. 1,3 km“) – sonst sahen „Einlaufen … (ca. 1,3 km) ganz locker“ und „Auslaufen … (ca. 600 m)
+  // ganz locker“ wie derselbe Satz aus
+  const parts = String(text || '').split(/\n|(?<=[.!?])(?<!\b(?:ca|bzw|etc|inkl|z\. B|u\. a|v\. a)\.)\s+/).map(normText).filter(l => l.length >= 8);
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (nearText(parts[i], parts[j])) return [`Satz doppelt: „${parts[i].slice(0, 80)}“`];
   return [];
 }

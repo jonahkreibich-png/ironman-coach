@@ -7,6 +7,7 @@ import { type Page, expect } from '@playwright/test';
 import fs from 'node:fs';
 import { seed, openPlanSession, TODAY, narrowText } from './helpers';
 export { BAD_TEXT, badText } from '../helpers/anzeige-regeln';
+import { jargonIssues } from '../../shared/plainwords';
 
 const MAIN = fs.readFileSync('web/src/main.ts', 'utf8');
 export const TABS = [...MAIN.matchAll(/\{ id: '(\w+)', icon: '\w+', render: /g)].map(m => m[1]);
@@ -227,4 +228,37 @@ export async function overlaps(page: Page): Promise<string[]> {
     }
     return [...new Set(out)].slice(0, 10);
   });
+}
+/** Auftrag 53 (Fehlerart A7): verzerrte Punkte und Kreise – ein Kreis im gestreckten SVG (preserveAspectRatio="none") wird zum Oval.
+    Prüft jeden sichtbaren Kreis und jede runde Markierung (border-radius 50 %): Breite und Höhe dürfen höchstens 15 % auseinander liegen. */
+export async function distorted(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const out: string[] = [];
+    const vis = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && !e.closest('[hidden]'); };
+    for (const c of Array.from(document.querySelectorAll('circle, ellipse'))) {
+      if (!vis(c) || c.tagName === 'ellipse') continue; const r = c.getBoundingClientRect();
+      if (Math.abs(r.width - r.height) > 0.15 * Math.max(r.width, r.height)) out.push(`Kreis verzerrt (${Math.round(r.width)}×${Math.round(r.height)} px) in ${(c.closest('svg') as Element).getAttribute('class') || 'svg'}`);
+    }
+    for (const e of Array.from(document.querySelectorAll('.spark-dot, .dots i, .legend i'))) {
+      if (!vis(e) || getComputedStyle(e).borderRadius !== '50%') continue; const r = e.getBoundingClientRect();
+      if (Math.abs(r.width - r.height) > 0.15 * Math.max(r.width, r.height)) out.push(`Punkt verzerrt (${Math.round(r.width)}×${Math.round(r.height)} px)`);
+    }
+    return [...new Set(out)].slice(0, 8);
+  });
+}
+/** Auftrag 53, Fehlerart W1: Fachwörter (shared/plainwords.ts) nur erklärt – Links ins Lexikon (.term) zählen als erklärt, das Lexikon selbst
+    ist ausgenommen. Geprüft wird der sichtbare Text des Bildschirms bzw. Fensters als Ganzes (erklärt beim ersten Vorkommen reicht). */
+export async function jargon(page: Page, place = ''): Promise<string[]> {
+  if (/lexikon/.test(place)) return [];
+  const text = await page.evaluate(() => ['#app', '#sheetPanel', '#subPanel'].map(s => {
+    const e = document.querySelector(s) as HTMLElement | null; if (!e || e.offsetParent === null || e.querySelector('[data-lexicon], .lexicon-filters')) return '';
+    const hide = [...e.querySelectorAll('.term, label[for]')] as HTMLElement[]; const keep = hide.map(l => l.style.display);
+    hide.forEach(l => { l.style.display = 'none'; });
+    try { return e.innerText; } finally { hide.forEach((l, i) => { l.style.display = keep[i]; }); }
+  }).join('\n'));
+  return jargonIssues(text);
+}
+/** Auftrag 53: neues Design (Vorschau) für alle folgenden Seitenaufrufe einschalten (nach seed/seedAll aufrufen) */
+export async function useNewLook(page: Page) {
+  await page.addInitScript(() => { try { const u = JSON.parse(localStorage.getItem('ec_ui') || '{}'); u.look = 'neu'; localStorage.setItem('ec_ui', JSON.stringify(u)); } catch (e) { /* privat */ } });
 }

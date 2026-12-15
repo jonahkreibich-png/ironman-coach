@@ -6,7 +6,7 @@ import { personalResponse } from './response';
    bleiben im Plan. Auftrag 11: Änderungen gelten ab heute (ab 18 Uhr ab morgen), nicht erst ab nächstem Montag. Vergangene Tage und
    erledigte Einheiten der laufenden Woche bleiben unverändert, der Rest der Woche wird neu verteilt (Erledigtes zählt mit).
    Vom Nutzer als „fest“ markierte Einheiten werden übernommen. */
-import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCapOn, enforceRecovery, abilityCap, type GenResult } from './plangen';
+import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCapOn, enforceRecovery, abilityCap, freqOf, type GenResult } from './plangen';
 import { checkTrainingRules, repairTrainingRules, capLongSessions, TRULE_LABEL } from './trainingrules';
 import * as C from './core';
 import { shortTitle, cleanAdj } from './texttidy';
@@ -268,7 +268,7 @@ export function upkeepMessage(up: Upkeep, weeks: any[], today: string): { title:
    im Wochenaufbau („Qualität erst ab …“, „Tempo im langen Lauf erst ab …“) fallen dabei weg: dann gelten die Phasen-Regeln; eigene
    Wünsche (fester Tag, „pin“) bleiben. Fehlt vor einem Laufziel ein 3. Lauf, gibt es eine zweite Variante mit einem lockeren Lauf an einem
    Tag ohne Teamsport und mit höchstens einer anderen Einheit. */
-export interface GoalPlanVariant { key: 'plan' | 'run3'; label: string; profile: Profile; lines: string[]; issues: number; extra?: string }
+export interface GoalPlanVariant { key: 'plan' | 'run3' | 'run4'; label: string; profile: Profile; lines: string[]; issues: number; extra?: string }
 export interface GoalPlanOffer { goalName: string; goalDate: string; why: string[]; before: number; variants: GoalPlanVariant[]; sig: string; /** kein Tag für einen 3. Lauf frei */ hint3?: string }
 const fmtD = (d: string) => `${+d.slice(8)}.${+d.slice(5, 7)}.`;
 const DOW_DE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
@@ -308,21 +308,35 @@ export function goalPlanOffer(old: any, profile: Profile, goals: Goal[], today: 
   const p1 = strip(profile);
   const r1 = replanPlan(old, p1, goals, today, o);
   if (r1) { const a = cut(r1.plan.weeks); const n = checkGoalCoverage(a, goals, { from: mondayOf(from) }).length; if (n < covB.length) variants.push({ key: 'plan', label: 'Übernehmen', profile: p1, lines: lines(a), issues: n }); }
-  // 3. Lauf vor einem Laufziel (fester Wochenaufbau mit 2 Läufen)
+  // 3. Lauf vor einem Laufziel (fester Wochenaufbau mit 2 Läufen).
+  // Auftrag 53 (Vorschlag AL): 4. Lauf vor Marathon und Halbmarathon, wenn der lange Lauf bei 3 Läufen zu viel der Woche ist (Prüfer longShare)
+  // – nur als Vorschlag mit Vorschau, nur mit freiem Tag; ob die Zeit reicht, entscheidet die Neuplanung (sonst behebt er nichts und kommt nicht)
   const wp: any = (p1 as any).weekPattern;
-  if (/^run_/.test(g.type) && wp && Array.isArray(wp.slots) && wp.slots.filter((s: any) => s.sport === 'run' && s.role !== 'brick').length < 3) {
+  const nRuns = wp && Array.isArray(wp.slots) ? wp.slots.filter((s: any) => s.sport === 'run' && s.role !== 'brick').length : 0;
+  const want = !/^run_/.test(g.type) || !wp || !Array.isArray(wp.slots) ? 0 : nRuns < 3 ? 3 : nRuns === 3 && /^run_(marathon|half)$/.test(g.type) && covB.some(i => i.rule === 'longShare') ? 4 : 0;
+  if (want) {
     const team = (profile as any).teamSport || null; const teamDays = new Set<number>([...((team && team.trainingDays) || []), ...((team && team.gameDays) || [])]);
     const longDow = (wp.slots.find((s: any) => s.sport === 'run' && s.role === 'long') || { dow: -9 }).dow;
     // nur ein Tag ohne Lauf und ohne Spiel/Training am Vor- und Folgetag (sonst nimmt die Abstands-Regel der Qualität den Platz)
     const runAt = (d: number) => wp.slots.some((s: any) => s.dow === ((d + 7) % 7) && s.sport === 'run' && s.role !== 'brick');
     const cand = [1, 2, 3, 4, 5, 6, 0].filter(d => !teamDays.has(d) && !runAt(d) && !runAt(d - 1) && !runAt(d + 1) && wp.slots.filter((s: any) => s.dow === d).length <= 1 && d !== (longDow + 6) % 7);
-    if (!cand.length) hint3 = `Für den ${g.name} wäre ein 3. Lauf pro Woche gut${team && team.name ? `: ${team.name} ersetzt keinen Lauf` : ""}. In deiner Woche liegt jeder freie Tag neben einem Lauf oder Spiel. Kannst du einen Tag tauschen? Dann im Wochenaufbau ändern.`;
+    if (!cand.length) hint3 = `Für den ${g.name} wäre ein ${want}. Lauf pro Woche gut${want === 3 && team && team.name ? `: ${team.name} ersetzt keinen Lauf` : ""}. In deiner Woche liegt jeder freie Tag neben einem Lauf oder Spiel. Kannst du einen Tag tauschen? Dann im Wochenaufbau ändern.`;
     for (const dow of cand.slice(0, 2)) {
       const p3 = { ...(p1 as any), weekPattern: { ...wp, slots: [...wp.slots, { dow, sport: 'run', role: 'easy', min: [30, 40] }] } } as Profile;
       const r3 = replanPlan(old, p3, goals, today, o); if (!r3) continue;
       const a = cut(r3.plan.weeks); const n = checkGoalCoverage(a, goals, { from: mondayOf(from) }).length;
       // nur anbieten, wenn er wirklich etwas behebt (sonst käme die Karte nach „Übernehmen“ gleich wieder)
-      if (n <= (variants[0] ? variants[0].issues : covB.length - 1)) { variants.push({ key: 'run3', label: `Mit 3. Lauf (${DOW_DE[dow]})`, profile: p3, lines: lines(a), issues: n, extra: `${DOW_DE[dow]} zusätzlich 30-40 min locker laufen: vor dem ${g.name} ersetzt ${team && team.name ? team.name : 'Teamsport'} keinen Lauf.` }); break; }
+      if (n <= (variants[0] ? variants[0].issues : covB.length - 1)) { variants.push({ key: want === 4 ? 'run4' : 'run3', label: `Mit ${want}. Lauf (${DOW_DE[dow]})`, profile: p3, lines: lines(a), issues: n, extra: want === 4 ? `${DOW_DE[dow]} zusätzlich 30-40 min locker laufen: so ist der lange Lauf nicht mehr fast die Hälfte deines Laufens.` : `${DOW_DE[dow]} zusätzlich 30-40 min locker laufen: vor dem ${g.name} ersetzt ${team && team.name ? team.name : 'Teamsport'} keinen Lauf.` }); break; }
+    }
+  }
+  // AL ohne festen Wochenaufbau: Häufigkeit Laufen auf 4 (die Neuplanung legt den Lauf nur, wo Tag und Zeit frei sind)
+  if (!(wp && Array.isArray(wp.slots)) && /^run_(marathon|half)$/.test(g.type) && covB.some(i => i.rule === 'longShare') && freqOf(p1, 'run')[0] < 4) {
+    const p4 = { ...(p1 as any), freq: { ...((p1 as any).freq || {}), run: [4, Math.max(4, freqOf(p1, 'run')[1])] } } as Profile;
+    const r4 = replanPlan(old, p4, goals, today, o);
+    if (r4) {
+      const a = cut(r4.plan.weeks); const n = checkGoalCoverage(a, goals, { from: mondayOf(from) }).length; const ca = count(a);
+      if (n < covB.length && n < (variants[0] ? variants[0].issues : covB.length) && ca.c.runs > cb.c.runs)
+        variants.push({ key: 'run4', label: 'Mit 4. Lauf', profile: p4, lines: lines(a), issues: n, extra: 'Ein zusätzlicher lockerer Lauf (30-40 min) pro Woche: so ist der lange Lauf nicht mehr fast die Hälfte deines Laufens.' });
     }
   }
   if (!variants.length) return null;

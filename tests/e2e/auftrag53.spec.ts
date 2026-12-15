@@ -56,7 +56,7 @@ test('Heute: wiederholt Ausgelassenes – Frage mit Vorschau, Streichen, Rückg�
   await expect(card.locator('[data-skip-preview="drop"]')).toContainText('Lange Ausfahrt am Samstag fällt weg');
   expect(await narrowText(page)).toEqual([]);
   await card.screenshot({ path: info.outputPath('wiederholt.png') });
-  for (const b of await card.locator('button').all()) { const bb = await b.boundingBox(); if (bb) expect(bb.height).toBeGreaterThanOrEqual(36); }
+  for (const b of await card.locator('button').all()) { const bb = await b.boundingBox(); if (bb) expect(bb.height).toBeGreaterThanOrEqual(43.5); }
   await card.locator('[data-act="sk-opt"][data-k="drop"]').click();
   await expect(page.locator('[data-skip-ask]')).toHaveCount(0);
   let st = await stored(page);

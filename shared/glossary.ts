@@ -6,6 +6,7 @@ import { KNOWLEDGE } from './trainingknowledge';
 import { DRILLS } from './workouts';
 import { WORKOUTS } from './workoutlib';
 import { exampleSpec, diagramSvg } from './workoutdiagram';
+import { jargonIssues, JARGON as PLAIN } from './plainwords';
 
 export type GlossaryTopic = 'understand' | 'load' | 'values' | 'intensity' | 'planning' | 'technique' | 'sessions';
 export interface Term { term: string; topic: GlossaryTopic; aliases: string; text: string; re: RegExp; ok?: RegExp;
@@ -29,6 +30,7 @@ const BASE: Term[] = [
   entry('Ruhepuls', 'values', 'Ruheherzfrequenz Puls morgens', 'Dein Puls in Ruhe, am besten morgens gemessen. Einige Schläge höher als sonst: oft Müdigkeit, Stress oder ein beginnender Infekt.'),
   entry('SpO2', 'values', 'Sauerstoffsättigung', 'Wie viel Sauerstoff dein Blut trägt (in %). Meist 95-99 %. Einzelne niedrigere Nachtwerte sind oft Messfehler der Uhr oder des Rings.'),
   entry('Körpertemperatur', 'values', 'Temperatur Abweichung', 'Abweichung von deiner normalen Hauttemperatur in der Nacht. Deutlich erhöht kann ein Infekt sein: dann lieber locker oder Pause.'),
+  entry('VDOT', 'values', 'Lauf-Leistungswert Daniels', 'Ein Wert für deine Laufleistung aus einer Bestzeit oder der Schwelle (nach Jack Daniels). Höher heißt schneller; daraus rechnet die App Tempo-Vorgaben und Prognosen.'),
   entry('VO2max', 'values', 'maximale Sauerstoffaufnahme VO₂max', 'Wie viel Sauerstoff dein Körper bei voller Belastung aufnehmen kann. Uhren schätzen ihn nur. „Sehr harte Intervalle“ trainieren genau das.'),
   entry('Entkopplung', 'values', 'Decoupling Pulsdrift aerobe Entkopplung', 'Wie stark dein Puls in einer gleichmäßigen Einheit gegen Ende steigt, obwohl das Tempo gleich bleibt. Unter 5 % ist gut. Hitze und wenig Trinken erhöhen sie.'),
   entry('Effizienz', 'values', 'Meter pro Herzschlag Laufökonomie', 'Wie viel Tempo du pro Herzschlag schaffst. Steigt sie bei lockeren Läufen, wirst du fitter.'),
@@ -112,7 +114,8 @@ export function findTerm(q: string): Term | null {
   return JARGON.find(j => normalize(j.term) === n) || JARGON.find(j => normalize(j.aliases).split(/\s+/).includes(n)) || searchGlossary(q)[0] || null;
 }
 /** Nur für gezielte Textprüfungen; keine zusätzliche Anweisung. */
-export function unexplained(text: string): string[] { return JARGON.filter(j => j.topic !== 'sessions' && j.topic !== 'understand' && j.re.test(String(text || '')) && !(j.ok && j.ok.test(text))).map(j => j.term); }
+// Auftrag 53: eine Regel für Fachwörter (shared/plainwords.ts, Fehlerart W1); hier nur noch weitergereicht
+export function unexplained(text: string): string[] { const bad = jargonIssues(text); return PLAIN.filter(j => bad.some(b => b.includes(': ' + j.term + ' ('))).map(j => j.term); }
 /** Alte Aufrufer bleiben kompatibel; Erklärungen stehen unter Mehr → Lexikon. */
 export function termsLine(_text: string): string { return ''; }
 /** Ausdrücklich geschriebene Erklärungen und Sicherheitshinweise bleiben erhalten. */

@@ -14,6 +14,7 @@ import { ACTIONS, CHANGE, INPUT, on, ic, closeSheet, sheetOpen, subOpen, closeSu
 import { undoBegin, undoEnd, undoToast, undoCount, clearUndo, updateUndoSlots, type UTg, type UToken } from './undo';
 import { icFill } from './icons';
 import { CHARTS, chartTap } from './charts';
+import { applyLook, lookFromUrl } from './look';
 import { effStatus } from './domain';
 import { D, invalidate } from './data';
 import './sync';
@@ -407,6 +408,7 @@ try { const th = localStorage.getItem(STORAGE.theme); if (th) applyTheme(th); } 
 try { performance.mark('stamio:render-start'); } catch (e) { /* alte Browser */ }
 // Auftrag 48: nach einem Neustart bzw. langer Pause beginnt die App auf „Heute“ (aktuelle Woche, oben); Links aus Mitteilungen folgen danach
 coldStartView();
+lookFromUrl(location.href); applyLook(); // Auftrag 53: Design-Vorschau (nur Test-Umgebung)
 render();
 try { performance.mark('stamio:first-render'); } catch (e) { /* alte Browser */ }
 if (UI.sub) pushSub();

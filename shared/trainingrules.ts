@@ -17,7 +17,7 @@ import { markExcuse } from './planrules';
 import { teamsOf, teamWeek as teamWeekOf, isTeamGame } from './teamseason';
 
 export type TRuleId = 'restDay' | 'teenHours' | 'bigDayNext' | 'maxSports' | 'hardCount' | 'hardAdjacent' | 'hardBeforeEvent' | 'goalQuality' | 'afterRace' | 'raceWeek'
-  | 'longCap' | 'longStep' | 'legsStrength' | 'strengthGameDay' | 'recoveryIntervals' | 'testLoad' | 'warmup' | 'raceSim' | 'minFreq' | 'longRunTempo' | 'recoveryDepth' | 'testAfterRace' | 'longShare';
+  | 'longCap' | 'longStep' | 'legsStrength' | 'strengthGameDay' | 'recoveryIntervals' | 'testLoad' | 'warmup' | 'raceSim' | 'minFreq' | 'longRunTempo' | 'recoveryDepth' | 'testAfterRace' | 'longShare' | 'yearVolume';
 export const TRULE_LABEL: Record<TRuleId, string> = {
   restDay: 'Ruhetage (mind. 1, unter 18/Einsteiger 2)', teenHours: 'Jugendliche: Wochenstunden ≤ Alter', bigDayNext: 'Nach langem Tag kein langer/harter Lauf',
   maxSports: 'Höchstens 2 Sportarten pro Tag', hardCount: 'Harte Einheiten pro Woche', hardAdjacent: 'Keine harten Tage hintereinander', hardBeforeEvent: 'Nichts Hartes vor Spiel/Wettkampf',
@@ -26,7 +26,8 @@ export const TRULE_LABEL: Record<TRuleId, string> = {
   recoveryIntervals: 'Erholungswoche ohne Intervalle (Tests erlaubt)', testLoad: 'Tests nicht neben Spiel/Wettkampf', warmup: 'Harte Einheit mit Ein- und Auslaufen', raceSim: 'Dreifach-Tag nur als Wettkampf-Simulation',
   minFreq: 'Mindest-Häufigkeit je Sportart (Laufziel ab 10 km 3×, wenig Zeit 2×; Triathlon je 2×)', longRunTempo: 'Tempo im langen Lauf nur jede 2. Woche, nie mit hartem Lauf', recoveryDepth: 'Erholungswoche etwa 60–70 % der Aufbauwoche',
   testAfterRace: 'Kein Test in den 2 Wochen nach einem Wettkampf; ein A/B-Wettkampf zählt als Test seiner Sportarten',
-  longShare: 'Langer Lauf höchstens 40 % des Wochen-Laufumfangs (ab 3 Läufen)'
+  longShare: 'Langer Lauf höchstens 40 % des Wochen-Laufumfangs (ab 3 Läufen)',
+  yearVolume: 'Jahresumfang höchstens etwa +10 % (Stunden pro Woche gegen das Vorjahr)'
 };
 /* Auftrag 52 (Nachtrag 1): Anteil des langen Laufs am Wochen-Laufumfang (Pfitzinger/Daniels: 25-30 %, bei wenigen Läufen bis 35-40 %) */
 export const LONG_SHARE = 0.4;
@@ -39,6 +40,19 @@ export function longShareOf(w: any): { long: any; day: any; total: number; share
   const lr = runs.filter((x: any) => isLongS(x.s)).sort((a: any, b: any) => minOf(b.s) - minOf(a.s))[0];
   return lr && total > 0 ? { long: lr.s, day: lr.d, total, share: minOf(lr.s) / total } : null;
 }
+/* Auftrag 53 (Vorschlag AM): eigene Stunden pro Woche im Plan (ab from, höchstens 52 Wochen, ohne Teamsport, feste Termine und
+   Wettkämpfe) gegen den Wochenschnitt des Vorjahres. Erst ab 8 vollen Planwochen (kürzere Pläne sagen nichts über das Jahr). */
+export const YEAR_INC = 0.1;
+export function yearVolumeOf(weeks: any[], from: string | null, prevWeekHours: number | null): { plan: number; prev: number; inc: number; weeks: number } | null {
+  if (prevWeekHours == null || !(prevWeekHours > 0)) return null;
+  const ws = (weeks || []).filter((w: any) => !w.partial && (!from || w.startDate >= from)).slice(0, 52);
+  if (ws.length < 8) return null;
+  const own = (s: any) => s.sport !== 'football' && !s.race && !s.fixed && !(s.spec && /^(team|game|race)$/.test(s.spec.kind || ''));
+  const min = ws.reduce((a: number, w: any) => a + (w.days || []).reduce((b: number, d: any) => b + live(d).filter(own).reduce((c: number, s: any) => c + ((s && s.plannedMinutes) || 0), 0), 0), 0);
+  const plan = min / 60 / ws.length;
+  return { plan, prev: prevWeekHours, inc: plan / prevWeekHours - 1, weeks: ws.length };
+}
+const fmtH = (h: number) => String(Math.round(h * 10) / 10).replace('.', ',');
 /* Auftrag 39: Sportarten, für die ein Wettkampf als Test zählt (A/B; ein C-Wettkampf läuft „zügig, nicht am Limit“) */
 export const raceTestSports = (r: { type: GoalType | null; priority: string }): string[] => (r.priority === 'C' || !r.type || !GOALS[r.type] ? [] : [...new Set(GOALS[r.type].legs.map(l => l.sport))]);
 const RACE_TEST_DAYS = 14, RACE_TEST_COUNTS = 42;
@@ -53,6 +67,7 @@ export interface TOpts {
   /** Minuten an diesem Tag (0 = kein Training) */ dayCap?: (date: string) => number;
   /** Lauf-Qualität erlaubt (keine Beschwerden, Freigabe)? */ runQualityOk?: boolean;
   /** langer Lauf des letzten normalen Blocks vor dem Plan (Bezug für +10 min) */ prevLongRun?: number | null; prevLongBike?: number | null;
+  /** Auftrag 53 (AM): eigene Trainingsstunden pro Woche im Vorjahr (Schnitt der letzten 52 Wochen, ohne Teamsport); ohne Wert keine Prüfung */ prevWeekHours?: number | null;
 }
 
 /* ---------- Grundbausteine ---------- */
@@ -399,6 +414,11 @@ export function checkTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): TIs
     const ls = longShareOf(w);
     if (ls && ls.share > LONG_SHARE + 0.05 && !fixedS(ls.long) && !pinnedS(ls.long) && longShareEasy(w, ls.long, s => !fixedS(s), o.dayCap || (date => dayCapOn(p, date))).length) add('longShare', w, ls.day.date, `${fmt(ls.day.date)}: langer Lauf ${minOf(ls.long)} min von ${ls.total} min Laufen in der Woche (${Math.round(ls.share * 100)} %, höchstens 40 %).`);
   }
+  // Auftrag 53 (Vorschlag AM): Jahresumfang höchstens etwa +10 % gegen das Vorjahr (Friel). Der Plan reicht etwa ein halbes Jahr voraus,
+  // deshalb der Vergleich je Woche: eigene Stunden im Plan (ab heute, bis 52 Wochen, ohne Teamsport und Wettkämpfe) gegen den Wochenschnitt
+  // des Vorjahres. Prüfer ab +15 % (Spielraum wie beim langen Lauf); bei wenig Umfang (unter 5 h) ist +1 h pro Woche normal.
+  const yv = yearVolumeOf(weeks, o.from || o.today || null, o.prevWeekHours ?? null);
+  if (yv && yv.inc > YEAR_INC + 0.05 && yv.plan - yv.prev > 1) add('yearVolume', undefined, undefined, `Plan: ${fmtH(yv.plan)} h pro Woche, im Vorjahr ${fmtH(yv.prev)} h (+${Math.round(yv.inc * 100)} %, Ziel höchstens +10 % pro Jahr).`);
   // Auftrag 30: Tiefe der Erholungswoche – etwa 60–70 % des eigenen Umfangs der letzten Aufbauwoche (geprüft mit Spielraum 50–78 %, damit
   // feste Termine, Tests und Lernstufen nicht zu Fehlalarmen führen)
   const ownMin = (w: any, plan = true) => (w.days || []).reduce((a: number, d: any) => a + live(d).filter((s: any) => !fixedS(s) && s.sport !== 'football').reduce((b: number, s: any) => b + (plan ? refMinOf(w)(s) : minOf(s)), 0), 0);
@@ -810,7 +830,13 @@ export function repairTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): st
     for (let i = 0; i < D.length - 1; i++) {
       const b0 = bigDay(D[i].d); const nx = at(D, i, 1); if (!b0.big || !nx || !inR(nx.d.date)) continue;
       // Test oder Lauf-Qualität vor dem Laufziel am Tag danach: lieber den großen Tag verkleinern
-      if (live(nx.d).some((s: any) => protectedS(s, nx.w) && movable(s, nx.d.date)) && shrinkDay(D[i], `morgen ist ${live(nx.d).some(isTestS) ? 'ein Test' : 'der Qualitätslauf vor dem Laufziel'}`)) continue;
+      // Auftrag 53 (Vorschlag AN): ein fest eingeplanter Koppellauf bleibt, wenn der Lauf am Tag danach nur „fest“ ist (kein Test, keine
+      // Qualität vor einem Laufziel) – der Lauf wird dann wie in jeder Koppel-Woche locker und kürzer (unten). Vorher fiel der Koppellauf
+      // vor dem Triathlon weg, der Grund hieß fälschlich „Qualitätslauf vor dem Laufziel“. Gleiches gilt für die Generalprobe (Wettkampf-Simulation).
+      const runGoalQ = (s: any) => s.sport === 'run' && hardS(s) && goalWeek(nx.w) && RUN_Q.has((s.spec && s.spec.kind) || '');
+      const brickPinned = live(D[i].d).some((s: any) => isBrick(s) && pinnedS(s)) || raceSimDay(D[i].d);
+      const guards = live(nx.d).filter((s: any) => protectedS(s, nx.w) && movable(s, nx.d.date) && !(brickPinned && !(isTestS(s) && hardS(s)) && !runGoalQ(s)));
+      if (guards.length && shrinkDay(D[i], `morgen ist ${guards.some(isTestS) ? 'ein Test' : guards.some(runGoalQ) ? 'der Qualitätslauf vor dem Laufziel' : 'ein fest eingeplanter Lauf'}`)) continue;
       const b = bigDay(D[i].d); if (!b.big) continue;
       for (const s of [...live(nx.d)]) {
         if (!movable(s, nx.d.date) || s.stage || okAfterBig(s, b)) continue;
@@ -1024,7 +1050,7 @@ export function repairTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): st
     }
     return false;
   };
-  const optsFor = (w: any, relaxed = false): ROpt[] => {
+  const optsFor = (w: any, relaxed = false, force = false): ROpt[] => {
       const D = daysOf(weeks);
       const opts: ROpt[] = [];
       for (const d of w.days || []) {
@@ -1037,7 +1063,7 @@ export function repairTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): st
           const t = D.map((y, j) => ({ y, j })).filter(({ y, j }) => y.w === w && j !== i).find(({ j }) => canPlace(D, s, j, { noRest: true }));
           if (t) { moveTo(d, t.y.d, s); log.push(`${s.title}: ${d.date} → ${t.y.d.date}`); if (isLongS(s) || hardS(s)) cost += 40; }
           // Erholungswoche mit Teamsport: auch die (kurze, lockere) lange Einheit darf für den zweiten Ruhetag wegfallen
-          else if ((!isLongS(s) || (w.isRecoveryWeek && teamWeek(w))) && !hardS(s) && !isTestS(s) && !(relaxed && s.sport === 'bike' && dropCost(w, s) === Infinity)) { const c0 = dropCost(w, s) + (isLongS(s) ? 100 : 0); drops.push(s); removeS(d, s); const ab = isLongS(s) ? null : absorb(w, d, s); cost += ab ? c0 * 0.4 : c0; log.push(ab ? `${d.date}: ${s.title} entfällt, Minuten zu ${ab}` : `${d.date}: ${s.title} entfällt`); }
+          else if ((!isLongS(s) || (w.isRecoveryWeek && teamWeek(w))) && !hardS(s) && !isTestS(s) && !(relaxed && s.sport === 'bike' && dropCost(w, s, force) === Infinity)) { const c0 = dropCost(w, s, force) + (isLongS(s) ? 100 : 0) + (force ? 200 : 0); drops.push(s); removeS(d, s); const ab = isLongS(s) ? null : absorb(w, d, s); cost += ab ? c0 * 0.4 : c0; log.push(ab ? `${d.date}: ${s.title} entfällt, Minuten zu ${ab}` : `${d.date}: ${s.title} entfällt`); }
           else if (relaxed && moveQualityIntoLong(w, s, false)) { drops.push(s); removeS(d, s); cost += 150; log.push(`${d.date}: ${s.title} entfällt, die Qualität kommt in die lange Einheit`); }
           // sonst (z. B. lange Einheit direkt nach dem Spiel): die harte Rad-Einheit fällt diese Woche weg, ehrlich mit Hinweis
           else if (relaxed && !isLongS(s) && !isTestS(s) && s.sport === 'bike' && goalSport(w) !== 'bike') { drops.push(s); removeS(d, s); cost += 300; log.push(`${d.date}: ${s.title} entfällt (Ruhetag)`); }
@@ -1052,7 +1078,7 @@ export function repairTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): st
             const t = D2.map((y, j) => ({ y, j })).filter(({ y, j }) => y.w === w && j !== i2).find(({ j }) => canPlace(D2, s, j, { noRest: true }));
             if (t) moveTo(d, t.y.d, s); else if (relaxed && hardS(s) && moveQualityIntoLong(w, s, true)) { removeS(d, s); w.restDropped = [...new Set([...(w.restDropped || []), s.sport])]; }
             else if (relaxed && s.sport === 'bike' && !isLongS(s) && !isTestS(s)) { removeS(d, s); w.restDropped = [...new Set([...(w.restDropped || []), s.sport])]; w.freqGap = [...new Set([...(w.freqGap || []), s.sport])]; w.lightWeek = true; const t2 = `Diese Woche ist ${DOW_LONG[dowOf(d.date)]} Ruhetag statt ${s.title}: mit Teamsport gibt es mindestens alle 2 Wochen einen freien Tag.`; if (!String(w.important || '').includes(t2)) w.important = [w.important, t2].filter(Boolean).join(' '); }
-            else { removeS(d, s); absorb(w, d, s); w.restDropped = [...new Set([...(w.restDropped || []), s.sport])]; }
+            else { removeS(d, s); absorb(w, d, s); w.restDropped = [...new Set([...(w.restDropped || []), s.sport])]; if (force) w.freqGap = [...new Set([...(w.freqGap || []), s.sport])]; }
           } } });
       }
       return opts;
@@ -1084,6 +1110,10 @@ export function repairTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): st
       if (rd.length >= 1 && !(team && w.isRecoveryWeek)) for (let k = opts.length - 1; k >= 0; k--) if (opts[k].cost > 0) opts.splice(k, 1);
       // mit Teamsport und ohne Ruhetag in der Woche davor: notfalls die harte Einheit einer Nebensportart in die lange Einheit verlegen
       if (!opts.length && team && !rd.length && !(prevRest != null && prevRest >= 1)) opts.push(...optsFor(w, true));
+      // Auftrag 53: letzter Ausweg mit Teamsport nach einer Woche ohne Ruhetag – eine lockere Einheit fällt weg, auch unter die gewünschte
+      // Häufigkeit (als ehrliche Lücke markiert). Der Ruhetag mindestens alle 2 Wochen ist Gesundheit, die Häufigkeit ein Trainingswunsch.
+      // Vorher blieb die Woche ohne Ruhetag, sobald die Einheiten nicht mehr zu zweit an einen Tag passten (nach dem Fix P6 realistisch lang).
+      if (!opts.length && team && !rd.length && !(prevRest != null && prevRest >= 1)) opts.push(...optsFor(w, true, true));
       // mit Teamsport: hatte die Woche davor einen Ruhetag, dann diese Woche nur, wenn höchstens Nebeneinheiten wegfallen
       if (team && !w.isRecoveryWeek && !rd.length && prevRest != null && prevRest >= 1) for (let k = opts.length - 1; k >= 0; k--) if (!opts[k].drops.every(x => sideS(w, x))) opts.splice(k, 1);
       if (!opts.length) {

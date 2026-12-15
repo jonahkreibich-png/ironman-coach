@@ -314,7 +314,8 @@ function swimFocus(spec: Spec, s: Step): string {
   if (s.mode === 'drill' || s.mode === 'kick') return DRILLS[drillOf(s)].focus;
   if (s.mode === 'pull') return 'lange Züge, Beine ruhig';
   if (s.mode === 'breast') return (s.zone || 2) >= 3 ? 'zügig, Gesicht ins Wasser' : 'ruhig, Gesicht ins Wasser, lang gleiten';
-  if (s.mode === 'easy' || s.mode === 'mixed') return 'ruhig, Atmung beruhigen';
+  // Auftrag 53: pro Teil ein eigener Fokus – vorher stand beim Einschwimmen und beim Ausschwimmen derselbe Satz (im Chat „Was steht heute an?“ doppelt)
+  if (s.mode === 'easy' || s.mode === 'mixed') return s.part === 'warm' ? 'locker ins Wasser finden, ruhig ausatmen' : s.part === 'cool' ? 'ruhig, Atmung beruhigen' : 'gleichmäßig, Technik sauber halten';
   const z = s.zone || 2;
   return z >= 4 ? 'jede Wiederholung gleich schnell' : z === 3 ? 'zügig, Technik sauber halten' : (s.m || 0) <= 50 ? 'ruhig ausatmen, nach jeder Strecke durchatmen' : 'gleichmäßig, lange Züge';
 }

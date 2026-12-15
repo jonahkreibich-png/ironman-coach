@@ -1,0 +1,248 @@
+{
+ "today": "2026-10-14",
+ "look": "neu",
+ "screens": {
+  "heute-se": {
+   "fonts": {
+    "12.9999px": 42,
+    "20.0005px": 7,
+    "16.0004px": 18,
+    "12px": 5,
+    "13px": 1
+   },
+   "radii": {
+    "999px": 1,
+    "50%": 2,
+    "14px": 18,
+    "20px": 4
+   },
+   "cardPadding": {
+    "16px 16px": 4
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "plan-se": {
+   "fonts": {
+    "12.9999px": 82,
+    "16.0004px": 5,
+    "32.0008px": 1,
+    "27px": 2
+   },
+   "radii": {
+    "12px": 8,
+    "14px": 1,
+    "20px": 2,
+    "999px": 10,
+    "50%": 2
+   },
+   "cardPadding": {
+    "16px 16px": 2
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "einheit-se": {
+   "fonts": {
+    "20.0005px": 2,
+    "12.9999px": 73,
+    "16.0004px": 3
+   },
+   "radii": {
+    "14px": 20,
+    "999px": 19,
+    "20px": 4,
+    "12px": 3
+   },
+   "cardPadding": {
+    "16px 16px": 4
+   },
+   "smallTargets": [
+    "fd-rpe 27×44"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "coach-se": {
+   "fonts": {
+    "16.0004px": 6,
+    "12.9999px": 31,
+    "11.0007px": 1
+   },
+   "radii": {
+    "20px": 2,
+    "999px": 7,
+    "14px": 2,
+    "8px": 1
+   },
+   "cardPadding": {
+    "16px 16px": 2
+   },
+   "smallTargets": [
+    "chat-pin 28×28"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "scores-se": {
+   "fonts": {
+    "20.0005px": 1,
+    "32.0008px": 1,
+    "12.9999px": 35,
+    "12px": 9,
+    "13px": 1
+   },
+   "radii": {
+    "14px": 1,
+    "20px": 3
+   },
+   "cardPadding": {
+    "16px 16px": 3
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "mehr-se": {
+   "fonts": {
+    "16.0004px": 22,
+    "12.9999px": 22,
+    "20.0005px": 1
+   },
+   "radii": {
+    "14px": 1,
+    "20px": 2,
+    "11px": 2
+   },
+   "cardPadding": {
+    "16px 16px": 1
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "heute-15pro": {
+   "fonts": {
+    "12.9999px": 42,
+    "20.0005px": 7,
+    "16.0004px": 18,
+    "12px": 5,
+    "13px": 1
+   },
+   "radii": {
+    "999px": 1,
+    "50%": 2,
+    "14px": 18,
+    "20px": 4
+   },
+   "cardPadding": {
+    "16px 16px": 4
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "plan-15pro": {
+   "fonts": {
+    "12.9999px": 82,
+    "16.0004px": 5,
+    "32.0008px": 1,
+    "27px": 2
+   },
+   "radii": {
+    "12px": 8,
+    "14px": 1,
+    "20px": 2,
+    "999px": 10,
+    "50%": 2
+   },
+   "cardPadding": {
+    "16px 16px": 2
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "einheit-15pro": {
+   "fonts": {
+    "20.0005px": 2,
+    "12.9999px": 73,
+    "16.0004px": 3
+   },
+   "radii": {
+    "14px": 20,
+    "999px": 19,
+    "20px": 4,
+    "12px": 3
+   },
+   "cardPadding": {
+    "16px 16px": 4
+   },
+   "smallTargets": [
+    "fd-rpe 29×44"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "coach-15pro": {
+   "fonts": {
+    "16.0004px": 6,
+    "12.9999px": 31,
+    "11.0007px": 1
+   },
+   "radii": {
+    "20px": 2,
+    "999px": 7,
+    "14px": 2,
+    "8px": 1
+   },
+   "cardPadding": {
+    "16px 16px": 2
+   },
+   "smallTargets": [
+    "chat-pin 28×28"
+   ],
+   "cutText": [],
+   "pageWider": false
+  },
+  "scores-15pro": {
+   "fonts": {
+    "20.0005px": 1,
+    "32.0008px": 1,
+    "12.9999px": 35,
+    "12px": 9,
+    "13px": 1
+   },
+   "radii": {
+    "14px": 1,
+    "20px": 3
+   },
+   "cardPadding": {
+    "16px 16px": 3
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  },
+  "mehr-15pro": {
+   "fonts": {
+    "16.0004px": 22,
+    "12.9999px": 22,
+    "20.0005px": 1
+   },
+   "radii": {
+    "14px": 1,
+    "20px": 2,
+    "11px": 2
+   },
+   "cardPadding": {
+    "16px 16px": 1
+   },
+   "smallTargets": [],
+   "cutText": [],
+   "pageWider": false
+  }
+ }
+}

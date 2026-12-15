@@ -1,4 +1,4 @@
-/* Auftrag 53, Punkt 1 – Fehlerart A1 „Ausgelassenes erscheint als anstehend“ (docs/fehlerarten.md).
+/* Auftrag 53, Punkt 1 – Fehlerart U1 „Ausgelassenes gilt weiter als geplant“ (docs/fehlerarten.md).
    Ursache: Heute-Tab, Mitteilungen, Coach-Texte und Chat filterten nur s.cancelled, nicht den Zustand „ausgelassen“ des Nutzers.
    Prüfer für die ganze Art: Simulation über viele Tage und Nutzer. Eine Einheit wird ausgelassen bzw. gestrichen – am Vortag, früh
    vor der Morgen-Mitteilung oder irgendwann am Tag. Danach darf sie an keiner Stelle mehr als „anstehend“ erscheinen:

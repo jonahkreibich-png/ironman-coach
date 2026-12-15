@@ -54,7 +54,7 @@ export const RETURN_STAGES = [
   { n: 'Abwarten', d: 'Erster Tag ohne Symptome: noch kein Training, Spaziergang okay.' },
   { n: 'Stufe 1', d: '20-30 min ganz locker (Spaziergang oder Rad), Puls unter 130.' },
   { n: 'Stufe 2', d: 'Lockere Zone-2-Einheit, 30-40 min, Rad oder Lauf.' },
-  { n: 'Stufe 3', d: 'Intervalle wieder möglich, wenn Ruhepuls und HFV passen.' }
+  { n: 'Stufe 3', d: 'Intervalle wieder möglich, wenn Ruhepuls und Erholungswert (HFV) passen.' }
 ];
 
 /* ================= Sessions ================= */

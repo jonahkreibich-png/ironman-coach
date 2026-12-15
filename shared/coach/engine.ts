@@ -27,6 +27,8 @@ export interface CoachMsg {
   title?: string; text: string;
   /** Unverzierter Bewertungstext, damit Datenkorrekturen einmalig erkennbar werden. */
   resultText?: string;
+  /** Auftrag 53 (AH): diese Morgen-Nachricht erklärt einmal, wie die Ampel ohne Morgenwerte genau wird */
+  noValuesHint?: boolean;
   important?: boolean;
   refs?: { sessionId?: string; activityId?: string; adjustmentIds?: string[] };
   proposal?: { changes: any[]; status: 'open' | 'accepted' | 'rejected' | 'superseded'; evidenceSignature?: string; skillsOnly?: boolean } | null;
@@ -157,6 +159,13 @@ export function briefLabel(ctx: EngineCtx, s: any): string {
   const t = shortTitle(s.title); const min = s.plannedMinutes && !/\d\s*min/.test(t) ? `${s.plannedMinutes} min` : '';
   const in_ = [min, bpm ? `Puls ${bpm}` : ''].filter(Boolean).join(', '); return in_ ? `${t} (${in_})` : t;
 }
+/* Auftrag 53 (Vorschlag AH): Tage ohne Morgenwerte bis einschließlich date (seit dem letzten Tag mit Werten, sonst seit Planbeginn) */
+export function daysWithoutValues(ctx: EngineCtx, date: string, weeks: any[]): number {
+  const last = (ctx.state.trend || []).filter((p: any) => p && p.date <= date && C.hasRecovery(p)).map((p: any) => p.date).sort().pop();
+  const from = last ? C.addDays(last, 1) : ((C.planDays(weeks)[0] || {}).date || date);
+  return from > date ? 0 : Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 86400000) + 1;
+}
+export const NO_VALUES_DAYS = 7;
 export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]): CoachMsg {
   const R = readinessOf(ctx, date);
   const weeks = effWeeks(ctx, adjustments);
@@ -166,6 +175,14 @@ export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]
   const name = (ctx.profile.name || '').split(' ')[0];
   const lines: string[] = [T.greet(seed, name)];
   if (ill) lines.push('Heute kein Training. Schlafen, trinken, genug essen. Sag mir Bescheid, wenn es dir besser geht.');
+  // Auftrag 53 (AH): ohne Morgenwerte nicht jeden Tag „Ampel unsicher“ – 7 Tage der kurze Satz, dann einmal erklären, wie es geht,
+  // danach nur noch der Plan (bis wieder Werte kommen)
+  let noValues: 'hint' | 'quiet' | null = null; const gap = daysWithoutValues(ctx, date, weeks);
+  if (!ill && R.level === 3 && R.uncertain !== 'few' && gap >= NO_VALUES_DAYS)
+    noValues = Object.values(ctx.state.coachMsgs || {}).some((m: any) => m && m.noValuesHint && m.date !== date) ? 'quiet' : 'hint';
+  if (ill) { /* Text steht oben */ }
+  else if (noValues === 'hint') lines.push((gap < 14 ? 'Seit einer Woche' : `Seit ${Math.floor(gap / 7)} Wochen`) + ' keine Morgenwerte. So wird die Ampel genau: Uhr oder Ring verbinden (Mehr → Verbindungen) oder morgens Schlaf und Ruhepuls eintragen. Bis dahin gilt einfach der Plan.');
+  else if (noValues === 'quiet') { /* nur der Plan */ }
   else if (R.level === 3) {
     lines.push(R.uncertain === 'few' ? C.readinessLine(R) : 'Ampel unsicher – noch keine Morgenwerte. Sobald Schlaf und Ruhepuls da sind, sage ich dir, wie hart es heute sein darf.' + (R.staleLevel != null ? ` Nach den letzten Werten sah es ${['gut', 'eher nach locker', 'nach Ruhe'][R.staleLevel] || 'unklar'} aus.` : ''));
   }
@@ -177,7 +194,7 @@ export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]
   }
   if (!ill) lines.push(list.length ? `Heute: ${joinDe(list.map((s: any) => briefLabel(ctx, s)))}.` : 'Heute ist Ruhetag, genieß ihn.'); // Auftrag 51 (echte Daten): vorher zwei Sätze, die Kernaussage hatte dann 4
   // Auftrag 51 (echte Daten): bei unsicherer Ampel hieß der Titel „Guten Morgen“ und der Text begann mit demselben Gruß
-  return msg(ctx, { id: 'msg-brief-' + date, date, kind: 'briefing', title: `Ampel ${['🟢', '🟡', '🔴', '⚪'][R.level] || ''}`, text: lines.join(' '), important: R.level === 2, aiExcluded: R.sources?.includes('oura'), readiness: { level: R.level, score: R.score } });
+  return msg(ctx, { id: 'msg-brief-' + date, date, kind: 'briefing', title: noValues === 'quiet' ? 'Dein Tag' : `Ampel ${['🟢', '🟡', '🔴', '⚪'][R.level] || ''}`, ...(noValues === 'hint' ? { noValuesHint: true } : {}), text: lines.join(' '), important: R.level === 2, aiExcluded: R.sources?.includes('oura'), readiness: { level: R.level, score: R.score } });
 }
 
 export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], summary: any): CoachMsg {

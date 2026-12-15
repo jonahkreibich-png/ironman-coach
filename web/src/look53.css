@@ -1,0 +1,86 @@
+/* Auftrag 53, Punkt 3: Vorschlag „neues Design“ – nur sichtbar mit <html data-look="neu"> (Schalter nur in der Test-Umgebung, look.ts).
+   Farben bleiben (theme.css). Grundsätze:
+   - Schrift: 4 Größen (13 klein, 16 Text, 20 Titel, 32 Kennzahl), überall dieselben Variablen
+   - Abstände: Raster 4/8/16/24/32, Karten innen 16, zwischen Abschnitten 24
+   - weniger Rahmen und Kästen: Karten ohne Linie, Karten in Karten flach, Listen mit feinen Trennlinien
+   - einheitliche Ecken (AO): alle kleinen Flächen --r-sm, alle Karten --r
+   - Tippflächen mindestens 44 px (AP)
+   - ruhige Übergänge (abgeschaltet bei „Bewegung reduzieren“)
+   - Kopf in geöffneten Fenstern mit Luft (AQ) */
+
+:root[data-look="neu"] {
+  --t-xs: min(0.7647rem, 26px); --t-sm: min(0.7647rem, 26px); --t-md: min(0.9412rem, 32px); --t-lg: min(1.1765rem, 40px);
+  --t-xl: min(1.1765rem, 40px); --t-2xl: min(1.8824rem, 64px); --t-hero: min(1.8824rem, 64px);
+  --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --r-sm: 14px; --r: 20px; --r-lg: 20px;
+}
+/* Schrift-Hierarchie: Titel 20, Abschnitts-Überschriften wie Text (16, fett), Kleingedrucktes 13 */
+[data-look="neu"] .top-title { font: 700 var(--t-2xl)/1.1 var(--f-body); letter-spacing: -.01em; text-transform: none; }
+[data-look="neu"] .sec-h h2 { font: 700 var(--t-md)/1.25 var(--f-body); text-transform: none; letter-spacing: 0; color: var(--ink); }
+[data-look="neu"] .sheet-h h2 { font: 700 var(--t-lg)/1.2 var(--f-body); text-transform: none; letter-spacing: 0; }
+[data-look="neu"] .lbl { font-size: var(--t-xs); text-transform: none; letter-spacing: 0; font-weight: 600; }
+[data-look="neu"] .pill, [data-look="neu"] .crit .k, [data-look="neu"] .crit .n, [data-look="neu"] .wd .d, [data-look="neu"] .ring .rv span { font-size: var(--t-xs); }
+[data-look="neu"] .status-word, [data-look="neu"] .session-hero .t, [data-look="neu"] .crit .v { font-family: var(--f-body); text-transform: none; letter-spacing: -.01em; }
+[data-look="neu"] .status-word { font-size: var(--t-lg); }
+
+/* Abstände */
+[data-look="neu"] .sec { margin-top: var(--s5); }
+[data-look="neu"] .card { padding: var(--s4); }
+[data-look="neu"] .card > * + * { margin-top: var(--s3); }
+
+/* weniger Rahmen und Kästen */
+[data-look="neu"] .card, [data-look="neu"] .list, [data-look="neu"] .answer, [data-look="neu"] .wd, [data-look="neu"] .score, [data-look="neu"] .tcard { border-color: transparent; box-shadow: none; }
+[data-look="neu"] .card .card, [data-look="neu"] .card .list, [data-look="neu"] .sheet .card .card { background: transparent; padding: 0; border: 0; }
+[data-look="neu"] .li { border-top-color: color-mix(in srgb, var(--line) 60%, transparent); }
+[data-look="neu"] .crit, [data-look="neu"] .session-hero { border: 0; }
+[data-look="neu"] .banner { border: 0; }
+
+/* einheitliche Ecken (AO): Eingabefelder, Abschnitte, Umschalter, Wochentage, Werte-Kacheln wie alle kleinen Flächen */
+[data-look="neu"] .inp, [data-look="neu"] .seg, [data-look="neu"] .wd, [data-look="neu"] .crit, [data-look="neu"] .btn.sm, [data-look="neu"] .li .ic, [data-look="neu"] .session-hero .ic { border-radius: var(--r-sm); }
+[data-look="neu"] .seg button { border-radius: calc(var(--r-sm) - 3px); }
+
+/* Tippflächen mindestens 44 px (AP) */
+[data-look="neu"] .btn.sm, [data-look="neu"] .seg button, [data-look="neu"] .link, [data-look="neu"] .chip { min-height: 44px; }
+[data-look="neu"] .wd { min-height: 64px; }
+
+/* Kopf in geöffneten Fenstern mit Luft (AQ) */
+[data-look="neu"] .sheet-h { padding-bottom: var(--s3); }
+[data-look="neu"] .sheet-h + * { margin-top: var(--s4); }
+
+/* Heute: die Einheit von heute ist die Hauptsache, die Ampel klein daneben */
+[data-look="neu"] .answer { padding: var(--s4); background: var(--surface); }
+[data-look="neu"] .today-main { display: flex; flex-direction: column; gap: var(--s3); }
+[data-look="neu"] .today-main .session-hero { padding: var(--s4); background: var(--surface-2); }
+[data-look="neu"] .today-main .session-hero .t { font: 700 var(--t-lg)/1.2 var(--f-body); -webkit-hyphens: manual; hyphens: manual; overflow-wrap: break-word; }
+/* eine Einheit: groß (Kennzahl-Größe); mehrere: Titel-Größe, damit nichts umbricht */
+[data-look="neu"] .today-main .stack > .session-hero:only-child .t { font-size: var(--t-2xl); line-height: 1.1; }
+[data-look="neu"] .today-main .session-hero .ic { width: 52px; height: 52px; }
+[data-look="neu"] .today-main .session-hero.done .t { font-size: var(--t-lg); }
+[data-look="neu"] .ampel-row { display: flex; align-items: center; gap: var(--s3); min-height: 44px; }
+[data-look="neu"] .ampel-row .ring.sm { width: 52px; height: 52px; }
+[data-look="neu"] .ampel-row .ring.sm .rv b { font-size: var(--t-xs); letter-spacing: -.02em; }
+[data-look="neu"] .ampel-row .ring.sm .rv span { display: none; }
+[data-look="neu"] .ampel-row .status-word { font-size: var(--t-md); }
+[data-look="neu"] .info-btn { width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--ink-2); display: grid; place-items: center; flex-shrink: 0; }
+[data-look="neu"] .info-btn svg { width: 20px; height: 20px; }
+
+/* Diagramme: alle gleich (Bedeutungs-Zeile über dem Diagramm, Werte-Zeile darunter) */
+[data-look="neu"] .chart .meaning { font-size: var(--t-sm); color: var(--ink); margin: 0 0 var(--s2); }
+[data-look="neu"] .chart .readout { min-height: 20px; font-size: var(--t-xs); color: var(--ink-2); }
+[data-look="neu"] .chart svg text { font-size: 12px; fill: var(--ink-2); }
+[data-look="neu"] .chart svg text.end-l { font-weight: 700; font-size: 13px; }
+
+/* ruhige Übergänge */
+@media (prefers-reduced-motion: no-preference) {
+  [data-look="neu"] details.more > .body { animation: look-in .18s ease-out both; }
+  [data-look="neu"] .btn, [data-look="neu"] .seg button, [data-look="neu"] .li { transition: background-color .18s ease, color .18s ease, transform .12s ease; }
+}
+@keyframes look-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* Einheit: Hauptsache oben ist, was geplant ist (Dauer, Strecke, Bereich) – groß; Datum und Sportart klein darüber */
+[data-look="neu"] .sess-kopf [data-kopf-plan], [data-look="neu"] .sess-kopf [data-kopf-done] { font: 700 var(--t-lg)/1.25 var(--f-body); }
+[data-look="neu"] .sess-kopf [data-kopf-plan] .muted, [data-look="neu"] .sess-kopf [data-kopf-done] .muted { display: block; font: 600 var(--t-xs)/1.3 var(--f-body); }
+/* Plan: die Woche ist die Hauptsache, die Übersicht darunter ruhiger */
+[data-look="neu"] .plan-dashboard-title .btn { font-size: var(--t-md); min-height: 44px; }
+/* Erklärtexte nur, wo nötig: die Knöpfe „Ich bin krank“ und „Schmerzen“ sprechen für sich */
+[data-look="neu"] .health-row > .xs.muted { display: none; }

@@ -1,3 +1,4 @@
+import { shortTitle } from '../../../shared/texttidy';
 import { proposePlanAction, assertPlanAdjustments, parsePlanNumbers, applyCustomPlanAdjustments, type PlanAction26 } from '../../../shared/plan-actions26';
 import { nextAdjustmentTime } from '../../../shared/adjustment-clock';
 /* Plan bearbeiten (Auftrag 4 C5): Einheit verschieben, ändern (Dauer, Distanz, Art, Intensität), löschen, hinzufügen,
@@ -140,10 +141,10 @@ function editSheet(): string {
   const x = sess(); if (!x) return '';
   const { d, s } = x;
   const w = weekOf(d.date);
-  if(s.trainingBlocks) return '<div class="stack" data-edit-sheet><b>'+esc(s.title)+'</b><div class="hint">Dauer, Sportart und Beschreibung werden gemeinsam in den Trainingsbausteinen bearbeitet.</div><button class="btn block" data-act="edit-prescription">Trainingsbausteine bearbeiten</button>'+select('ed-day',t('edit.day'),d.date,allDayOptions())+'<button class="btn ghost block" data-act="edit-move">Verschieben: Vorschau</button><button class="btn ghost block" data-act="edit-session-swap">Einzelne Einheit tauschen</button>'+(!s._custom26?'<button class="btn danger" data-act="edit-del">'+esc(t('edit.delete'))+'</button>':'')+'</div>';
-  if(s._custom26) return '<div class="stack"><b>'+esc(s.title)+'</b>'+select('ed-day',t('edit.day'),d.date,allDayOptions())+'<button class="btn block" data-act="edit-move">Verschieben: Vorschau</button><button class="btn ghost block" data-act="edit-session-swap">Einzelne Einheit tauschen</button></div>';
+  if(s.trainingBlocks) return '<div class="stack" data-edit-sheet><b>'+esc(shortTitle(s.title))+'</b><div class="hint">Dauer, Sportart und Beschreibung werden gemeinsam in den Trainingsbausteinen bearbeitet.</div><button class="btn block" data-act="edit-prescription">Trainingsbausteine bearbeiten</button>'+select('ed-day',t('edit.day'),d.date,allDayOptions())+'<button class="btn ghost block" data-act="edit-move">Verschieben: Vorschau</button><button class="btn ghost block" data-act="edit-session-swap">Einzelne Einheit tauschen</button>'+(!s._custom26?'<button class="btn danger" data-act="edit-del">'+esc(t('edit.delete'))+'</button>':'')+'</div>';
+  if(s._custom26) return '<div class="stack"><b>'+esc(shortTitle(s.title))+'</b>'+select('ed-day',t('edit.day'),d.date,allDayOptions())+'<button class="btn block" data-act="edit-move">Verschieben: Vorschau</button><button class="btn ghost block" data-act="edit-session-swap">Einzelne Einheit tauschen</button></div>';
   const kind = shownKind(s);
-  return `<div class="stack" data-edit-sheet><div class="hint">${esc(dowLong(d.date))}, ${fmtDate(d.date)} · ${esc(s.title)}</div>
+  return `<div class="stack" data-edit-sheet><div class="hint">${esc(dowLong(d.date))}, ${fmtDate(d.date)} · ${esc(shortTitle(s.title))}</div>
     <div class="fgrid">${select('ed-day', t('edit.day'), d.date, allDayOptions())}
     ${/* Auftrag 39: Teamsport bzw. andere Sportarten behalten ihre Sportart (vorher stand „Laufen“ vorgewählt und die Einheit wurde beim Speichern still zum Lauf umgebaut) */ BUILD_SPORTS.includes(s.sport) ? select('ed-sport', t('common.sport'), s.sport, BUILD_SPORTS.map(k => [k, sportLabel(k)] as [string, string])) : ''}
     ${field('ed-min', t('m.min'), s.plannedMinutes || '', { dur: true })}

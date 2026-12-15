@@ -139,3 +139,23 @@ describe('Auftrag 53: wiederholt Ausgelassenes', () => {
     expect(q).toContain('slot:6:bike');
   });
 });
+// Fehlerart U2 (docs/fehlerarten.md): Fragetext nennt genau die angebotenen Wege – für jede Einheit des Plans, mit und ohne festen Wochenaufbau
+describe('Auftrag 53: Fragetext passt zu den Knöpfen (U2)', () => {
+  test('jede Einheit 4-mal ausgelassen: Wörter im Text = Knöpfe', () => {
+    const WORD: Record<string, string> = { move: 'verschieben', short: 'kürzer', drop: 'streichen' };
+    const ids = Object.keys(TITLE).filter(k => !k.startsWith('1') && !k.startsWith('5a'));
+    let n = 0; const bad: string[] = [];
+    for (const k of ids) for (const fixedWeek of [true, false]) {
+      const s: any = { sessions: {}, adjustments: {}, illnessPeriods: [] };
+      for (const w of plan()) for (const d of w.days) for (const x of d.sessions) if (d.date < TODAY) s.sessions[x.id] = x.id === TITLE[k](d.date).id && d.date >= '2026-11-16' ? { skipped: true } : { completed: true };
+      const p: any = profile(fixedWeek ? {} : { weekPattern: undefined });
+      for (const a of skipAsks(s, plan(), p, TODAY).filter(a => a.sig.startsWith('slot:'))) {
+        n++;
+        const keys = a.options.map(o => o.key);
+        for (const [key, word] of Object.entries(WORD)) if (keys.includes(key as any) !== new RegExp(word, 'i').test(a.text)) bad.push(`${k}/${fixedWeek}: „${a.text}“ ↔ ${keys.join(',')}`);
+      }
+    }
+    expect(n).toBeGreaterThanOrEqual(10);
+    expect(bad).toEqual([]);
+  });
+});

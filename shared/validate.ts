@@ -275,7 +275,7 @@ const SESSION_UNITS: Record<string, Partial<InputSpec>> = {
   // Schrittlänge: Eingabe und Anzeige in cm (102 cm), gespeichert wie von der Uhr in m (1.02); „1,02“ und „1,02 m“ werden erkannt
   strideLen: { unit: 'cm', units: { m: 100 }, bare: { below: 3.01, factor: 100, unit: 'm' }, store: 0.01 }
 };
-const FIELD_LABEL: Record<string, string> = { t30m: 'T30-Meter', testHr: 'Test-Puls', testPower: 'Test-Watt', testSpeed: 'Test-Tempo', decoupling: 'Aerobe Entkopplung', efficiency: 'Aerobe Effizienz', vo2max: 'VO2max', cardioRecovery: 'Cardio-Erholung', vertRatio: 'Vertikales Verhältnis', strideLen: 'Schrittlänge', gct: 'Bodenkontaktzeit', carbs: 'Kohlenhydrate', fluid: 'Trinken', sprints: 'Sprints', rpe: 'RPE', hr: 'Ø Puls', maxHr: 'max. Puls' };
+const FIELD_LABEL: Record<string, string> = { t30m: 'T30-Meter', testHr: 'Test-Puls', testPower: 'Test-Watt', testSpeed: 'Test-Tempo', decoupling: 'Puls-Anstieg (Entkopplung)', efficiency: 'Aerobe Effizienz', vo2max: 'VO2max', cardioRecovery: 'Cardio-Erholung', vertRatio: 'Vertikales Verhältnis', strideLen: 'Schrittlänge', gct: 'Bodenkontaktzeit', carbs: 'Kohlenhydrate', fluid: 'Trinken', sprints: 'Sprints', rpe: 'RPE', hr: 'Ø Puls', maxHr: 'max. Puls' };
 /** Prüf-Regeln eines Felds einer Einheit (null = Feld ohne Zahlenprüfung) */
 export function sessionInputSpec(sport: VSport, key: string): InputSpec | null {
   const lim = (LIMITS[sport] || {})[key] || LIMITS['*'][key];

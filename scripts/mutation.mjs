@@ -22,13 +22,15 @@ export const TARGETS = [
   { name: 'Scores', file: 'shared/scores.ts' },
   { name: 'Prognose', file: 'shared/prognosis.ts' },
   { name: 'Zwei-von-drei', file: 'shared/triple.ts' },
-  { name: 'Felder', file: 'shared/validate.ts' }
+  { name: 'Felder', file: 'shared/validate.ts' },
+  // Auftrag 53: Mitteilungen (Morgen, Erinnerung, Rückfragen) – Tests, die server/src/notify importieren
+  { name: 'Mitteilungen', file: 'server/src/notify.ts' }
 ];
 const SLOW = /longterm|longitudinal|gross|many|sim36|push43|fuzz|chat\.test|coach-quality21|auftrag15-many|auftrag17-many/;
 export function testsFor(file, root = ROOT) {
   const mod = path.basename(file, '.ts');
   const dir = path.join(root, 'tests', 'unit');
-  return fs.readdirSync(dir).filter(f => f.endsWith('.test.ts') && !SLOW.test(f)).filter(f => new RegExp(`shared/${mod}['"]`).test(fs.readFileSync(path.join(dir, f), 'utf8'))).map(f => 'tests/unit/' + f);
+  return fs.readdirSync(dir).filter(f => f.endsWith('.test.ts') && !SLOW.test(f)).filter(f => new RegExp(`${path.posix.dirname(file.replace(/\\/g, '/'))}/${mod}['"]`).test(fs.readFileSync(path.join(dir, f), 'utf8'))).map(f => 'tests/unit/' + f);
 }
 /* Fehler-Arten (je eine kleine Änderung) */
 const OPS = [
@@ -56,6 +58,17 @@ export function candidates(src) {
   return out;
 }
 export function apply(src, c) { const lines = src.split('\n'); const l = lines[c.line]; lines[c.line] = l.slice(0, c.col) + c.to + l.slice(c.col + c.len); return lines.join('\n'); }
+/** Auftrag 53: Änderungen, die nachweislich nichts ändern (gleiches Ergebnis für jede Eingabe). Sie zählen nicht mit und stehen
+ *  im Bericht als „gleichwertig“ mit Grund. Nur mit Begründung ergänzen. */
+export const EQUIV = [
+  { why: 'num(): „v == null && v === \'\'“ ist nie wahr, dann liefert parseFloat für null/undefined/\'\' ohnehin NaN → null',
+    test: (c, line) => c.from.trim() === '||' && line.slice(c.col - 9).startsWith("v == null || v === ''") && line.includes('parseFloat(String(v)') && /isFinite\((\w+)\)( && \1 > 0)? \? \1 : null/.test(line) },
+  { why: 'twoPart() bei „min“: nur eine Lesart, „ask“ wirkt erst ab zwei Lesarten (pick: ask && ok.length > 1)',
+    test: (c, line) => c.from === 'false' && /kind === 'min'\) return \{ c: \[[^,\]]*\], ask: false \}/.test(line) },
+  { why: 'Rundungs-Toleranz 1e-9 → 1e-10: Eingaben haben höchstens 2–3 Nachkommastellen, beide Grenzen trennen gleich',
+    test: (c, line) => c.from === '9' && line.slice(c.col - 3, c.col + 1) === '1e-9' }
+];
+export const equivOf = (c, src) => { const line = src.split('\n')[c.line]; const e = EQUIV.find(x => x.test(c, line)); return e ? e.why : null; };
 /** gleichmäßig verteilt, reproduzierbar (je Fehler-Art reihum, damit nicht nur Zahlen geändert werden) */
 export function sample(list, n) {
   const byOp = new Map(); for (const c of list) { if (!byOp.has(c.op)) byOp.set(c.op, []); byOp.get(c.op).push(c); }
@@ -81,6 +94,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (!base.ok) { console.error(`${t.name}: Tests ohne eingebauten Fehler schon rot – übersprungen`); report.teile.push({ ...t, tests, fehler: 'Basis rot' }); continue; }
       const picks = sample(candidates(orig), N); const res = [];
       for (const c of picks) {
+        const eq = equivOf(c, orig);
+        if (eq) { res.push({ line: c.line + 1, from: c.from.trim(), to: c.to.trim(), status: 'gleichwertig', why: eq }); continue; }
         const mutated = apply(orig, c);
         try { transformSync(mutated, { loader: 'ts' }); } catch { res.push({ ...c, status: 'ungültig' }); continue; }
         fs.writeFileSync(abs, mutated);
@@ -89,9 +104,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         fs.writeFileSync(abs, orig);
         process.stdout.write(r.ok ? 'x' : '.');
       }
-      const valid = res.filter(x => x.status !== 'ungültig'); const killed = valid.filter(x => x.status === 'gefunden').length;
+      const valid = res.filter(x => x.status !== 'ungültig' && x.status !== 'gleichwertig'); const killed = valid.filter(x => x.status === 'gefunden').length;
       console.log(`\n${t.name} (${t.file}): ${killed}/${valid.length} gefunden (${valid.length ? Math.round(killed / valid.length * 100) : 0} %), Tests: ${tests.length} Dateien, Basis ${Math.round(base.s)} s`);
-      report.teile.push({ name: t.name, file: t.file, tests, gefunden: killed, eingebaut: valid.length, ueberlebt: valid.filter(x => x.status === 'überlebt') });
+      report.teile.push({ name: t.name, file: t.file, tests, gefunden: killed, eingebaut: valid.length, ueberlebt: valid.filter(x => x.status === 'überlebt'), gleichwertig: res.filter(x => x.status === 'gleichwertig') });
     }
   } finally {
     // erst die Verknüpfung auf node_modules lösen (sonst würde das Entfernen der Arbeitskopie hineinlaufen), dann die Kopie

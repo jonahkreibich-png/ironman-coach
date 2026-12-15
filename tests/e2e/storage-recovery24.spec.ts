@@ -1,5 +1,5 @@
 import {type Page} from '@playwright/test';
-import {test,expect} from './storage-harness';
+import {test,expect,noStartWait} from './storage-harness';
 import {seed,open,TODAY} from './helpers';
 import {BASE} from './push-helpers';
 import fs from 'node:fs/promises';
@@ -160,6 +160,7 @@ test('Fehler beim Laden der Verbindungen endet sichtbar und wiederholt sich erst
 
 test('Verzoegerter Speicherstart zeigt Ladestatus und wartet auf die echte App',async({page})=>{
  await prepare(page);
+ noStartWait(page);
  await page.addInitScript(()=>{
   const native=indexedDB.open.bind(indexedDB);
   indexedDB.open=((...args:any[])=>{

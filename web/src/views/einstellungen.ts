@@ -1,4 +1,8 @@
+import { shortTitle } from '../../../shared/texttidy';
 import { storage as localStorage } from "../persistence";
+import { LOOK_ALLOWED, setLook, newLook } from '../look';
+import { trendChart } from '../charts';
+import { lookSwitch } from './mehr';
 import { hasWattMeter } from '../../../shared/bikespeed';
 /* Einstellungen: Darstellung, Heute-Ansicht, Zonen und Schwellen, Ampel-Rückfallwerte, Mitteilungen, Krankheitsphasen,
    KI-Coach (Schalter, Einwilligung, Budget, Kosten) und die manuelle Score-Korrektur. */
@@ -70,7 +74,7 @@ export function notifySummary(): string {
   return v === 'blocked' ? t('mehr.notifyBlocked') : v === 'needs-tap' ? t('mehr.notifyInactive') : v === 'on' ? t('mehr.notifyOn') : v === 'checking' ? t('mehr.notifyChecking') : t('mehr.notifyOff');
 }
 export function renderDarstellung(): string {
-  return sec(t('set.look'), `<div class="card stack"><div class="seg" role="group" aria-label="${esc(t('set.theme'))}">${[['', t('set.system')], ['light', t('set.light')], ['dark', t('set.dark')]].map(([v, l]) => `<button class="${theme() === v ? 'on' : ''}" data-act="set-theme" data-v="${v}" aria-pressed="${theme() === v}">${esc(l)}</button>`).join('')}</div>
+  return (LOOK_ALLOWED ? lookSwitch() : '') + sec(t('set.look'), `<div class="card stack"><div class="seg" role="group" aria-label="${esc(t('set.theme'))}">${[['', t('set.system')], ['light', t('set.light')], ['dark', t('set.dark')]].map(([v, l]) => `<button class="${theme() === v ? 'on' : ''}" data-act="set-theme" data-v="${v}" aria-pressed="${theme() === v}">${esc(l)}</button>`).join('')}</div>
     <div class="lbl">${esc(t('set.heuteVariant'))}</div><div class="seg">${[['answer', t('set.variantA')], ['feed', t('set.variantB')]].map(([v, l]) => `<button class="${(UI.heuteVariant || 'answer') === v ? 'on' : ''}" data-act="set-variant" data-v="${v}">${esc(l)}</button>`).join('')}</div></div>`);
 }
 export function renderZonen(): string {
@@ -108,7 +112,7 @@ function testsCard(): string {
   const all = DAYS.flatMap((d: any) => (d.sessions || []).filter((s: any) => isTestS(s) && !s.cancelled).map((s: any) => ({ ...s, date: d.date })));
   const next = all.filter((s: any) => s.date >= today && effStatus(s) !== 'done').slice(0, 3);
   const done = all.filter((s: any) => effStatus(s) === 'done').slice(-3).reverse();
-  const row = (s: any, label: string) => `<button class="li" data-act="sess-open" data-sid="${esc(s.id)}"><span class="ic" style="--c:var(--${esc(s.sport)})">${ic(s.sport)}</span><span class="grow"><span class="t">${esc(s.title)}</span><br><span class="s">${esc(label)} · ${esc(fmtDate(s.date))}</span></span><span class="chev">${ic('right')}</span></button>`;
+  const row = (s: any, label: string) => `<button class="li" data-act="sess-open" data-sid="${esc(s.id)}"><span class="ic" style="--c:var(--${esc(s.sport)})">${ic(s.sport)}</span><span class="grow"><span class="t">${esc(shortTitle(s.title))}</span><br><span class="s">${esc(label)} · ${esc(fmtDate(s.date))}</span></span><span class="chev">${ic('right')}</span></button>`;
   const rows = [...next.map((s: any) => row(s, t('set.testNext'))), ...done.map((s: any) => row(s, t('set.testDone')))].join('');
   return `<div class="stack" data-tests>${rows ? `<div class="list">${rows}</div>` : `<div class="card"><div class="hint">${esc(t('set.testsNone'))}</div></div>`}<div class="hint">${esc(t('set.testsHint'))}</div>${testHistoryCard()}${testKindCard()}</div>`;
 }
@@ -116,7 +120,7 @@ function testsCard(): string {
 function testHistoryCard(): string {
   const h = testHistory(STATE, [{ days: DAYS }], todayStr());
   // Auftrag 51 (AG): ab 4 Tests eine kleine Kurve des Hauptwerts (oben = besser), darunter die Liste wie bisher
-  return h.map(x => `<div class="card flat stack" data-test-history="${esc(x.key)}"><div class="lbl">Verlauf: ${esc(x.name)}</div>${x.curve ? `<div data-test-curve><div class="xs muted">${esc(x.curve.label)} (oben = besser)</div>${sparkline(x.curve.up)}</div>` : ''}<div class="list">${x.rows.map(r => `<button class="li" data-act="sess-open" data-sid="${esc(r.sid)}"><span class="grow"><span class="t">${esc(fmtDate(r.date))}</span><br><span class="s">${esc(r.values.map(v => `${v.label} ${v.value}`).join(' · '))}</span>${r.vs.length ? `<br><span class="xs muted" data-test-vs>${esc(r.vs.join(', '))}</span>` : ''}</span><span class="chev">${ic('right')}</span></button>`).join('')}</div></div>`).join('');
+  return h.map(x => `<div class="card flat stack" data-test-history="${esc(x.key)}"><div class="lbl">Verlauf: ${esc(x.name)}</div>${x.curve ? `<div data-test-curve>${newLook() ? trendChart(x.curve.pts, { name: x.curve.label, invert: x.curve.lower, better: x.curve.lower ? 'down' : 'up', minSpan: 0 }) : `<div class="xs muted">${esc(x.curve.label)} (oben = besser)</div>${sparkline(x.curve.up)}`}</div>` : ''}<div class="list">${x.rows.map(r => `<button class="li" data-act="sess-open" data-sid="${esc(r.sid)}"><span class="grow"><span class="t">${esc(fmtDate(r.date))}</span><br><span class="s">${esc(r.values.map(v => `${v.label} ${v.value}`).join(' · '))}</span>${r.vs.length ? `<br><span class="xs muted" data-test-vs>${esc(r.vs.join(', '))}</span>` : ''}</span><span class="chev">${ic('right')}</span></button>`).join('')}</div></div>`).join('');
 }
 /* Auftrag 43: Test-Art je Sportart wählen; dieselbe Art kommt jedes Mal wieder (gleiche Bedingungen, vergleichbare Werte) */
 function testKindCard(): string {
@@ -474,6 +478,7 @@ on('score-adj', el => { const s = el.dataset.sport!; STATE.scoreAdjust = { ...(S
 on('score-reset', () => { STATE.scoreAdjust = {}; saveState(); invalidate(); nav.rerender(); toast(t('common.saved')); });
 
 on('set-theme', el => { applyTheme(el.dataset.v || ''); nav.rerender(); });
+on('set-look', el => { setLook(el.dataset.v === 'neu' ? 'neu' : 'alt'); nav.rerender(); });
 on('set-variant', el => { UI.heuteVariant = el.dataset.v; saveUi(); nav.rerender(); });
 void fmtDate; void refreshSheet; void saveProfile;
 

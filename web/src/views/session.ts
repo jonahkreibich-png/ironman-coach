@@ -1,3 +1,4 @@
+import { plainWordsSeq } from '../../../shared/plainwords';
 import { isSyncOn, apiCall, syncNow } from '../sync';
 import { actualStrength, actualTitle, actualSport, plannedLine, changedOf } from '../../../shared/results';
 import {describeTrainingBlocks} from '../../../shared/training-templates26';
@@ -295,17 +296,19 @@ export function structureHtml(s: any, o: { noDiagram?: boolean; noToggle?: boole
   if (Array.isArray(s.trainingBlocks)) return '<div class="card flat tight structure" data-training-blocks><b>Geplanter Trainingsinhalt</b><p style="white-space:pre-line">'+esc([s.trainingTemplateSnapshot?.description,describeTrainingBlocks(s.trainingBlocks,0,s.sport)].filter(Boolean).join('\n'))+'</p></div>';
 
   const x = s.sport !== 'rest' ? structureOf(s, profile(), todayStr()) : null;
-  if (!x || !x.parts.length) return s.description ? `<div class="hint" style="white-space:pre-line">${esc(s.description)}</div>` : '';
+  // Auftrag 53: Fachwörter beim ersten Vorkommen erklären (shared/plainwords.ts), einmal je Fenster
+  const pw = plainWordsSeq();
+  if (!x || !x.parts.length) return s.description ? `<div class="hint" style="white-space:pre-line">${esc(pw(s.description))}</div>` : '';
   const when = s.spec && s.spec.when ? `<div class="xs muted">${esc(s.spec.when)}</div>` : s.slot === 'am' ? `<div class="xs muted">${esc(t('sess.morning'))}</div>` : '';
   // Auftrag 19: Ablaufbild aus den Bausteinen (Höhe = Anstrengung)
   const dia = !o.noDiagram && s.spec && Array.isArray(s.spec.steps) && s.spec.steps.length > 1 && s.sport !== 'strength' ? `<div class="wo-diagram-wrap" data-diagram>${diagramSvg(s.spec, { label: t('sess.diagram') })}</div>` : '';
   // Auftrag 38: Minuten und km zusammen in jeder Zeile („4×3 min (ca. 600 m)“, shared/workouts stepText) – kein Umschalter mehr
   const lines = (p: any) => p.lines;
   const tot = totalOf(s); void o.noToggle;
-  return `<div class="card flat tight structure" data-structure>${when}${dia}<ol class="steps">${x.parts.map(p => `<li data-part="${p.part}"><b>${esc(p.label)}</b><ul>${lines(p).map((l: string) => `<li>${esc(l)}</li>`).join('')}</ul></li>`).join('')}</ol>${tot ? `<div class="small" data-total><b>Gesamt: ${esc(tot)}</b></div>` : ''}
-    ${x.drills && x.drills.length ? `<div class="small" data-drills><b>${esc(t('sess.drills'))}:</b><ul>${x.drills.map(d => `<li>${esc(d)}</li>`).join('')}</ul></div>` : ''}${x.sum ? `<div class="small" data-swimsum><b>${esc(x.sum)}</b></div>` : ''}
-    ${x.how ? `<div class="small"><b>${esc(t('sess.how'))}:</b> ${esc(x.how)}</div>` : ''}${x.tip ? `<div class="small"><b>${esc(t('sess.tip'))}:</b> ${esc(x.tip)}</div>` : ''}${x.why ? `<div class="small muted"><b>${esc(t('sess.why'))}:</b> ${esc(x.why)}</div>` : ''}
-    ${x.derived && s.description ? more(t('sess.original'), `<div class="hint" style="white-space:pre-line">${esc(s.description)}</div>`) : ''}</div>`;
+  return `<div class="card flat tight structure" data-structure>${when}${dia}<ol class="steps">${x.parts.map(p => `<li data-part="${p.part}"><b>${esc(pw(p.label))}</b><ul>${lines(p).map((l: string) => `<li>${esc(pw(l))}</li>`).join('')}</ul></li>`).join('')}</ol>${tot ? `<div class="small" data-total><b>Gesamt: ${esc(tot)}</b></div>` : ''}
+    ${x.drills && x.drills.length ? `<div class="small" data-drills><b>${esc(t('sess.drills'))}:</b><ul>${x.drills.map(d => `<li>${esc(pw(d))}</li>`).join('')}</ul></div>` : ''}${x.sum ? `<div class="small" data-swimsum><b>${esc(x.sum)}</b></div>` : ''}
+    ${x.how ? `<div class="small"><b>${esc(t('sess.how'))}:</b> ${esc(pw(x.how))}</div>` : ''}${x.tip ? `<div class="small"><b>${esc(t('sess.tip'))}:</b> ${esc(pw(x.tip))}</div>` : ''}${x.why ? `<div class="small muted"><b>${esc(t('sess.why'))}:</b> ${esc(pw(x.why))}</div>` : ''}
+    ${x.derived && s.description ? more(t('sess.original'), `<div class="hint" style="white-space:pre-line">${esc(pw(s.description))}</div>`) : ''}</div>`;
 }
 export function activityDetails(a: any): string {
   const rows: string[] = [];

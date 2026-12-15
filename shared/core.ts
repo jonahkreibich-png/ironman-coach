@@ -193,7 +193,7 @@ function readinessFor(trend, illness, date, fallback) {
     if (ctl >= 15) {
       const r = atl / ctl, rel = tsb / ctl;
       const st = (r > 2 || rel < -0.6) ? 'bad' : (r > 1.5 || rel < -0.35) ? 'warn' : 'ok';
-      add({ k: 'Belastung', v: 'Form ' + sign(tsb, 0), t: `ACWR ${fmt(r, 2)} · gut 0,8-1,3`, st });
+      add({ k: 'Belastung', v: 'Form ' + sign(tsb, 0), t: `zuletzt ${fmt(r, 2)} × gewohnt · gut 0,8-1,3`, st });
       if (r > 1.3) score -= (r - 1.3) * 50;
       if (rel < -0.2) score -= (-rel - 0.2) * 40;
       why(st, st === 'bad' ? 'Belastung zuletzt viel zu hoch (etwa ' + Math.round((r - 1) * 100) + ' % mehr als gewohnt)' : 'Belastung zuletzt sehr hoch (etwa ' + Math.round((r - 1) * 100) + ' % mehr als gewohnt)', st === 'bad' ? 3 : 2);

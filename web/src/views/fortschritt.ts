@@ -1,6 +1,8 @@
 /* Fortschritt: Scores aus gemessener Leistung (nicht aus Gefühl), mit Trend der letzten 6 Wochen und „Warum?“.
    Dazu Gesamt-Form, Trends, eine Prognose je Ziel (Auftrag 23), Umfang und Meilensteine. Jeder Bereich lässt sich einklappen
    (Zustand je Gerät gemerkt); eingeklappt zeigt die Kopfzeile das Wichtigste. */
+import { newLook } from '../look';
+import { trendChart } from '../charts';
 import { STATE, PLAN, saveState, currentWeekIdx, HAS_PLAN, profile, goals } from '../store';
 import { esc, fmtDate, todayStr } from '../util';
 import { t, num } from '../../../shared/i18n';
@@ -25,7 +27,7 @@ export function renderFortschritt(): string {
     const first = s.trend[0].score, last = s.score; const delta = last - first;
     return `<button class="score" data-act="score-open" data-sport="${s.sport}" style="--c:${SPORT_COLOR[s.sport]}"><div class="top-l"><span style="color:var(--c);width:20px;height:20px;display:inline-block">${sportIcon(s.sport)}</span><span class="nm">${esc(sportLabel(s.sport))}</span></div>
       <div class="spread"><span class="val">${s.score}<small class="xs muted rng" data-range> ±${s.range}${s.provisional ? ' ' + esc(t('prog.provisional')) : ''}</small><small class="xs muted lvl"> ${esc(s.measured == null ? 'Schätzwert' : s.level)}</small></span><span class="delta ${delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'}">${delta > 0 ? '▲ +' : delta < 0 ? '▼ ' : '± '}${Math.abs(delta) || ''} ${esc(t('prog.6w'))}</span></div>
-      ${sparkline(s.trend.map((x: any) => x.score), SPORT_COLOR[s.sport])}<div class="xs muted">${esc(s.provisional ? t('prog.provisionalHint') : s.confidence < 0.3 ? t('prog.lowData') : (s.gains[0] && s.gains[0].delta ? s.gains[0].text : t('prog.scale')))}</div></button>`;
+      ${newLook() ? '' : sparkline(s.trend.map((x: any) => x.score), SPORT_COLOR[s.sport])}<div class="xs muted">${esc(s.provisional ? t('prog.provisionalHint') : s.confidence < 0.3 ? t('prog.lowData') : (s.gains[0] && s.gains[0].delta ? s.gains[0].text : t('prog.scale')))}</div></button>`;
   }).join('')}</div><div class="xs muted">${termLink('Score', t('prog.scaleLink'))} · ${esc(t('prog.tapWhy'))}</div>`);
   // Auftrag 13: Trends (Erholung, Fitness, Effizienz, Intensität, Schwimmen, Bestwerte, lange Einheiten, Zusammenhänge)
   h += renderTrends();
@@ -170,7 +172,7 @@ function scoreSheet(sport: string): string {
   const moreGains = s.gains.filter((g: any) => g !== gain);
   const ul = (xs: string[]) => `<ul class="small" style="margin:6px 0 0;padding-left:18px">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
   return `<div class="stack" data-score-sheet><div class="spread"><span class="hero-num" style="color:${col}">${s.score}</span><span class="small muted" style="text-align:right" data-level>${esc(s.measured == null ? 'Schätzwert' : s.level)}<br><span data-range>${esc(s.rangeText)}</span></span></div>
-    ${sparkline(s.trend.map((x: any) => x.score), col)}
+    ${newLook() ? trendChart(s.trend.map((x: any) => ({ date: x.date, v: x.score })), { name: sportLabel(s.sport) + '-Score', color: col, minSpan: 20, floor: 0, better: 'up' }) : sparkline(s.trend.map((x: any) => x.score), col)}
     <div class="card flat tight" data-bars>${top.map(p => partRow(p, col)).join('')}</div>
     ${gain ? `<div class="small" data-gain-top><b>${esc(t('prog.gains'))}:</b> ${esc(gain.text)}</div>` : ''}
     <div data-score-details>${more(t('act.details'), `<div class="stack">

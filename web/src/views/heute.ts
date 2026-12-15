@@ -37,6 +37,8 @@ import { testFixOffers, applyTestFix } from '../../../shared/fields';
 import { refreshFuture } from '../../../shared/refresh';
 import { replacePlanInPlace, rebuildPlanIndex } from '../store';
 import { skipAsks, applySkipAsk } from '../../../shared/skiprepeat';
+import { newLook } from '../look';
+import { lineChart } from '../charts';
 
 const STATUS_KEY = ['heute.st.ready', 'heute.st.easy', 'heute.st.rest', 'heute.st.novalues'];
 
@@ -81,6 +83,12 @@ function historyBars(): string {
 
 /* Auftrag 53: „Kraft 30 min“ – Dauer nur, wenn sie nicht schon im Titel steht */
 export function skippedLabel(s: any): string { const tt = shortTitle(s.title); return s.plannedMinutes && !/\d\s*min/.test(tt) ? `${tt} ${s.plannedMinutes} min` : tt; }
+/* Auftrag 53 (neues Design): Verlauf der Ampel als Diagramm wie alle anderen (Achse, grüner Bereich, aktueller Wert, Antippen) */
+function historyChart(): string {
+  const h = D().history.filter((x: any) => x.score != null && !x.ill);
+  if (h.length < 2) return '';
+  return lineChart(h.map((x: any) => ({ date: x.date, score: x.score })), [{ key: 'score', name: t('heute.readiness'), color: 'var(--good)' }], { h: 120, min: 0, max: 100, bands: [{ from: C.READY_GREEN, to: 100, color: 'var(--good)' }], label: t('heute.history'), fmt: (v: number) => String(Math.round(v)) });
+}
 function answerCard(): string {
   const d = D(); const s = todayStatus();
   const day = findDay(d.today);
@@ -97,11 +105,20 @@ function answerCard(): string {
       <span class="grow"><span class="t">${esc(sessionTitle(x, st))}</span>${plannedHtml(x, st)}${adjLabel(x) ? ' ' + pill(adjLabel(x), 'warn') : ''}<br><span class="m">${esc(st.completed ? (doneLine(x) || metaLine(x)) : metaLine(x))}</span>${!st.completed && status !== 'cancelled' && (x.spec || x.description) ? `<br><span class="xs link" data-guide-link>${esc(t('sess.guide'))} ›</span>` : ''}</span></button>
       ${status === 'cancelled' || status === 'sick' ? '' : `<button class="check ${st.completed ? 'on' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${!!st.completed}" aria-label="${esc(st.completed ? t('sess.undone') : t('sess.done'))}">${ic('check')}</button>`}</div>`;
   }).join('') : `<div class="session-hero" style="--c:var(--rest)"><span class="ic">${sportIcon('rest')}</span><span class="grow"><span class="t">${esc(t(beforeStart ? 'plan.beforeStart' : skipped.length ? 'heute.freeNow' : 'heute.restDay'))}</span><br><span class="m">${esc(t(beforeStart ? 'heute.startsSoon' : skipped.length ? 'heute.freeNowLine' : 'heute.restLine'))}</span></span></div>`;
+  const skippedHtml = skipped.map((x: any) => `<div class="skipped-line xs muted" data-skipped-line="${esc(x.id)}"><span class="grow">${esc(t('heute.skippedLine', { t: skippedLabel(x) }))}</span><button class="link" data-act="sess-skip" data-sid="${esc(x.id)}">${esc(t('plan.undo'))}</button></div>`).join('');
+  // Auftrag 53 (neues Design, nur Test-Umgebung): die Einheit von heute ist die Hauptsache, die Ampel klein darunter; Erklärung hinter „Warum?“
+  if (newLook()) return `<div class="answer today-main l${s.level}" data-look-today>
+    <div class="stack">${sessions}</div>${skippedHtml}
+    <div class="ampel-row" data-ampel-row>${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'), true)}<div class="grow"><div class="status-word">${esc(s.word)}</div></div></div>
+    ${noValues && !d.ill ? `<button class="btn soft block" data-act="checkin-open">${ic('plus')} ${esc(t('heute.enterValues'))}</button>` : ''}
+    <details class="more"><summary>${esc(t('heute.why'))}<span class="chev">${ic('down')}</span></summary><div class="body stack"><div class="coach-line">${esc(s.line)}</div>${critTiles()}${historyChart()}
+      ${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}</div></details>
+  </div>`;
   return `<div class="answer l${s.level}">
     <div class="answer-top">${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'))}
       <div class="grow"><div class="status-word">${esc(s.word)}</div><div class="coach-line">${esc(s.line)}</div></div></div>
     <div class="stack" style="margin-top:var(--s4)">${sessions}</div>
-    ${skipped.map((x: any) => `<div class="skipped-line xs muted" data-skipped-line="${esc(x.id)}"><span class="grow">${esc(t('heute.skippedLine', { t: skippedLabel(x) }))}</span><button class="link" data-act="sess-skip" data-sid="${esc(x.id)}">${esc(t('plan.undo'))}</button></div>`).join('')}
+    ${skippedHtml}
     ${noValues && !d.ill ? `<button class="btn soft block" data-act="checkin-open" style="margin-top:var(--s3)">${ic('plus')} ${esc(t('heute.enterValues'))}</button>` : ''}
     <details class="more" style="margin-top:var(--s3)"><summary>${esc(t('heute.why'))}<span class="chev">${ic('down')}</span></summary><div class="body">${critTiles()}${historyBars()}
       ${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}
@@ -153,7 +170,7 @@ function nextRows(): string {
   const tm = addDays(d.today, 1);
   const tday = findDay(tm);
   const tl = C.plannedSessions(STATE, tday);
-  rows.push(li({ act: 'plan-day', data: { date: tm }, icon: tl.length ? sportIcon(tl[0].sport) : ic('moon'), color: tl.length ? SPORT_COLOR[tl[0].sport] : 'var(--rest)', title: t('heute.tomorrow') + ': ' + (tl.length ? tl.map((s: any) => s.title).join(', ') : t('heute.restDay')), sub: tl.length ? tl.map((s: any) => metaLine({ ...s, date: tm })).join(' · ') : '' }));
+  rows.push(li({ act: 'plan-day', data: { date: tm }, icon: tl.length ? sportIcon(tl[0].sport) : ic('moon'), color: tl.length ? SPORT_COLOR[tl[0].sport] : 'var(--rest)', title: t('heute.tomorrow') + ': ' + (tl.length ? tl.map((s: any) => shortTitle(s.title)).join(', ') : t('heute.restDay')), sub: tl.length ? tl.map((s: any) => metaLine({ ...s, date: tm })).join(' · ') : '' }));
   // Auftrag 43: Zuletzt = zuletzt gemachte Einheit jeder Art (Plan, Extra, Aufzeichnung) nach Datum und Uhrzeit; mehrere am Tag: „+1“
   const last: any = lastDoneItem(d.engine, d.today);
   if (last) {

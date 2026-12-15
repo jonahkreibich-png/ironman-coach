@@ -529,7 +529,7 @@ function runRaw(c: Ctx): Raw {
     mk('thr', 'Schwellen-Pace', 0.65, thrSpeed ? 1000 / thrSpeed : null, thrSpeed ? lvl(thrSpeed) : null, thrSpeed ? mmss(1000 / thrSpeed) + '/km' : '–', { lowerBetter: true }),
     mk('eff', 'Effizienz locker', 0, effSpeed ? 1000 / effSpeed : null, effSpeed ? lvl(effSpeed) : null, eff ? `${de(eff, 2)} m pro Herzschlag${effSpeed ? ` (≈ ${mmss(1000 / effSpeed)}/km an der Schwelle)` : ''}` : '–', { lowerBetter: true }),
     mk('long', !longFromSkill ? 'Längster lockerer Lauf' : 'Laufen am Stück (Fragebogen)', 0.2, longest, longest ? scale(SCALES.longRun, longest) : null, longest ? longest + ' min' : '–'),
-    mk('dec', 'Aerobe Entkopplung', 0.15, dec, dec != null ? scale(SCALES.dec, dec) : null, dec != null ? de(dec) + ' %' : '–', { lowerBetter: true, target: 'unter 5 %' })
+    mk('dec', 'Puls-Anstieg (Entkopplung)', 0.15, dec, dec != null ? scale(SCALES.dec, dec) : null, dec != null ? de(dec) + ' %' : '–', { lowerBetter: true, target: 'unter 5 %' })
   ];
   const latest = runs.map(a => a.date).sort().pop() || null;
   const fromData = v20 ? !!(flt && flt.usable) : thr.length > 1 || imp.length || !!flt;
@@ -637,7 +637,7 @@ function bikeRaw(c: Ctx): Raw {
       : mk('thr', 'Schwellen-Tempo', 0.65, shownKmh, thrKmh ? lvlS(thrKmh) : null, shownKmh ? `${de(shownKmh)} km/h (${mainLabel}, flach)` : '–'),
     mk('eff', 'Effizienz locker', 0, effVal, effVal ? (usePower ? lvlW(effVal) : lvlS(effVal)) : null, effVal ? (usePower ? `≈ ${Math.round(effVal)} W an der Schwelle` : `≈ ${de(bs.main === 'gravel' ? effVal * GRAVEL_F : effVal)} km/h an der Schwelle`) + ' (aus lockeren Fahrten)' : '–'),
     mk('long', !rideFromSkill ? 'Längste Fahrt' : 'Längste Fahrt (Fragebogen)', 0.2, longest, longest ? scale(SCALES.longRide, longest) : null, longest ? longest + ' min' : '–'),
-    mk('dec', 'Aerobe Entkopplung', 0.15, dec, dec != null ? scale(SCALES.dec, dec) : null, dec != null ? de(dec) + ' %' : '–', { lowerBetter: true, target: 'unter 5 %' })
+    mk('dec', 'Puls-Anstieg (Entkopplung)', 0.15, dec, dec != null ? scale(SCALES.dec, dec) : null, dec != null ? de(dec) + ' %' : '–', { lowerBetter: true, target: 'unter 5 %' })
   ];
   const latest = rides.map(a => a.date).sort().pop() || null;
   const flt = usePower ? fltP : fltS;
@@ -1134,9 +1134,9 @@ export function formScore(inp: ScoreInput): FormScore {
   const SP: Record<string, string> = { run: 'Laufen', bike: 'Rad', swim: 'Schwimmen', strength: 'Kraft' };
   const parts = Object.entries(bySport).map(([k, v]) => `${SP[k] || k} ${Math.round(v!.ctl)} von ${v!.target}`);
   const why = [
-    `Zählt: deine Trainingsbelastung der letzten Wochen (Fitness/CTL ${Math.round(total)}) im Vergleich zu dem, was ${inp.goal ? inp.goal.name : 'allgemeine Fitness'} etwa braucht (${req.ctl}) = ${score} von 100.${parts.length ? ' Je Sportart: ' + parts.join(', ') + '.' : ''}`,
+    `Zählt: deine Trainingsbelastung der letzten Wochen (Fitness-Wert ${Math.round(total)}) im Vergleich zu dem, was ${inp.goal ? inp.goal.name : 'allgemeine Fitness'} etwa braucht (${req.ctl}) = ${score} von 100.${parts.length ? ' Je Sportart: ' + parts.join(', ') + '.' : ''}`,
     `Frische (TSB ${tsb == null ? '–' : (tsb > 0 ? '+' : '') + Math.round(tsb)}) zählt nicht mit: Sie schwankt jeden Tag und soll im Aufbau niedrig, vor dem Wettkampf hoch sein. Sie steht bei der Trainingsampel.`,
-    'Die Leistungs-Scores (Tempo, Watt, CSS, Kraft) zählen hier nicht mit: Sie stehen darunter und fließen in die Prognose – sonst würde Leistung doppelt zählen.'
+    'Die Leistungs-Scores (Tempo, Watt, Schwimm-Tempo, Kraft) zählen hier nicht mit: Sie stehen darunter und fließen in die Prognose – sonst würde Leistung doppelt zählen.'
   ];
   return { ctl: total || null, target: req.ctl, score, bySport, tsb, why };
 }

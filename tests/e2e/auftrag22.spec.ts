@@ -135,3 +135,28 @@ for (const [label, answers] of EDGE) test('Grenzfall „' + label + '“: alle H
   }
   expect(errors).toEqual([]);
 });
+
+/* Auftrag 53, Punkt 4: Neuer-Nutzer-Durchgang je Bildschirm – wie jemand, der die App gerade eingerichtet hat (echter Fragebogen,
+   noch nichts gemacht) bzw. noch gar nichts eingegeben hat: jeder Bildschirm und jede Unterseite (Liste aus main.ts) zeigt etwas, ohne
+   Platzhalter-Reste (A1–A3) und ohne unerklärte Fachwörter (W1). */
+import { SCREENS, badText, jargon, screenText } from './pruefer';
+for (const [label, mk] of [['frisch eingerichtet (Triathlon)', () => EDGE[4][1]], ['noch nichts eingegeben', null]] as [string, null | (() => any)][]) {
+  test(`Neuer-Nutzer-Durchgang „${label}“: alle Bildschirme verständlich`, async ({ page }) => {
+    test.setTimeout(240000);
+    const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+    if (mk) { const r = applyOnboarding(mk(), TODAY); await seed(page, { extra: d => { d.plan = r.gen!.plan; d.profile = r.profile; d.goals = Object.fromEntries(r.goals.map(g => [g.id, g])); d.sessions = {}; d.customWorkouts = {}; d.coachMsgs = {}; d.adjustments = {}; d.trend = []; d.activities = {}; } }); }
+    else await seed(page, { noPlan: true });
+    const found: string[] = [];
+    for (const url of SCREENS) {
+      await open(page, url);
+      // Bildschirme, die nachladen (Verbindungen vom Server): warten wie ein Mensch, bis „Wird geladen“ weg ist
+      await page.waitForFunction(() => !/Wird geladen/.test((document.querySelector('#app') as HTMLElement | null)?.innerText || ''), null, { timeout: 15000 }).catch(() => {});
+      await page.evaluate(() => document.querySelectorAll('#app details, #subPanel details').forEach(d => { (d as HTMLDetailsElement).open = true; }));
+      const text = await screenText(page);
+      if (text.trim().length < 20) found.push(`${url}: fast leer`);
+      for (const x of [...badText(text), ...await jargon(page, url)]) found.push(`${url}: ${x}`);
+    }
+    expect([...new Set(found)]).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

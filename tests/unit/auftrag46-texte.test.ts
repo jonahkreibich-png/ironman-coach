@@ -19,6 +19,7 @@ import * as W from '../../shared/workouts';
 import { structureOf } from '../../shared/coach/explain';
 import { de as DE } from '../../shared/lang/de';
 import { BLOCKS } from '../../shared/onboarding';
+import { jargonIssues, plainWords, plainWordsSeq } from '../../shared/plainwords';
 
 const PICK = ['n20-run-5k', 'n31-bike-event', 'n32-swim-goal', 'n26-tri-olympic', 'n28-tri-long', 'n25-tri-sprint', 'n23-run-marathon', 'n21-run-10k', 'n08-fitness', 'n57-mama', 'n60-team-tri', 'n45-swim-goal'];
 describe('Text-Prüfer', () => {
@@ -283,4 +284,81 @@ describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
     expect(wn).toBeTruthy();
     for (const x of [...wn.items, DE['prog.gainsMore'], DE['prog.gains']]) expect(textIssues(x), x).toEqual([]);
   });
+});
+describe('Auftrag 53: neue Texte', () => {
+  test('Ausgelassen-Zeile, freier Tag, Design-Schalter, Diagramm-Zeilen: ohne Befund', () => {
+    const xs = [DE['heute.skippedLine'].replace('{t}', 'Kraft 30 min'), DE['heute.freeNow'], DE['heute.freeNowLine'],
+      'Neues Design ausprobieren', 'Nur in der Test-Umgebung. Alt und neu jederzeit wechselbar.', 'Antippen zeigt Datum und Wert',
+      'Gestiegen um 4 in 5 Wochen (gut)', 'Gesunken um 0,3 in 9 Tagen', 'Etwa gleich geblieben in 3 Wochen'];
+    for (const x of xs) expect(textIssues(x), x).toEqual([]);
+    expect(textIssues(DE['heute.freeNowLine'], { title: DE['heute.freeNow'], card: true })).toEqual([]);
+  });
+});
+// Auftrag 53, Fehlerart W1: Fachwörter nur erklärt (shared/plainwords.ts) – so wie angezeigt: Coach-Texte (coachText: plainText + plainWords),
+// Kartentitel, Einheiten-Titel (shortTitle), Anleitung (structureOf, plainWordsSeq wie structureHtml) und Mitteilungen
+describe('Auftrag 53: Fachwörter erklärt (W1)', () => {
+  const all = manyUsers();
+  for (const id of PICK) test(`${id}: Coach, Titel, Anleitung, Mitteilungen`, () => {
+    const u = all.find(x => x.id === id)!; const r: any = simulate(u, MANY_TODAY); const st = r.state; const sex = u.answers.sex; const bad: string[] = []; let n = 0;
+    for (const m of Object.values(st.coachMsgs || {}) as any[]) {
+      if (!m || m.from === 'user' || m.deleted) continue; n++;
+      for (const x of jargonIssues(cardTitle(m.title || ''))) bad.push(`Titel ${m.id}: ${x} | ${cardTitle(m.title)}`);
+      for (const x of jargonIssues(plainWords(plainText(m.text, sex)))) bad.push(`${m.id}: ${x}`);
+    }
+    const weeks = C.applyAdjustments(r.plan.weeks, st.adjustments || {});
+    for (const d of C.planDays(weeks).slice(-21)) for (const s of d.sessions) if (s.sport !== 'rest') {
+      n++; for (const x of jargonIssues(shortTitle(s.title))) bad.push(`Titel: ${x} | ${shortTitle(s.title)}`);
+      const sx = structureOf(s, r.profile, MANY_TODAY); if (!sx) continue; const pw = plainWordsSeq();
+      const shown = [...sx.parts.flatMap((p: any) => [pw(p.label), ...p.lines.map((l: string) => pw(l))]), ...(sx.drills || []).map((x: string) => pw(x)), pw(sx.how || ''), pw(sx.tip || ''), pw(sx.why || ''), pw(s.description || '')].join('\n');
+      for (const x of jargonIssues(shown)) bad.push(`Anleitung ${shortTitle(s.title)}: ${x}`);
+    }
+    const L: any = { plan: {}, profile: r.profile, goals: r.goals || [], baseWeeks: weeks, state: { ...st, adjustments: {} } };
+    for (let i = 0; i < 7; i++) { const date = C.addDays(MANY_TODAY, 21 + i); for (const j of buildJobs(L, { date, dow: new Date(date + 'T12:00:00Z').getUTCDay(), hour: 23, minute: 59 }, prefsOf({}), -1) as any[]) { n++; for (const x of jargonIssues(j.title + '\n' + j.body)) bad.push(`Mitteilung ${j.key}: ${x} | ${j.body.slice(0, 80)}`); } }
+    expect(n).toBeGreaterThan(15);
+    expect([...new Set(bad)].slice(0, 20)).toEqual([]);
+  });
+  test('Prüfer erkennt Fachwörter und lässt Erklärtes durch (Gegenprobe)', () => {
+    expect(jargonIssues('CTL 51 · ATL 38 · TSB +13').length).toBe(3);
+    expect(jargonIssues('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13')).toEqual([]);
+    expect(jargonIssues('3×10 min Sweet Spot (Puls 150–155)').length).toBe(1);
+    expect(jargonIssues('HFV (ms)').length).toBe(1); expect(jargonIssues('FTP (Watt)').length).toBe(1); expect(jargonIssues('Erholung (HFV, ms)')).toEqual([]);
+    expect(jargonIssues(plainWords('3×10 min Sweet Spot (Puls 150–155)'))).toEqual([]);
+    expect(plainWords('3×10 min Sweet Spot (Puls 150–155)')).toBe('3×10 min Sweet Spot (knapp unter der Schwelle, Puls 150–155)');
+    expect(plainWords('Rad-Intervalle 3×10 min Sweet Spot', 'title')).toBe('Rad-Intervalle 3×10 min zügig');
+    expect(shortTitle('Rad-Intervalle 1×6 min Over-Unders')).toBe('Rad-Intervalle 1×6 min Schwellen-Wechsel');
+    const pw = plainWordsSeq(); expect(pw('Deine HFV liegt tief.')).toBe('Deine HFV (Erholungswert) liegt tief.'); expect(pw('HFV wieder normal.')).toBe('HFV wieder normal.');
+  });
+});
+
+/* Auftrag 53, Punkt 6: neue Texte der Vorschläge (AH Morgenwerte, AL 4. Lauf, AM Jahresumfang, AN Grund beim Kürzen) im Text-Prüfer */
+import { morningBriefing } from '../../shared/coach/engine';
+import { checkTrainingRules } from '../../shared/trainingrules';
+import { PEOPLE as GP, TODAY as GT, goal as gGoal } from '../helpers/goal-people';
+describe('Auftrag 53: Texte der Vorschläge AH, AL, AM', () => {
+  test('AH: Hinweis ohne Morgenwerte und stille Morgenkarte ohne Befund', () => {
+    const plan = generatePlan({ profile: GP.erfahren, goals: [gGoal('run_10k', 12, 'A')], today: GT, currentWeeklyHours: 8 }).plan;
+    const msgs: any = {}; const seen = new Set<string>();
+    const first = C.planDays(plan.weeks)[0].date; // Plan beginnt mit der nächsten Woche
+    for (let i = 0; i < 10; i++) {
+      const date = C.addDays(first, i);
+      const ctx: any = { today: date, now: Date.parse(date + 'T06:00:00Z'), baseWeeks: plan.weeks, planMeta: plan.meta || {}, profile: { ...GP.erfahren, name: 'Alex' }, goals: [],
+        state: { sessions: {}, customWorkouts: {}, trend: [], illnessPeriods: [], weekNotes: {}, adjustments: {}, nutrition: {}, settings: {}, coachMsgs: msgs } };
+      const m = morningBriefing(ctx, date, []); msgs[m.id] = m; seen.add(m.noValuesHint ? 'hint' : m.title);
+      // zwei verschiedene Einheiten mit gleicher Dauer sind keine doppelte Zahl
+      expect(textIssues(m.text, { title: cardTitle(m.title), card: true }).filter(x => !/^Zahl /.test(x)), `${date}: ${m.text}`).toEqual([]);
+      expect(jargonIssues(plainText(m.text)), m.text).toEqual([]);
+    }
+    expect(seen.has('hint') || seen.has('Dein Tag'), [...seen].join(' / ')).toBe(true);
+  });
+  test('AL: Vorschlag 4. Lauf (Text der Variante) und AM: Meldung Jahresumfang ohne Befund', () => {
+    const p = GP.jugend_fussball; const goals = [gGoal('run_half', 16, 'A')];
+    const plan = generatePlan({ profile: p, goals, today: GT, currentWeeklyHours: Math.max(3, p.weeklyHours - 2) }).plan;
+    const o = goalPlanOffer(plan, p, goals, GT, {});
+    const v = o && o.variants.find(x => x.key === 'run4');
+    expect(v, 'Vorschlag 4. Lauf erwartet').toBeTruthy();
+    for (const t of [v!.label, v!.extra || '', ...v!.lines]) { expect(textIssues(t).filter(x => !/Zahl/.test(x)), t).toEqual([]); expect(jargonIssues(t), t).toEqual([]); }
+    const am = checkTrainingRules(plan.weeks, p, { from: GT, today: GT, goals, prevWeekHours: 3 }).filter(i => i.rule === 'yearVolume');
+    expect(am).toHaveLength(1);
+    expect(textIssues(am[0].msg).filter(x => !/Zahl/.test(x)), am[0].msg).toEqual([]);
+  }, 120000);
 });

@@ -126,10 +126,10 @@ function temperatureCard(I: TrendInput, from: string): TrendCard {
 function loadRatioCard(I: TrendInput, from: string): TrendCard {
   const pts = loadSeries(I).filter(p => p.date >= from);
   const last = pts.at(-1);
-  if (!last || last.loadRatio == null) return lock('loadratio', 'fitness', 'ATL/CTL', 1, 0, 'Tagen mit CTL über null');
-  return { id: 'loadratio', group: 'fitness', title: 'ATL/CTL', value: de(last.loadRatio, 2), tone: last.inconsistent ? 'warn' : 'info',
-    text: last.inconsistent ? 'Separater Handwert widerspricht CTL und ATL. Korrektur unter Mehr → Werte prüfen.' : `Die letzten 7 Tage gegen die letzten 6 Wochen: ${ratioWord(last.loadRatio)}. Gut sind 0,8–1,3; eine Verletzung sagt der Wert nicht voraus.`,
-    chart: { pts: pts.map(p => ({ date: p.date, v: p.loadRatio })), series: [{ key: 'v', name: 'ATL/CTL', color: 'var(--info)' }], fmt: 'num' } };
+  if (!last || last.loadRatio == null) return lock('loadratio', 'fitness', 'Belastung gegen gewohnt', 1, 0, 'Tag mit Training');
+  return { id: 'loadratio', group: 'fitness', title: 'Belastung gegen gewohnt', value: de(last.loadRatio, 2), tone: last.inconsistent ? 'warn' : 'info',
+    text: last.inconsistent ? 'Separater Handwert widerspricht Fitness (CTL) und Müdigkeit (ATL). Korrektur unter Mehr → Werte prüfen.' : `Die letzten 7 Tage gegen die letzten 6 Wochen: ${ratioWord(last.loadRatio)}. Gut sind 0,8–1,3; eine Verletzung sagt der Wert nicht voraus.`,
+    chart: { pts: pts.map(p => ({ date: p.date, v: p.loadRatio })), series: [{ key: 'v', name: 'Belastung gegen gewohnt', color: 'var(--info)' }], fmt: 'num' } };
 }
 function loadCard(I: TrendInput, from: string): TrendCard {
   const s = loadSeries(I);
@@ -216,9 +216,9 @@ function bikeCard(I: TrendInput, from: string): TrendCard {
 }
 function decouplingCard(I: TrendInput, from: string): TrendCard {
   const pts = sorted(I.activities.filter(a => (a.sport === 'run' || a.sport === 'bike') && a.date >= from && a.date <= I.today && a.decouplingPct != null && (a.min || 0) >= 45 && !isHardAct(a)).map(a => ({ date: a.date, v: a.decouplingPct!, sport: a.sport })));
-  if (pts.length < 3) return lock('decoupling', 'efficiency', 'Aerobe Entkopplung', 3, pts.length, 'langen lockeren Einheiten (ab 45 min)');
+  if (pts.length < 3) return lock('decoupling', 'efficiency', 'Puls-Anstieg (Entkopplung)', 3, pts.length, 'langen lockeren Einheiten (ab 45 min)');
   const last3 = avg(pts.slice(-3).map(p => p.v))!;
-  return { id: 'decoupling', group: 'efficiency', title: 'Aerobe Entkopplung', value: de(last3, 1), unit: '%', delta: 'Schnitt der letzten 3',
+  return { id: 'decoupling', group: 'efficiency', title: 'Puls-Anstieg (Entkopplung)', value: de(last3, 1), unit: '%', delta: 'Schnitt der letzten 3',
     text: last3 <= 5 ? `Unter 5 %: der Puls bleibt in langen Einheiten stabil – deine Grundlage trägt.` : last3 <= 8 ? `Leicht über 5 %: in der zweiten Hälfte steigt der Puls. Lange Einheiten ruhiger beginnen.` : `Deutlich über 5 %: die Grundlage reicht für diese Dauer noch nicht. Mehr lange, lockere Einheiten helfen.`,
     tone: last3 <= 5 ? 'good' : last3 <= 8 ? 'info' : 'warn', spark: pts.map(p => -p.v),
     chart: { pts: pts.map(p => ({ date: p.date, [p.sport]: Math.round(p.v * 10) / 10 })), series: [{ key: 'run', name: 'Laufen', color: 'var(--run)' }, { key: 'bike', name: 'Rad', color: 'var(--bike)' }], lines: [{ v: 5, label: '5 %', color: 'var(--good)' }], invert: true, fmt: 'pct' } };
@@ -414,7 +414,7 @@ export function trendCards(I: TrendInput): TrendCard[] {
   const safe = (f: () => TrendCard | TrendCard[]): TrendCard[] => { try { const r = f(); return Array.isArray(r) ? r : [r]; } catch (e) { return []; } };
   const sports = (I.profile.sports || []) as string[];
   return [
-    ...safe(() => rollingVsBase(I, 'hrv', 'hrv', 'HFV', 'ms', true, 0, from)),
+    ...safe(() => rollingVsBase(I, 'hrv', 'hrv', 'Erholung (HFV)', 'ms', true, 0, from)),
     ...safe(() => rollingVsBase(I, 'restingHR', 'rhr', 'Ruhepuls', 'bpm', false, 0, from)),
     ...safe(() => sleepCard(I, from)),
       ...safe(() => temperatureCard(I, from)),

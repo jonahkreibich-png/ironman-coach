@@ -81,7 +81,8 @@ export function sparkline(vals: (number | null)[], color = 'var(--accent)'): str
   const W = 100, H = 30;
   const pts = v.map((x, i) => x == null ? null : [i / (v.length - 1) * W, H - 3 - (x - lo) / span * (H - 6)]).filter(Boolean) as number[][];
   const last = pts[pts.length - 1];
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${last[0]}" cy="${last[1]}" r="2.6" fill="${color}"/></svg>`;
+  // Auftrag 53 (Fehlerart A7): der Endpunkt lag im gestreckten SVG (preserveAspectRatio="none") und wurde zum Oval – jetzt ein runder Punkt darüber
+  return `<span class="spark-w" aria-hidden="true"><svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}" fill="none" stroke="${color}" stroke-width="2.2" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/></svg><i class="spark-dot" style="left:${(last[0] / W * 100).toFixed(1)}%;top:${(last[1] / H * 100).toFixed(1)}%;background:${color}"></i></span>`;
 }
 export function bar(pct: number, color = 'var(--accent)'): string { return `<div class="bar" style="--c:${color}"><i style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></i></div>`; }
 export function pill(text: string, kind = ''): string { return `<span class="pill ${kind}">${esc(text)}</span>`; }
