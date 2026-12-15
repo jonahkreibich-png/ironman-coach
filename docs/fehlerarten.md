@@ -47,6 +47,7 @@ Regel für Texte an einer Stelle: `tests/helpers/anzeige-regeln.ts` (`badText`) 
 |---|---|---|---|
 | W1 Fachwort ohne Erklärung | Abkürzung oder Fachwort (CTL, ATL, TSB, HFV, RPE, VDOT, CSS, FTP, Sweet Spot, Over-Unders, Entkopplung …) steht ohne einfaches Wort, Klammer-Erklärung oder Lexikon-Link | eine Liste und Regel in `shared/plainwords.ts`; Bildschirme: `jargon` im Anzeige-Prüfer (alle Bildschirme und Eintrage-Fenster, altes und neues Design); Texte: `auftrag46-texte.test.ts` „Fachwörter erklärt (W1)“ (Coach, Titel, Anleitung, Mitteilungen von 12 Test-Personen), Gegenprobe ohne Umschreibung 6 rot | „CTL 51 · ATL 38 · TSB +13“ unter „Weitere Werte“; „Rad-Intervalle 3×10 min Sweet Spot“ |
 | W2 Widerspruch zwischen Bildschirmen | dieselbe Größe zählt an zwei Stellen verschieden | `auftrag53-widerspruch.test.ts`: Plan-Kopf, Wochenrückblick/Chat/Mitteilung und Tagesliste zählen für 40 Nutzer × 4 Tage mit zufällig erledigt/ausgelassen/gestrichen/extra gleich; Gegenprobe mit dem alten Zähler rot | „3 von 6 geschafft“ im Rückblick, „3/5“ im Plan-Kopf (Ausgelassenes mitgezählt) |
+| W3 Text an keinem Prüfer vorbei | Die Erklärung oben im Plan lief nie durch den Text-Prüfer: „Grundlage bis 7.3..“ (doppelter Punkt) und „Rad 3× (Rad trainiert …)“ (Wort doppelt) fielen nicht auf | `auftrag46-texte.test.ts` „Erklärung des Plans“: alle Zeilen für 4 Personen × 8 Zielarten durch `textIssues`; Referenz `__golden__/auftrag53-referenz-erklaerung.txt` |
 
 ## Plan und Ziele (Auftrag 52)
 

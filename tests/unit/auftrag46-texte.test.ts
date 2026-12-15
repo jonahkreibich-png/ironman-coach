@@ -286,6 +286,15 @@ describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
   });
 });
 describe('Auftrag 53: neue Texte', () => {
+  test('Erklärung des Plans (je Zielart und Person): ohne Befund', () => {
+    const bad: string[] = [];
+    for (const [who, p] of Object.entries(GP)) for (const t of ['run_5k', 'run_half', 'run_marathon', 'tri_sprint', 'tri_olympic', 'tri_long', 'swim_goal', 'bike_event'] as any[]) {
+      if (t === 'swim_goal' && !(p as any).sports.includes('swim')) continue;
+      const g = generatePlan({ profile: p as any, goals: [gGoal(t, 16, 'A')], today: GT, currentWeeklyHours: Math.max(3, (p as any).weeklyHours - 2) });
+      for (const line of [...g.summary, ...((g.plan.meta && g.plan.meta.explain) || [])]) for (const i of textIssues(line)) bad.push(`${who}/${t}: ${i}`);
+    }
+    expect([...new Set(bad)]).toEqual([]);
+  }, 120000);
   test('Neu in 3.44.0: ohne Befund und ohne Fachwort', () => {
     const wn = WHATS_NEW.find(x => x.version === '3.44.0')!;
     expect(wn).toBeTruthy(); expect(wn.items.length).toBeLessThanOrEqual(4);

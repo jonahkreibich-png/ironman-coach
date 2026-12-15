@@ -1223,7 +1223,7 @@ function cycleText(macro: WeekPhase[], start: string): string {
     if (p.phase === 'race') { parts.push(`${p.goalName} ${+end.slice(8)}.${+end.slice(5, 7)}.`); goals++; }
     else parts.push(`${PHASE_NAME[p.phase]} bis ${+end.slice(8)}.${+end.slice(5, 7)}.`);
   }
-  return parts.join(' → ') + '.';
+  const s = parts.join(' → '); return s.endsWith('.') ? s : s + '.';   // Auftrag 53: endet schon mit dem Datum-Punkt („bis 7.3.“), sonst „7.3..“
 }
 
 /* Erklärung des festen Wochenaufbaus */
@@ -1446,7 +1446,7 @@ function planExplain(A: Goal, inBlock: Goal[], later: Goal[], phases: GenResult[
   if (inBlock.length) out.push(`Unterwegs: ${inBlock.map(g => `${g.name} (${g.priority === 'B' ? 'B: kurzes Tapering, danach Erholung' : 'C: als Training'})`).join(', ')}.`);
   if (later.length) out.push(`Danach geplant: ${later.map(g => g.name).join(', ')}. Dafür kommt ein neuer Block.`);
   const counts = (sp: string) => { const c = weeks.slice(0, Math.min(4, weeks.length)).map(w => w.days.reduce((a: number, d: any) => a + d.sessions.filter((s: any) => s.sport === sp && !s.race).length, 0)); return c.length ? Math.round(c.reduce((a, b) => a + b, 0) / c.length) : 0; };
-  const why: Record<string, string> = { run: A.type.startsWith('run') ? 'dein Ziel ist ein Lauf' : 'Laufen kommt im Ziel vor', bike: A.type === 'bike_event' ? 'dein Ziel ist auf dem Rad' : 'Rad trainiert viel Ausdauer bei wenig Belastung für die Gelenke', swim: swimStage ? 'zuerst Technik lernen' : 'Technik braucht Regelmäßigkeit', strength: 'schützt vor Verletzungen' };
+  const why: Record<string, string> = { run: A.type.startsWith('run') ? 'dein Ziel ist ein Lauf' : 'Teil deines Ziels', bike: A.type === 'bike_event' ? 'dein Ziel ist auf dem Rad' : 'viel Ausdauer bei wenig Belastung für die Gelenke', swim: swimStage ? 'zuerst Technik lernen' : 'Technik braucht Regelmäßigkeit', strength: 'schützt vor Verletzungen' };
   out.push('So oft pro Woche: ' + sports.map(s => `${SPORT_DE[s]} ${counts(s)}× (${why[s] || ''})`).join(', ') + (teamsOf(p).length ? `, dazu ${teamsOf(p).map(x => x.name || 'Teamsport').join(' und ')}` : '') + '.');
   if (runStage != null) out.push('Laufen startet mit Lauf-Geh-Wechsel und steigt eine Stufe, sobald die letzte geklappt hat.');
   if (swimStage) out.push(swimStage.ladder === 'swimBreast' ? 'Schwimmen: zuerst Brust plus Kraul-Technik, dann Schritt für Schritt Kraul.' : 'Schwimmen: Kraul lernen in Stufen, nie längere Strecken als du schon kannst.');

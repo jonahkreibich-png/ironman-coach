@@ -1,0 +1,150 @@
+## erfahren/run_5k/A
+Dein Plan führt in 11 Wochen zu „run_5k“ am 27.02.2027: 2 Wochen Grundlage, 4 Wochen Aufbau, 3 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 6 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 6 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis run_5k: Grundlage (2 Wochen) → Aufbau (4 Wochen) → Wettkampfspezifisch (3 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 3.1. → Aufbau bis 31.1. → Wettkampfspezifisch bis 21.2. → run_5k 28.2. → Grundlage bis 7.3.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 1× (Technik braucht Regelmäßigkeit), Rad 1× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 4× (dein Ziel ist ein Lauf), Kraft 2× (schützt vor Verletzungen).
+## erfahren/run_10k/A
+Dein Plan führt in 13 Wochen zu „run_10k“ am 13.03.2027: 2 Wochen Grundlage, 5 Wochen Aufbau, 4 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 7 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 7 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis run_10k: Grundlage (2 Wochen) → Aufbau (5 Wochen) → Wettkampfspezifisch (4 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 3.1. → Aufbau bis 7.2. → Wettkampfspezifisch bis 7.3. → run_10k 14.3. → Grundlage bis 21.3.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 1× (Technik braucht Regelmäßigkeit), Rad 1× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 4× (dein Ziel ist ein Lauf), Kraft 2× (schützt vor Verletzungen).
+## erfahren/run_half/A
+Dein Plan führt in 17 Wochen zu „run_half“ am 10.04.2027: 3 Wochen Grundlage, 6 Wochen Aufbau, 6 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 8 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis run_half: Grundlage (3 Wochen) → Aufbau (6 Wochen) → Wettkampfspezifisch (6 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 10.1. → Aufbau bis 21.2. → Wettkampfspezifisch bis 4.4. → run_half 11.4. → Grundlage bis 18.4.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 1× (Technik braucht Regelmäßigkeit), Rad 1× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 4× (dein Ziel ist ein Lauf), Kraft 2× (schützt vor Verletzungen).
+## erfahren/run_marathon/A
+Dein Plan führt in 21 Wochen zu „run_marathon“ am 08.05.2027: 2 Wochen Grundlage, 8 Wochen Aufbau, 8 Wochen Wettkampfspezifisch, 1 Woche Tapering, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 10 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis run_marathon: Grundlage (2 Wochen) → Aufbau (8 Wochen) → Wettkampfspezifisch (8 Wochen) → Tapering (1 Woche) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 3.1. → Aufbau bis 28.2. → Wettkampfspezifisch bis 25.4. → Tapering bis 2.5. → run_marathon 9.5. → Grundlage bis 16.5.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 1× (Technik braucht Regelmäßigkeit), Rad 1× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 4× (dein Ziel ist ein Lauf), Kraft 2× (schützt vor Verletzungen).
+## erfahren/tri_sprint/A
+Dein Plan führt in 13 Wochen zu „tri_sprint“ am 13.03.2027: 2 Wochen Grundlage, 5 Wochen Aufbau, 4 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 8 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_sprint: Grundlage (2 Wochen) → Aufbau (5 Wochen) → Wettkampfspezifisch (4 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 3.1. → Aufbau bis 7.2. → Wettkampfspezifisch bis 7.3. → tri_sprint 14.3. → Grundlage bis 21.3.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 2× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 4× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+## erfahren/tri_olympic/A
+Dein Plan führt in 17 Wochen zu „tri_olympic“ am 10.04.2027: 3 Wochen Grundlage, 6 Wochen Aufbau, 6 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 10 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_olympic: Grundlage (3 Wochen) → Aufbau (6 Wochen) → Wettkampfspezifisch (6 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 10.1. → Aufbau bis 21.2. → Wettkampfspezifisch bis 4.4. → tri_olympic 11.4. → Grundlage bis 18.4.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 3× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 3× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+## erfahren/tri_middle/A
+Dein Plan führt in 23 Wochen zu „tri_middle“ am 22.05.2027: 4 Wochen Grundlage, 8 Wochen Aufbau, 8 Wochen Wettkampfspezifisch, 1 Woche Tapering, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 10 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_middle: Grundlage (4 Wochen) → Aufbau (8 Wochen) → Wettkampfspezifisch (8 Wochen) → Tapering (1 Woche) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 17.1. → Aufbau bis 14.3. → Wettkampfspezifisch bis 9.5. → Tapering bis 16.5. → tri_middle 23.5. → Grundlage bis 30.5.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 3× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 3× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+## erfahren/tri_long/A
+Dein Plan führt in 31 Wochen zu „tri_long“ am 17.07.2027: 7 Wochen Grundlage, 10 Wochen Aufbau, 10 Wochen Wettkampfspezifisch, 2 Wochen Tapering, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 10 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_long: Grundlage (7 Wochen) → Aufbau (10 Wochen) → Wettkampfspezifisch (10 Wochen) → Tapering (2 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 7.2. → Aufbau bis 18.4. → Wettkampfspezifisch bis 27.6. → Tapering bis 11.7. → tri_long 18.7. → Grundlage bis 25.7.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 3× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 3× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+tri_long am 17.7.: Bis dahin wächst dein langer Lauf mit höchstens 10 % pro Woche nur auf etwa 85 min, sinnvoll wären etwa 120 min. Der Plan erzwingt das nicht. Vorschlag: Mitteldistanz als Zwischenziel oder ein späterer Termin für tri_long.
+## erfahren/swim_goal/A
+Dein Plan führt in 11 Wochen zu „swim_goal“ am 27.02.2027: 2 Wochen Grundlage, 4 Wochen Aufbau, 3 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 5 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 5 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis swim_goal: Grundlage (2 Wochen) → Aufbau (4 Wochen) → Wettkampfspezifisch (3 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 3.1. → Aufbau bis 31.1. → Wettkampfspezifisch bis 21.2. → swim_goal 28.2. → Grundlage bis 7.3.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 3× (Technik braucht Regelmäßigkeit), Rad 1× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 2× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+## erfahren/bike_event/A
+Dein Plan führt in 17 Wochen zu „bike_event“ am 10.04.2027: 3 Wochen Grundlage, 6 Wochen Aufbau, 6 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 10 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis bike_event: Grundlage (3 Wochen) → Aufbau (6 Wochen) → Wettkampfspezifisch (6 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 10.1. → Aufbau bis 21.2. → Wettkampfspezifisch bis 4.4. → bike_event 11.4. → Grundlage bis 18.4.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 1× (Technik braucht Regelmäßigkeit), Rad 3× (dein Ziel ist auf dem Rad), Laufen 2× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+## erfahren/duathlon/A
+Dein Plan führt in 15 Wochen zu „duathlon“ am 27.03.2027: 4 Wochen Grundlage, 5 Wochen Aufbau, 4 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 1 Woche Grundlage.
+Du startest mit 8 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 9 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis duathlon: Grundlage (4 Wochen) → Aufbau (5 Wochen) → Wettkampfspezifisch (4 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (1 Woche).
+Zyklen: Grundlage bis 17.1. → Aufbau bis 21.2. → Wettkampfspezifisch bis 21.3. → duathlon 28.3. → Grundlage bis 4.4.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+So oft pro Woche: Schwimmen 1× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 4× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen).
+## wochenaufbau/run_half/B
+Dein Plan führt in 61 Wochen zu „tri_long“ am 12.02.2028: 3 Wochen Grundlage, 6 Wochen Aufbau, 6 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 10 Wochen Grundlage. Unterwegs: run_half.
+Du startest mit 6,5 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 9 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander, Fußball ist eingeplant und vor Spieltagen gibt es nichts Hartes.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_long: Grundlage (3 Wochen) → Aufbau (6 Wochen) → Wettkampfspezifisch (6 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (10 Wochen).
+Zyklen: Grundlage bis 10.1. → Aufbau bis 21.2. → Wettkampfspezifisch bis 4.4. → run_half 11.4. → Grundlage bis 22.8. → Aufbau bis 14.11. → Wettkampfspezifisch bis 23.1. → Tapering bis 6.2. → tri_long 13.2.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+Fester Wochenaufbau: Mo Fußball, Di Schwimmen + , Mi Rad (Sweet Spot ab Aufbau), Do lockerer Lauf, Fr lockeres Rad + Spiel, Sa Schwimmen + lange Ausfahrt + Koppellauf, So langer Lauf. Langer Lauf höchstens +10 min pro Woche. Tests alle 8 Wochen in der Erholungswoche.
+Unterwegs: run_half (B: kurzes Tapering, danach Erholung).
+So oft pro Woche: Schwimmen 2× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 2× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen), dazu Fußball.
+Dein Weg: run_half 10.4.27 → tri_long 12.2.28.
+## wochenaufbau/run_10k/B
+Dein Plan führt in 61 Wochen zu „tri_long“ am 12.02.2028: 6 Wochen Grundlage, 5 Wochen Aufbau, 4 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 10 Wochen Grundlage. Unterwegs: run_10k.
+Du startest mit 6,5 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 9 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander, Fußball ist eingeplant und vor Spieltagen gibt es nichts Hartes.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_long: Grundlage (6 Wochen) → Aufbau (5 Wochen) → Wettkampfspezifisch (4 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (10 Wochen).
+Zyklen: Grundlage bis 31.1. → Aufbau bis 7.3. → Wettkampfspezifisch bis 4.4. → run_10k 11.4. → Grundlage bis 22.8. → Aufbau bis 14.11. → Wettkampfspezifisch bis 23.1. → Tapering bis 6.2. → tri_long 13.2.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+Fester Wochenaufbau: Mo Fußball, Di Schwimmen + , Mi Rad (Sweet Spot ab Aufbau), Do lockerer Lauf, Fr lockeres Rad + Spiel, Sa Schwimmen + lange Ausfahrt + Koppellauf, So langer Lauf. Langer Lauf höchstens +10 min pro Woche. Tests alle 8 Wochen in der Erholungswoche.
+Unterwegs: run_10k (B: kurzes Tapering, danach Erholung).
+So oft pro Woche: Schwimmen 2× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 2× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen), dazu Fußball.
+Dein Weg: run_10k 10.4.27 → tri_long 12.2.28.
+## wochenaufbau/tri_olympic/B
+Dein Plan führt in 61 Wochen zu „tri_long“ am 12.02.2028: 3 Wochen Grundlage, 6 Wochen Aufbau, 6 Wochen Wettkampfspezifisch, 1 Woche Wettkampfwoche, 10 Wochen Grundlage. Unterwegs: tri_olympic.
+Du startest mit 6,5 h pro Woche, weil das zu deiner aktuellen Form passt, und steigerst höchstens um 10 % pro Woche bis 9 h.
+Die Zeit verteilt sich auf Schwimmen, Rad, Laufen, dazu Kraft.
+Etwa 80 % sind locker, nur 1-2 Einheiten pro Woche sind hart. Nie zwei harte Tage hintereinander, Fußball ist eingeplant und vor Spieltagen gibt es nichts Hartes.
+Alle 4 Wochen kommt eine Erholungswoche, vor dem Wettkampf wird der Umfang reduziert, damit du frisch an den Start gehst.
+Phasen bis tri_long: Grundlage (3 Wochen) → Aufbau (6 Wochen) → Wettkampfspezifisch (6 Wochen) → Wettkampfwoche (1 Woche) → Grundlage (10 Wochen).
+Zyklen: Grundlage bis 10.1. → Aufbau bis 21.2. → Wettkampfspezifisch bis 4.4. → tri_olympic 11.4. → Grundlage bis 22.8. → Aufbau bis 14.11. → Wettkampfspezifisch bis 23.1. → Tapering bis 6.2. → tri_long 13.2.
+Aufbau: 3 Wochen steigern (bis +10 % pro Woche), dann 1 Woche Erholung. Nach einer Erholungswoche geht es mindestens auf Höhe der letzten Aufbauwoche weiter.
+Fester Wochenaufbau: Mo Fußball, Di Schwimmen + , Mi Rad (Sweet Spot ab Aufbau), Do lockerer Lauf, Fr lockeres Rad + Spiel, Sa Schwimmen + lange Ausfahrt + Koppellauf, So langer Lauf. Langer Lauf höchstens +10 min pro Woche. Tests alle 8 Wochen in der Erholungswoche.
+Unterwegs: tri_olympic (B: kurzes Tapering, danach Erholung).
+So oft pro Woche: Schwimmen 2× (Technik braucht Regelmäßigkeit), Rad 3× (viel Ausdauer bei wenig Belastung für die Gelenke), Laufen 2× (Teil deines Ziels), Kraft 2× (schützt vor Verletzungen), dazu Fußball.
+Dein Weg: tri_olympic 10.4.27 → tri_long 12.2.28.

@@ -5,7 +5,7 @@
    lesen (eine Zeile je Woche bzw. Wert) und mit Grund committen. Unabsichtliche Änderungen fallen so sofort auf. */
 import { describe, test, expect } from 'vitest';
 import * as C from '../../shared/core';
-import { ctlToWeekMin, TSS_PER_HOUR } from '../../shared/plangen';
+import { ctlToWeekMin, TSS_PER_HOUR, generatePlan } from '../../shared/plangen';
 import { sportScores, formScore, estimatesAt, legacyActivities } from '../../shared/scores';
 import { prognosis, trendHistory } from '../../shared/prognosis';
 import { mainGoal } from '../../shared/goals';
@@ -13,7 +13,7 @@ import { chosenSports } from '../../shared/sports';
 import { manyUsers20, MANY20_TODAY } from '../../fixtures/users20';
 import { simulate17 } from '../helpers/many17';
 import { deviceActivities } from '../helpers/many19';
-import { simulate as goalPlans } from '../helpers/goal-people';
+import { simulate as goalPlans, TODAY as GP_TODAY } from '../helpers/goal-people';
 
 const r4 = (x: any): any => typeof x === 'number' ? Math.round(x * 1e4) / 1e4 : Array.isArray(x) ? x.map(r4) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([, v]) => typeof v !== 'function').map(([k, v]) => [k, r4(v)])) : x;
 const USERS = manyUsers20().filter((_, i) => i % 10 === Math.floor(i / 10) * 2 % 10 || i % 10 === (Math.floor(i / 10) * 2 + 1) % 10);
@@ -59,5 +59,16 @@ describe('Referenz: 82 Ziel-Pläne (alle Zielarten, A und B, fester Wochenaufbau
   test('wie die Referenz', async () => {
     const all = goalPlans().map(r => `## ${r.who}/${r.goal}/${r.prio}\n` + weekLines(r.plan, 40).join('\n')).join('\n');
     await expect(all).toMatchFileSnapshot('./__golden__/auftrag53-referenz-zielplaene.txt');
+  }, 300000);
+});
+
+describe('Referenz: Erklärung des Plans (fester Wochenaufbau und ein Plan je Zielart)', () => {
+  test('wie die Referenz', async () => {
+    const seen = new Set<string>();
+    const pick = goalPlans().filter(r => r.who === 'wochenaufbau' || (r.prio === 'A' && !seen.has(r.goal) && seen.add(r.goal)));
+    const out = pick.map(r => { const g = generatePlan({ profile: r.p, goals: r.goals, today: GP_TODAY, currentWeeklyHours: Math.max(3, r.p.weeklyHours - 2) });
+      return `## ${r.who}/${r.goal}/${r.prio}\n` + [...g.summary, ...((g.plan.meta && g.plan.meta.explain) || [])].join('\n'); }).join('\n');
+    expect(out).toMatch(/Rad \(/);   // fester Wochenaufbau wird erklärt
+    await expect(out).toMatchFileSnapshot('./__golden__/auftrag53-referenz-erklaerung.txt');
   }, 300000);
 });

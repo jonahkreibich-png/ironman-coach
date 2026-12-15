@@ -47,7 +47,7 @@
   "einheit-se": {
    "fonts": {
     "20.0005px": 2,
-    "12.9999px": 73,
+    "12.9999px": 76,
     "16.0004px": 3
    },
    "radii": {
@@ -60,7 +60,9 @@
     "16px 16px": 4
    },
    "smallTargets": [
-    "fd-rpe 27×44"
+    "lex 42×19",
+    "lex 61×19",
+    "lex 32×19"
    ],
    "cutText": [],
    "pageWider": false
@@ -74,15 +76,12 @@
    "radii": {
     "20px": 2,
     "999px": 7,
-    "14px": 2,
-    "8px": 1
+    "14px": 3
    },
    "cardPadding": {
     "16px 16px": 2
    },
-   "smallTargets": [
-    "chat-pin 28×28"
-   ],
+   "smallTargets": [],
    "cutText": [],
    "pageWider": false
   },
@@ -168,7 +167,7 @@
   "einheit-15pro": {
    "fonts": {
     "20.0005px": 2,
-    "12.9999px": 73,
+    "12.9999px": 76,
     "16.0004px": 3
    },
    "radii": {
@@ -181,7 +180,9 @@
     "16px 16px": 4
    },
    "smallTargets": [
-    "fd-rpe 29×44"
+    "lex 42×19",
+    "lex 61×19",
+    "lex 32×19"
    ],
    "cutText": [],
    "pageWider": false
@@ -195,15 +196,12 @@
    "radii": {
     "20px": 2,
     "999px": 7,
-    "14px": 2,
-    "8px": 1
+    "14px": 3
    },
    "cardPadding": {
     "16px 16px": 2
    },
-   "smallTargets": [
-    "chat-pin 28×28"
-   ],
+   "smallTargets": [],
    "cutText": [],
    "pageWider": false
   },
