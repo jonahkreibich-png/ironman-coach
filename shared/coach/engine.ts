@@ -66,7 +66,8 @@ export function readinessOf(ctx: EngineCtx, date = ctx.today) {
 const fallback = readinessFallback;
 function effWeeks(ctx: EngineCtx, extra?: any[]) { return C.applyAdjustments(ctx.baseWeeks, Object.assign({}, ctx.state.adjustments, Object.fromEntries((extra || []).map(a => [a.id, a])))); }
 function dayOf(weeks: any[], date: string) { return C.planDays(weeks).find((d: any) => d.date === date) || null; }
-function live(day: any) { return day ? day.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled) : []; }
+/* Auftrag 53: was ansteht – ohne Gestrichenes und ohne Ausgelassenes (eine Stelle: C.plannedSessions) */
+function live(ctx: EngineCtx, day: any) { return C.plannedSessions(ctx.state, day); }
 /* Auftrag 34: Dauer nur, wenn sie nicht schon im Titel steht (vorher „Langer Lauf 60 min (60 min)“) */
 export const sessLabel = (s: any) => `${shortTitle(s.title)}${s.plannedMinutes && !new RegExp(`(^|\\D)${s.plannedMinutes}\\s*min\\b`).test(shortTitle(s.title)) ? ` (${s.plannedMinutes} min)` : ''}`;
 
@@ -159,7 +160,7 @@ export function briefLabel(ctx: EngineCtx, s: any): string {
 export function morningBriefing(ctx: EngineCtx, date: string, adjustments: any[]): CoachMsg {
   const R = readinessOf(ctx, date);
   const weeks = effWeeks(ctx, adjustments);
-  const list = live(dayOf(weeks, date));
+  const list = live(ctx, dayOf(weeks, date));
   const ill = C.illnessAt(ctx.state.illnessPeriods, date);
   const seed = 'brief-' + date;
   const name = (ctx.profile.name || '').split(' ')[0];
@@ -183,7 +184,7 @@ export function weeklyReview(ctx: EngineCtx, date: string, adjustments: any[], s
   // Auftrag 47: jede Zahl mit kurzer Bedeutung und Vergleich; Kernaussage zuerst, Rest beim Antippen (shared/coach/weekly.ts)
   const R = weekReport(ctx, date, adjustments, summary);
   const weeks = effWeeks(ctx, adjustments);
-  const next = C.planDays(weeks).filter((d: any) => d.date > date && d.date <= C.addDays(date, 7)).flatMap((d: any) => live(d).map((s: any) => ({ ...s, date: d.date })));
+  const next = C.planDays(weeks).filter((d: any) => d.date > date && d.date <= C.addDays(date, 7)).flatMap((d: any) => live(ctx, d).map((s: any) => ({ ...s, date: d.date })));
   const key = next.filter((s: any) => C.isKey(s)).map((s: any) => `${dowName(s.date).slice(0, 2)} ${shortTitle(s.title)}`);
   const more = [...R.lines, ...R.nextMore, key.length ? `Wichtig nächste Woche: ${joinDe(key.slice(0, 3))}.` : ''].filter(Boolean).map(x => '• ' + x);
   return msg(ctx, { id: 'msg-week-' + date, date, kind: 'week', title: 'Wochenrückblick', important: true,

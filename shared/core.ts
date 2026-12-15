@@ -1264,12 +1264,13 @@ function weekSummary(state, baseWeeks, date) {
   const weeks = applyAdjustments(baseWeeks, state.adjustments);
   const [mon, sun] = weekRange(date);
   const days = planDays(weeks).filter(d => d.date >= mon && d.date <= sun);
-  let planned = 0, done = 0, nPlanned = 0, nDone = 0; const missedKey = [];
+  let planned = 0, done = 0, nPlanned = 0, nDone = 0, nSkipped = 0; const missedKey = [];
   days.forEach(d => d.sessions.forEach(s => {
     if (s.sport === 'rest' || s.cancelled) return;
     const pl = plannedLoad(s); planned += pl; nPlanned++;
     const st = (state.sessions || {})[s.id];
     if (st && st.completed) { done += sessionLoad(s, st, thrOf(state)); nDone++; }
+    else if (st && st.skipped) nSkipped++;
     else if (isKey(s) && d.date <= date && !(st && st.skipped)) missedKey.push(s.title);
   }));
   let extra = 0;
@@ -1287,7 +1288,8 @@ function weekSummary(state, baseWeeks, date) {
   const lt = ownLoadSeries(state, weeks, date).at(-1);
   const sleeps = (state.trend || []).filter(p => p && p.date >= mon && p.date <= sun && num(p.sleepHours) != null).map(p => p.sleepHours);
   return {
-    mon, sun, planned, done: done + extra, doneInPlan: done, extra, nPlanned, nDone, nExtra,
+    // Auftrag 53: nCount = Zähler für Texte („3 von 4 geschafft“) ohne Ausgelassenes, gleich wie C.plannedSessions (nPlanned bleibt für die Planung)
+    mon, sun, planned, done: done + extra, doneInPlan: done, extra, nPlanned, nDone, nExtra, nSkipped, nCount: nPlanned - nSkipped,
     ratio: planned ? (done + extra) / planned : null,
     green: lv.filter(h => h.level === 0).length, yellow: lv.filter(h => h.level === 1).length, red: lv.filter(h => h.level === 2).length, withValues: lv.length,
     history: hist, sick, missedKey, loadRatio: lt && lt.ctl > 0 ? lt.atl / lt.ctl : null,
@@ -1624,7 +1626,21 @@ function bests(entries) {
 /* Auftrag 21: kurze, stabile Kennung aus einem Text (FNV-1a), z. B. für Meldungs-Ids je Anlass */
 function hashOf(text) { let h = 2166136261; const t = String(text); for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); }
 
+/* Auftrag 53: EINE Stelle für „was steht an einem Tag an“. Vorher filterten Heute-Tab, Mitteilungen, Coach, Chat und Wetter nur
+   s.cancelled – eine vom Nutzer ausgelassene Einheit erschien dort weiter als „Heute: …“. day = ein Tag aus planDays(applyAdjustments(…)),
+   verschobene Einheiten stehen dort schon am neuen Tag. */
+function liveSessions(day) { return day && day.sessions ? day.sessions.filter(s => s && s.sport !== 'rest' && !s.cancelled && !s.removed) : []; }
+function isSkippedSession(state, s) { const st = ((state && state.sessions) || {})[s.id]; return !!(st && st.skipped && !st.completed); }
+/** geplant und nicht ausgelassen (erledigte bleiben drin: Heute zeigt sie mit Haken) */
+function plannedSessions(state, day) { return liveSessions(day).filter(s => !isSkippedSession(state, s)); }
+/** noch offen: geplant, nicht ausgelassen, nicht erledigt */
+function openSessions(state, day) { return plannedSessions(state, day).filter(s => !sessDone(state, s)); }
+/** ausgelassen (für die kleine Zeile „Ausgelassen: … · Rückgängig“) */
+function skippedSessions(state, day) { return liveSessions(day).filter(s => isSkippedSession(state, s)); }
+function planDayOf(weeks, date) { return planDays(weeks).find(d => d.date === date) || null; }
+
 export {
+  liveSessions, isSkippedSession, plannedSessions, openSessions, skippedSessions, planDayOf,
   ruleOk, hashOf,
   sessionTime, isEarly, zoneBpm, nutritionKcalLow, perfEntries, bests,
   addDays, illnessAt, hasRecovery, readinessInputs, readinessSnapshot, readinessFor, readinessHistory, readinessLine, levelOfScore, READY_WORDS, READY_GREEN, READY_YELLOW, baselineOf, BASE_DAYS, MIN_DAYS,

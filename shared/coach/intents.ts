@@ -68,7 +68,8 @@ function bodyIn(toks: string[]): string | null { for (const [k, l] of BODY) if (
 /* ---------- Plan-Hilfen ---------- */
 const weeksOf = (ctx: EngineCtx) => C.applyAdjustments(ctx.baseWeeks, ctx.state.adjustments || {});
 const dayOf = (ctx: EngineCtx, date: string) => C.planDays(weeksOf(ctx)).find((d: any) => d.date === date) || null;
-const live = (d: any) => d ? d.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled && !s.removed) : [];
+/* Auftrag 53: ohne Gestrichenes, Entferntes und vom Nutzer Ausgelassenes (eine Stelle: C.plannedSessions) */
+const live = (d: any, ctx: any) => C.plannedSessions(ctx.state, d);
 const sessLine = (s: any) => `${s.title}${s.plannedMinutes && !/\d+ min/.test(s.title) ? ` (${s.plannedMinutes} min)` : ''}`;
 const EST_NAME: Record<string, string> = { lthrRun: 'Schwellenpuls Laufen', thresholdPaceRunSec: 'Schwellen-Pace Laufen', lthrBike: 'Schwellenpuls Rad', thresholdSpeedBikeKmh: 'Schwellen-Tempo Rad', ftp: 'FTP', cssSec: 'Schwimm-Schwelle (CSS)', maxHr: 'max. Puls' };
 const fmtD = (d: string) => `${dowName(d)} ${d.slice(8)}.${d.slice(5, 7)}.`;
@@ -79,10 +80,10 @@ export function clearDay(ctx: EngineCtx, date: string): { adj: any[]; text: stri
   const weeks = weeksOf(ctx);
   const w = weeks.find((x: any) => x.days.some((d: any) => d.date === date));
   const day = dayOf(ctx, date);
-  const list = live(day).filter((s: any) => !s.fixed && !s.race && !s.locked && !((ctx.state.sessions || {})[s.id] || {}).completed);
+  const list = live(day, ctx).filter((s: any) => !s.fixed && !s.race && !s.locked && !((ctx.state.sessions || {})[s.id] || {}).completed);
   if (!list.length) return { adj: [], text: `Am ${fmtD(date)} ist nichts geplant, das ich verschieben müsste.` };
   const group = gid(); const adj: any[] = []; const done: string[] = [];
-  const free = (w ? w.days : []).filter((d: any) => d.date !== date && d.date >= ctx.today).map((d: any) => ({ d, n: live(d).length, hard: live(d).some((s: any) => C.isHard(s)) }));
+  const free = (w ? w.days : []).filter((d: any) => d.date !== date && d.date >= ctx.today).map((d: any) => ({ d, n: live(d, ctx).length, hard: live(d, ctx).some((s: any) => C.isHard(s)) }));
   for (const s of list) {
     const hard = C.isHard(s);
     const cand = free.filter(x => x.n < 2 && !x.d.sessions.some((y: any) => y.sport === s.sport && !y.cancelled) && !(hard && (x.hard || free.some(z => z.hard && Math.abs(+new Date(z.d.date) - +new Date(x.d.date)) === 86400000)))).sort((a, b) => a.n - b.n)[0];
@@ -220,7 +221,7 @@ export const INTENTS: Intent[] = [
     answer: (ctx, t) => {
       const next = has(t, ['naechste', 'naechsten', 'kommende', 'kommenden']);
       const [mon] = C.weekRange(next ? C.addDays(ctx.today, 7) : ctx.today); const sun = C.addDays(mon, 6);
-      const ses = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= mon && d.date <= sun).flatMap((d: any) => live(d).map((s: any) => ({ s, d: d.date })));
+      const ses = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= mon && d.date <= sun).flatMap((d: any) => live(d, ctx).map((s: any) => ({ s, d: d.date })));
       const planned = ses.reduce((a: number, x: any) => a + (x.s.plannedMinutes || 0), 0);
       const stOf = (x: any) => ((ctx.state.sessions || {})[x.s.id] || {});
       const done = ses.filter((x: any) => stOf(x).completed);
@@ -237,7 +238,7 @@ export const INTENTS: Intent[] = [
   // Auftrag 18: Trainingsregeln erklären („Warum kein Koppellauf/Kraft/Tempo?“, „Welche Regeln gelten?“)
   { id: 'why-rule', when: t => (has(t, ['warum', 'wieso', 'weshalb']) && has(t, ['koppel', 'keine kraft', 'kuerzer', 'kein tempo', 'ohne tempo', 'kein intervall', 'keine intervalle', 'nur locker'])) || has(t, ['trainingsregeln', 'welche regeln', 'regeln der app']),
     answer: ctx => { const days = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= C.addDays(ctx.today, -1) && d.date <= C.addDays(ctx.today, 7));
-      const n = days.flatMap((d: any) => live(d).filter((s: any) => s.ruleNote).map((s: any) => `${fmtD(d.date)} ${s.title}: ${s.ruleNote}`))[0];
+      const n = days.flatMap((d: any) => live(d, ctx).filter((s: any) => s.ruleNote).map((s: any) => `${fmtD(d.date)} ${s.title}: ${s.ruleNote}`))[0];
       return { intent: 'why-rule', text: `${n ? n + ' ' : ''}Die App hält feste Trainingsregeln ein: mindestens ein Ruhetag pro Woche, nach einem langen Tag nur Lockeres, höchstens 2 harte Einheiten plus Spiel, nie zwei harte Tage hintereinander, in der Wettkampfwoche keine Kraft, nach dem Wettkampf erst locker. Alle Regeln mit Begründung: Mehr → Lexikon → Training verstehen.`, actions: [{ label: 'Training verstehen', kind: 'go', payload: 'lexikon' }] }; } },
   { id: 'healthy', when: t => has(t, ['wieder gesund', 'wieder fit', 'symptomfrei', 'nicht mehr krank', 'bin gesund']),
     answer: ctx => C.illnessAt(ctx.state.illnessPeriods, ctx.today) ? { intent: 'healthy', text: 'Schön! Soll ich die Krankheitsphase mit gestern beenden? Dann beginnt heute der Wiedereinstieg: die ersten Tage nur locker.', actions: [{ label: 'Ja, Krankheit beenden', kind: 'illness-end' }] } : 'Super, dann läuft der Plan normal weiter.' },
@@ -257,7 +258,7 @@ export const INTENTS: Intent[] = [
       const toDate = (() => { const i = t.findIndex(x => x === 'auf' || x === 'am' || x === 'nach'); return i >= 0 ? dayIn(t.slice(i + 1), ctx.today) : null; })();
       if (!toDate) return 'Auf welchen Tag soll ich sie verschieben? Schreib zum Beispiel „Verschieb den langen Lauf auf Sonntag“.';
       const w = weeksOf(ctx).find((x: any) => x.days.some((d: any) => d.date === toDate));
-      const cands = (w ? w.days : []).filter((d: any) => d.date >= ctx.today && d.date !== toDate).flatMap((d: any) => live(d).map((s: any) => ({ s, date: d.date })))
+      const cands = (w ? w.days : []).filter((d: any) => d.date >= ctx.today && d.date !== toDate).flatMap((d: any) => live(d, ctx).map((s: any) => ({ s, date: d.date })))
         .filter(x => !ctx.state.sessions?.[x.s.id]?.completed && (!sport || x.s.sport === sport) && (!long || C.isLong(x.s) || /lang/i.test(x.s.title)) && !x.s.fixed && !x.s.race && !((ctx.state.sessions || {})[x.s.id] || {}).completed);
       const c = cands[0];
       if (!c) return `In der Woche von ${fmtD(toDate)} finde ich keine passende Einheit zum Verschieben.`;
@@ -265,7 +266,7 @@ export const INTENTS: Intent[] = [
       return { intent: 'move-session', text: `${c.s.title} von ${fmtD(c.date)} auf ${fmtD(toDate)} verschieben?`, actions: [{ label: 'Ja, verschieben', kind: 'adjust', payload: [{ id: `${g}-${c.s.id}`, group: g, type: 'move', sessionId: c.s.id, from: c.date, to: toDate, what: `${c.s.title} → ${fmtD(toDate)}`, reason: 'Wunsch im Coach-Chat' }] }] };
     } },
   { id: 'skip-today', when: t => has(t, ['ausfallen', 'faellt aus', 'kein training', 'keine lust', 'schaffe heute nicht', 'pause heute', 'heute frei']),
-    answer: ctx => { const l = live(dayOf(ctx, ctx.today)).filter((s: any) => !((ctx.state.sessions || {})[s.id] || {}).completed && !s.fixed && !s.race);
+    answer: ctx => { const l = live(dayOf(ctx, ctx.today), ctx).filter((s: any) => !((ctx.state.sessions || {})[s.id] || {}).completed && !s.fixed && !s.race);
       if (!l.length) return 'Heute ist sowieso nichts mehr offen. Genieß den Tag!';
       const g = gid();
       return { intent: 'skip-today', text: `Kein Problem, ein Tag Pause schadet nicht. Soll ich ${joinDe(l.map(sessLine))} für heute streichen? Wichtige Einheiten verschiebe ich, wenn in den nächsten zwei Tagen Platz ist.`, actions: [{ label: 'Ja, heute streichen', kind: 'adjust', payload: l.map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'cancel', sessionId: s.id, what: `${s.title} entfällt`, reason: 'Pause laut Coach-Chat' })) }, { label: 'Nur lockerer machen', kind: 'adjust', payload: easyToday(ctx) }] }; } },
@@ -289,9 +290,9 @@ export const INTENTS: Intent[] = [
   { id: 'week', when: t => has(t, ['woche', 'wochenrueckblick']) && has(t, ['wie war', 'war', 'rueckblick', 'bilanz', 'zusammenfassung']), answer: (ctx, _t, _r, x) => answerQuick(ctx, 'week', x) },
   { id: 'improved', when: t => has(t, ['verbessert', 'besser geworden', 'fortschritt', 'fortschritte', 'entwicklung']), answer: (ctx, _t, _r, x) => answerQuick(ctx, 'improved', x) },
   { id: 'today', when: t => has(t, ['heute']) && has(t, ['was', 'steht', 'training', 'plan', 'mache', 'machen']),
-    answer: ctx => { const l = live(dayOf(ctx, ctx.today)); return l.length ? `Heute: ${joinDe(l.map(sessLine))}.${firstStep(l[0].description)}` : 'Heute ist Ruhetag. Erholung ist Teil des Trainings.'; } },
+    answer: ctx => { const l = live(dayOf(ctx, ctx.today), ctx); return l.length ? `Heute: ${joinDe(l.map(sessLine))}.${firstStep(l[0].description)}` : 'Heute ist Ruhetag. Erholung ist Teil des Trainings.'; } },
   { id: 'tomorrow', when: t => has(t, ['morgen']) && !has(t, ['guten']) && has(t, ['was', 'steht', 'training', 'plan', 'mache']),
-    answer: ctx => { const d = C.addDays(ctx.today, 1); const l = live(dayOf(ctx, d)); return l.length ? `Morgen: ${joinDe(l.map(sessLine))}.` : 'Morgen ist Ruhetag.'; } },
+    answer: ctx => { const d = C.addDays(ctx.today, 1); const l = live(dayOf(ctx, d), ctx); return l.length ? `Morgen: ${joinDe(l.map(sessLine))}.` : 'Morgen ist Ruhetag.'; } },
   { id: 'readiness', when: t => has(t, ['ampel', 'erholt', 'wie geht es mir', 'readiness', 'bereit', 'form heute']),
     answer: ctx => { const R = readinessOf(ctx);
       if (R.level === 3) return C.readinessLine(R);
@@ -322,14 +323,14 @@ export const INTENTS: Intent[] = [
   { id: 'plan-why', when: t => has(t, ['warum', 'wieso']) && has(t, ['so oft', 'so viel', 'plan', 'aufgebaut', 'oft']),
     answer: ctx => ((ctx.planMeta && ctx.planMeta.explain) || []).join(' ') || 'Der Plan richtet sich nach deinem Hauptziel: erst Grundlage, dann Aufbau, dann wettkampfnah, vor dem Rennen weniger. Alle 3-4 Wochen eine Erholungswoche.' },
   { id: 'strength', when: t => has(t, ['kraft', 'krafttraining', 'uebungen', 'stabi']),
-    answer: ctx => { const s = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d).filter((x: any) => x.sport === 'strength').map((x: any) => ({ x, d: d.date })))[0];
+    answer: ctx => { const s = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d, ctx).filter((x: any) => x.sport === 'strength').map((x: any) => ({ x, d: d.date })))[0];
       return s ? `Nächste Krafteinheit: ${fmtD(s.d)}. ${String(s.x.description || '').split('\n').slice(0, 5).join(' ')}` : 'Im Plan ist gerade keine Krafteinheit. Unter Mehr → Fragebogen kannst du Kraft mit Häufigkeit wählen.'; } },
   { id: 'swim-learn', when: t => has(t, ['kraulen', 'kraul']) && has(t, ['lernen', 'kann nicht', 'wie', 'atmen', 'atmung']),
     answer: () => 'Kraul lernst du in Stufen: Wassergewöhnung und Ausatmen ins Wasser, Beinschlag mit Brett, Technikübungen, dann kurze Strecken mit Pause und immer längere Stücke. Der Plan steigert erst, wenn die Stufe klappt. Ein Kurs oder eine Stunde mit Trainer hilft enorm.' },
   { id: 'test', when: t => has(t, ['test', 'schwellentest', 'ftp', 'css']) && !has(t, ['nachricht']),
     // Auftrag 39: nächster Test mit Datum aus dem Plan; geschätzte Werte mit Namen (vorher „Diese Werte sind noch geschätzt: 5.“)
     answer: ctx => {
-      const next = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d).filter((x: any) => !x.race && /test|Kraul-Check/i.test(x.title || '')).map((x: any) => ({ x, d: d.date })));
+      const next = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d, ctx).filter((x: any) => !x.race && /test|Kraul-Check/i.test(x.title || '')).map((x: any) => ({ x, d: d.date })));
       const first = next.slice(0, 3);
       const when = first.length ? `Nächster Test: ${joinDe(first.map(n => `${n.x.title} am ${fmtD(n.d)}`))}.` : 'Im Plan steht gerade kein Test.';
       // nur Werte und Tests der gewählten Sportarten (vorher bekam eine reine Radfahrerin Lauf- und Schwimmtests genannt)
@@ -359,7 +360,7 @@ export const INTENTS: Intent[] = [
   { id: 'game', when: (t) => has(t, ['spiel', 'spieltag', 'turnier']), answer: ctx => ctx.profile.teamSport && !(ctx.profile.teamSport.gameDays || []).length ? `Bei ${ctx.profile.teamSport.name || 'deinem Teamsport'} sind keine Spiele eingetragen, deshalb plane ich keine Spieltage. Gibt es doch Spiele, trag sie unter Mehr → Profil (Fragebogen, Teil Teamsport) ein.` : ctx.profile.teamSport ? 'Spieltag zählt als harter Tag. Am Tag davor plane ich nichts Hartes, danach locker. 3-4 Stunden vorher eine große Kohlenhydrat-Mahlzeit.' : 'Wenn du Teamsport machst, trag ihn im Fragebogen ein (Teil Teamsport). Dann plane ich Training und Spiele mit ein.' },
   { id: 'longest', when: t => has(t, ['laengste', 'langste']) && has(t, ['einheit', 'lauf', 'fahrt', 'training']),
     answer: ctx => { const a = Object.values(ctx.state.activities || {}).filter((x: any) => x && !x.mergedInto) as any[]; if (!a.length) return 'Ich habe noch keine aufgezeichneten Einheiten.'; const l = a.sort((x, y) => (y.min || 0) - (x.min || 0))[0]; return `Deine längste Einheit: ${Math.round(l.min)} min ${({ run: 'Laufen', bike: 'Rad', swim: 'Schwimmen' } as any)[l.sport] || l.sport} am ${String(l.date).split('-').reverse().join('.')}.`; } },
-  { id: 'greet', when: t => t.length <= 4 && has(t, ['hallo', 'hi', 'hey', 'moin', 'servus', 'guten morgen', 'guten abend', 'gruss']), answer: ctx => { const l = live(dayOf(ctx, ctx.today)); return `Hallo! ${l.length ? `Heute steht ${joinDe(l.map(sessLine))} an.` : 'Heute ist Ruhetag.'} Was möchtest du wissen?`; } },
+  { id: 'greet', when: t => t.length <= 4 && has(t, ['hallo', 'hi', 'hey', 'moin', 'servus', 'guten morgen', 'guten abend', 'gruss']), answer: ctx => { const l = live(dayOf(ctx, ctx.today), ctx); return `Hallo! ${l.length ? `Heute steht ${joinDe(l.map(sessLine))} an.` : 'Heute ist Ruhetag.'} Was möchtest du wissen?`; } },
   { id: 'thanks', when: t => has(t, ['danke', 'merci', 'thx', 'super', 'cool', 'perfekt']) && t.length <= 6, answer: () => 'Gerne! Ich bin da, wenn du was brauchst.' },
   { id: 'help', when: t => has(t, ['hilfe', 'was kannst du', 'wie funktioniert', 'was geht', 'befehle']), answer: () => helpText() }
 ];
@@ -372,12 +373,12 @@ export const SUGGEST = ['Warum heute locker?', 'Kann ich heute Intervalle machen
 /* Harte Einheiten heute → locker (wie bei gelber Ampel) */
 function easyToday(ctx: EngineCtx): any[] {
   const g = gid();
-  return live(dayOf(ctx, ctx.today)).filter((s: any) => C.isHard(s) && !s.fixed && !s.race && !((ctx.state.sessions || {})[s.id] || {}).completed).map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { title: 'Locker statt: ' + s.title, zone: 'Zone 2', plannedMinutes: Math.min(45, s.plannedMinutes || 45), plannedKm: null, hard: false, spec: null, description: 'Auf deinen Wunsch locker in Zone 2 statt hart. Du kannst noch ganze Sätze sprechen.' }, what: `${s.title} → locker`, reason: 'Wunsch im Coach-Chat' }));
+  return live(dayOf(ctx, ctx.today), ctx).filter((s: any) => C.isHard(s) && !s.fixed && !s.race && !((ctx.state.sessions || {})[s.id] || {}).completed).map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { title: 'Locker statt: ' + s.title, zone: 'Zone 2', plannedMinutes: Math.min(45, s.plannedMinutes || 45), plannedKm: null, hard: false, spec: null, description: 'Auf deinen Wunsch locker in Zone 2 statt hart. Du kannst noch ganze Sätze sprechen.' }, what: `${s.title} → locker`, reason: 'Wunsch im Coach-Chat' }));
 }
 function scaleWeek(ctx: EngineCtx, f: number): any[] {
   const g = gid();
   const w = weeksOf(ctx).find((x: any) => x.days.some((d: any) => d.date === ctx.today)); if (!w) return [];
-  return w.days.filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d).filter((s: any) => !s.fixed && !s.race && !s.locked && !s.stage && s.plannedMinutes).map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { plannedMinutes: Math.max(10, Math.round(s.plannedMinutes * f / 5) * 5), ...(s.plannedKm ? { plannedKm: Math.round(s.plannedKm * f * 10) / 10 } : {}) }, what: `${s.title} ${f > 1 ? '+' : '−'}10 %`, reason: 'Wunsch im Coach-Chat' })));
+  return w.days.filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d, ctx).filter((s: any) => !s.fixed && !s.race && !s.locked && !s.stage && s.plannedMinutes).map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { plannedMinutes: Math.max(10, Math.round(s.plannedMinutes * f / 5) * 5), ...(s.plannedKm ? { plannedKm: Math.round(s.plannedKm * f * 10) / 10 } : {}) }, what: `${s.title} ${f > 1 ? '+' : '−'}10 %`, reason: 'Wunsch im Coach-Chat' })));
 }
 
 /* Hauptfunktion: Text → Antwort */
@@ -416,7 +417,7 @@ export function trainingChoice(ctx: EngineCtx, text: string): ChatReply | null {
  const reply=(text:string):ChatReply=>({intent:'sport-choice',text});
  if(C.illnessAt(ctx.state.illnessPeriods||[],date))return reply('Ich empfehle dir Pause: Für diesen Tag bist du als krank eingetragen.');
  const day=dayOf(ctx,date);if(!day)return reply(`Für ${fmtD(date)} liegt mir kein Plan vor. Wie fühlst du dich, und welches Training hast du zuletzt gemacht?`);
- const planned=live(day).filter((s:any)=>!(ctx.state.sessions?.[s.id]?.completed||ctx.state.sessions?.[s.id]?.skipped));
+ const planned=live(day, ctx).filter((s:any)=>!(ctx.state.sessions?.[s.id]?.completed||ctx.state.sessions?.[s.id]?.skipped));
  if(!planned.length)return reply(`Am ${fmtD(date)} empfehle ich dir Ruhetag, wie geplant. Erholung hat hier Vorrang.`);
  const candidates=planned.filter((s:any)=>sports.includes(s.sport)&&(ctx.profile.sports||[]).includes(s.sport));
  if(!candidates.length)return reply(`Für ${fmtD(date)} steht ${joinDe(planned.map(sessLine))} im Plan. Möchtest du diese Einheit ersetzen, oder zusätzlich trainieren?`);

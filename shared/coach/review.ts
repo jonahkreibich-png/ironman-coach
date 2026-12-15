@@ -552,7 +552,7 @@ export function reviewWeek(ctx: EngineCtx, compare: boolean, offset = 0): Review
     }
   }
   const n = nextDays(ctx, ctx.today, offset ? 0 : W0.fatigue / Math.max(1, doneN) * 2);
-  const nextTxt = offset ? `Diese Woche: ${(() => { const [m] = C.weekRange(ctx.today); const pl = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= m && d.date <= C.addDays(m, 6)).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled)); return `${pl.length} Einheiten, ${hh(pl.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0))}`; })()}. ${n.text}` : n.text;
+  const nextTxt = offset ? `Diese Woche: ${(() => { const [m] = C.weekRange(ctx.today); const pl = C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= m && d.date <= C.addDays(m, 6)).flatMap((d: any) => C.plannedSessions(ctx.state, d)); return `${pl.length} Einheiten, ${hh(pl.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0))}`; })()}. ${n.text}` : n.text;
   const text = compose(head + (cmp.length ? '\n📊 Vergleich: ' + cmp.join(' ') : ''), good, better, nextTxt, missing, 'Kleiner Punkt: trag bei jeder Einheit Puls und Anstrengung ein, dann sehe ich Trends früher.');
   return { intent: 'review', text, options: n.opts, good, better, next: [nextTxt], missing, items: doneN };
 }

@@ -178,6 +178,9 @@ details.more > .body { margin-top: var(--s2); display: flex; flex-direction: col
 .session-hero { display: flex; gap: var(--s3); align-items: center; padding: var(--s3); border-radius: var(--r); background: var(--surface-2); }
 .session-hero .ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 16%, transparent); color: var(--c); flex-shrink: 0; }
 .session-hero .ic svg { width: 24px; height: 24px; }
+/* Auftrag 53: ausgelassene Einheit nur noch als kleine Zeile mit „Rückgängig“ (Tippfläche 44 px) */
+.skipped-line { display: flex; align-items: center; gap: var(--s2); margin-top: var(--s1); }
+.skipped-line .link { min-height: 44px; padding: 0 var(--s2); }
 .session-hero .t { font: 700 var(--t-lg)/1.15 var(--f-display); letter-spacing: .01em; }
 .session-hero .m { font-size: var(--t-sm); color: var(--ink-2); }
 .session-hero.done { background: var(--good-soft); }

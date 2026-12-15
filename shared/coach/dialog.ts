@@ -49,7 +49,7 @@ const YES_OPTS = (yes = 'Ja, übernehmen'): Opt[] => [{ label: yes, say: 'ja' },
 /* ---------- Einheiten finden ---------- */
 function upcoming(ctx: EngineCtx, days = 7): Sx[] {
   const end = C.addDays(ctx.today, days - 1);
-  return C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= ctx.today && d.date <= end).flatMap((d: any) => live(d).filter((s: any) => own(s) && !done(ctx, s)).map((s: any) => ({ s, date: d.date })));
+  return C.planDays(weeksOf(ctx)).filter((d: any) => d.date >= ctx.today && d.date <= end).flatMap((d: any) => live(d, ctx).filter((s: any) => own(s) && !done(ctx, s)).map((s: any) => ({ s, date: d.date })));
 }
 const isLong = (s: any) => C.isLong(s) || /lang/i.test(s.title || '');
 const isHard = (s: any) => C.isHard(s) && !isLong(s);
@@ -93,8 +93,8 @@ function allowedDays(ctx: EngineCtx, x: Sx, rules: Rule[]): string[] {
   // heute nur, solange der Tag noch nicht gelaufen ist (ab 18 Uhr in Berlin nicht mehr anbieten)
   const late = ctx.now != null && localParts(ctx.now).hour >= 18;
   const days = (w ? w.days : []).map((dd: any) => dd.date).filter((dt: string) => (late ? dt > ctx.today : dt >= ctx.today) && dt !== x.date);
-  return days.filter((dt: string) => { const l = live(dayOf(ctx, dt)); return !l.some((y: any) => y.sport === x.s.sport) && C.ruleOk(rules, x.s, dt, l) && (!isHard(x.s) || !l.some((y: any) => C.isHard(y))); })
-    .sort((a: string, b: string) => live(dayOf(ctx, a)).length - live(dayOf(ctx, b)).length || a.localeCompare(b));
+  return days.filter((dt: string) => { const l = live(dayOf(ctx, dt), ctx); return !l.some((y: any) => y.sport === x.s.sport) && C.ruleOk(rules, x.s, dt, l) && (!isHard(x.s) || !l.some((y: any) => C.isHard(y))); })
+    .sort((a: string, b: string) => live(dayOf(ctx, a), ctx).length - live(dayOf(ctx, b), ctx).length || a.localeCompare(b));
 }
 function blockReason(rules: Rule[], s: any, date: string): string | null {
   const ev = evaluate(rules, s, date).hard; if (ev.length) return `„${ruleText(ev[0])}“`;
@@ -126,7 +126,7 @@ function easyOp(ctx: EngineCtx, list: Sx[], why = 'Wunsch im Coach-Chat'): AdjOp
 }
 function hardOp(ctx: EngineCtx, x: Sx, rules: Rule[]): { op?: Op; why?: string } {
   if (x.s.sport === 'run' && (rules.some(r => r.kind === 'body' && r.noIntervals) || (isMinor(ctx.profile, ctx.today) && !ctx.planMeta.runIntervalsAllowed))) return { why: rules.some(r => r.kind === 'body' && r.noIntervals) ? 'wegen deiner Beschwerden (keine Lauf-Intervalle)' : 'Lauf-Intervalle sind für dich noch nicht freigegeben' };
-  const near = [C.addDays(x.date, -1), C.addDays(x.date, 1)].some(d => live(dayOf(ctx, d)).some((y: any) => C.isHard(y)));
+  const near = [C.addDays(x.date, -1), C.addDays(x.date, 1)].some(d => live(dayOf(ctx, d), ctx).some((y: any) => C.isHard(y)));
   if (near) return { why: 'am Tag davor oder danach ist schon etwas Hartes. Zwei harte Tage hintereinander sind zu viel' };
   const g = gid(ctx); const pc = paceCtx(ctx.profile, x.s.sport === 'bike' && /rolle/i.test(x.s.title), null, ctx.today);
   const min = x.s.plannedMinutes || 45;
@@ -137,11 +137,11 @@ function hardOp(ctx: EngineCtx, x: Sx, rules: Rule[]): { op?: Op; why?: string }
 /* Tag frei: Einheiten auf erlaubte freie Tage derselben Woche, sonst streichen */
 function dayOffOps(ctx: EngineCtx, date: string, why = 'Du hast an dem Tag keine Zeit'): { op: Op | null; lines: string[] } {
   const rules = rulesFor(ctx);
-  const list = live(dayOf(ctx, date)).filter((s: any) => own(s) && !s.locked && !done(ctx, s)).map((s: any) => ({ s, date }));
+  const list = live(dayOf(ctx, date), ctx).filter((s: any) => own(s) && !s.locked && !done(ctx, s)).map((s: any) => ({ s, date }));
   if (!list.length) return { op: null, lines: [] };
   const g = gid(ctx); const adj: any[] = []; const lines: string[] = []; const used: Record<string, string[]> = {};
   for (const x of list) {
-    const to = allowedDays(ctx, x, rules).filter(d => !(used[d] || []).includes(x.s.sport) && (used[d] || []).length + live(dayOf(ctx, d)).length < 2)[0];
+    const to = allowedDays(ctx, x, rules).filter(d => !(used[d] || []).includes(x.s.sport) && (used[d] || []).length + live(dayOf(ctx, d), ctx).length < 2)[0];
     if (to) { adj.push({ id: `${g}-${x.s.id}`, group: g, type: 'move', sessionId: x.s.id, from: date, to, what: `${x.s.title}: ${fmtD(date)} → ${fmtD(to)}`, reason: why }); (used[to] = used[to] || []).push(x.s.sport); lines.push(`${x.s.title} auf ${fmtD(to)}`); }
     else { adj.push({ id: `${g}-${x.s.id}`, group: g, type: 'cancel', sessionId: x.s.id, what: `${x.s.title} (${fmtD(date)}) entfällt`, reason: why + ', kein passender Tag frei' }); lines.push(`${x.s.title} entfällt`); }
   }
@@ -149,7 +149,7 @@ function dayOffOps(ctx: EngineCtx, date: string, why = 'Du hast an dem Tag keine
 }
 function weekRest(ctx: EngineCtx): Sx[] {
   const w = weeksOf(ctx).find((x: any) => x.days.some((d: any) => d.date === ctx.today)); if (!w) return [];
-  return w.days.filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d).filter((s: any) => own(s) && !s.locked && !s.stage && !done(ctx, s) && s.plannedMinutes).map((s: any) => ({ s, date: d.date })));
+  return w.days.filter((d: any) => d.date >= ctx.today).flatMap((d: any) => live(d, ctx).filter((s: any) => own(s) && !s.locked && !s.stage && !done(ctx, s) && s.plannedMinutes).map((s: any) => ({ s, date: d.date })));
 }
 
 /* ---------- Vorschau und Antworten ---------- */
@@ -209,7 +209,7 @@ export function converse(ctx: EngineCtx, dialog: DialogState, input: string, ext
   // Auftrag 46 (Vorschlag O): Wetter-Frage – erst das Wetter, dann (falls es eine Trainings-Entscheidung ist) die bisherige Antwort
   if (WEATHER_Q.test(String(input || '')) && !dialog.pending) {
     const d0 = C.planDays(C.applyAdjustments(ctx.baseWeeks || [], (ctx.state && ctx.state.adjustments) || {})).find((x: any) => x.date === ctx.today);
-    const sp = d0 ? [...new Set(d0.sessions.filter((s: any) => isOutdoor(s) && !s.cancelled).map((s: any) => String(s.sport)))] as string[] : [];
+    const sp = [...new Set(C.openSessions(ctx.state, d0).filter((s: any) => isOutdoor(s)).map((s: any) => String(s.sport)))] as string[]; // Auftrag 53: ohne Ausgelassenes
     const wa = weatherAnswer(input, ctx.weather, ctx.today, sp);
     if (wa) reply = ['heat', 'rain', 'unknown', 'clarify', 'fallback'].includes(String(reply.intent)) ? { ...reply, text: wa + ' Möchtest du etwas ändern, schreib „mach sie kürzer“ oder „verschiebe auf morgen“.', pending: null, options: [] } : { ...reply, text: wa + '\n' + reply.text };
   }
@@ -281,7 +281,7 @@ function step(ctx: EngineCtx, d: DialogState, raw: string, extra: Extra): Reply 
     const date = dayIn(toks, ctx.today) || daysOf(ctx, toks).any[0] || ctx.today;
     const ex = explainDay(ctx, date, sportIn(toks), limitIn(j0));
     ex.text = compactExplain(ex.text);
-    const sx = (dayOf(ctx, date) ? live(dayOf(ctx, date)) : []).find((x: any) => !sportIn(toks) || x.sport === sportIn(toks));
+    const sx = (dayOf(ctx, date) ? live(dayOf(ctx, date), ctx) : []).find((x: any) => !sportIn(toks) || x.sport === sportIn(toks));
     if (sx) d.focus = { sid: sx.id, date };
     if (ex.ops && ex.ops.length) return propose('explain', ex.text, ex.ops, [{ label: ex.yes || 'Ja, ändern', say: 'ja' }, { label: 'Nein, so lassen', say: 'nein' }]);
     return { intent: 'explain', text: ex.text, options: ex.options };
@@ -431,7 +431,7 @@ function action(ctx: EngineCtx, d: DialogState, toks: string[], raw: string): Re
     const below = has(toks, ['fieber', 'husten', 'glieder', 'gliederschmerzen', 'grippe', 'magen', 'uebel', 'uebelkeit', 'corona', 'covid', 'brust', 'schuettelfrost', 'durchfall', 'erbrechen']);
     if (above && !below && !has(toks, ['krank', 'erkaeltet', 'erkaeltung'])) {
       const g = 'neck-' + ctx.today;
-      const e = live(dayOf(ctx, ctx.today)).filter((s: any) => !s.fixed && !s.race && ['run', 'bike', 'swim'].includes(s.sport) && !((ctx.state.sessions || {})[s.id] || {}).completed)
+      const e = live(dayOf(ctx, ctx.today), ctx).filter((s: any) => !s.fixed && !s.race && ['run', 'bike', 'swim'].includes(s.sport) && !((ctx.state.sessions || {})[s.id] || {}).completed)
         .map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { title: 'Locker und kurz statt: ' + s.title, zone: 'Zone 1-2', plannedMinutes: Math.min(30, s.plannedMinutes || 30), plannedKm: null, hard: false, long: false, description: 'Hals-Regel: Schnupfen ohne Fieber, deshalb nur locker und kurz (höchstens 30 min, Zone 1-2). Fühlst du dich schlechter, lieber ganz Pause.' }, what: `${s.title} → locker und kurz`, reason: 'Schnupfen ohne Fieber (über dem Hals)' }));
       return { intent: 'unwell', text: 'Gute Besserung! Hals-Regel: Nur Schnupfen ohne Fieber („über dem Hals“) – dann geht heute höchstens locker und kurz (bis 30 min), nichts Hartes. Hast du Husten, Gliederschmerzen oder Fieber („unter dem Hals“), bitte kein Training: dann trage ich eine Krankheitsphase ein.',
         pending: { kind: 'confirm', at: Date.now(), ops: e.length ? [{ op: 'adjust', adj: e }] : [], data: { done: 'heute nur locker und kurz' } },
@@ -535,7 +535,7 @@ function runVerb(ctx: EngineCtx, d: DialogState, verb: Verb, list: Sx[], data: a
     const f = verb === 'shorter' ? 0.75 : 1.2;
     if (verb === 'longer') {
       const want = target || Math.round((x.s.plannedMinutes || 45) * f / 5) * 5;
-      if (!C.ruleOk(rules, { ...x.s, plannedMinutes: want }, x.date, live(dayOf(ctx, x.date)))) return { intent: 'longer', text: `Länger geht an dem Tag nicht: ${blockReason(rules, { ...x.s, plannedMinutes: want }, x.date) ? 'deine Regel ' + blockReason(rules, { ...x.s, plannedMinutes: want }, x.date) : 'deine Zeit für den Tag ist sonst überschritten'}.`, options: [{ label: 'Auf anderen Tag', say: 'verschieben' }] };
+      if (!C.ruleOk(rules, { ...x.s, plannedMinutes: want }, x.date, live(dayOf(ctx, x.date), ctx))) return { intent: 'longer', text: `Länger geht an dem Tag nicht: ${blockReason(rules, { ...x.s, plannedMinutes: want }, x.date) ? 'deine Regel ' + blockReason(rules, { ...x.s, plannedMinutes: want }, x.date) : 'deine Zeit für den Tag ist sonst überschritten'}.`, options: [{ label: 'Auf anderen Tag', say: 'verschieben' }] };
     }
     const op = scaleOp(ctx, [x], f, 'Wunsch im Coach-Chat', target || undefined);
     if (!op.adj.length) return { intent: verb, text: `${x.s.title} hat keine feste Dauer, die ich ändern kann.` };
@@ -583,14 +583,14 @@ function moveTo(ctx: EngineCtx, d: DialogState, x: Sx, to: string, chosen: boole
   if (!dayOf(ctx, to)) return { intent: 'move', text: `Für ${fmtD(to)} gibt es noch keinen Plan.`, options: dayOptions(ctx, x) };
   const block = blockReason(rules, x.s, to);
   if (block) return { intent: 'move', text: `${fmtD(to)} geht nicht wegen deiner Regel ${block}.${dayOptions(ctx, x).length > 1 ? ' Möglich wäre:' : ' Einen anderen erlaubten Tag gibt es diese Woche nicht.'}`, pending: { kind: 'move-day', at: Date.now(), data: { x } }, options: dayOptions(ctx, x) };
-  const there = live(dayOf(ctx, to));
+  const there = live(dayOf(ctx, to), ctx);
   if (!C.ruleOk(rules, x.s, to, there)) return { intent: 'move', text: `Am ${fmtD(to)} wäre es zu lang für deine Tagesgrenze. Möglich wäre:`, pending: { kind: 'move-day', at: Date.now(), data: { x } }, options: dayOptions(ctx, x) };
   const same = there.find((y: any) => y.sport === x.s.sport && own(y) && y.id !== x.s.id);
   if (same) {
     const op = swapOps(ctx, [x], [{ s: same, date: to }]);
     return withMove(propose('swap', `Am ${fmtD(to)} ist schon ${same.title}. Soll ich die beiden tauschen?`, [op], YES_OPTS('Ja, tauschen')), x);
   }
-  const hardNear = C.isHard(x.s) && [C.addDays(to, -1), to, C.addDays(to, 1)].some(dd => live(dayOf(ctx, dd)).some((y: any) => y.id !== x.s.id && C.isHard(y)));
+  const hardNear = C.isHard(x.s) && [C.addDays(to, -1), to, C.addDays(to, 1)].some(dd => live(dayOf(ctx, dd), ctx).some((y: any) => y.id !== x.s.id && C.isHard(y)));
   const op = moveOp(ctx, x, to);
   d.focus = { sid: x.s.id, date: to };
   if (chosen && !hardNear) return apply('move', [op], `Erledigt: „${x.s.title}“ liegt jetzt am ${fmtD(to)}`);
@@ -605,8 +605,8 @@ function swapOps(ctx: EngineCtx, a: Sx[], b: Sx[]): Op {
 }
 function swapDays(ctx: EngineCtx, a: string, b: string): Reply {
   const rules = rulesFor(ctx);
-  const la = live(dayOf(ctx, a)).filter((s: any) => own(s) && !done(ctx, s)).map((s: any) => ({ s, date: a }));
-  const lb = live(dayOf(ctx, b)).filter((s: any) => own(s) && !done(ctx, s)).map((s: any) => ({ s, date: b }));
+  const la = live(dayOf(ctx, a), ctx).filter((s: any) => own(s) && !done(ctx, s)).map((s: any) => ({ s, date: a }));
+  const lb = live(dayOf(ctx, b), ctx).filter((s: any) => own(s) && !done(ctx, s)).map((s: any) => ({ s, date: b }));
   if (!la.length && !lb.length) return { intent: 'swap', text: `Am ${fmtD(a)} und ${fmtD(b)} ist nichts zum Tauschen geplant.` };
   if (a < ctx.today || b < ctx.today) return { intent: 'swap', text: 'Tage in der Vergangenheit tausche ich nicht mehr.' };
   for (const x of la) { const r = blockReason(rules, x.s, b); if (r) return { intent: 'swap', text: `Tauschen geht nicht: ${x.s.title} am ${fmtD(b)} bricht deine Regel ${r}.` }; }
@@ -623,7 +623,7 @@ function dayOff(ctx: EngineCtx, d: DialogState, date: string, why?: string): Rep
   const one = r.op.op === 'adjust' && r.op.adj.length === 1 ? r.op.adj[0] : null;
   if (one && one.type === 'move') {
     // wie im Gespräch: „Soll ich den Lauf auf Donnerstag oder Samstag legen?“
-    const x = live(dayOf(ctx, date)).filter((s: any) => s.id === one.sessionId).map((s: any) => ({ s, date }))[0];
+    const x = live(dayOf(ctx, date), ctx).filter((s: any) => s.id === one.sessionId).map((s: any) => ({ s, date }))[0];
     if (x) return askDay(ctx, d, x);
   }
   return propose('day-off', `Vorschlag für ${fmtD(date)}: ${joinDe(r.lines)}. Passt das?`, [r.op], YES_OPTS('Ja, so umplanen'));
@@ -633,7 +633,7 @@ function weekScale(ctx: EngineCtx, f: number, why: string): Reply {
   if (!list.length) return { intent: 'week', text: 'Diese Woche ist nichts mehr offen, das ich ändern könnte.' };
   if (f > 1) {
     const rules = rulesFor(ctx);
-    const ok = list.filter(x => C.ruleOk(rules, { ...x.s, plannedMinutes: Math.round(x.s.plannedMinutes * f / 5) * 5 }, x.date, live(dayOf(ctx, x.date))));
+    const ok = list.filter(x => C.ruleOk(rules, { ...x.s, plannedMinutes: Math.round(x.s.plannedMinutes * f / 5) * 5 }, x.date, live(dayOf(ctx, x.date), ctx)));
     if (!ok.length) return { intent: 'week', text: 'Mehr passt diese Woche nicht in deine Zeiten und Regeln.' };
     return propose('week-harder', `Die restlichen Einheiten dieser Woche um 10 % verlängern (${ok.length} Einheiten)? Mehr als 10 % pro Woche ist riskant.`, [scaleOp(ctx, ok, f, why)]);
   }
@@ -733,7 +733,7 @@ export function clarify(ctx: EngineCtx, toks: string[], pre: string): Reply {
 export function quickOptions(ctx: EngineCtx, d: DialogState): Opt[] {
   if (d.pending && d.pending.options && d.pending.options.length) return d.pending.options;
   if (C.illnessAt(ctx.state.illnessPeriods, ctx.today)) return [{ label: 'Wieder gesund', say: 'Ich bin wieder gesund' }, { label: 'Immer noch krank', say: 'Ich bin noch krank' }, { label: 'Was ist erlaubt?', say: 'Kann ich trainieren?' }];
-  const today = live(dayOf(ctx, ctx.today)).filter((s: any) => own(s) && !done(ctx, s));
+  const today = live(dayOf(ctx, ctx.today), ctx).filter((s: any) => own(s) && !done(ctx, s));
   const out: Opt[] = [];
   if (today.length) {
     out.push({ label: 'Keine Zeit heute', say: 'Ich habe heute keine Zeit' }, { label: "Mir geht's nicht gut", say: 'Mir geht es nicht gut' });

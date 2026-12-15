@@ -83,7 +83,7 @@ export const de: Record<string, string> = {
   'heute.greenLine': 'Alles im grünen Bereich. Die Einheit kann wie geplant laufen.', 'heute.yellowLine': 'Einige Werte sind auffällig',
   'heute.readiness': 'von 100', 'heute.why': 'Warum?', 'heute.fixedLimits': 'Noch weniger als {n} Tage Werte: die Ampel nutzt feste Grenzwerte.',
   'heute.history': 'Ampel der letzten 14 Tage', 'heute.14ago': 'vor 14 Tagen',
-  'heute.restDay': 'Ruhetag', 'heute.restLine': 'Erholung ist Training. Genieß den Tag.',
+  'heute.restDay': 'Ruhetag', 'heute.skippedLine': 'Ausgelassen: {t}', 'heute.freeNow': 'Heute nichts mehr geplant', 'heute.freeNowLine': 'Erholung zählt auch.', 'heute.restLine': 'Erholung ist Training. Genieß den Tag.',
   'heute.imSick': 'Ich bin krank', 'heute.editValues': 'Werte ändern', 'heute.enterValues': 'Morgenwerte eintragen',
   'heute.sickSince': 'Krank seit {d} (Tag {n})', 'heute.sickHint': 'Geplante Einheiten zählen nicht als verpasst. Viel trinken und schlafen.',
   'heute.doctor': 'Bei Fieber, Brustschmerz oder Atemnot: kein Sport und ärztlich abklären lassen.',

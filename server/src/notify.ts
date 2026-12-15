@@ -173,7 +173,7 @@ export function personalFacts(L: any, weeks: any[], date: string): string[] {
   const past = days.filter((d: any) => d.date < date && d.date >= addDaysStr(date, -6)).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && st(s).completed).map((s: any) => ({ s, d: d.date })));
   const last = past[past.length - 1]; const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
   if (last) out.push(`Zuletzt am ${DOW[dowOf(last.d)]}: ${shortTitle(last.s)}.`);
-  const [mon, sun] = C.weekRange(date); const wk = days.filter((d: any) => d.date >= mon && d.date <= sun).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled));
+  const [mon, sun] = C.weekRange(date); const wk = days.filter((d: any) => d.date >= mon && d.date <= sun).flatMap((d: any) => C.plannedSessions(L.state, d)); // Auftrag 53: Ausgelassenes zählt nicht mit
   const done = wk.filter((s: any) => st(s).completed).length; if (done) out.push(`Diese Woche schon ${done} von ${wk.length} geschafft.`);
   const g = raceModeGoal(L.goals || [], date) || (L.goals || []).filter((x: any) => x && x.date && x.date > date).sort((a: any, b: any) => a.date.localeCompare(b.date))[0];
   if (g && g.date) { const n = daysUntil(date, g.date); if (n > 1 && n <= 365) out.push(`Noch ${n} Tage bis ${g.name || 'zum Ziel'}.`); }
@@ -184,7 +184,8 @@ export function personalFacts(L: any, weeks: any[], date: string): string[] {
 function todaySessions(L, date) {
   const weeks = C.applyAdjustments(L.baseWeeks, L.state.adjustments);
   const day = C.planDays(weeks).find(d => d.date === date);
-  return { weeks, list: day ? day.sessions.filter(s => s.sport !== 'rest' && !s.cancelled) : [] };
+  // Auftrag 53: ausgelassene Einheiten kommen in keiner Mitteilung mehr vor (eine Stelle: C.plannedSessions)
+  return { weeks, list: C.plannedSessions(L.state, day) };
 }
 function openCount(L, date) {
   const { list } = todaySessions(L, date);
@@ -350,7 +351,7 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
   const tomorrow = addDaysStr(date, 1);
   const learned = learnedStarts(L.state, date), learnedT = learnedStarts(L.state, tomorrow);
   const tDay = C.planDays(weeks).find(d => d.date === tomorrow);
-  const tList = tDay ? tDay.sessions.filter(s => s.sport !== 'rest' && !s.cancelled) : [];
+  const tList = C.plannedSessions(L.state, tDay);
   const illTomorrow = !!C.illnessAt(L.state.illnessPeriods, tomorrow);
   const stOf = (s: any) => L.state.sessions[s.id] || {};
 

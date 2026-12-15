@@ -35,7 +35,8 @@ import { shortTitle } from '../../../shared/texttidy';
 import { profileDoubts, applyProfileDoubt } from '../../../shared/profiledoubts';
 import { testFixOffers, applyTestFix } from '../../../shared/fields';
 import { refreshFuture } from '../../../shared/refresh';
-import { replacePlanInPlace } from '../store';
+import { replacePlanInPlace, rebuildPlanIndex } from '../store';
+import { skipAsks, applySkipAsk } from '../../../shared/skiprepeat';
 
 const STATUS_KEY = ['heute.st.ready', 'heute.st.easy', 'heute.st.rest', 'heute.st.novalues'];
 
@@ -78,10 +79,14 @@ function historyBars(): string {
     <div class="spread xs muted"><span>${esc(t('heute.14ago'))}</span><span>${esc(t('common.today'))}</span></div></div>`;
 }
 
+/* Auftrag 53: „Kraft 30 min“ – Dauer nur, wenn sie nicht schon im Titel steht */
+export function skippedLabel(s: any): string { const tt = shortTitle(s.title); return s.plannedMinutes && !/\d\s*min/.test(tt) ? `${tt} ${s.plannedMinutes} min` : tt; }
 function answerCard(): string {
   const d = D(); const s = todayStatus();
   const day = findDay(d.today);
-  const list = day ? day.sessions.filter((x: any) => x.sport !== 'rest').map((x: any) => ({ ...x, date: d.today })) : [];
+  // Auftrag 53: Ausgelassenes verschwindet (eine Stelle: C.plannedSessions); es bleibt nur eine kleine Zeile mit „Rückgängig“
+  const list = C.plannedSessions(STATE, day).map((x: any) => ({ ...x, date: d.today }));
+  const skipped = C.skippedSessions(STATE, day);
   const beforeStart = !!day && day.sessions.some((x: any) => x.sport === 'rest' && x.title === 'Vor dem Planstart');
   const own = (STATE.trend || []).find((p: any) => p.date === d.today);
   const noValues = !C.hasRecovery(own);
@@ -91,11 +96,12 @@ function answerCard(): string {
       <button class="row grow" data-act="sess-open" data-sid="${esc(x.id)}" style="border:0;background:none;padding:0;text-align:left;color:inherit;min-height:44px"><span class="ic">${sportIcon(x.sport)}</span>
       <span class="grow"><span class="t">${esc(sessionTitle(x, st))}</span>${plannedHtml(x, st)}${adjLabel(x) ? ' ' + pill(adjLabel(x), 'warn') : ''}<br><span class="m">${esc(st.completed ? (doneLine(x) || metaLine(x)) : metaLine(x))}</span>${!st.completed && status !== 'cancelled' && (x.spec || x.description) ? `<br><span class="xs link" data-guide-link>${esc(t('sess.guide'))} ›</span>` : ''}</span></button>
       ${status === 'cancelled' || status === 'sick' ? '' : `<button class="check ${st.completed ? 'on' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${!!st.completed}" aria-label="${esc(st.completed ? t('sess.undone') : t('sess.done'))}">${ic('check')}</button>`}</div>`;
-  }).join('') : `<div class="session-hero" style="--c:var(--rest)"><span class="ic">${sportIcon('rest')}</span><span class="grow"><span class="t">${esc(t(beforeStart ? 'plan.beforeStart' : 'heute.restDay'))}</span><br><span class="m">${esc(t(beforeStart ? 'heute.startsSoon' : 'heute.restLine'))}</span></span></div>`;
+  }).join('') : `<div class="session-hero" style="--c:var(--rest)"><span class="ic">${sportIcon('rest')}</span><span class="grow"><span class="t">${esc(t(beforeStart ? 'plan.beforeStart' : skipped.length ? 'heute.freeNow' : 'heute.restDay'))}</span><br><span class="m">${esc(t(beforeStart ? 'heute.startsSoon' : skipped.length ? 'heute.freeNowLine' : 'heute.restLine'))}</span></span></div>`;
   return `<div class="answer l${s.level}">
     <div class="answer-top">${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'))}
       <div class="grow"><div class="status-word">${esc(s.word)}</div><div class="coach-line">${esc(s.line)}</div></div></div>
     <div class="stack" style="margin-top:var(--s4)">${sessions}</div>
+    ${skipped.map((x: any) => `<div class="skipped-line xs muted" data-skipped-line="${esc(x.id)}"><span class="grow">${esc(t('heute.skippedLine', { t: skippedLabel(x) }))}</span><button class="link" data-act="sess-skip" data-sid="${esc(x.id)}">${esc(t('plan.undo'))}</button></div>`).join('')}
     ${noValues && !d.ill ? `<button class="btn soft block" data-act="checkin-open" style="margin-top:var(--s3)">${ic('plus')} ${esc(t('heute.enterValues'))}</button>` : ''}
     <details class="more" style="margin-top:var(--s3)"><summary>${esc(t('heute.why'))}<span class="chev">${ic('down')}</span></summary><div class="body">${critTiles()}${historyBars()}
       ${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}
@@ -132,7 +138,7 @@ function weekStrip(): string {
   const week = PLAN.weeks[day.weekIdx];
   return `<div class="week">${week.days.map((x: any) => {
     const stt = dayStats({ ...x });
-    const real = x.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled);
+    const real = C.plannedSessions(STATE, x);
     const dots = real.map((s: any) => `<i class="${sessState(s.id).completed ? 'done' : ''}" style="--c:${SPORT_COLOR[s.sport]}"></i>`).join('');
     // Auftrag 43: Extra-Einheiten zählen auch in der Wochenleiste (als erledigte Punkte)
     const extras = ((effectiveCustomWorkouts() || {})[x.date] || []).filter((w: any) => w && w.completed !== false && !w.removed);
@@ -146,7 +152,7 @@ function nextRows(): string {
   const d = D(); const rows: string[] = [];
   const tm = addDays(d.today, 1);
   const tday = findDay(tm);
-  const tl = tday ? tday.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled) : [];
+  const tl = C.plannedSessions(STATE, tday);
   rows.push(li({ act: 'plan-day', data: { date: tm }, icon: tl.length ? sportIcon(tl[0].sport) : ic('moon'), color: tl.length ? SPORT_COLOR[tl[0].sport] : 'var(--rest)', title: t('heute.tomorrow') + ': ' + (tl.length ? tl.map((s: any) => s.title).join(', ') : t('heute.restDay')), sub: tl.length ? tl.map((s: any) => metaLine({ ...s, date: tm })).join(' · ') : '' }));
   // Auftrag 43: Zuletzt = zuletzt gemachte Einheit jeder Art (Plan, Extra, Aufzeichnung) nach Datum und Uhrzeit; mehrere am Tag: „+1“
   const last: any = lastDoneItem(d.engine, d.today);
@@ -191,7 +197,7 @@ function foodMini(): string {
 function feedVariant(): string {
   const d = D(); const s = todayStatus();
   const day = findDay(d.today);
-  const list = day ? day.sessions.filter((x: any) => x.sport !== 'rest').map((x: any) => ({ ...x, date: d.today })) : [];
+  const list = C.plannedSessions(STATE, day).map((x: any) => ({ ...x, date: d.today }));
   return `<div class="msg coach" style="max-width:100%"><div class="h">${ring(d.readiness.score, s.level, '', true)} <span style="color:${['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--ink-2)'][s.level]}">${esc(s.word)}</span></div>${esc(s.line)}</div>
     ${sec(t('heute.timeline'), `<div class="list">${list.length ? list.map(x => sessionRow(x)).join('') : li({ icon: ic('moon'), title: t('heute.restDay') })}${nextRows().replace('<div class="list" style="margin-top:var(--s3)">', '').replace(/<\/div>$/, '')}</div>`)}
     ${sec(t('heute.values'), critTiles())}`;
@@ -251,7 +257,7 @@ function weatherCard(): string {
   const d = D(); const r = (d.profile as any).region; if (!r || r.lat == null || r.lon == null) return '';
   const rows = [d.today, addDays(d.today, 1)].map((date, i) => {
     const day = findDay(date);
-    const sports = day ? [...new Set(day.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled && isOutdoor(s) && !(i === 0 && (sessState(s.id).completed || sessState(s.id).skipped))).map((s: any) => s.sport as string))] : [];
+    const sports = [...new Set((i === 0 ? C.openSessions(STATE, day) : C.plannedSessions(STATE, day)).filter((s: any) => isOutdoor(s)).map((s: any) => s.sport as string))];
     if (!sports.length) return '';
     const hs = weatherHints(weatherFor(r, date, () => nav.rerender()), sports as string[]);
     return hs.length ? `<div class="small" data-weather-day="${i}"><b>${esc(t(i ? 'weather.tomorrow' : 'weather.today'))}:</b> ${hs.map(h => esc(h.text)).join(' ')}</div>` : '';
@@ -261,6 +267,7 @@ function weatherCard(): string {
 /* Auftrag 44: vor einer möglichen Pause einmal freundlich fragen („Gibt es eine Winterpause?“) */
 function breakAskCard(): string {
   const d = D(); const q = breakQuestion(d.profile, d.today); if (!q) return '';
+  if (HAS_PLAN && skipAsks(STATE, BASE_WEEKS, profile(), d.today).some(x => x.kind === 'team')) return ''; // Auftrag 53: die Frage zum Ausgelassenen fragt schon nach der Pause
   const rng = `${fmtDayMonth(q.suggest.from)}–${fmtDayMonth(q.suggest.to)}`;
   return `<div class="card stack" data-break-ask style="margin-top:var(--s3)"><b>${esc(t(q.kind === 'winter' ? 'tm.askWinter' : 'tm.askSummer', { n: q.name }))}</b><div class="hint">${esc(t('tm.askHint'))}</div>
     <div class="row wrap"><button class="btn sm" data-act="ba-yes" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askYes', { r: rng }))}</button><button class="btn ghost sm" data-act="ba-other" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askOther'))}</button><button class="btn ghost sm" data-act="ba-no" data-k="${q.kind}" data-i="${q.team}">${esc(t('tm.askNo'))}</button></div></div>`;
@@ -316,6 +323,38 @@ on('pd-opt', el => {
   if (o && o.go) { nav.go(o.go); return; }
   nav.rerender();
 });
+/* Auftrag 53 (Punkt 2): wiederholt Ausgelassenes – einmal fragen „Verschieben, kürzer oder streichen?“ bzw. bei festen Terminen
+   „Winterpause?“; Vorschau unter den Knöpfen, nach dem Übernehmen „Rückgängig“ (alter Stand von Profil und Änderungen zurück). */
+function skipAskCard(): string {
+  if (!HAS_PLAN) return '';
+  const d = D(); const q = skipAsks(STATE, BASE_WEEKS, profile(), d.today)[0]; if (!q) return '';
+  const pv = q.options.filter(o => o.preview.length).map(o => `<div class="small" data-skip-preview="${o.key}"><b>${esc(o.label)}:</b> ${esc(o.preview.join(' '))}</div>`).join('');
+  return `<div class="card stack" data-skip-ask="${esc(q.sig)}" style="margin-top:var(--s3)"><b>${esc(q.title)}</b><div class="small">${esc(q.text)}</div>
+    <details class="more" data-skip-details><summary>Vorschau<span class="chev">${ic('down')}</span></summary><div class="body stack">${pv}</div></details>
+    <div class="row wrap">${q.options.map((o, i) => `<button class="btn ${i ? 'ghost ' : ''}sm" data-act="sk-opt" data-sig="${esc(q.sig)}" data-k="${o.key}">${esc(o.label)}</button>`).join('')}</div></div>`;
+}
+on('sk-opt', el => {
+  const d = D(); const sig = el.dataset.sig!, k = el.dataset.k as any;
+  const q = skipAsks(STATE, BASE_WEEKS, profile(), d.today).find(x => x.sig === sig); const o = q && q.options.find(x => x.key === k);
+  const before = profile(); const r = applySkipAsk(STATE, BASE_WEEKS, before, d.today, sig, k, addDays(d.today, 1)); if (!r || !q || !o) return;
+  saveProfile(r.profile);
+  const now = Date.now(); const ids: string[] = [];
+  r.adjustments.forEach((a, i) => { STATE.adjustments[a.id] = { ...a, createdAt: now + i, date: d.today }; ids.push(a.id); });
+  if (ids.length) { rebuildPlanIndex(); saveState(); }
+  let msg = o.preview.length ? 'Übernommen' : 'Gemerkt';
+  if (r.replan) { const rr = replanFuture(q.kind === 'team' ? (q.brk ? q.brk.label : 'Pause') + ' eingetragen' : 'Wiederholt ausgelassen', r.lines.join(' ')); msg = rr.ok ? 'Übernommen, Plan angepasst.' : rr.msg; }
+  invalidate();
+  if (o.go) { nav.go(o.go); return; }
+  nav.rerender();
+  if (!o.preview.length) { toast(msg); return; }
+  toast(msg, { label: t('plan.undo'), run: () => {
+    saveProfile(before);
+    ids.forEach(id => { if (STATE.adjustments[id]) STATE.adjustments[id] = { ...STATE.adjustments[id], undone: true }; });
+    if (ids.length) rebuildPlanIndex();
+    if (r.replan) replanFuture('Rückgängig', 'Vorherigen Stand wiederhergestellt.'); else saveState();
+    invalidate(); nav.rerender(); toast('Rückgängig gemacht');
+  } });
+});
 /* Auftrag 46: einmal nachfragen, wenn Trainingszeit bzw. Morgen-Zeitfenster nicht zu den Aufzeichnungen passen */
 function timeAskCard(): string {
   const d = D(); const q = timeQuestion(profile(), STATE, d.today); if (!q) return '';
@@ -368,12 +407,12 @@ export function renderHeute(): string {
   // Auftrag 43 (Vorschlag C): höchstens 2 Hinweis-Karten gleichzeitig (Reihenfolge: Verbindung, offene Einheiten, Mitteilungen, Pflege-Hinweise),
   // der Rest eingeklappt unter „Weitere Hinweise“ – die Einheit des Tages rutscht nicht nach unten
   // Auftrag 44: Wetter (Sicherheit) direkt nach der Verbindung, Pausen-Frage und „Ergänzen“ zuletzt (höchstens eine pro Tag)
-  const hints: [string, () => string][] = [['conn', connBanner], ['testfix', testFixCard], ['weather', weatherCard], ['goaloffer', goalOfferCard], ['weekask', weekAskCard], ['breakask', breakAskCard], ['timeask', timeAskCard], ['doubt', doubtCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
+  const hints: [string, () => string][] = [['conn', connBanner], ['testfix', testFixCard], ['weather', weatherCard], ['goaloffer', goalOfferCard], ['weekask', weekAskCard], ['skipask', skipAskCard], ['breakask', breakAskCard], ['timeask', timeAskCard], ['doubt', doubtCard], ['notify', notifyOffer], ['care', careHints], ['erg', ergaenzenCard]];
   const shown = hints.map(([k, fn]) => [k, b(k, fn)] as [string, string]).filter(([, h]) => h && h.trim());
   const top = new Map(shown.slice(0, 2)); const rest = shown.slice(2);
   const hint = (k: string) => top.get(k) || '';
   const more = () => rest.length ? `<details class="more" data-more-hints style="margin-top:var(--s3)"><summary>${esc(t('heute.moreHints', { n: rest.length }))}<span class="chev">${ic('down')}</span></summary><div class="body stack">${rest.map(([, h]) => h).join('')}</div></details>` : '';
-  return head + hint('conn') + hint('testfix') + hint('weather') + hint('goaloffer') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('breakask') + hint('timeask') + hint('doubt') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
+  return head + hint('conn') + hint('testfix') + hint('weather') + hint('goaloffer') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('skipask') + hint('breakask') + hint('timeask') + hint('doubt') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
 }
 
 on('plan-day', el => { UI.planDate = el.dataset.date; nav.go('plan'); });

@@ -216,6 +216,8 @@ export interface Profile {
   focus?: string[];
   /** Auftrag 52: beantwortete Rückfragen zu Widersprüchen in den eigenen Angaben (Frage → Stand bei der Antwort) */
   doubtsOk?: Record<string, string>;
+  /** Auftrag 53: Frage zu wiederholt Ausgelassenem beantwortet (Kennung → Datum der Antwort); erst nach 3 neuen Auslassungen wieder */
+  skipAsked?: Record<string, string>;
   /** Tests, deren Werte schon in die Schwellen übernommen wurden (Einheiten-IDs) */
   appliedTests?: string[];
   /** Auftrag 49: Werte vor der Übernahme eines Tests (Ergebnis-Karte, Rückgängig) */ testLog?: any[];

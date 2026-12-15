@@ -65,7 +65,7 @@ export function weekReport(ctx: EngineCtx, date: string, adjustments: any[], sum
   const longFit = enough && now != null ? (now >= old! * 1.05 ? `Seit ${since.name} ${pctTxt(old!, now)} Fitness` : now <= old! * 0.9 ? `Seit ${since.name} ${pctTxt(old!, now)} Fitness (${(ctx.state.illnessPeriods || []).some((p: any) => p && p.start >= since.date) ? 'Krankheit eingerechnet' : 'weniger trainiert als davor'})` : '') : '';
   const P = progressLines(ctx, date);
   // Kernaussage: erledigt, dann die beste Nachricht
-  const done = `${S.nDone} von ${S.nPlanned} Einheiten geschafft${S.nExtra ? ` und ${S.nExtra} extra` : ''}.`;
+  const done = `${S.nDone} von ${S.nCount} Einheiten geschafft${S.nExtra ? ` und ${S.nExtra} extra` : ''}${S.nSkipped ? `, ${S.nSkipped} ausgelassen` : ''}.`; // Auftrag 53: gleicher Zähler wie Heute und Mitteilung
   const top = P.week[0] ? `Neuer Bestwert – ${P.week[0]}` : longFit && /\+/.test(longFit) ? longFit : P.long[0] || null;
   const dot = (t: string) => t ? t.trim().replace(/[.\s]*$/, '.') : '';
   const lead = [done, dot(fit), top ? dot(top) : ''].filter(Boolean).join(' ');
@@ -78,7 +78,7 @@ export function weekReport(ctx: EngineCtx, date: string, adjustments: any[], sum
       return `Schlaf: ${a != null ? change(a, S.sleepAvg, 'h') : de(S.sleepAvg) + ' h'} im Schnitt${S.sleepAvg < need ? `, dein Ziel sind mindestens ${de(need)} h` : ' – genug'}`; })()
   ].filter(Boolean).map(dot);
   // nächste Woche: eine Grundlage (alle Einheiten)
-  const next = C.planDays(weeks).filter((d: any) => d.date > date && d.date <= C.addDays(date, 7)).flatMap((d: any) => d.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled).map((s: any) => ({ ...s, date: d.date })));
+  const next = C.planDays(weeks).filter((d: any) => d.date > date && d.date <= C.addDays(date, 7)).flatMap((d: any) => C.plannedSessions(ctx.state, d).map((s: any) => ({ ...s, date: d.date })));
   const nowMin = next.reduce((a: number, s: any) => a + (s.plannedMinutes || 0), 0); const b4 = note && note.stats && note.stats.before ? note.stats.before : null;
   const p = b4 ? Math.round((nowMin / b4 - 1) * 100) : 0;
   const why = p <= -4 || (note && note.stats && note.stats.cause === 'recovery') ? lessWhy(note, avg4) : '';
