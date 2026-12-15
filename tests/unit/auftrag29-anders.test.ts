@@ -18,7 +18,7 @@ describe('Titel zeigt, was wirklich gemacht wurde', () => {
   test('Zone 2 statt Intervalle', () => {
     const st = done(60, { asPlanned: false, changed: { kind: 'easy', reason: 'tired' } });
     expect(actualTitle(s, st)).toBe('Rad Zone 2 · 60 min');
-    expect(plannedLine(s, st)).toBe('geplant: Rad-Intervalle 2×12 min Sweet Spot (Gravelbike) · Grund: müde');
+    expect(plannedLine(s, st)).toBe('geplant: Rad-Intervalle 2×12 min zügig (Gravelbike) · Grund: müde');
   });
   test('kürzer, andere Intervalle, andere Sportart', () => {
     expect(actualTitle(s, done(40, { asPlanned: false, changed: { kind: 'shorter' } }))).toBe('Rad-Intervalle Sweet Spot (Gravelbike) · 40 min');
@@ -176,7 +176,7 @@ describe('Auftrag 30: alle Arten – Titel, Zone, Belastung, Stufe, Intervall-Li
     expect(changeKeepsStage(ch(45, { kind: 'omit', omit: 'aids' }))).toBe(true);
   });
   test('Grund Motivation; unbekannte Art zählt nicht als Änderung', () => {
-    expect(plannedLine(ss, ch(60, { kind: 'easy', reason: 'motivation' }))).toBe('geplant: Rad-Intervalle 2×12 min Sweet Spot · Grund: Motivation');
+    expect(plannedLine(ss, ch(60, { kind: 'easy', reason: 'motivation' }))).toBe('geplant: Rad-Intervalle 2×12 min zügig · Grund: Motivation');
     expect(changedOf(ch(60, { kind: 'quatsch' }))).toBeNull();
   });
   for (const kind of ['harder', 'longer', 'aborted', 'place', 'split', 'omit', 'otherIntervals'] as const) test(`Coach bewertet das Gemachte: ${kind}`, () => {

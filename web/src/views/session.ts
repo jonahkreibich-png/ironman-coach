@@ -1,4 +1,4 @@
-import { plainWordsSeq } from '../../../shared/plainwords';
+import { plainWordsSeq, plainWords } from '../../../shared/plainwords';
 import { isSyncOn, apiCall, syncNow } from '../sync';
 import { actualStrength, actualTitle, actualSport, plannedLine, changedOf } from '../../../shared/results';
 import {describeTrainingBlocks} from '../../../shared/training-templates26';
@@ -59,12 +59,13 @@ export function doneOf(s: any, st: any = sessState(s.id)): DoneSummary | null {
 /** Historical completed strength uses results; the sheet retains its original prescription. */
 export function sessionTitle(s: any, st: any = sessState(s.id)): string {
   // Auftrag 29: anders gemacht → der Titel zeigt, was wirklich gemacht wurde (eine Quelle: shared/results actualTitle)
-  if (st?.completed && changedOf(st)) return actualTitle(s, st, st.activityId ? STATE.activities?.[st.activityId] : null);
-  const d = doneOf(s, st); if (d && d.changed) return d.title;
+  // Auftrag 53: auch das Gemachte mit dem einfachen Wort („zügig“ statt „Sweet Spot“), wie der geplante Titel (Fehlerart W4)
+  if (st?.completed && changedOf(st)) return plainWords(actualTitle(s, st, st.activityId ? STATE.activities?.[st.activityId] : null), 'title');
+  const d = doneOf(s, st); if (d && d.changed) return plainWords(d.title, 'title');
   return s.sport === 'strength' && st?.completed ? actualStrength(st, st.activityId ? STATE.activities?.[st.activityId] : null).title : shortTitle(s.title);
 }
 /** kleine Zeile „geplant: …“ unter dem Titel (nur wenn anders gemacht) */
-export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${s.title}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
+export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${shortTitle(s.title)}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
 export function doneLine(s: any): string { return doneLineOf(sessState(s.id), s.sport); }
 /** Auftrag 48: „Gemacht: …“ aus dem Datensatz – gleich für Plan-Einheiten (Zustand) und Extra-Einheiten (der Eintrag selbst) */
 export function doneLineOf(st: any, sport: string): string {

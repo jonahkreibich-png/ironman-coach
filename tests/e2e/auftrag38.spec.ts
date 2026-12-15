@@ -78,9 +78,9 @@ test('Rad 2 × 8 → per [+] 3 × 10, Aufwärmen 10 statt 15: Titel, Geplant/Gem
   await page.keyboard.press('Escape');
   // Titel in der Liste: das Gemachte, darunter „geplant: …“
   const row = page.locator('[data-act="sess-open"][data-sid="b38"]').first();
-  await expect(row).toContainText('Rad 3 × 10 min Sweet Spot');
-  await expect(row).toContainText(`geplant: ${SS.title}`);
-  await page.reload(); await expect(page.locator('[data-act="sess-open"][data-sid="b38"]').first()).toContainText('Rad 3 × 10 min Sweet Spot');
+  await expect(row).toContainText('Rad 3 × 10 min zügig');
+  await expect(row).toContainText(`geplant: ${SS.title.replace(/Sweet Spot/, 'zügig')}`);
+  await page.reload(); await expect(page.locator('[data-act="sess-open"][data-sid="b38"]').first()).toContainText('Rad 3 × 10 min zügig');
   // Coach (Bewertung, Chat, KI-Kontext) und Belastung lesen das Gemachte
   const st = await stored(page);
   const ctx = ctxOf(st, plan);

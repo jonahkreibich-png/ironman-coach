@@ -2,6 +2,7 @@ import {effectiveCustomBuckets} from './custom-state26';
 import { manualIntervals, rowsToLaps, swimIvFacts, cleanIvRows, type SwimIvFacts } from './intervals';
 import { statsOf } from './activity/structure';
 import { checkField } from './validate';
+import { plainWords } from './plainwords';
 /* Tatsächliche Ergebnisse, ohne Planwerte. Eine manuelle Korrektur (auch ein bewusst
    geleertes Feld) hat Vorrang. Keine Mutation der importierten Originalaufzeichnung. */
 export function resultNumber(v: any, signed = false): number | null {
@@ -269,5 +270,5 @@ export function changeText(s: any, st: any, act: any = null): string {
 export function plannedLine(s: any, st: any): string {
   const c = changedOf(st); if (!c) return '';
   const why = (CHANGE_REASONS.find(([k]) => k === c.reason) || [])[1];
-  return `geplant: ${s.title}${why ? ` · Grund: ${why}` : ''}`;
+  return `geplant: ${plainWords(s.title, 'title')}${why ? ` · Grund: ${why}` : ''}`; // Auftrag 53: gleiches Wort wie in der Zeile („zügig“ statt „Sweet Spot“)
 }

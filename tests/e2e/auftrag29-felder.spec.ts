@@ -220,7 +220,7 @@ test('Auftrag 38: keine Knöpfe „Wie geplant / Anders gemacht“; frühere Än
   await openPlanSession(page, 'a30-bike');
   await expect(sheet(page).locator('[data-as-planned], [data-act="fd-asplanned"], [data-act="fd-chg-kind"]')).toHaveCount(0);
   await expect(sheet(page).locator('[data-legacy-change]')).toContainText('Früher eingetragen: Lockerer, Grund: müde');
-  await expect(sheet(page).locator('[data-planned-was]')).toContainText('Geplant: Rad-Intervalle 2×12 min Sweet Spot · Grund: müde'); // Auftrag 41: eine „Geplant“-Zeile im Kopf
+  await expect(sheet(page).locator('[data-planned-was]')).toContainText('Geplant: Rad-Intervalle 2×12 min zügig · Grund: müde'); // Auftrag 41: eine „Geplant“-Zeile im Kopf
   await page.keyboard.press('Escape');
   expect(await rowText(page, 'a30-bike')).toContain('Rad Zone 2 · 60 min');
   expect(await ctxMin(page, 'a30-bike')).toEqual({ title: 'Rad Zone 2 · 60 min', min: 60 });
@@ -229,7 +229,7 @@ test('Auftrag 38: keine Knöpfe „Wie geplant / Anders gemacht“; frühere Än
   await sheet(page).locator('[data-act="fd-chg-clear"]').click();
   await expect(sheet(page).locator('[data-legacy-change]')).toHaveCount(0);
   await page.keyboard.press('Escape');
-  expect(await rowText(page, 'a30-bike')).toContain('Rad-Intervalle 2×12 min Sweet Spot');
+  expect(await rowText(page, 'a30-bike')).toContain('Rad-Intervalle 2×12 min zügig'); // Auftrag 53: einfaches Wort im Titel
   const st = (await stored(page)).sessions['a30-bike'];
   expect(st.changed).toBeUndefined();
 });

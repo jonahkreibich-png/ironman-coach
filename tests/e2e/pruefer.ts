@@ -22,6 +22,9 @@ export async function seedAll(page: Page, extra?: (d: any) => void) {
     for (const sp of FIELD_SPORTS) day.sessions.push({ id: 'f-' + sp, sport: sp, title: 'Feldtest ' + sp, plannedMinutes: 60, ...(sp === 'football' ? { fixed: true } : {}) });
     // Intervall-Einheiten (Rad, Laufen, Schwimmen) für die Felder je Satz und Wiederholung
     day.sessions.push({ id: 'iv-bike', sport: 'bike', title: 'Rad-Intervalle 2×8 min', plannedMinutes: 45, zone: 'Zone 3', hard: true, spec: { sport: 'bike', kind: 'sweetspot', ctx: { lthrBike: 160, bikeKmh: 30 }, steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', reps: 2, min: 8, zone: 3, restMin: 4 }, { part: 'cool', min: 10, zone: 1 }] } });
+    // Fehlerart W4 (Auftrag 53): Fachwort im Titel auch nach „anders gemacht“ – Zeile, „geplant: …“ und Blatt laufen durch den Fachwort-Prüfer
+    day.sessions.push({ id: 'w4-ou', sport: 'bike', title: 'Rad 3×9 min Over-Unders', plannedMinutes: 60, hard: true, zone: 'Zone 4' });
+    d.sessions = { ...(d.sessions || {}), 'w4-ou': { completed: true, asPlanned: false, changed: { kind: 'shorter', reason: 'time' }, metrics: { min: '40' }, metricsManual: { min: true } } };
     d.profile = { ...(d.profile || {}), powerMeter: true, sports: ['swim', 'bike', 'run', 'strength', 'football'], teamSport: { name: 'Fußball', trainingDays: [3], trainingMinutes: 90, gameDays: [], gameMinutes: 90 } };
     if (extra) extra(d);
   } });
@@ -57,6 +60,10 @@ export const PLACES: Place[] = [
     await page.goto('/?go=plan'); await app(page); await openPlanSession(page, 'iv-bike');
     await page.locator('#sheetPanel .ablauf .ab-set-h').first().click(); await expect(page.locator('#subPanel [data-set-top]')).toBeVisible();
     await page.locator('#subPanel .ab-rep').first().click(); await expect(page.locator('#subPanel [data-ab-sheet="rep"]')).toBeVisible(); await openAll(page);
+  } },
+  { name: 'Einheit anders gemacht', open: async (page: Page) => {  // Fehlerart W4
+    await page.goto('/?go=plan'); await app(page); await openPlanSession(page, 'w4-ou');
+    await expect(page.locator('#sheetPanel [data-kopf-plan]')).toBeVisible(); await openAll(page);
   } }
 ];
 
