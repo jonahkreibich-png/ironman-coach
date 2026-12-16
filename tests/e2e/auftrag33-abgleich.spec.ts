@@ -25,10 +25,12 @@ test('zweite Eingabe während der erste Abgleich läuft: bleibt erhalten, auf de
   await expect.poll(async () => (await stored(page)).settings?.notify?.schoolStart).toBe('08:05');
   // beide Abgleiche abwarten, dann noch einmal
   await page.waitForTimeout(3500);
-  await page.unroute('**/api/sync');
+  // Fehlerart T17: erst warten, bis ein noch verzögerter Abgleich weitergeleitet ist (sonst unter Last „Route is already handled“)
+  await page.unrouteAll({ behavior: 'wait' });
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect.poll(async () => (await stored(page)).settings?.notify?.schoolStart, { timeout: 8000 }).toBe('08:05');
-  const server = await api(request, acc.token, 'post', '/api/sync', { since: 0, changes: [] });
+  // nur lesen (keine Änderungen): unter Last bricht der Test-Server die Verbindung manchmal ab (ECONNRESET) → einmal neu fragen
+  const server = await api(request, acc.token, 'post', '/api/sync', { since: 0, changes: [] }).catch(() => api(request, acc.token, 'post', '/api/sync', { since: 0, changes: [] }));
   const rec = server.records.find((r: any) => r.kind === 'settings');
   expect(rec.data.settings.notify.schoolQuiet).toBe(true);
   expect(rec.data.settings.notify.schoolStart).toBe('08:05');

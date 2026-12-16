@@ -6290,5 +6290,300 @@
   "gefunden": "2026-12-15",
   "behoben": true,
   "ursache": "T8: Last während des Pflichtlaufs 3.44.0 (Rechner langsamer, Browser-Teile 40 statt 25 min); allein in Chromium und WebKit grün"
+ },
+ {
+  "who": "n60-team-tri",
+  "seed": 449177570,
+  "found": "Schritt 1 (tab „fortschritt“): Z3 Start fehlgeschlagen (render)",
+  "steps": [
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   }
+  ],
+  "gefunden": "2026-12-16",
+  "behoben": true,
+  "ursache": "T8: Last während des Pflichtlaufs 3.44.0 (2. Lauf, Logik doppelt so langsam); allein in Chromium und WebKit grün. Ab jetzt schreibt der Zufalls-Tester bei Startfehlern die Meldung mit (T18)"
+ },
+ {
+  "who": "frisch",
+  "seed": 452030685,
+  "found": "Schritt 68 (swipe „links“): Z3 App startet nicht (nach 20 s noch „lädt“)",
+  "steps": [
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-17\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-open\"][data-sid=\"w4-sa-bike\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\34 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"undo-one\"][data-tk=\"session\"][data-tid=\"w4-sa-bike\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\31 0\"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\35 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\39 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-open\"][data-key=\"sec\\:warm\"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-look\"][data-v=\"neu\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-on\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"wa-skip\"][data-sid=\"w3-fr-team\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"wa-skip\"][data-sid=\"w4-di-run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"wa-done\"][data-sid=\"w3-mi-swim\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "681"
+   },
+   {
+    "a": "scroll",
+    "v": "993"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ill-start\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-later\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"wa-all\"][data-v=\"skip\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-go\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-18\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"darstellung\"][data-q=\"darstellung\\ \\ hell\\ dunkel\\ farbschema\\ design\\ heute\\ ansicht\\ einstellungen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-variant\"][data-v=\"feed\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-18\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-23\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-13\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-03\"]"
+   },
+   {
+    "a": "select",
+    "sel": "#ca-sport",
+    "v": "5"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-split-add\"][data-tk=\"custom\"][data-tid=\"custom-draft27-run\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-temp",
+    "v": "-0"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"coachset\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "scroll",
+    "v": "343"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"daten\"][data-q=\"daten\\ und\\ datenschutz\\ backup\\,\\ export\\,\\ konto\\ loschen\\ backup\\ sicherung\\ export\\ datei\\ wiederherstellen\\ loschen\\ konto\\ loschen\\ datenschutz\\ daten\\ und\\ datenschutz\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#bk-in",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"konto\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#acc-code",
+    "v": "42"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "scroll",
+    "v": "29"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sign-out\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sign-out\"][data-armed=\"\\31 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   }
+  ],
+  "gefunden": "2026-12-16",
+  "behoben": true,
+  "ursache": "T8: Last während des Pflichtlaufs 3.44.0 (2. Lauf, Logik doppelt so langsam); allein in Chromium und WebKit grün. Ab jetzt schreibt der Zufalls-Tester bei Startfehlern die Meldung mit (T18)"
  }
 ]

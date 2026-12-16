@@ -127,3 +127,20 @@ describe('Zufalls-Tester: nichts festhalten, wenn der Lauf abgebrochen wurde (T1
     expect(src).toMatch(/test\.skip\(found\.length > 0 && !serverDa/);
   });
 });
+
+describe('Abfangen mit Verzögerung: erst fertig weiterleiten, dann aufheben (T17)', () => {
+  // auftrag33-abgleich (Pflichtlauf 3.44.0): page.unroute, während ein verzögerter Abgleich noch wartete → unter Last
+  // „Route is already handled“. Wer im Abfangen wartet (setTimeout), hebt mit unrouteAll({ behavior: 'wait' }) auf.
+  it('kein page.unroute in Dateien mit verzögertem Abfangen', () => {
+    const bad = fs.readdirSync(DIR).filter(f => f.endsWith('.ts')).filter(f => {
+      const src = fs.readFileSync(path.join(DIR, f), 'utf8');
+      const delayed = [...src.matchAll(/page\.route\([^\n]*setTimeout[^\n]*/g)].length > 0;
+      return delayed && /page\.unroute\(/.test(src);
+    });
+    expect(bad).toEqual([]);
+  });
+  it('Gegenprobe: erkennt das alte Muster', () => {
+    const src = "await page.route('**/api/sync', async route => { await new Promise(r => setTimeout(r, 1500)); await route.continue(); });\nawait page.unroute('**/api/sync');";
+    expect(/page\.route\([^\n]*setTimeout/.test(src) && /page\.unroute\(/.test(src)).toBe(true);
+  });
+});

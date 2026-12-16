@@ -89,7 +89,9 @@ async function look(page: Page): Promise<string[]> {
   const unh: string[] = await page.evaluate(() => { const w = window as any; const u = w.__unh || []; w.__unh = []; return u; }).catch(() => []);
   const r = await page.evaluate(() => {
     const app = document.getElementById('app');
-    return { state: app ? app.dataset.appState || '' : '', startError: app ? app.dataset.appError || '' : '', empty: !app || !app.innerText.trim(), failed: document.querySelector('[data-failed]')?.getAttribute('data-failed') || null };
+    // Startfehler mit Ursache aus dem Fehlerprotokoll der App (ec_errors); vorher stand nur „render“ da (Fälle 10, 12, 15)
+    let why = ''; try { const l = JSON.parse(localStorage.getItem('ec_errors') || '[]'); const e = l.filter((x: any) => /^start:/.test(x.where || '')).pop(); if (e) why = ': ' + String(e.msg).slice(0, 120); } catch (_) { /* kein Protokoll */ }
+    return { state: app ? app.dataset.appState || '' : '', startError: app ? (app.dataset.appError || '') + why : '', empty: !app || !app.innerText.trim(), failed: document.querySelector('[data-failed]')?.getAttribute('data-failed') || null };
   }).catch(() => null);
   if (!r) return [];
   const text = await screenText(page).catch(() => '');
