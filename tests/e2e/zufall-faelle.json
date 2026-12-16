@@ -6026,5 +6026,269 @@
   "gefunden": "2026-12-13",
   "behoben": true,
   "ursache": "T8: Last während des Release-Laufs 3.43.0 (26 Browser-Tests unter Last rot, in Ruhe grün); allein in Chromium und WebKit grün"
+ },
+ {
+  "who": "demo",
+  "seed": 372238820,
+  "found": "Schritt 63 (tab „heute“): Z5 App reagiert über 45 s nicht",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-on\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"readiness\"][data-trend=\"readiness\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-18\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-toggle\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-13\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-16\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"lex\"][data-q=\"ATL\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"runpace\"][data-trend=\"runpace\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"long\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "999999"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Score\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "fill",
+    "sel": "#mehr-q",
+    "v": "1.500"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "scroll",
+    "v": "600"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"relations\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "abc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"recovery\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "3,"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-edit\"][data-sid=\"w4-mi-kraft\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "scroll",
+    "v": "634"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"ueber\"][data-q=\"uber\\ stamio\\ \\ version\\ update\\ aktualisieren\\ installieren\\ app\\ fehlerprotokoll\\ uber\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-17\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"w4-di-run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\35 \"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"checkin-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-tab\"][data-tab=\"coach\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"beruecksichtigungen\"][data-q=\"berucksichtigungen\\ zeiten\\,\\ teamsport\\,\\ konnen\\,\\ krankheit\\ zeit\\ zeiten\\ wochenraster\\ teamsport\\ fussball\\ spiele\\ konnen\\ kraul\\ beschwerden\\ krank\\ krankheit\\ zyklus\\ regeln\\ training\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"cs-terrain\"][data-v=\"hills\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"week-time\"][data-t=\"cons\"][data-d=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"week-hours\"][data-t=\"cons\"][data-dir=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"tm-day\"][data-t=\"cons\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ill-add\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"week-time\"][data-t=\"cons\"][data-d=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"tm-games\"][data-t=\"cons\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#cs-place",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"tm-day\"][data-t=\"cons\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "scroll",
+    "v": "1138"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"tm-break-quick\"][data-t=\"cons\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"cs-terrain\"][data-v=\"track\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"tm-day\"][data-t=\"cons\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   }
+  ],
+  "gefunden": "2026-12-15",
+  "behoben": true,
+  "ursache": "T8: Last während des Pflichtlaufs 3.44.0 (Rechner langsamer, Browser-Teile 40 statt 25 min); allein in Chromium und WebKit grün"
  }
 ]
