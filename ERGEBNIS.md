@@ -1,3 +1,90 @@
+# Auftrag 53: Ausgelassenes, Design-Vorschau, Verständlichkeit, Vorschläge (15.12.)
+
+**Stand:** 3.44.0 ist in der Test-Umgebung (https://stamio-test.pages.dev). Die echte App bleibt auf 3.43.0, bis du die Veröffentlichung freigibst. `main` ziehe ich erst nach deinem Wort nach. Das neue Design gibt es nur in der Test-Umgebung (Mehr → „Neues Design ausprobieren“). In die echte App kommt es erst nach deinem „ja“.
+
+**Vorab:** 3.43 war schon auf `main`.
+
+## Was neu ist
+| Teil | Vorher | Jetzt |
+|---|---|---|
+| 1 Ausgelassenes | Eine ausgelassene Einheit stand noch in Mitteilung, Coach, Chat, Wetter oder Wochenzahl | Sie verschwindet überall (eine gemeinsame Stelle). Unter Heute steht eine Zeile mit „Rückgängig“. |
+| 2 Wiederholt ausgelassen | keine Reaktion | 3-mal derselbe Wochentag bzw. 3 Wochen kein Teamsport: eine Frage mit Vorschau (Tag tauschen oder Pause, z. B. Winterpause mit einem Antippen) |
+| 3 Design-Vorschau | – | Schalter nur in der Test-Umgebung, einheitliche Diagramme (Antippen zeigt Datum und Wert), AO und AQ. Bilder: [vergleich.png](docs/design/a53/vergleich.png) |
+| 4 Verständlichkeit | Fachwörter wie CTL, ATL, HFV und Sweet Spot ohne Erklärung | Prüfer für Fachwörter auf allen Bildschirmen, im Coach und in Mitteilungen; einfache Wörter (Liste unten) |
+| 6 AH | – | Der Coach fragt morgens nach Werten, wenn 7 Tage keine kamen |
+| 6 AJ | – | „Was steht heute an?“ zeigt den Ablauf der Einheit |
+| 6 AL | Marathon/Halbmarathon: Der lange Lauf war oft fast die Hälfte des Laufens | Vorschlag „Mit 4. Lauf“ mit Vorschau, nur wenn es hilft |
+| 6 AM | – | Prüfer für den Jahresumfang (Ziel höchstens etwa +10 % pro Jahr). Bei echten Nutzern wird er nur gemessen. |
+| 6 AN | Vor einem Triathlon fiel nach einem Rad-Ziel der Koppellauf weg | Koppellauf bleibt (82 von 82 Test-Plänen) |
+| 6 AP | Tippflächen 28 px | mindestens 44 px, mit Prüfer in beiden Designs |
+
+## Gefundene Fehler (mit Fehlerart in docs/fehlerarten.md)
+| Fehler | Fehlerart | Prüfer |
+|---|---|---|
+| Ausgelassenes galt an manchen Stellen weiter als geplant | U1 | eine Funktion für offene Einheiten + Test für alle Stellen |
+| Fragetext nannte Wege, die es als Knopf nicht gab | U2 | Frage wird aus den Knöpfen gebaut, Test für alle Fragen |
+| Runder Punkt im Diagramm wurde zum Oval | A7 | `distorted` im Anzeige-Prüfer |
+| Fachwörter ohne Erklärung | W1 | Fachwort-Prüfer (Bildschirme, Coach, Mitteilungen, Neuer-Nutzer-Durchgang) |
+| Gleiche Größe an zwei Stellen verschieden gezählt | W2 | Widerspruchs-Test (40 Nutzer × 4 Tage) |
+| Nach einem B-Rennen schrumpfte der Plan Woche für Woche (z. B. 4,9 → 2,7 h) | P6 | Test: kein Plan sinkt nach dem B-Rennen unter 85 % |
+| Regel strich den fest eingeplanten Koppellauf mit falschem Grund | P7 | Ziel-Abdeckung `brick` jetzt Pflicht 100 % |
+| Browser-Tests scheiterten unter Rechenlast beim App-Start | T15 | Test-Hilfe wartet bis 30 s auf den fertigen Start |
+| Plan-Erklärung: „Grundlage bis 7.3..“ und „Rad 3× (Rad trainiert …)“ | W3 | Plan-Erklärung läuft jetzt durch den Text-Prüfer |
+| Dieselbe Einheit hieß in der Zeile „zügig“, im Fenster darunter „Sweet Spot“ (auch nach „anders gemacht“) | W4 | Anzeige-Prüfer mit einer anders gemachten Einheit; Gegenprobe ohne Korrektur rot |
+| Test hob das Abfangen auf, während ein Abgleich noch wartete (nur unter Last rot) | T17 | Prüfer über alle Browser-Tests |
+| Zufalls-Tester meldete „Start fehlgeschlagen“ ohne Ursache | T18 | schreibt jetzt die Meldung der App mit |
+| Nie benutzte Funktion im Plan (keyRun) | T16 | Mutationstest meldet nie aufgerufene Funktionen |
+| Schwimm-Anleitung: Einschwimmen und Ausschwimmen mit gleichem Fokus | (Text-Regel 46) | vorhandener Text-Prüfer, jetzt grün |
+| Wiederholungs-Prüfer trennte Sätze nach „ca.“ | (Prüfer-Fehler) | Test mit Abkürzungen |
+
+## Unverständliche Stellen: vorher / nachher
+| Stelle | Vorher | Nachher |
+|---|---|---|
+| Trends | „ATL/CTL“ | „Belastung gegen gewohnt“ |
+| Trends, Hinweis | „Separater Handwert widerspricht CTL und ATL“ | „… widerspricht Fitness (CTL) und Müdigkeit (ATL)“ |
+| Trends, gesperrt | „Tagen mit CTL über null“ | „Tag mit Training“ |
+| Heute/Plan, Titel | „Rad Sweet Spot 2×15“ | „Rad zügig 2×15“ (im Text mit Erklärung) |
+| Coach, Belastung | „ACWR 1,05“ | „zuletzt 1,05 × gewohnt“ |
+| Scores | „Fitness/CTL 51“ | „Fitness-Wert 51“ |
+| Scores, Leistung | „Tempo, Watt, CSS, Kraft“ | „Tempo, Watt, Schwimm-Tempo, Kraft“ |
+| Lauf-Hinweis | „… (etwa VDOT 36)“ | ohne VDOT |
+| Felder, Trends | „Aerobe Entkopplung“ | „Puls-Anstieg (Entkopplung)“ |
+| Werte, Oura, Einstellungen, Rückkehr | „HFV“ | „Erholung (HFV)“ bzw. „Erholungswert (HFV)“ |
+| Profil | „Schwellenpuls, Pace, FTP und CSS …“ | „Schwellen für Puls, Laufen, Rad und Schwimmen …“ |
+
+Neuer-Nutzer-Durchgang (zwei frische Nutzer, alle Bildschirme, iPhone in Chromium und WebKit): ohne Befund.
+
+## Mutationstest (eingebaute Fehler, die die Tests finden müssen)
+Gemessen wird je Bereich mit 24 zufällig eingebauten Fehlern. Änderungen, die nachweislich nichts verändern, zählen nicht mit (Liste mit Grund im Skript).
+| Bereich | vorher (Auftrag 52) | nachher |
+|---|---|---|
+| Plan | 12 von 24 (50 %) | 20 von 24 (83 %) |
+| Ablauf | 12 von 24 (50 %) | 19 von 23 (83 %) |
+| Uhr-Zuordnung | 15 von 24 (63 %) | 22 von 23 (96 %) |
+| Scores | 10 von 24 (42 %) | 17 von 21 (81 %) |
+| Prognose | 15 von 24 (63 %) | 20 von 23 (87 %) |
+| Zwei von drei (Strecke/Zeit/Tempo) | 16 von 24 (67 %) | 22 von 23 (96 %) |
+| Felder | 18 von 24 (75 %) | 20 von 22 (91 %) |
+| Mitteilungen (neu gemessen) | 3 von 24 (13 %) | 22 von 23 (96 %) |
+
+Neu dafür: Tests für Mitteilungen auf einer Test-Datenbank (Ruhezeit, Rückschau, Bestwerte, jede Mitteilung genau einmal), Grenzwert-Tests und ein Referenz-Test (10 Testnutzer und 82 Ziel-Pläne: Plan, Scores, Prognose und Plan-Erklärung). Dabei gefunden: eine nie benutzte Funktion im Plan (entfernt, Fehlerart T16) und die zwei Textfehler in der Plan-Erklärung (W3).
+
+## Tests unter Last (AK)
+Vorher scheiterten unter Rechenlast 8 von 55 Browser-Tests („App leer“, WebKit-Start über 10 s). Jetzt: 66 von 66 grün unter Last, 55 von 55 ohne Last.
+
+## Ziel-Abdeckung (82 Test-Pläne)
+Koppellauf 97 % → 100 %, Qualität für das nächste Ziel 99 %, langer Lauf höchstens 40 % des Laufens 84 % (Rest: erfahrene Läufer und Ü60-Marathon mit schon 4 Läufen, siehe Vorschlag AR).
+
+## Tests
+- Voller Pflichtlauf (16.12.): Logik 4061 bestanden; Browser 1160 bestanden. 104 Browser-Tests scheiterten nur unter Last und waren allein grün (der Rechner war an dem Abend etwa doppelt so langsam).
+- 1 Test blieb auch in der Nachprüfung rot: `auftrag33-abgleich` (Fehler im Test, nicht in der App, Fehlerart T17). Behoben, danach 12 von 12 grün in Chromium und WebKit, dazu ein Prüfer für alle Browser-Tests.
+- Zufalls-Tester: 3 neue Abläufe (unter Last), allein alle grün; sie bleiben als feste Tests.
+- Neuer-Nutzer-Durchgang, Anzeige-, Design- und Fachwort-Prüfer: grün.
+- Gegenprobe W4: ohne die Korrektur meldet der Anzeige-Prüfer „Over-Unders“ auf allen Bildschirmen.
+
+## Vorschläge
+Neue Ideen und Design-Ideen mit Bild: VORSCHLAEGE.md (AR–AX).
+
 # Auftrag 52: Plan nach Zielen, Testwerte, Rückfragen, Scores, Design (13.12.)
 
 **Stand:** Version 3.43.0. **3.43.0 ist live** (14.12., geprüft, ohne Startfehler). `entwicklung` ist gepusht; `main` ziehe ich erst nach deinem Wort nach.
