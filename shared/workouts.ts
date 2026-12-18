@@ -397,13 +397,25 @@ const ZWORD: Record<number, string> = { 1: 'ganz locker', 2: 'locker', 3: 'zügi
 const SWIM_WORD: Record<string, string> = { drill: 'Technik-Übungen', kick: 'Beinschlag', breast: 'Brust', pull: 'Kraul mit Pull Buoy', easy: 'locker', crawl: 'Kraul' };
 export function shortPlan(spec: Spec | null | undefined): string {
   if (!spec || !Array.isArray(spec.steps)) return '';
+  // Wettkampf, Teamsport, Spiel: kein Ablauf in Serien (vorher „0 m · undefined m Kraul“ bzw. „42 min locker“ beim Wettkampf, Fehlerart W5)
+  if (spec.kind === 'race' || spec.kind === 'team' || spec.kind === 'game') return '';
   if (spec.sport === 'strength') { const ex = (spec.exercises || []).map(e => e.name); return ex.length ? ex.slice(0, 4).join(', ') + (ex.length > 4 ? ' …' : '') : ''; }
   if (spec.sport === 'swim') {
-    const main = spec.steps.filter(s => s.part === 'main').map(s => {
-      const z = s.zone || 2; const hard = z >= 3 && s.mode !== 'drill' && s.mode !== 'kick';
-      return `${(s.reps || 1) > 1 ? `${s.reps}×${s.m} m` : `${s.m} m`} ${SWIM_WORD[s.mode || 'crawl'] || 'Kraul'}${hard ? ' ' + ZWORD[z] : ''}`;
-    });
-    return [`${thousands(swimSums(spec).meters)} m`, ...main].join(' · ');
+    /* Fehlerart W5 (Veröffentlichung 3.44.0): jede Serie wird zu einem Wort; verschiedene Technik-Serien hießen beide „4×50 m Technik-Übungen“
+       und standen doppelt nebeneinander. Gleiche Serien direkt hintereinander zählen jetzt zusammen („8×50 m Technik-Übungen“), eine Pyramide
+       aus Einzelstücken steht als „100-200-300-200-100 m Kraul zügig“. Die einzelnen Übungen zeigt der Ablauf. */
+    const word = (st: Step) => { const z = st.zone || 2; const hard = z >= 3 && st.mode !== 'drill' && st.mode !== 'kick'; return `${SWIM_WORD[st.mode || 'crawl'] || 'Kraul'}${hard ? ' ' + ZWORD[z] : ''}`; };
+    const groups: { w: string; m: number; reps: number; ladder: number[] }[] = [];
+    for (const st of spec.steps.filter(x => x.part === 'main')) {
+      if (!st.m) continue;
+      const w = word(st), reps = st.reps || 1, last = groups[groups.length - 1];
+      if (last && last.w === w && last.m === st.m && !last.ladder.length) { last.reps += reps; continue; }
+      if (last && last.w === w && reps === 1 && (last.reps === 1 || last.ladder.length)) { if (!last.ladder.length) last.ladder.push(last.m); last.ladder.push(st.m); continue; }
+      groups.push({ w, m: st.m, reps, ladder: [] });
+    }
+    const main = groups.map(g => g.ladder.length ? `${g.ladder.join('-')} m ${g.w}` : `${g.reps > 1 ? `${g.reps}×${g.m} m` : `${g.m} m`} ${g.w}`);
+    const total = swimSums(spec).meters;
+    return [...(total ? [`${thousands(total)} m`] : []), ...main].join(' · ');
   }
   const run = spec.sport === 'run';
   return spec.steps.map(s => {
@@ -413,6 +425,8 @@ export function shortPlan(spec: Spec | null | undefined): string {
     if (s.walkOnly) return `${minTxt(s.min)} gehen`;
     if (s.walkMin) return `${reps}× (${minTxt(s.min)} laufen + ${minTxt(s.walkMin)} gehen)`;
     const rest = reps > 1 && s.restMin ? `, ${minTxt(s.restMin)} locker dazwischen` : '';
+    // kurze Notiz eines lockeren Stücks statt nur „locker“ („5 min locker auslaufen“; vorher zweimal „5 min locker“ in einer Zeile, W5)
+    if (reps === 1 && z <= 2 && s.note && s.note.length <= 24 && /^locker/i.test(s.note)) return `${minTxt(s.min)} ${s.note}`;
     return `${reps > 1 ? `${reps}×${minTxt(s.min)}` : minTxt(s.min)} ${ZWORD[z] || 'locker'}${rest}`;
   }).join(' · ');
 }

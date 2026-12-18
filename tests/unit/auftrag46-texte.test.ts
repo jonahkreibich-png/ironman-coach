@@ -20,6 +20,7 @@ import { structureOf } from '../../shared/coach/explain';
 import { de as DE } from '../../shared/lang/de';
 import { BLOCKS } from '../../shared/onboarding';
 import { jargonIssues, plainWords, plainWordsSeq } from '../../shared/plainwords';
+import { lineRepeats } from '../../shared/repeatcheck';
 
 const PICK = ['n20-run-5k', 'n31-bike-event', 'n32-swim-goal', 'n26-tri-olympic', 'n28-tri-long', 'n25-tri-sprint', 'n23-run-marathon', 'n21-run-10k', 'n08-fitness', 'n57-mama', 'n60-team-tri', 'n45-swim-goal'];
 describe('Text-Prüfer', () => {
@@ -295,6 +296,22 @@ describe('Auftrag 53: neue Texte', () => {
     }
     expect([...new Set(bad)]).toEqual([]);
   }, 120000);
+  // Fehlerart W5 (Veröffentlichung 3.44.0): die Kurzzeile einer Einheit fasst jede Serie zu einem Wort zusammen; zwei verschiedene
+  // Technik-Serien hießen beide „2×50 m Technik-Übungen“ und standen doppelt nebeneinander (Browser-Prüfer, n28 am 18.12.).
+  test('Kurzzeile jeder Einheit (alle Wochen, je Zielart und Person): kein Satzteil doppelt', () => {
+    const bad: string[] = [];
+    for (const [who, p] of Object.entries(GP)) for (const t of ['run_5k', 'run_half', 'run_marathon', 'tri_sprint', 'tri_olympic', 'tri_long', 'swim_goal', 'bike_event'] as any[]) {
+      if (t === 'swim_goal' && !(p as any).sports.includes('swim')) continue;
+      const g = generatePlan({ profile: p as any, goals: [gGoal(t, 16, 'A')], today: GT, currentWeeklyHours: Math.max(3, (p as any).weeklyHours - 2) });
+      for (const w of g.plan.weeks) for (const d of w.days) for (const s of d.sessions as any[]) if (s.spec) for (const i of [...textIssues(W.shortPlan(s.spec)), ...lineRepeats(W.shortPlan(s.spec))]) bad.push(`${who}/${t}: ${i}`);
+    }
+    expect([...new Set(bad)].slice(0, 10)).toEqual([]);
+  }, 180000);
+  test('Kurzzeile: gleiche Serien direkt hintereinander werden zusammengezählt', () => {
+    const d = (drill: string) => ({ part: 'main', reps: 2, m: 50, zone: 1, mode: 'drill', drill }) as any;
+    const spec: any = { sport: 'swim', ctx: {}, steps: [{ part: 'warm', m: 200, zone: 1 }, d('catchup'), d('fingertip'), { part: 'main', reps: 3, m: 50, zone: 3, mode: 'crawl' }, d('count')] };
+    expect(W.shortPlan(spec)).toBe('650 m · 4×50 m Technik-Übungen · 3×50 m Kraul zügig · 2×50 m Technik-Übungen');
+  });
   test('Neu in 3.44.0: ohne Befund und ohne Fachwort', () => {
     const wn = WHATS_NEW.find(x => x.version === '3.44.0')!;
     expect(wn).toBeTruthy(); expect(wn.items.length).toBeLessThanOrEqual(4);
