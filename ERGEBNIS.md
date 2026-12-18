@@ -1,6 +1,6 @@
 # Auftrag 53: Ausgelassenes, Design-Vorschau, Verständlichkeit, Vorschläge (15.12.)
 
-**Stand:** 3.44.0 ist in der Test-Umgebung (https://stamio-test.pages.dev). Die echte App bleibt auf 3.43.0, bis du die Veröffentlichung freigibst. `main` ziehe ich erst nach deinem Wort nach. Das neue Design gibt es nur in der Test-Umgebung (Mehr → „Neues Design ausprobieren“). In die echte App kommt es erst nach deinem „ja“.
+**Live (18.12.):** 3.44.0 ist in der echten App (https://coach-app-efc7.pages.dev) und auf `main`. Vorher gesichert (Test-App und echte App), alle echten Nutzer im Start-Test fehlerfrei, 10 Minuten ohne Startfehler. **Das neue Design und der Schalter „Neues Design ausprobieren“ gibt es nur in stamio-test**; die echte App hat das bisherige Design, bis du in Auftrag 54 einen Entwurf wählst (geprüft: echte App meldet „production“, der Schalter ist dort nicht im Code).
 
 **Vorab:** 3.43 war schon auf `main`.
 
@@ -33,6 +33,9 @@
 | Dieselbe Einheit hieß in der Zeile „zügig“, im Fenster darunter „Sweet Spot“ (auch nach „anders gemacht“) | W4 | Anzeige-Prüfer mit einer anders gemachten Einheit; Gegenprobe ohne Korrektur rot |
 | Test hob das Abfangen auf, während ein Abgleich noch wartete (nur unter Last rot) | T17 | Prüfer über alle Browser-Tests |
 | Zufalls-Tester meldete „Start fehlgeschlagen“ ohne Ursache | T18 | schreibt jetzt die Meldung der App mit |
+| Kurzzeile einer Einheit: „4×50 m Technik-Übungen · 4×50 m Technik-Übungen“, Pyramide doppelt, beim Schwimm-Wettkampf „undefined m“, beim Fußball falsch „90 min locker“ (gefunden in der Veröffentlichung) | W5 | Kurzzeile aller Einheiten (3970) im Text-Prüfer |
+| Pflichtlauf: ein abgestürzter Browser-Teil (0 Tests) hätte als grün gezählt | T19 | Teil ohne Ergebnis läuft einmal neu, sonst rot |
+| Tests für nur einen Browser übersprangen sich erst im Test und scheiterten vorher unter Last | T20 | Browser-Auswahl per Markierung, Prüfer gegen das alte Muster |
 | Nie benutzte Funktion im Plan (keyRun) | T16 | Mutationstest meldet nie aufgerufene Funktionen |
 | Schwimm-Anleitung: Einschwimmen und Ausschwimmen mit gleichem Fokus | (Text-Regel 46) | vorhandener Text-Prüfer, jetzt grün |
 | Wiederholungs-Prüfer trennte Sätze nach „ca.“ | (Prüfer-Fehler) | Test mit Abkürzungen |
@@ -80,6 +83,7 @@ Koppellauf 97 % → 100 %, Qualität für das nächste Ziel 99 %, langer Lauf h�
 - 1 Test blieb auch in der Nachprüfung rot: `auftrag33-abgleich` (Fehler im Test, nicht in der App, Fehlerart T17). Behoben, danach 12 von 12 grün in Chromium und WebKit, dazu ein Prüfer für alle Browser-Tests.
 - Zufalls-Tester: 3 neue Abläufe (unter Last), allein alle grün; sie bleiben als feste Tests.
 - Neuer-Nutzer-Durchgang, Anzeige-, Design- und Fachwort-Prüfer: grün.
+- Veröffentlichung (18.12.): Logik 4070, Browser 1165 bestanden (87 nur unter Last rot, allein grün). Drei Anläufe wurden vor der Sicherung angehalten, weil die Prüfungen W5, T19 und T20 fanden; erst der vierte war vollständig grün.
 - Gegenprobe W4: ohne die Korrektur meldet der Anzeige-Prüfer „Over-Unders“ auf allen Bildschirmen.
 
 ## Vorschläge
