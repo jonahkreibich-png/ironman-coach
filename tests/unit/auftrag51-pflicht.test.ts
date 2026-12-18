@@ -144,3 +144,16 @@ describe('Abfangen mit Verzögerung: erst fertig weiterleiten, dann aufheben (T1
     expect(/page\.route\([^\n]*setTimeout/.test(src) && /page\.unroute\(/.test(src)).toBe(true);
   });
 });
+
+describe('Pflichtlauf: ein Teil ohne Ergebnis ist nie grün (T19)', () => {
+  // Veröffentlichung 3.44.0: chromium-2 brach beim Laden ab (EPERM im gemeinsamen Zwischenspeicher), 0 Tests, 1 Ladefehler – sonst still „grün“
+  const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+  it('jeder Browser-Teil hat einen eigenen Zwischenspeicher', () => {
+    expect(src).toMatch(/PWTEST_CACHE_DIR: path\.join\(OUT, 'pw-cache', name\)/);
+  });
+  it('Ladefehler (errors in der Ergebnisdatei oder keine Datei) → einmal neu, bleibt er: rot', () => {
+    expect(src).toMatch(/return \(j\.errors \|\| \[\]\)/);
+    expect(src).toMatch(/if \(!j\) return \['keine Ergebnisdatei'\]/);
+    expect(src).toMatch(/summary\.browser\.failed \|\| partErrors\.length/);
+  });
+});

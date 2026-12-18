@@ -47,7 +47,19 @@ function run(name, cmd, argv, extra = {}) {
     p.on('close', code => { out.end(); const s = Math.round((Date.now() - t0) / 1000); console.log(`${code === 0 ? 'ok  ' : 'ROT '} ${name} (${s} s)`); resolve({ name, code, s, log }); });
   });
 }
-const pw = (name, files, extra, more = []) => run(name, NODE, [bin('@playwright/test/cli.js'), 'test', '--config', 'playwright.par.config.ts', ...more, ...files], { PW_JSON: path.join(OUT, name + '.json'), ...extra });
+// Fehlerart T19 (Veröffentlichung 3.44.0): Teil chromium-2 brach nach 5 s ab (EPERM im gemeinsamen Zwischenspeicher von Playwright, alle
+// Teile starteten gleichzeitig) und lieferte 0 Tests mit einem Ladefehler – die Auswertung hätte das als „nichts gescheitert“ gezählt.
+// Jetzt: eigener Zwischenspeicher je Teil (PWTEST_CACHE_DIR), und ein Teil mit Ladefehler läuft einmal neu; bleibt der Fehler, ist der Lauf rot.
+const pwOnce = (name, files, extra, more = []) => run(name, NODE, [bin('@playwright/test/cli.js'), 'test', '--config', 'playwright.par.config.ts', ...more, ...files], { PW_JSON: path.join(OUT, name + '.json'), PWTEST_CACHE_DIR: path.join(OUT, 'pw-cache', name), ...extra });
+const partErrors = [];
+/** Ladefehler eines Teils (Datei fehlt, nicht lesbar oder „errors“ außerhalb der Tests) */
+function loadErrors(name) { const j = readJson(path.join(OUT, name + '.json')); if (!j) return ['keine Ergebnisdatei']; return (j.errors || []).map(e => String(e.message || e).split('\n')[0].slice(0, 200)); }
+async function pw(name, files, extra, more = []) {
+  let r = await pwOnce(name, files, extra, more);
+  if (loadErrors(name).length) { console.log(`Teil ${name} mit Ladefehler (${loadErrors(name)[0]}) – läuft einmal neu`); r = await pwOnce(name + '-neu', files, extra, more); }
+  const e = loadErrors(r.name); if (e.length) partErrors.push(`${r.name}: ${e[0]}`);
+  return r;
+}
 
 /** geänderte Dateien gegenüber main (und noch nicht gespeichert) → Browser-Tests, die sie betreffen */
 function changedSpecs() {
@@ -167,7 +179,9 @@ if (failed.length && failed.length <= 300) {
 }
 for (const r of results) summary.browser[r.status === 'passed' ? 'passed' : r.status === 'skipped' ? 'skipped' : 'failed']++;
 summary.browser.rot = results.filter(r => r.status !== 'passed' && r.status !== 'skipped').map(r => `${path.basename(r.file)}:${r.line} [${r.project}] ${r.title}`);
-if (summary.browser.failed || (!results.length && (!FAST || specs.length))) red.push('browser');
+summary.browser.ladefehler = partErrors;
+if (partErrors.length) console.log('ROT: Teil ohne vollständiges Ergebnis (T19): ' + partErrors.join(' | '));
+if (summary.browser.failed || partErrors.length || (!results.length && (!FAST || specs.length))) red.push('browser');
 // langsamste Dateien
 const perFile = new Map();
 for (const r of results) { const k = `e2e ${r.project.replace('-iphone', '')} ${path.basename(r.file)}`; perFile.set(k, (perFile.get(k) || 0) + r.ms); }
