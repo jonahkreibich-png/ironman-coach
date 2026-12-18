@@ -14,8 +14,8 @@ import { SPORT_FIELDS } from '../../shared/fields';
 const platformOf = (browserName: string): Platform => browserName === 'webkit' ? 'iphone' : 'android';
 const de = (n: number) => String(Math.round(n * 1000) / 1000).replace('.', ',');
 
-test('Auftrag 51 Feld-Prüfer: jedes Eingabefeld hat eine passende Tastatur (iPhone und Android)', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Tastatur-Modell gilt für beide Plattformen, gesammelt einmal');
+test('Auftrag 51 Feld-Prüfer: jedes Eingabefeld hat eine passende Tastatur (iPhone und Android)', { tag: '@nur-chromium' }, async ({ page, browserName }) => {
+  // Tastatur-Modell gilt für beide Plattformen, gesammelt einmal (Markierung @nur-chromium, Fehlerart T20)
   test.setTimeout(240000);
   await seedAll(page);
   const all: InputInfo[] = [];
@@ -32,8 +32,8 @@ test('Auftrag 51 Feld-Prüfer: jedes Eingabefeld hat eine passende Tastatur (iPh
 });
 
 /* Selbsttest: der Prüfer erkennt die gemeldeten Fehler (Temperatur bis 3.39.0: inputmode decimal, Minimum -30, kein ±) */
-test('Auftrag 51 Feld-Prüfer erkennt den Minus-Fehler und ein Zahlenfeld ohne Grenzen', async ({ browserName }) => {
-  test.skip(browserName !== 'chromium', 'reine Logik');
+test('Auftrag 51 Feld-Prüfer erkennt den Minus-Fehler und ein Zahlenfeld ohne Grenzen', { tag: '@nur-chromium' }, async ({ browserName }) => {
+  // reine Logik (Markierung @nur-chromium, Fehlerart T20)
   const base: InputInfo = { sel: '#fd-temp', place: 'Einheit', label: 'Temperatur', type: 'text', inputmode: 'decimal', lo: -30, hi: 50, int: false, tf: null, kb: null, sign: false, key: 'temp', numeric: true };
   expect(keyboardProblems(base, 'iphone').join()).toMatch(/kein Minus/);
   expect(keyboardProblems({ ...base, sign: true }, 'iphone')).toEqual([]);
@@ -125,8 +125,8 @@ for (const pl of PLACES.filter(p => !p.name.startsWith('/?go=') || ['/?go=zonen'
 /* Fehlerart F5 (Zufalls-Tester, Startwert 79691135): ein Datumsfeld nimmt in Safari eingetippten Unsinn („999999“) an – vorher stürzte
    z. B. „Essen“ ab („Bereich konnte nicht geladen werden“). Jetzt prüft main.ts jedes Datumsfeld an einer Stelle. Hier: alle Datumsfelder
    an allen Orten, Unsinn eintippen → Meldung, kein Absturz, kein kaputter Bereich. Chromium lässt solche Werte gar nicht zu. */
-test('Auftrag 51 Feld-Prüfer: Datumsfelder mit Unsinn (alle Orte)', async ({ page, browserName }) => {
-  test.skip(browserName !== 'webkit', 'nur Safari nimmt eingetippten Unsinn im Datumsfeld an');
+test('Auftrag 51 Feld-Prüfer: Datumsfelder mit Unsinn (alle Orte)', { tag: '@nur-webkit' }, async ({ page, browserName }) => {
+  // nur Safari nimmt eingetippten Unsinn im Datumsfeld an (Markierung @nur-webkit, Fehlerart T20)
   test.setTimeout(600000);
   const w = await watchErrors(page);
   await seedAll(page);

@@ -24,9 +24,9 @@ async function check(page: Page, where: string, found: string[]) {
 /* Auftrag 51: ein Test je Bildschirm (vorher zwei Tests mit je über 5 min) – dieselben Klicks und Prüfungen, aber parallel ausführbar.
    Abfolgen über mehrere Bildschirme hinweg prüft der Zufalls-Tester (auftrag51-zufall.spec.ts). */
 for (const who of ['demo', 'frisch'] as const) for (const sc of SCREENS) {
-  test(`Knöpfe: jeder sichtbare Knopf auf ${sc} (${who === 'demo' ? 'Demo mit Uhr-Daten' : 'wenig Daten'})`, async ({ page, browserName }) => {
+  test(`Knöpfe: jeder sichtbare Knopf auf ${sc} (${who === 'demo' ? 'Demo mit Uhr-Daten' : 'wenig Daten'})`, { tag: '@nur-chromium' }, async ({ page, browserName }) => {
     // WebKit: der Rundgang (auftrag39-rundgang) deckt die Bildschirme ab; 650 Klicks dauern in WebKit unter Last über 10 min
-    test.skip(browserName === 'webkit', 'Knopf-Roboter nur Chromium');
+    // Knopf-Roboter nur Chromium (Markierung @nur-chromium, Fehlerart T20)
     test.setTimeout(480000); // heute, plan, coach, fortschritt mit Uhr-Daten: viele Knöpfe (unter Last bis ~4 min)
     const errors: string[] = []; const found: string[] = [];
     page.on('pageerror', e => errors.push('Fehler: ' + e.message));

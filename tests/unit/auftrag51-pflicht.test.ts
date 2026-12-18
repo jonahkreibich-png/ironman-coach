@@ -157,3 +157,22 @@ describe('Pflichtlauf: ein Teil ohne Ergebnis ist nie grün (T19)', () => {
     expect(src).toMatch(/summary\.browser\.failed \|\| partErrors\.length/);
   });
 });
+
+describe('Browser-Auswahl über Markierung, nicht per test.skip im Test (T20)', () => {
+  // Veröffentlichung 3.44.0: der Knopf-Test sollte in WebKit nicht laufen, übersprang sich aber erst im Test – vorher startete die Seite,
+  // unter Last über 30 s → rot; in der Nachprüfung korrekt übersprungen und damit nie „bestanden“. Jetzt { tag: '@nur-chromium' } + grepInvert.
+  it('kein test.skip(browserName …) in Browser-Tests', () => {
+    const bad = fs.readdirSync(DIR).filter(f => f.endsWith('.ts')).filter(f => /test\.skip\(\s*browserName/.test(fs.readFileSync(path.join(DIR, f), 'utf8')));
+    expect(bad).toEqual([]);
+  });
+  it('die Projekte filtern die Markierungen', () => {
+    for (const c of ['playwright.config.ts', 'playwright.gross.config.ts']) {
+      const src = fs.readFileSync(path.resolve(c), 'utf8');
+      expect(src, c).toMatch(/name: 'chromium-iphone', grepInvert: \/@nur-webkit\//);
+      expect(src, c).toMatch(/name: 'webkit-iphone', grepInvert: \/@nur-chromium\//);
+    }
+  });
+  it('Gegenprobe: erkennt das alte Muster', () => {
+    expect(/test\.skip\(\s*browserName/.test("    test.skip(browserName === 'webkit', 'Knopf-Roboter nur Chromium');")).toBe(true);
+  });
+});

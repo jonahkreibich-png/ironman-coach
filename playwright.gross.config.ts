@@ -24,8 +24,8 @@ export default defineConfig({
   outputDir: `test-results/gross-pw-${PORT}`,
   use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: false, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', serviceWorkers: 'block' },
   projects: [
-    { name: 'chromium-iphone', use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
-    { name: 'webkit-iphone', use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 }, hasTouch: true } }
+    { name: 'chromium-iphone', grepInvert: /@nur-webkit/, use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, hasTouch: true } },
+    { name: 'webkit-iphone', grepInvert: /@nur-chromium/, use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 }, hasTouch: true } }
   ],
   webServer: { command: `node scripts/test-server.mjs ${PORT}`, port: PORT, reuseExistingServer: false, timeout: 30000, env: { DB_FILE: ':memory:', WORKER_ENV: JSON.stringify({ OURA_CLIENT_ID: 'test-id', OURA_CLIENT_SECRET: 'test-secret', DROPBOX_APP_KEY: 'test-dk', DROPBOX_APP_SECRET: 'test-ds', SIGNUP_PER_IP: '100000', SIGNUP_PER_HOUR: '100000', VAPID_PRIVATE_JWK: TEST_VAPID }) } }
 });

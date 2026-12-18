@@ -76,8 +76,8 @@ async function tour(page: Page, found: string[]) {
 }
 
 for (const u of USERS) {
-  test(`Wiederholungen ${u.id}: ${u.label.slice(0, 50)}`, async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit' && USERS.indexOf(u) % 3 !== 0, 'WebKit: jeder dritte Nutzer');
+  test(`Wiederholungen ${u.id}: ${u.label.slice(0, 50)}`, { tag: USERS.indexOf(u) % 3 !== 0 ? ['@nur-chromium'] : [] }, async ({ page, browserName }) => {
+    // WebKit: jeder dritte Nutzer (Markierung @nur-chromium, Fehlerart T20)
     test.setTimeout(150000);
     const sim = simulate(u, MANY_TODAY);
     const st: any = { ...sim.state, profile: { ...sim.profile, updatedAt: 1 }, goals: Object.fromEntries(sim.goals.map((g: any) => [g.id, g])), settings: { ...(sim.state.settings || {}), planRules15: 'x' } };

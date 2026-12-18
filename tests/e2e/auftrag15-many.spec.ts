@@ -32,8 +32,8 @@ async function problems(page: Page): Promise<string[]> {
 }
 
 for (const [i, u] of USERS.entries()) {
-  test(`${u.id}: alle Bildschirme sauber`, async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit' && i % 4 !== 0, 'WebKit: jeder vierte Nutzer');
+  test(`${u.id}: alle Bildschirme sauber`, { tag: i % 4 !== 0 ? ['@nur-chromium'] : [] }, async ({ page, browserName }) => {
+    // WebKit: jeder vierte Nutzer (Markierung @nur-chromium, Fehlerart T20)
     test.setTimeout(90000);
     const sim = simulate(u, MANY_TODAY);
     const today = sim.today;

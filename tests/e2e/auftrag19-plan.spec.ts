@@ -19,14 +19,19 @@ test('Woche: 7 Balken, 7 Tage, heute offen mit Kurzbeschreibung, Antippen klappt
   await expect(page.locator('.cday')).toHaveCount(7);
   await expect(page.locator(`.cday.open[data-day="${TODAY}"]`)).toBeVisible();
   // unter jeder Einheit (mit Aufbau) kurz, was zu tun ist (ist heute Ruhetag: ersten Tag mit Training öffnen)
-  if (await page.locator('.cday.open.rest').count()) await page.locator('.cday:not(.rest) .cday-h').first().click();
+  // Montag 19.10. hat nur Fußball (kein Aufbau): dort keine Ablauf-Zeile (vorher falsch „90 min locker“, Fehlerart W5); Dienstag hat Schwimmen und Kraft
+  if (await page.locator('.cday.open.rest').count()) await page.locator('.cday[data-day="2026-10-19"] .cday-h').click();
+  await expect(page.locator('.cday.open[data-day="2026-10-19"]')).toBeVisible();
+  await expect(page.locator('.cday.open [data-what]')).toHaveCount(0);
+  await page.locator('.cday[data-day="2026-10-20"] .cday-h').click();
+  await expect(page.locator('.cday.open[data-day="2026-10-20"]')).toBeVisible();
   const rows = page.locator('.cday.open .pr.wo');
   const whats = page.locator('.cday.open [data-what]');
   expect(await whats.count()).toBeGreaterThan(0);
   expect(await whats.count()).toBeLessThanOrEqual(await rows.count());
   await expect(whats.first()).toHaveText(/\d/);
   // anderen Tag mit Training aufklappen: genau einer offen, dann wieder zu
-  const other = page.locator('.cday:not(.rest):not(.open) .cday-h').first();
+  const other = page.locator('.cday[data-day="2026-10-22"] .cday-h');
   const day = await other.getAttribute('data-date');
   await other.click();
   await expect(page.locator('.cday.open')).toHaveCount(1);

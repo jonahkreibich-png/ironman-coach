@@ -218,8 +218,8 @@ test.describe('Ich habe schon ein Konto', () => {
 
 test.describe('Update kommt an, obwohl die App abstürzt', () => {
   test.use({ serviceWorkers: 'allow' });
-  test('Absturz aus dem Speicher des Service Workers + neue Version auf dem Server: Fehlerseite übernimmt sie von selbst', async ({ page, request, browserName }) => {
-    test.skip(browserName !== 'chromium', 'Service-Worker-Update mit umgeschaltetem Testserver nur in Chromium zuverlässig nachstellbar');
+  test('Absturz aus dem Speicher des Service Workers + neue Version auf dem Server: Fehlerseite übernimmt sie von selbst', { tag: '@nur-chromium' }, async ({ page, request, browserName }) => {
+    // Service-Worker-Update mit umgeschaltetem Testserver nur in Chromium zuverlässig nachstellbar (Markierung @nur-chromium, Fehlerart T20)
     test.setTimeout(90000);
     const fs = await import('node:fs'); const path = await import('node:path');
     // „neue Version“: derselbe Build mit anderer Service-Worker-Version

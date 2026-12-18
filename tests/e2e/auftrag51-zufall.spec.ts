@@ -127,8 +127,8 @@ async function replay(page: Page, steps: Step[]): Promise<string[]> {
 test.describe.configure({ timeout: PER_USER_MS + 180000 });
 const runSeed = (who: string) => Number(process.env.ZUFALL_SEED || 0) || (Date.now() % 1e9) + USERS.indexOf(who);
 for (const who of USERS) {
-  test(`Zufalls-Tester (${who})`, async ({ page, browserName }) => {
-    test.skip(browserName !== 'webkit', 'Zufalls-Tester läuft in WebKit (iPhone)');
+  test(`Zufalls-Tester (${who})`, { tag: '@nur-webkit' }, async ({ page, browserName }) => {
+    // Zufalls-Tester läuft in WebKit (iPhone) (Markierung @nur-webkit, Fehlerart T20)
     test.skip(TOTAL_MIN <= 0, 'ZUFALL_MIN=0');
     test.setTimeout(PER_USER_MS + 120000);
     const seedNo = runSeed(who); const r = rng(seedNo);

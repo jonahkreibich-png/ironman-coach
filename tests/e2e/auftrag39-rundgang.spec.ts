@@ -109,8 +109,8 @@ function watch(page: Page, errors: string[]) {
 }
 
 for (const u of USERS) {
-  test(`Rundgang ${u.id}: ${u.label.slice(0, 60)}`, async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit' && USERS.indexOf(u) % 3 !== 0, 'WebKit: jeder dritte Nutzer');
+  test(`Rundgang ${u.id}: ${u.label.slice(0, 60)}`, { tag: USERS.indexOf(u) % 3 !== 0 ? ['@nur-chromium'] : [] }, async ({ page, browserName }) => {
+    // WebKit: jeder dritte Nutzer (Markierung @nur-chromium, Fehlerart T20)
     test.setTimeout(180000);
     const sim = simulate(u, MANY_TODAY);
     expect(sim.plan, 'Plan für ' + u.id).toBeTruthy();

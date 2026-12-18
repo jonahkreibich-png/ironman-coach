@@ -167,8 +167,8 @@ test('Fehler melden: ohne Konto landet die Meldung im Ausgang', async ({ page })
   await expect(page.locator('[data-feedback-queued], [data-feedback-sent]').first()).toBeVisible();
 });
 
-test('Export und Löschen: Backup-Datei, Konto anlegen, Daten exportieren, Konto löschen; Mitteilungen einstellen', async ({ page, request, browserName }) => {
-  test.skip(browserName === 'webkit', 'Server-Abläufe einmal reichen (Chromium)');
+test('Export und Löschen: Backup-Datei, Konto anlegen, Daten exportieren, Konto löschen; Mitteilungen einstellen', { tag: '@nur-chromium' }, async ({ page, request, browserName }) => {
+  // Server-Abläufe einmal reichen (Chromium) (Markierung @nur-chromium, Fehlerart T20)
   test.setTimeout(60000);
   await request.post('/__reset');
   await request.post('/api/setup', { data: { name: 'iPhone Betreiber' } });

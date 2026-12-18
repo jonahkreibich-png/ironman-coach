@@ -10,8 +10,8 @@ import { squeezedText } from './helpers';
 const SIZES = [{ name: 'iPhone SE', width: 375, height: 667 }, { name: 'groß', width: 430, height: 932 }];
 // Auftrag 53: für das bisherige und das neue Design (Vorschau in der Test-Umgebung); dazu verzerrte Punkte (A7) und Fachwörter ohne Erklärung (W1)
 for (const look of ['alt', 'neu'] as const) for (const size of SIZES) for (const dark of [false, true]) {
-  test(`Auftrag 51 Anzeige-Prüfer: ${size.name}, ${dark ? 'dunkel' : 'hell'}${look === 'neu' ? ', neues Design' : ''}`, async ({ page, browserName }) => {
-    test.skip(browserName !== 'webkit', 'Anzeige wird in WebKit (iPhone) geprüft');
+  test(`Auftrag 51 Anzeige-Prüfer: ${size.name}, ${dark ? 'dunkel' : 'hell'}${look === 'neu' ? ', neues Design' : ''}`, { tag: '@nur-webkit' }, async ({ page, browserName }) => {
+    // Anzeige wird in WebKit (iPhone) geprüft (Markierung @nur-webkit, Fehlerart T20)
     test.setTimeout(420000);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });

@@ -66,8 +66,8 @@ async function overflow(page: Page): Promise<string[]> {
   });
 }
 for (const w of [320, 390, 430]) for (const dark of [false, true]) for (const font of [16, 28]) {
-  test(`Plan-Übersicht passt: ${w} px, ${dark ? 'dunkel' : 'hell'}, Schrift ${font} px`, async ({ page, browserName }) => {
-    test.skip(browserName !== 'webkit', 'Layout in WebKit (iPhone)');
+  test(`Plan-Übersicht passt: ${w} px, ${dark ? 'dunkel' : 'hell'}, Schrift ${font} px`, { tag: '@nur-webkit' }, async ({ page, browserName }) => {
+    // Layout in WebKit (iPhone) (Markierung @nur-webkit, Fehlerart T20)
     await page.setViewportSize({ width: w, height: 800 });
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
     await seedPlan(page, font);
