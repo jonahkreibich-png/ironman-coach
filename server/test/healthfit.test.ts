@@ -64,7 +64,7 @@ describe('HealthFit über Dropbox, echte FIT-Datei', () => {
     const recs = await records(env, token);
     const c = recs.find(r => r.kind === 'custom' && r.key === mine.id).data;
     expect(c.activityId).toBeTruthy();
-    expect(c.metrics).toMatchObject({ min: '47', km: '9.01', hr: '154' });
+    expect(c.metrics).toMatchObject({ min: '47.2', km: '9.01', hr: '154' }); // A54 W8: sekundengenau (47:12)
     expect(c.metrics.pace).toMatch(/^5:\d\d$/);
     expect(c.metricsSrc).toMatchObject({ min: 'healthfit', km: 'healthfit', hr: 'healthfit' });
     expect(c.title).toBe('Abendlauf'); // eigener Titel bleibt

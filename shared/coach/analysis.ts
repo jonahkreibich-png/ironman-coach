@@ -19,6 +19,7 @@ import { change, fitnessLine, formWord, ratioPct } from '../meaning';
 import { valueStory, storyText, shownNewBest, STORY_METRICS, type Pt, type Story } from '../valuestory';
 import { valsOf } from './review';
 import { runSourceCheck, watchVo2max } from '../prognosis';
+import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type Trigger = 'morning' | 'activity' | 'weekly' | 'view';
 export interface Insight { id: string; kind: 'load' | 'recovery' | 'trend' | 'technique' | 'consistency' | 'illness'; tone: 'good' | 'info' | 'warn' | 'bad'; score: number; title: string; why: string; tip: string;
@@ -55,7 +56,7 @@ export interface Analysis {
   messages: CoachMsg[];
 }
 const de = (v: number, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toString().replace('.', ',');
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mmss = (s: number) => mmssI(s);
 const DOW = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const fmtD = (d: string) => `${DOW[new Date(d + 'T12:00:00Z').getUTCDay()]} ${d.slice(8)}.${d.slice(5, 7)}.`;
 
@@ -136,10 +137,10 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   const recentIll = (st.illnessPeriods || []).find((p: any) => p && p.end && p.end >= C.addDays(today, -21) && p.end < today);
   // Auftrag 14: erst ab etwas Trainingsverlauf (Fitness ab 15), sonst ergibt eine einzige Einheit Werte wie „483 % über deiner Fitness“
   if (acwr != null && !ill && (ctl || 0) >= 15) {
-    if (acwr > 1.5) add({ id: 'acwr-high', kind: 'load', tone: 'bad', score: 90, title: 'Belastung steigt zu schnell', why: `In den letzten 7 Tagen ${ratioPct(acwr)} (Belastungs-Verhältnis ${de(acwr, 2)}, gut sind 0,8–1,3). Das allein sagt keine Verletzung voraus, aber dein Körper braucht jetzt Zeit.`, tip: 'Die nächsten 2-3 Tage locker, keine Intervalle.', sig: 'hi|' + Math.floor(acwr * 5) });
-    else if (acwr > 1.3) add({ id: 'acwr-up', kind: 'load', tone: 'warn', score: 60, title: 'Belastung ist gerade hoch', why: `In den letzten 7 Tagen ${ratioPct(acwr)} (Belastungs-Verhältnis ${de(acwr, 2)}, gut sind 0,8–1,3). Wie erholt du dich fühlst, zählt genauso.`, tip: 'Achte auf Schlaf und plane nach der nächsten harten Einheit einen lockeren Tag.', sig: 'up' });
+    if (acwr > 1.5) add({ id: 'acwr-high', kind: 'load', tone: 'bad', score: 90, title: 'Belastung steigt zu schnell', why: `In den letzten 7 Tagen ${ratioPct(acwr)} (gut sind 20 % weniger bis 30 % mehr). Das allein sagt keine Verletzung voraus, aber dein Körper braucht jetzt Zeit.`, tip: 'Die nächsten 2-3 Tage locker, keine Intervalle.', sig: 'hi|' + Math.floor(acwr * 5) });
+    else if (acwr > 1.3) add({ id: 'acwr-up', kind: 'load', tone: 'warn', score: 60, title: 'Belastung ist gerade hoch', why: `In den letzten 7 Tagen ${ratioPct(acwr)} (gut sind 20 % weniger bis 30 % mehr). Wie erholt du dich fühlst, zählt genauso.`, tip: 'Achte auf Schlaf und plane nach der nächsten harten Einheit einen lockeren Tag.', sig: 'up' });
     else if (acwr < 0.8 && recentIll) add({ id: 'acwr-low-ill', kind: 'load', tone: 'info', score: 55, title: 'Fitness nach der Krankheit gesunken', why: `${fitnessLine(ctl28, ctl!, 'weil du krank warst')}. Das ist nach einer Pause normal und kommt schnell zurück.`, tip: 'Nach tatsächlicher Verträglichkeit wieder einsteigen; ausgefallene Einheiten nicht nachholen und Steigerungen erst nach Prüfung übernehmen.' });
-    else if (acwr < 0.8) add({ id: 'acwr-low', kind: 'load', tone: 'info', score: 35, title: 'Weniger Belastung als deine Fitness', why: `In den letzten 7 Tagen ${ratioPct(acwr)} (Belastungs-Verhältnis ${de(acwr, 2)}, gut sind 0,8–1,3).`, tip: 'Ist das gewollt (Erholungswoche), passt es. Sonst die geplanten Einheiten wieder regelmäßig machen.' });
+    else if (acwr < 0.8) add({ id: 'acwr-low', kind: 'load', tone: 'info', score: 35, title: 'Weniger Belastung als deine Fitness', why: `In den letzten 7 Tagen ${ratioPct(acwr)} (gut sind 20 % weniger bis 30 % mehr).`, tip: 'Ist das gewollt (Erholungswoche), passt es. Sonst die geplanten Einheiten wieder regelmäßig machen.' });
     if (tsb != null && tsb < -25) add({ id: 'tsb-low', kind: 'load', tone: 'warn', score: 65, title: 'Die letzten Tage waren sehr hart', why: `Form (TSB) ${Math.round(tsb)} heißt: ${formWord(tsb)}. Normal ist etwa −10 bis +10.`, tip: 'Morgen locker oder frei, gut essen und schlafen.' });
   }
   // Auftrag 43: Monotonie und Strain (Foster) neben ACWR: jeden Tag ähnlich viel ohne ruhige Tage erhöht das Risiko für Infekte und
@@ -161,7 +162,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
     const rhrUp = bR && bR.n >= C.MIN_DAYS ? pts.filter((p: any) => p.restingHR && p.restingHR - bR.mean >= 3) : [];
     const hrvDown = bH && bH.n >= C.MIN_DAYS && bH.sd > 0 ? pts.filter((p: any) => p.hrv > 0 && (Math.log(p.hrv) - bH.mean) / bH.sd < -1) : [];
     // Auftrag 34: ein einzelner erhöhter Ruhepuls ist kein Zeichen (vorher „Ruhepuls an 1 von 5 Tagen über normal … zuletzt 52“ neben der HFV)
-    if (rhrUp.length >= 3 || hrvDown.length >= 3 || (rhrUp.length >= 2 && hrvDown.length >= 2)) add({ id: 'fatigue', kind: 'recovery', tone: 'warn', score: 85, title: ret || recentIll ? 'Noch nicht ganz erholt von der Krankheit' : 'Ermüdung steigt', why: [rhrUp.length >= 2 ? `Ruhepuls an ${rhrUp.length} von ${pts.length} Tagen über normal (normal ${Math.round(bR!.mean)})` : '', hrvDown.length >= 2 ? `HFV an ${hrvDown.length} von ${pts.length} Tagen deutlich unter normal (normal ${Math.round(Math.exp(bH!.mean))} ms)` : ''].filter(Boolean).join('; ') + '.', tip: ret || recentIll ? 'Weiter nur locker, bis Ruhepuls und HFV wieder im Normalbereich sind.' : 'Zwei lockere Tage einbauen. Fühlst du dich krank, trag es ein.', sig: `${ret || recentIll ? 'ill' : 'tired'}|${rhrUp.length >= 3 ? 'r' : ''}${hrvDown.length >= 3 ? 'h' : ''}` });
+    if (rhrUp.length >= 3 || hrvDown.length >= 3 || (rhrUp.length >= 2 && hrvDown.length >= 2)) add({ id: 'fatigue', kind: 'recovery', tone: 'warn', score: 85, title: ret || recentIll ? 'Noch nicht ganz erholt von der Krankheit' : 'Ermüdung steigt', why: [rhrUp.length >= 2 ? `Ruhepuls an ${rhrUp.length} von ${pts.length} Tagen über normal (normal ${Math.round(bR!.mean)})` : '', hrvDown.length >= 2 ? `Erholungswert (HFV) an ${hrvDown.length} von ${pts.length} Tagen deutlich unter normal (normal ${Math.round(Math.exp(bH!.mean))} ms)` : ''].filter(Boolean).join('; ') + '.', tip: ret || recentIll ? 'Weiter nur locker, bis Ruhepuls und HFV wieder im Normalbereich sind.' : 'Zwei lockere Tage einbauen. Fühlst du dich krank, trag es ein.', sig: `${ret || recentIll ? 'ill' : 'tired'}|${rhrUp.length >= 3 ? 'r' : ''}${hrvDown.length >= 3 ? 'h' : ''}` });
     const need = sleepNeed(prof, today)[0];
     const sl = (st.trend || []).filter((p: any) => p && p.date > C.addDays(today, -7) && p.date <= today && typeof p.sleepHours === 'number').map((p: any) => p.sleepHours);
     if (sl.length >= 4) { const avg = sl.reduce((a: number, b: number) => a + b, 0) / sl.length; if (avg < need - 0.4) add({ id: 'sleep', kind: 'recovery', tone: 'warn', score: 50, title: 'Zu wenig Schlaf', why: `Im Schnitt ${de(avg)} h in den letzten ${sl.length} Nächten, du brauchst etwa ${de(need)} h.`, tip: 'Eine halbe Stunde früher ins Bett bringt mehr als jede Zusatzeinheit.', sig: 'sleep|' + Math.floor((need - avg) / 0.75) }); }
@@ -274,7 +275,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   // ehrlich sagen und einen Lauftest anbieten, der eine passende Laufeinheit der nächsten 3 Wochen ersetzt (nicht Erholungs-/Rennwoche)
   // nur ein geplanter Lauftest zählt (ein Schwimm-Test in 3 Wochen klärt die Lauf-Schwelle nicht)
   const runTestPlanned = C.planDays(weeks).some((d: any) => d.date >= today && d.date <= C.addDays(today, 28) && d.sessions.some((s: any) => s.sport === 'run' && /test/i.test(s.title || '') && !s.cancelled));
-  const srcCk = !runTestPlanned && !ill && (prof.sports || []).includes('run') ? runSourceCheck(prof, { runThrSpeed: null }, watchVo2max(st, prof, today)) : null;
+  const srcCk = !runTestPlanned && !ill && (prof.sports || []).includes('run') ? runSourceCheck(prof, { runThrSpeed: null }, watchVo2max(st, prof, today, weeks)) : null;
   if (srcCk && srcCk.uncertain && ((prof.skills || {}).runContinuousMin ?? 99) >= 45) {
     add({ id: 'test-sources', kind: 'trend', tone: 'info', score: 45, title: 'Lauf-Schwelle unsicher', why: srcCk.text!, tip: srcCk.test! });
     const wk = (d: string) => weeks.find((w: any) => w.days.some((x: any) => x.date === d));

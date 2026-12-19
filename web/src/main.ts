@@ -7,7 +7,7 @@ import { parkCustomDraft } from './views/custom';
 import { parkCoachDraft } from './views/coach';
 import { morph } from './morph';
 import { STATE, UI, HAS_PLAN, findDay, saveState, saveUi, refreshStoredState, rebuildPlanIndex, readPlan, replacePlanInPlace, dataVersion } from './store';
-import { esc, todayStr, addDays } from './util';
+import { esc, todayStr, addDays, nowrapRanges } from './util';
 import { validDate } from '../../shared/load';
 import { t } from '../../shared/i18n';
 import { ACTIONS, CHANGE, INPUT, on, ic, closeSheet, sheetOpen, subOpen, closeSub, safeBlock, safeRun, refreshSheet, onSheetClose, tfFill } from './kit';
@@ -163,11 +163,11 @@ function render() {
   // Auftrag 26: gleiche Ansicht nur angleichen (kein Flackern, Bilder und offene Bereiche bleiben), neue Ansicht neu aufbauen
   const viewId = UI.sub && (UI.tab === 'mehr' || !HAS_PLAN) ? UI.sub : UI.tab;
   // Auftrag 28: ein Fehler in einer Ansicht zeigt nur dort „konnte nicht geladen werden“ – Tab-Leiste, andere Tabs und Mehr bleiben bedienbar
-  const html = safeBlock(viewId || 'start', () => {
+  const html = nowrapRanges(safeBlock(viewId || 'start', () => {
     if (!HAS_PLAN) return UI.sub && NO_PLAN_SUBS.has(UI.sub) ? SUBS[UI.sub]() : pendingInvite() ? inviteHtml() : introStep() ? introHtml() : renderWelcome();
     if (UI.tab === 'mehr' && UI.sub && SUBS[UI.sub]) return SUBS[UI.sub]();
     return TABS.find(x => x.id === UI.tab)!.render();
-  }, true);
+  }, true));
   const app = byId('app'), cur = app.firstElementChild as HTMLElement | null;
   if (cur && app.childElementCount === 1 && cur.classList.contains('view') && cur.dataset.view === viewId) morph(cur, html, softInserted || undefined);
   else app.innerHTML = `<div class="view" data-view="${esc(viewId)}">${html}</div>`;

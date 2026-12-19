@@ -1,6 +1,6 @@
 import { swimAids, GEAR_TXT } from '../../shared/workouts';
 /* UI-Bausteine nach DESIGN.md: Karten, Listen, Ring, Sparkline, Quellen-Symbol, Sheets, Aktionen. */
-import { esc, $ } from './util';
+import { esc, $, nowrapRanges } from './util';
 import { parseInput, readTimeInput, autoColon, timeWords, fmtTimeInput, fmtDurInput, parseNum, type InputSpec, type TimeKind, type TimeRead } from '../../shared/validate';
 import { toast as showToast } from './toast';
 import { ic, sportIcon, SPORT_COLOR, SPORT_LABEL_KEY } from './icons';
@@ -9,6 +9,7 @@ import { SOURCE_LABEL } from '../../shared/activity/merge';
 import { storage } from './persistence';
 import { logError } from './errlog';
 import { nav } from './nav';
+import { mmss as mmssI } from '../../shared/i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 /* ---------- Aktionen ---------- */
 export type ActFn = (el: HTMLElement, ev: Event) => void | Promise<void>;
@@ -260,7 +261,7 @@ on('tf-pick', el => {
   inp.dispatchEvent(new Event('input', { bubbles: true }));
   inp.dispatchEvent(new Event('change', { bubbles: true }));
 });
-export const secToMmss = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+export const secToMmss = (sec: number) => mmssI(sec);
 export function select(id: string, label: string, value: string, options: [string, string][], data = ''): string {
   return `<div class="fld"><label for="${id}">${esc(label)}</label><select class="inp" id="${id}" ${data}>${options.map(([v, l]) => `<option value="${esc(v)}" ${v === value ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
 }
@@ -278,7 +279,7 @@ export function openSheet(title: string, render: () => string): void {
   sheetRender = () => `<div class="sheet-grip"></div><div class="sheet-h"><h2>${esc(title)}</h2><button class="icon-btn" data-act="sheet-close" aria-label="${esc(t('common.close'))}">${ic('close')}</button></div>${render()}`;
   // Auftrag 48: ein neu geöffnetes Fenster beginnt oben (vorher blieb die Scroll-Position des vorigen Fensters, z. B. nach „Speichern“)
   const fresh = $('#sheet').hidden || sheetTitle !== title; sheetTitle = title;
-  $('#sheetPanel').innerHTML = sheetRender(); tfFill($('#sheetPanel'));
+  $('#sheetPanel').innerHTML = nowrapRanges(sheetRender()); tfFill($('#sheetPanel'));
   $('#sheet').hidden = false; document.body.style.overflow = 'hidden';
   if (fresh) { $('#sheetPanel').scrollTop = 0; $('#sheet').scrollTop = 0; }  // erst sichtbar, sonst wirkt es nicht
 }
@@ -300,7 +301,7 @@ function redrawPanel(p: HTMLElement, html: string): void {
   // Auftrag 29: tippt man schon im nächsten Feld, bleiben Fokus und angefangene Eingabe erhalten (vorher ersetzte das Neuzeichnen das Feld)
   const act = document.activeElement as HTMLInputElement | null;
   const keep = act && act.id && p.contains(act) && /^(INPUT|TEXTAREA)$/.test(act.tagName) ? { id: act.id, value: act.value, typed: act.value !== act.defaultValue, sel: (() => { try { return act.selectionStart; } catch (e) { return null; } })() } : null;
-  p.innerHTML = html;
+  p.innerHTML = nowrapRanges(html);
   const after = Array.from(p.querySelectorAll('details')); const ak = detailsKeys(after);
   after.forEach((d, i) => { if (ak[i] && open.has(ak[i]!)) (d as HTMLDetailsElement).open = true; });
   if (keep) { const el = document.getElementById(keep.id) as HTMLInputElement | null; if (el && p.contains(el)) { if (keep.typed) el.value = keep.value; el.focus({ preventScroll: true }); try { if (keep.sel != null) el.setSelectionRange(keep.sel, keep.sel); } catch (e) { /* Feldart ohne Auswahl */ } } }
@@ -343,7 +344,7 @@ export function openSub(title: string | (() => string), render: () => string, on
   if (subRender) closeSub(true); // Wechsel zu einem anderen Teil: ohne Schließen-Hinweis
   subTitle = typeof title === 'function' ? title : () => title; subRender = render; subClosed = onClose || null;
   const html = subHtml(); if (!html) { subRender = null; subClosed = null; return; }
-  $('#subPanel').innerHTML = html; tfFill($('#subPanel')); el.hidden = false; document.body.style.overflow = 'hidden'; $('#subPanel').scrollTop = 0;
+  $('#subPanel').innerHTML = nowrapRanges(html); tfFill($('#subPanel')); el.hidden = false; document.body.style.overflow = 'hidden'; $('#subPanel').scrollTop = 0;
 }
 export function refreshSub(): void {
   const el = subEl(); if (!subRender || !el || el.hidden) return;

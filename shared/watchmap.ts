@@ -13,6 +13,7 @@ import { plannedIntervals, detectedSegments, secToPace, strokeLabel, lageOf, leg
 import type { SecRow } from './sections';
 import { testGuide } from './testguide';
 import { checkField } from './validate';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden
 
 export type WmSport = 'swim' | 'run' | 'bike';
 export interface WmPiece { k: number; m: number | null; sec: number; rest: number; stroke: string | null; spl: number | null; hr: number | null; maxHr: number | null; restHr: number | null; power: number | null; speed: number | null; cad: number | null }
@@ -170,7 +171,7 @@ function rowOf(it: WmItem, ps: WmPiece[], sport: WmSport, last: boolean): IvRow 
   if (ps.length > 1) { r.parts = ps.map(p => (sport === 'swim' ? num(p.m) : p.sec)); r.inPause = inPause; }
   return r;
 }
-const sizeTxt = (v: number | null, unit: 'm' | 'sec') => (v == null ? '' : unit === 'm' ? `${Math.round(v)} m` : v % 60 ? `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')} min` : `${v / 60} min`);
+const sizeTxt = (v: number | null, unit: 'm' | 'sec') => (v == null ? '' : unit === 'm' ? `${Math.round(v)} m` : v % 60 ? `${mmssI(v)} min` : `${v / 60} min`);
 
 /** Uhrdaten auf den geplanten Ablauf legen. manual: Knopf „Uhrdaten neu zuordnen“ (auch ohne Lage je Bahn; Vorschau zeigt, was passiert). */
 export function mapWatch(planned: any, act: any, thr: IvThresholds = {}, opts: { manual?: boolean; test?: boolean } = {}): WmResult {

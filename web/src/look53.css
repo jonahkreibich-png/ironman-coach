@@ -36,8 +36,9 @@
 [data-look="neu"] .banner { border: 0; }
 
 /* einheitliche Ecken (AO): Eingabefelder, Abschnitte, Umschalter, Wochentage, Werte-Kacheln wie alle kleinen Flächen */
-[data-look="neu"] .inp, [data-look="neu"] .seg, [data-look="neu"] .wd, [data-look="neu"] .crit, [data-look="neu"] .btn.sm, [data-look="neu"] .li .ic, [data-look="neu"] .session-hero .ic { border-radius: var(--r-sm); }
-[data-look="neu"] .seg button { border-radius: calc(var(--r-sm) - 3px); }
+[data-look="neu"] .inp, [data-look="neu"] .wd, [data-look="neu"] .crit, [data-look="neu"] .btn.sm, [data-look="neu"] .li .ic, [data-look="neu"] .session-hero .ic { border-radius: var(--r-sm); }
+/* Auftrag 54 (4): Umschalter wieder rund (Pille), wie die übrigen runden Formen */
+[data-look="neu"] .seg, [data-look="neu"] .seg button { border-radius: 999px; }
 
 /* Tippflächen mindestens 44 px (AP) */
 [data-look="neu"] .btn.sm, [data-look="neu"] .seg button, [data-look="neu"] .link, [data-look="neu"] .chip { min-height: 44px; }

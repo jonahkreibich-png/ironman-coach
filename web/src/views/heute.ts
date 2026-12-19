@@ -63,6 +63,8 @@ export function todayStatus() {
 const CRIT_LABEL: Record<string, string> = { HFV: 'v.hrv', Ruhepuls: 'v.rhr', Schlaf: 'v.sleep', 'Gefühl': 'v.feel', Belastung: 'v.load', 'Temp.': 'v.tempShort', Krankheit: 'v.ill' };
 const CRIT_FIELD: Record<string, string> = { HFV: 'hrv', Ruhepuls: 'restingHR', Schlaf: 'sleepHours', 'Gefühl': 'feel', 'Temp.': 'bodyTemp' };
 /* Einzelwerte unter „Warum?“, jeder mit eigener Ampelfarbe (grau = fehlt oder wird noch gelernt) */
+/** Auftrag 54 (6): die Zahl steht schon groß im Ring – im Text nicht noch einmal („68/100: lockerer …“ → „Lockerer …“) */
+export function lineWithoutScore(line: string): string { const x = String(line || '').replace(/^\s*\d+\s*\/\s*100\s*[:·–-]\s*/, ''); return x.charAt(0).toUpperCase() + x.slice(1); }
 function critTiles(): string {
   const d = D(); const R = d.readiness; const p = (R.stale ? null : R.point) || {};
   const list: any[] = [...R.crits];
@@ -102,17 +104,17 @@ function answerCard(): string {
     const st = sessState(x.id); const status = effStatus(x);
     return `<div class="session-hero ${st.completed ? 'done' : ''}" style="--c:${SPORT_COLOR[x.sport]}">
       <button class="row grow" data-act="sess-open" data-sid="${esc(x.id)}" style="border:0;background:none;padding:0;text-align:left;color:inherit;min-height:44px"><span class="ic">${sportIcon(x.sport)}</span>
-      <span class="grow"><span class="t">${esc(sessionTitle(x, st))}</span>${plannedHtml(x, st)}${adjLabel(x) ? ' ' + pill(adjLabel(x), 'warn') : ''}<br><span class="m">${esc(st.completed ? (doneLine(x) || metaLine(x)) : metaLine(x))}</span>${!st.completed && status !== 'cancelled' && (x.spec || x.description) ? `<br><span class="xs link" data-guide-link>${esc(t('sess.guide'))} ›</span>` : ''}</span></button>
+      <span class="grow"><span class="t">${esc(newLook() ? shortTitle(sessionTitle(x, st)) : sessionTitle(x, st))}</span>${plannedHtml(x, st)}${adjLabel(x) ? ' ' + pill(adjLabel(x), 'warn') : ''}<br><span class="m">${esc(st.completed ? (doneLine(x) || metaLine(x)) : metaLine(x))}</span>${!st.completed && status !== 'cancelled' && (x.spec || x.description) ? `<br><span class="xs link" data-guide-link>${esc(t('sess.guide'))} ›</span>` : ''}</span></button>
       ${status === 'cancelled' || status === 'sick' ? '' : `<button class="check ${st.completed ? 'on' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${!!st.completed}" aria-label="${esc(st.completed ? t('sess.undone') : t('sess.done'))}">${ic('check')}</button>`}</div>`;
   }).join('') : `<div class="session-hero" style="--c:var(--rest)"><span class="ic">${sportIcon('rest')}</span><span class="grow"><span class="t">${esc(t(beforeStart ? 'plan.beforeStart' : skipped.length ? 'heute.freeNow' : 'heute.restDay'))}</span><br><span class="m">${esc(t(beforeStart ? 'heute.startsSoon' : skipped.length ? 'heute.freeNowLine' : 'heute.restLine'))}</span></span></div>`;
   const skippedHtml = skipped.map((x: any) => `<div class="skipped-line xs muted" data-skipped-line="${esc(x.id)}"><span class="grow">${esc(t('heute.skippedLine', { t: skippedLabel(x) }))}</span><button class="link" data-act="sess-skip" data-sid="${esc(x.id)}">${esc(t('plan.undo'))}</button></div>`).join('');
-  // Auftrag 53 (neues Design, nur Test-Umgebung): die Einheit von heute ist die Hauptsache, die Ampel klein darunter; Erklärung hinter „Warum?“
+  // Auftrag 54 (6, Entwürfe A/B/C, nur Test-Umgebung): Bereitschaft groß oben – die ganze Zeile ist zum Antippen und klappt „Warum?“ auf;
+  // darunter die Einheit von heute (Titel kurz, höchstens etwa 40 Zeichen)
   if (newLook()) return `<div class="answer today-main l${s.level}" data-look-today>
-    <div class="stack">${sessions}</div>${skippedHtml}
-    <div class="ampel-row" data-ampel-row>${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'), true)}<div class="grow"><div class="status-word">${esc(s.word)}</div></div></div>
+    <details class="more ampel-top" data-ampel-top><summary>${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'))}<span class="grow"><span class="status-word">${esc(s.word)}</span><span class="coach-line">${esc(lineWithoutScore(s.line))}</span></span><span class="chev">${ic('down')}</span></summary>
+      <div class="body stack">${critTiles()}${historyChart()}${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}</div></details>
     ${noValues && !d.ill ? `<button class="btn soft block" data-act="checkin-open">${ic('plus')} ${esc(t('heute.enterValues'))}</button>` : ''}
-    <details class="more"><summary>${esc(t('heute.why'))}<span class="chev">${ic('down')}</span></summary><div class="body stack"><div class="coach-line">${esc(s.line)}</div>${critTiles()}${historyChart()}
-      ${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}</div></details>
+    <div class="stack">${sessions}</div>${skippedHtml}
   </div>`;
   return `<div class="answer l${s.level}">
     <div class="answer-top">${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'))}

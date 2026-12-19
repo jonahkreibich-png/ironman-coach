@@ -478,7 +478,7 @@ on('score-adj', el => { const s = el.dataset.sport!; STATE.scoreAdjust = { ...(S
 on('score-reset', () => { STATE.scoreAdjust = {}; saveState(); invalidate(); nav.rerender(); toast(t('common.saved')); });
 
 on('set-theme', el => { applyTheme(el.dataset.v || ''); nav.rerender(); });
-on('set-look', el => { setLook(el.dataset.v === 'neu' ? 'neu' : 'alt'); nav.rerender(); });
+on('set-look', el => { setLook(el.dataset.v || 'alt'); nav.rerender(); });
 on('set-variant', el => { UI.heuteVariant = el.dataset.v; saveUi(); nav.rerender(); });
 void fmtDate; void refreshSheet; void saveProfile;
 

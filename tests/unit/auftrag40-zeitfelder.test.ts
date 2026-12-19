@@ -27,9 +27,11 @@ describe('Vorschlag 15: gespeicherte Dauer als Zeit im Feld', () => {
 
 describe('Vorschlag 10: eine Schreibweise für Dauern', async () => {
   const { duration } = await import('../../shared/i18n');
-  test('„25 min“, „45 min 30 s“, „1 h“, „1 h 30 min“ – nie „1:30“, „25′“, „45,5 min“, „46 min“ für 45:30', () => {
+  // Auftrag 54 (1b): Minuten mit Sekunden als mm:ss („45:30 min“, wie „22:30“ und „6:54“ im Auftrag) statt „45 min 30 s“
+  test('„25 min“, „45:30 min“, „1 h“, „1 h 30 min“ – nie „1:30“ für 90 min, „25′“, „45,5 min“, „46 min“ für 45:30', () => {
     expect(duration(25)).toBe('25 min');
-    expect(duration(45.5)).toBe('45 min 30 s');
+    expect(duration(45.5)).toBe('45:30 min');
+    expect(duration(6.9)).toBe('6:54 min');
     expect(duration(60)).toBe('1 h');
     expect(duration(90)).toBe('1 h 30 min');
     expect(duration(405)).toBe('6 h 45 min');

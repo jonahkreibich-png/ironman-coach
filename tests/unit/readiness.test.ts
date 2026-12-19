@@ -27,7 +27,7 @@ r = C.readinessFor(withToday(base(28), { hrv: 71, restingHR: 50, sleepHours: 8.7
 ok(r.personal && r.level === 0 && r.score >= 90, 'Normaler Tag → Grün, Score ' + r.score);
 let tr = base(28); tr[tr.length - 1].hrv = 55; tr[tr.length - 2].hrv = 56;
 r = C.readinessFor(withToday(tr, { hrv: 54, restingHR: 50, sleepHours: 8.7 }), [], T, FB);
-ok(r.level === 2 && r.reasons[0].includes('HFV deutlich'), 'HFV 3 Tage klar unter normal → Rot');
+ok(r.level === 2 && r.reasons[0].includes('(HFV) deutlich'), 'HFV 3 Tage klar unter normal → Rot');
 tr = base(28);
 r = C.readinessFor(withToday(tr, { hrv: 55, restingHR: 50, sleepHours: 8.7 }), [], T, FB);
 ok(r.level === 0, 'Einzelner Ausreißer wird durch den 3-Tage-Schnitt gedämpft (Stufe ' + r.level + ')');

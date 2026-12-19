@@ -41,12 +41,13 @@ async function designIssues(page: Page): Promise<string[]> {
   });
 }
 
-for (const look of ['alt', 'neu'] as const) for (const [dev, w, h] of DEVICES) for (const mode of ['light', 'dark'] as const) {
-  test(`Design-Prüfer ${dev} ${mode === 'dark' ? 'dunkel' : 'hell'}${look === 'neu' ? ', neues Design' : ''}: keine Mini-Schrift, keine leeren Symbole, Aufklappen mit Pfeil, Tippflächen 44 px`, async ({ page }) => {
+// Auftrag 54 (6): alle drei Entwürfe A/B/C
+for (const look of ['alt', 'a', 'b', 'c'] as const) for (const [dev, w, h] of DEVICES) for (const mode of ['light', 'dark'] as const) {
+  test(`Design-Prüfer ${dev} ${mode === 'dark' ? 'dunkel' : 'hell'}${look !== 'alt' ? `, Entwurf ${look.toUpperCase()}` : ''}: keine Mini-Schrift, keine leeren Symbole, Aufklappen mit Pfeil, Tippflächen 44 px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ colorScheme: mode });
     await seed(page);
-    if (look === 'neu') await useNewLook(page);
+    if (look !== 'alt') await useNewLook(page, look);
     const found: string[] = [];
     for (const [nm, url, opener] of SCREENS) {
       await open(page, url);

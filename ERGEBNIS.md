@@ -1,3 +1,71 @@
+# Auftrag 54: eine Quelle je Zahl, Belastung, Cardiofitness, Trends, Langzeit-Simulation, Design-Entwürfe (19.12.)
+
+**Stand:** STAND_TBD
+
+## Was neu ist
+| Teil | Vorher | Jetzt |
+|---|---|---|
+| 1a Eine Quelle | Extra 15.12.: Abschnitte 36:24 min, Prüfung „6 km in 7 min (51,4 km/h)? Meintest du 0,6 km?“, Plan-Zeile „?“ | Mit Abschnitten sind Gesamtdauer und -strecke immer deren Summe (überall dieselbe Zahl). Vorschläge zerstören keine gültigen Abschnitte mehr. 2 alte Einheiten von dir repariert (Vorschau, erst Test-App, dann echte App). |
+| 1b/1c Zeiten | „22,5 min“, je Stelle anders gerundet | „22:30 min“ überall, eine Stelle für Dauer und Rundung; Uhr-Dateien sekundengenau |
+| 1d Plan-Tag | Ausgefallenes mit ganzer Beschreibung | eine graue Zeile; Schwimm-Zeilen bündig |
+| 2 Belastung | Last aus Ø-Puls bzw. Zonen-Mitte; 0-Werte setzten alles auf 0; zwei Karten für dasselbe | Last aus dem Puls je Abschnitt; 0 aus Importen wird ignoriert; eine Karte „Letzte 7 Tage gegen gewohnt“, ohne Angst-Wörter; unabhängige Gegenprobe |
+| 3 Cardiofitness | deine eingetragenen Werte wurden nicht gelesen | Karten Cardiofitness und Cardio-Erholung; Kurzbefehl nimmt sie an (FUER-JONAH.md); Prognose nimmt VO2max nur bis 4 Wochen alt |
+| 4 Trends | – | „Ziel und Plan“ (Prognose-Verlauf, Plan geschafft, Schwellen), Atemfrequenz; nur Karten mit Daten; höchstens 3 Achsenwerte, aktueller Wert beschriftet, guter Bereich als Fläche; runder Umschalter |
+| 5 Simulation | 36 Nutzer, aber Eintragen nur „wie geplant“ | Eintragen wie ein Mensch auf 7 Wegen (Uhr-Datei, Uhr, Summen, Tempo, Abschnitte, Wiederholungen, erst Summe dann Abschnitte), Abgleich mit der Wahrheit, iPhone-Tage in WebKit |
+| 6 Design | – | Drei Entwürfe A Ruhig, B Sportlich, C Kompakt (nur Test-App, Schalter oben unter Mehr). Bilder mit deinen echten Daten: docs/design/a54/entwuerfe.png (nur auf diesem Rechner, das Repository ist öffentlich), mit Demo-Daten: [entwuerfe.png](docs/design/a54-demo/entwuerfe.png), [dunkel](docs/design/a54-demo/entwuerfe-dunkel.png), [iPhone SE](docs/design/a54-demo/entwuerfe-se.png). **Du wählst; übernommen wird erst danach.** |
+
+Was du genannt hast und überall gilt (auch im bisherigen Design): „Noch kein Test“ statt „unbekannt –“, „… von 100“ statt „14 Pkt.“, Fitness statt „CTL 51 / 75“, „Letzte 7 Tage −26 %“ statt „Belastung 0,74“, höchstens 3 Achsenwerte, Schwimm-Kopf = Summe der Anleitung. Nur in den Entwürfen: großer Ring oben, Zahl nicht noch einmal im Text, „1 von 8 Einheiten“, Wochenstunden einmal.
+
+## Gefundene Fehler (Fehlerart in docs/fehlerarten.md, jeweils mit Prüfer für die ganze Art)
+| Fehler | Fehlerart | Prüfer |
+|---|---|---|
+| Gesamtwert und Abschnitte als zwei Quellen (15.12.) | W6 | Summen-Prüfer in Simulation und Unit-Tests; Reparatur-Suche für alle Nutzer |
+| Fehlalarm auf gültige Einheit, Vorschlag hätte Daten zerstört | W7 | Fehlalarm-Prüfer: 600 erfundene Einheiten auf 7 Wegen |
+| Berechneter Wert („36.4“ min) wie Tipp-Eingabe geprüft → „?“ | F6 | Feld-Prüfer für übernommene Werte |
+| Uhr-Datei auf ganze Minuten gerundet (57:17 → 57 min) | W8 | gleiche Einheit auf 4 Wegen → gleiche Dauer ±2 s |
+| Minuten mit Komma | A8 | Text-Prüfer auf allen Bildschirmen |
+| „hohes Verletzungsrisiko“ zur Belastungszahl | A9 | Text-Prüfer |
+| Nullwert 8.10. als Startwert | L1 | 200 Zufallsreihen |
+| Belastung ohne Gegenprobe | L2 | eigene Nachrechnung gegen die App |
+| Schwimm-Kopf 1.600 m, Anleitung 800 m | W9 | Design-Prüfer + Unit-Test |
+| „Belastung 0,74“, „CTL 29 / 95“, „14 Pkt.“, „CTL ATL TSB“ unter Morgenwerte | W10 | Verständlichkeits-Prüfer (unklare Kennzahlen) |
+| Ring-Zahl im Text, Wochenstunden 4–5× | A10 | Design-Prüfer |
+| „137-“ / „150 bpm“ über zwei Zeilen | A11 | neuer Prüfer für alle Bildschirme und Simulations-Tage |
+| Diagramm-Endwert ragte bei großer Schrift heraus | A4 | Überlauf-Prüfer (320 px, große Schrift) |
+| Simulation: „1:60 /100 m“ (21 Kopien der Zeit-Formatierung) | A12 | Code-Prüfer gegen Kopien + Anzeige-Regel |
+| Simulation: Daten-Check fragte bei „88.4“ min „1:28:24 oder 1:28:40?“ (alle 36 Nutzer) | F6 | eine Prüfung für gespeicherte Werte |
+| Simulation: Uhr-Datei, letzte angefangene Minute zählte voll (+2 Last) | L2 | Gegenprobe jetzt auch mit Uhr-Dateien |
+| Simulation: Mitteilungs-Titel „Morgen ist es so weit: Halbmarathon im Frühjahr“ zu lang | A13 | Text-Prüfer je Mitteilung |
+| Simulation: „Schwimmen 25 min (Generalprobe) (24 min)“ | A14 | Plan-Prüfung Titel/Dauer auch für Generalproben |
+| Simulation: nach gekürztem langem Lauf meldete der Nacht-Check „120 min nach 105 min“ (Deckelung bzw. eigene Umwandlung „kürzer“ nicht als Kürzung erkannt) | P8 | jede Anpassungsart muss eingeordnet sein |
+| Simulation: Stufenwechsel machte Einheiten länger (Schwimmen 51 → 54 min, Schwellen-Intervalle 30 → 59 min), dann fehlte laut Regel eine zweite Einheit | P9 | alle Schwimm-Formen × Stufen × Dauern; Wochenanpassung Laufen und Schwimmen |
+| Simulation + echte Daten: „kurze schnelle Stücke, kurze schnelle Stücke“, Beinschlag-Block doppelt (Stufenwechsel zweimal angewendet; 1 Einheit bei einem Nutzer repariert) | P10 | Umbau zweimal = nichts doppelt; Anzeige-Regel A15 |
+| Simulation auf dem iPhone: „HFV an 3 von 5 Tagen“, „Sweet Spot“ ohne Erklärung | W1 | Fachwort-Prüfer auf allen Simulations-Tagen |
+| Simulation auf dem iPhone: „Heute: Lockerer Lauf 30 min, Lockerer Lauf 30 min“ | A15 | Anzeige-Regel; „2×“ an einer Stelle |
+| Simulation auf dem iPhone: „3:53:53 – 4:56:50“ nur zum Teil eingefasst, „3:“ brach um | A11 | Bereich-Prüfer, Unit-Test |
+| Simulation auf dem iPhone: Hebel-Zeile gequetscht, Prognose „ca. 12:30–17:30 h“ lief aus der Spalte | A4 | Quetsch- und Überlauf-Prüfer |
+| Test: „Speicher voll“ bei 2-Jahres-Nutzern (nur im Test, die App nutzt IndexedDB); Prüfer-Fehlalarm in gekürzter Karte | T21, T22 | am Test bzw. Prüfer behoben |
+| Prüfer-Fehlalarme (Rückblick „Zuletzt am …“, Klammer über zwei Einheiten, Ziel „(nächstes Jahr) (nächstes Jahr)“ vom Generator) | W7 | an den Prüfern bzw. am Generator behoben |
+
+## Herkunft deiner alten Belastungswerte (Sep. bis 13.10.)
+- 16.9.–12.10.: Fitness (CTL), Müdigkeit (ATL) und VO2max kamen von **intervals.icu** (über die alte App-Verbindung, zusammen mit Ruhepuls, HFV und Schlaf). intervals.icu rechnet mit eigener Last, darum passen sie nicht genau zur App.
+- 8.10.: CTL 0 / ATL 0 kam ebenfalls von dort (Lesefehler, am selben Tag Schlaf 1,6 h, Ruhepuls 80). Wird jetzt ignoriert.
+- 13.10.: letzter Wert, beim Umzug auf die neue App mitkopiert.
+- **Seitdem kommt nichts:** In der neuen App sind nur Oura und Dropbox (HealthFit) verbunden, intervals.icu nicht mehr. 20.10. und 23.10. hast du von Hand eingetragen. Seitdem rechnet die App die Werte selbst aus deinen Einheiten (Vorschlag AY).
+
+## Belastung alt/neu (Nutzer 1, 85 Einheiten)
+16 Einheiten haben eine andere Last (meist ±1–4), z. B. 12.11. Lauf 56 → 60, 18.11. Rad 65 → 62, 15.12. Tempolauf neu 52 (vorher ohne Last). Heute: Fitness 28,7 → 29,9, Müdigkeit 24,5 → 29,3. Andere Nutzer: unverändert.
+
+## Simulation
+36 erfundene Nutzer (alle Zielarten, 16–64 Jahre, mit/ohne Uhr, Teamsport, fleißig bis faul), 12–24 Monate: zusammen 19.292 Tage, 8.607 eingetragene Einheiten (davon 678 Extra) auf 8 Wegen (Uhr 2.897, Uhr-Datei 1.378, Gesamtwerte 1.417, Abschnitte 1.331, erst Summe dann Abschnitte 915, Wiederholungen 919, nur Teilwerte 815, Tempo statt Dauer 428).
+Jeden Tag geprüft gegen die Wahrheit: Summen und Fehlalarme (je 9.285), Plan-Zeile, Belastung (Gegenprobe), Ausgelassenes, Mitteilungen (je 19.292), Plan-Titel (2.756 Wochen), nachts der Daten-Check vor der Pflege. Dazu 354 Tage auf dem iPhone (WebKit): zuerst 32 von 36 Nutzern mit Befund (Fachwörter, doppelter Name, Bereiche, gequetschte Zeile, dazu 2 Test-/Prüfer-Fehler), nach der Behebung alle sauber.
+**Ergebnis: 4 Durchgänge.** Gefunden und an der Ursache behoben: A12, F6, L2, A13, A14, P8, P9, P10 und Prüfer-Fehlalarme (Tabelle oben). **Letzter Durchgang: alle 36 Nutzer ohne Befund.** Jeder Fund bleibt als schneller Test. Abdeckung: [docs/simulation-abdeckung.md](docs/simulation-abdeckung.md).
+
+## Tests
+TESTS_TBD
+
+---
+
 # Auftrag 53: Ausgelassenes, Design-Vorschau, Verständlichkeit, Vorschläge (15.12.)
 
 **Live (18.12.):** 3.44.0 ist in der echten App (https://coach-app-efc7.pages.dev) und auf `main`. Vorher gesichert (Test-App und echte App), alle echten Nutzer im Start-Test fehlerfrei, 10 Minuten ohne Startfehler. **Das neue Design und der Schalter „Neues Design ausprobieren“ gibt es nur in stamio-test**; die echte App hat das bisherige Design, bis du in Auftrag 54 einen Entwurf wählst (geprüft: echte App meldet „production“, der Schalter ist dort nicht im Code).

@@ -12,6 +12,7 @@ import { sleepNeed } from '../profile';
 import { actualMetrics } from '../results';
 import { storyText, STORY_METRICS, type Story } from '../valuestory';
 import { valueStories } from './analysis';
+import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export interface ClaimFacts {
   /** längste Strecke Kraul am Stück (Einzelwert), bestätigt (in 2 Einheiten) und eigene Angabe im Profil */
@@ -313,7 +314,7 @@ function refDates(s: string, ref: string): string[] {
 }
 const sportOfSentence = (s: string) => /\b(lauf|läufe|gelaufen|laufen|joggen)/i.test(s) ? 'run' : /\b(rad|ausfahrt|gefahren|radfahrt)/i.test(s) ? 'bike' : /schwimm/i.test(s) ? 'swim' : null;
 const secOf = (t: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(t); return m ? +m[1] * 60 + +m[2] : NaN; };
-const fmtSec = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const fmtSec = (s: number) => mmssI(s);
 function fmtLike(v: number, sample: string): string {
   const dec = ((/[.,](\d+)$/.exec(sample) || [])[1] || '').length;
   const r = String(dec ? Number(v.toFixed(dec)) : Math.round(v * 10) / 10);

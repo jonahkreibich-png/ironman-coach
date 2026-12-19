@@ -7,8 +7,9 @@ import * as K from './keysessions';
 import { paceCtx } from './plangen';
 import { estimatesAt, legacyActivities, namedFromPlan } from './scores';
 import { speedTrend, bikeSpeedsOf, mainKind, BIKE_KIND_LABEL, hasWattMeter, type BikeKind } from './bikespeed';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
-const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const mmss = (s: number) => mmssI(s);
 
 /* Auftrag 52 (Fehlerart P5): Distanz mit einer älteren Rechnung gespeichert (z. B. Halbmarathon-Tempo vorher aus Zone 3, jetzt aus der
    Zieldistanz) – die Bausteine ergeben heute eine andere Distanz als die gespeicherte. Dann wird die Einheit auch ohne neue Zonen neu

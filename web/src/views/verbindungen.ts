@@ -111,7 +111,7 @@ function importSection(): string {
 }
 
 /* Quellen-Reihenfolge: je Gruppe eine Liste, nach oben schieben */
-const GROUPS = ['workouts', 'sleep', 'hrv', 'restingHR', 'temp', 'spo2', 'breath', 'load', 'weight'];
+const GROUPS = ['workouts', 'sleep', 'hrv', 'restingHR', 'temp', 'spo2', 'breath', 'load', 'cardio', 'weight'];
 function priorityList(): string {
   const used = new Set((CONN || []).filter(c => c.status === 'connected').map(c => c.id === 'dropbox' ? 'healthfit' : c.id));
   used.add('manual');

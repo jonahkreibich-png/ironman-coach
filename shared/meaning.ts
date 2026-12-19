@@ -29,6 +29,7 @@ export function loadLines(v: LoadVals): { k: 'ctl' | 'atl' | 'tsb' | 'ratio'; na
   }
   if (v.atl != null) out.push({ k: 'atl', name: 'Müdigkeit', value: de(v.atl, 0), text: 'dein Training der letzten 7 Tage' });
   if (v.tsb != null) out.push({ k: 'tsb', name: 'Form', value: (v.tsb > 0 ? '+' : v.tsb < 0 ? '−' : '') + de(Math.abs(v.tsb), 0), text: formWord(v.tsb) });
-  if (v.acwr != null) out.push({ k: 'ratio', name: 'Belastung', value: de(v.acwr, 2), text: ratioWord(v.acwr) });
+  // Auftrag 54 (6): kein „Belastung 0,74“ – die letzten 7 Tage im Vergleich zum Gewohnten in Prozent
+  if (v.acwr != null) { const p = Math.round((v.acwr - 1) * 100); out.push({ k: 'ratio', name: 'Letzte 7 Tage', value: (p > 0 ? '+' : p < 0 ? '−' : '±') + Math.abs(p) + ' %', text: ratioWord(v.acwr) }); }
   return out;
 }

@@ -1,3 +1,20 @@
+# Neue Vorschläge (Auftrag 54, 19.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| AY | **intervals.icu wieder verbinden oder Belastung nur aus der App** | Bis 12.10. kamen Fitness, Müdigkeit und VO2max von intervals.icu. Seit dem Umzug am 13.10. ist es nicht mehr verbunden; die App rechnet seitdem selbst. Beides zusammen gibt zwei verschiedene Zahlen für dasselbe. | klein | nur App (eine Quelle) |
+| AZ | **Alte Uhr-Dateien einmal neu einlesen** (Dauer sekundengenau, Belastung mit Puls je Abschnitt) | Neue Dateien werden jetzt genauer gelesen, ältere behalten ganze Minuten. Mit Vorschau, nur wo sich etwas ändert. | mittel | ja |
+| BA | **Cardiofitness jeden Morgen automatisch** (Kurzbefehl als tägliche Automation statt beim Lauf) | Heute kommt der Wert nur, wenn du den Kurzbefehl startest. | klein | ja |
+
+## Design-Ideen (Bilder in docs/design/a54-demo)
+| Nr. | Was | Bild |
+|---|---|---|
+| BB | **Einen Entwurf wählen** (A Ruhig, B Sportlich oder C Kompakt); danach wird nur dieser übernommen. Mit deinen echten Daten liegen die Bilder nur auf diesem Rechner (docs/design/a54/entwuerfe.png), in der Test-App kannst du oben unter Mehr („Neues Design ausprobieren“) umschalten. | docs/design/a54-demo/entwuerfe.png |
+| BC | **Kopfzeile im Coach nicht durchsichtig** – beim Blättern scheint der Text der Nachrichten durch den Titel „Coach“ | docs/design/a54-demo/entwuerfe.png (Spalte Coach) |
+| BD | **Heute: Kacheln (Schlaf, Ruhepuls, HFV) direkt unter dem großen Ring** statt erst nach dem Aufklappen | docs/design/a54-demo/entwuerfe-se.png (Spalte Heute) |
+
+**Stand frühere Vorschläge:** AR–AX nicht eingebaut (wie gewünscht). AW und AX bleiben offen.
+
 # Neue Vorschläge (Auftrag 53, 15.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |

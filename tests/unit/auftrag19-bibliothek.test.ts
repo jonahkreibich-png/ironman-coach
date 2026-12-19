@@ -100,3 +100,40 @@ describe('Auftrag 19: Einheiten-Bibliothek', () => {
   });
   test('Bericht', () => { fs.mkdirSync('test-results', { recursive: true }); fs.writeFileSync('test-results/auftrag19-bibliothek.json', JSON.stringify(report, null, 1)); });
 });
+
+/* Auftrag 54 (P9): ein Stufenwechsel einer schon geplanten Schwimmeinheit (Wochenanpassung) macht sie nicht länger als geplant –
+   vorher bis zu 3 min länger; 51 → 54 min verlangte dann laut Mindest-Häufigkeit eine zweite Schwimmeinheit (Daten-Check nachts). */
+describe('Auftrag 54 (P9): Stufenwechsel ohne längere Einheit', () => {
+  test('alle Schwimm-Formen × Stufen × Dauern × Lernende/Kraul: nie länger als geplant, solange sich etwas kürzen lässt', () => {
+    const keys = WORKOUTS.filter(w => w.sport === 'swim').map(w => w.key);
+    let n = 0; const bad: string[] = [];
+    for (const key of keys) for (let stage = 0; stage < 5; stage++) for (let min = 30; min <= 75; min += 3) for (const learner of [false, true]) {
+      const base = W.swimNormal({ ...CTX }, learner ? 'technique' : 'endurance', min, 'build', learner ? 25 : 400, 0);
+      const sp = swimQuality(key, stage, base, { repMax: learner ? 25 : 400, learner, minutes: min, noLonger: true });
+      const tot = W.totals(sp).min; n++;
+      const reducible = sp.steps.some(x => x.part === 'main' && ['breast', 'crawl', 'pull'].includes(x.mode as string) && (x.zone || 2) <= 2 && (x.reps || 1) > 2);
+      if (tot > min && reducible) bad.push(`${key} Stufe ${stage}, ${min} min${learner ? ' (lernt)' : ''}: ${Math.round(tot)} min`);
+    }
+    expect(n).toBeGreaterThan(500);
+    expect(bad).toEqual([]);
+  });
+  /* P10: Stufenwechsel auf eine schon umgebaute Einheit (die Wochenanpassung baut die geplante Einheit um, ggf. Woche für Woche wieder):
+     kein Teil und kein Name doppelt, nicht länger als geplant */
+  test('Stufenwechsel auf schon umgebaute Einheit: nichts doppelt (alle Formen × Stufen, mit Brett und Pull Buoy, Lernende und Kraul)', () => {
+    const keys = WORKOUTS.filter(w => w.sport === 'swim').map(w => w.key); const bad: string[] = []; let n = 0;
+    const hard = (sp: W.Spec) => sp.steps.filter(x => x.part === 'main' && (x.zone || 2) >= 3).length;
+    for (const k of keys) for (let s1 = 0; s1 < 4; s1++) for (let s2 = 0; s2 <= s1; s2++) for (const learner of [false, true]) {
+      const base = W.swimNormal({ ...CTX }, learner ? 'technique' : 'endurance', 50, 'build', learner ? 25 : 400, 0);
+      const o = { repMax: learner ? 25 : 400, learner, minutes: 50 };
+      const plan = swimQuality(k, s1, base, o);
+      const pm = W.build(plan).plannedMinutes, oa = { ...o, minutes: pm, noLonger: true };
+      const once = swimQuality(k, s2, base, o), again = swimQuality(k, s2, swimQuality(k, s2, plan, oa), oa); n++;
+      const t = W.build(again).title;
+      if (hard(again) !== hard(once)) bad.push(`${k} ${s1} → ${s2}${learner ? ' (lernt)' : ''}: ${hard(again)} statt ${hard(once)} zügige Teile`);
+      if (/([A-Za-zäöüß][\wäöüß -]{5,}), \1(?![\wäöüß])/.test(t)) bad.push(`doppelt: ${t}`);
+      if (W.build(again).plannedMinutes > pm) bad.push(`${k} ${s1} → ${s2}: länger (${pm} → ${W.build(again).plannedMinutes} min)`);
+    }
+    expect(n).toBeGreaterThan(100);
+    expect(bad.slice(0, 10)).toEqual([]);
+  });
+});

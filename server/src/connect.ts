@@ -654,6 +654,9 @@ export function shortcutPayload(body: any, today: string): { trend: Record<strin
     if (sl && sl > 0 && sl < 16) t.sleepHours = r1(sl);
     const br = looseNum(d.breathingRate ?? d.atemfrequenz); if (br && br > 5 && br < 40) t.breathingRate = r1(br);
     const sp = looseNum(d.spo2 ?? d.sauerstoff); if (sp) t.spo2 = r1(sp <= 1 ? sp * 100 : sp);
+    // Auftrag 54 (3): Cardiofitness (VO2max, ml/kg/min) und Cardio-Erholung (Pulsabfall 1 min nach dem Training) aus Apple Health
+    const vo = looseNum(d.vo2max ?? d.cardioFitness ?? d.cardiofitness ?? d.VO2max); if (vo && vo >= 10 && vo <= 95) t.vo2max = r1(vo);
+    const cr = looseNum(d.cardioRecovery ?? d.cardioErholung ?? d.heartRateRecovery ?? d.herzfrequenzerholung); if (cr && cr >= 1 && cr <= 120) t.cardioRecovery = Math.round(cr);
     if (Object.keys(t).length) trend[date] = t;
     const w = looseNum(d.weight ?? d.gewicht); if (w && w > 25 && w < 250) weights[date] = r1(w);
     for (const wo of Array.isArray(d.workouts) ? d.workouts : []) {

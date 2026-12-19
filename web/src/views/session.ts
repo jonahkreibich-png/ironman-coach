@@ -1,6 +1,6 @@
 import { plainWordsSeq, plainWords } from '../../../shared/plainwords';
 import { isSyncOn, apiCall, syncNow } from '../sync';
-import { actualStrength, actualTitle, actualSport, plannedLine, changedOf } from '../../../shared/results';
+import { actualStrength, actualTitle, actualSport, plannedLine, changedOf, actualMetrics } from '../../../shared/results';
 import {describeTrainingBlocks} from '../../../shared/training-templates26';
 /* Einheit: Ansicht und Bearbeiten im Sheet, Abhaken. Werte von der Uhr tragen ihre Quelle,
    Korrekturen von Hand gelten ab dann, „Auf Original zurücksetzen“ holt die Werte der Uhr zurück. */
@@ -23,7 +23,7 @@ import { isMinor } from '../../../shared/profile';
 import { attrsOf } from './ablaufstate';
 import { undoButton } from '../undo';
 import { checkTestResult, checkSwimSkill } from '../testupdate';
-import { structureOf } from '../../../shared/coach/explain';
+import { structureOf, plannedSwimKm } from '../../../shared/coach/explain';
 import { toast } from '../toast';
 import { SPORT_COLOR } from '../icons';
 import { kmOf, totalOf } from '../planview';
@@ -48,9 +48,10 @@ export function metaLine(s: any): string {
   // Auftrag 52 (1b): offener Test-Teil → Dauer bzw. Strecke nur ungefähr
   const o = openTotals(s); const ca = (x: string, open: boolean) => (open ? 'ca. ' + x : x);
   if (k) return [ca(duration(s.plannedMinutes || k.min), o.time), `ca. ${dist(k.km)}`, zoneText(s) || null].filter(Boolean).join(' · ');
-  return [s.plannedMinutes ? ca(duration(s.plannedMinutes), o.time) : null, s.plannedKm ? ca(s.sport === 'swim' ? swimM(s) : dist(s.plannedKm), o.dist) : null, zoneText(s) || null].filter(Boolean).join(' · ');
+  return [s.plannedMinutes ? ca(duration(s.plannedMinutes), o.time) : null, (s.sport === 'swim' ? swimKm(s) : s.plannedKm) ? ca(s.sport === 'swim' ? swimM(s) : dist(s.plannedKm), o.dist) : null, zoneText(s) || null].filter(Boolean).join(' · ');
 }
-const swimM = (s: any) => `${Math.round(s.plannedKm * 1000).toLocaleString('de-DE')} m`;
+const swimKm = (s: any) => plannedSwimKm(s, profile(), todayStr());
+const swimM = (s: any) => `${Math.round((swimKm(s) || 0) * 1000).toLocaleString('de-DE')} m`;
 /** Auftrag 38: was laut Ablauf wirklich gemacht wurde (Titel, Änderungen) – eine Quelle mit dem Coach (shared/ablauf doneSummary) */
 export function doneOf(s: any, st: any = sessState(s.id)): DoneSummary | null {
   if (!s || !st || !st.completed || !s.spec || !['run', 'bike', 'swim'].includes(s.sport) || changedOf(st)) return null;
@@ -68,10 +69,12 @@ export function sessionTitle(s: any, st: any = sessState(s.id)): string {
 export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${shortTitle(s.title)}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
 export function doneLine(s: any): string { return doneLineOf(sessState(s.id), s.sport); }
 /** Auftrag 48: „Gemacht: …“ aus dem Datensatz – gleich für Plan-Einheiten (Zustand) und Extra-Einheiten (der Eintrag selbst) */
-export function doneLineOf(st: any, sport: string): string {
-  const m = (st && st.metrics) || {}; const s = { sport };
+export function doneLineOf(st: any, sport: string, o: { noMin?: boolean } = {}): string {
+  // Auftrag 54 (W6): dieselbe Quelle wie Plan-Zeile, Tageskopf und Belastung (actualMetrics), nicht das gespeicherte Feld allein
+  const m: any = actualMetrics(st || {}, (st && st.activityId && STATE.activities?.[st.activityId]) || null); const s = { sport };
   const parts: string[] = [];
-  if (m.min) parts.push(duration(+String(m.min).replace(',', '.')));
+  // o.noMin: die Dauer steht schon rechts in der Zeile (jede Zahl nur einmal)
+  if (m.min && !o.noMin) parts.push(duration(+String(m.min).replace(',', '.')));
   if (s.sport === 'swim' && m.meters) parts.push(`${Number.isFinite(+m.meters) ? (+m.meters).toLocaleString('de-DE') : m.meters} m`); else if (m.km) parts.push(dist(+String(m.km).replace(',', '.')));
   // Auftrag 49 (Vorschlag Y): Pace aus Dauer und Strecke, wenn sie nicht eingetragen ist
   const nm = (v: any) => { const x = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : null; };

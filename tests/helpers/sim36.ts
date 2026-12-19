@@ -45,7 +45,14 @@ export interface SimResult { id: string; days: number; actions: Record<string, n
 
 const QUESTIONS = ['Was steht heute an?', 'Wie war meine letzte Einheit?', 'Bin ich auf Kurs für mein Ziel?', 'Kann ich heute härter trainieren?', 'Wie lange soll ich laufen?', 'Was mache ich morgen?', 'Warum ist mein Score gesunken?', 'Wie schnell soll ich schwimmen?'];
 
-export async function simulate36(user: SimUser, seed = 3601): Promise<SimResult> {
+/** Auftrag 54 (5): Andockstellen für die Langzeit-Simulation mit Wahrheits-Abgleich (tests/helpers/sim54.ts) – dieselbe Simulation, kein zweites System */
+export interface SimHooks {
+  /** Einheit wie ein Mensch eintragen (Uhr-Datei, Gesamtwerte, Abschnitte, Intervalle …); null = wie bisher */
+  enter?: (s: any, date: string, random: () => number, profile: any) => { st: any; act: any } | null;
+  /** nach jedem Tag: Prüfungen und Extra-Einheiten */
+  afterDay?: (date: string, k: number, w: { state: any; plan: any; profile: any; goals: any[]; random: () => number; act: (k: string) => void; done: string[]; ill: boolean; chat: (date: string, text: string) => any }) => void;
+}
+export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {}): Promise<SimResult> {
   let rng = seed + user.id.split('').reduce((n, c) => n + c.charCodeAt(0), 0);
   const random = () => { rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0; return rng / 4294967296; };
   const pickOf = <T>(l: T[]): T => l[Math.floor(random() * l.length)];
@@ -136,6 +143,14 @@ export async function simulate36(user: SimUser, seed = 3601): Promise<SimResult>
       if (ill && s.sport !== 'rest') { state.sessions[s.id] = { skipped: true }; act('ausgelassen'); continue; }
       if (r < skipP * 0.75) { state.sessions[s.id] = { skipped: true }; act('ausgelassen'); continue; }
       if (r < skipP && !s.race && !s.fixed) { const id = `user-mv-${s.id}`; if (!state.adjustments[id] && userAdj(date, { id, group: id, type: 'move', sessionId: s.id, from: date, to: C.addDays(date, 1), what: 'verschoben', reason: 'von dir', createdAt: Date.parse(date + 'T07:00:00Z'), date })) { act('verschoben'); continue; } }
+      // Auftrag 54: Lauf, Rad, Schwimmen wie ein Mensch eintragen (Tests und Wettkämpfe wie bisher)
+      const hooked = hooks.enter && ['run', 'bike', 'swim'].includes(s.sport) && !s.race && !/test|Kraul-Check/i.test(s.title || '') ? hooks.enter(s, date, random, profile) : null;
+      if (hooked) {
+        const st: any = { ...hooked.st, completed: true, asPlanned: hooked.st.asPlanned ?? true, rpe: String(s.hard ? 7 : 4) };
+        if (hooked.act) { const a = { ...hooked.act, date, sessionId: s.id, startMs: Date.parse(date + 'T17:00:00Z'), source: 'file', sources: ['file'], name: s.title, laps: hooked.act.laps || [], splits: hooked.act.splits || [] }; state.activities[a.id] = a; st.activityId = a.id; act('Uhr'); }
+        doneDate[s.id] = date; state.sessions[s.id] = st; done.push(s.id); lastBy[s.sport] = date; act('erledigt (wie ein Mensch eingetragen)');
+        continue;
+      }
       const short = random() < 0.12;
       const min = Math.max(10, Math.round((s.plannedMinutes || 40) * (short ? 0.65 : 0.9 + random() * 0.15)));
       const lthr = (profile.thresholds || {}).lthrRun || 165;
@@ -221,12 +236,15 @@ export async function simulate36(user: SimUser, seed = 3601): Promise<SimResult>
       const reply = chat(date, pickOf(QUESTIONS));
       const f = valueFacts(ctx(date), 60); const ck = checkValueClaims(reply.text, f, date); out.coachFixed += ck.corrected.length + ck.dropped.length;
     });
+    if (hooks.afterDay) await time('Auftrag 54', () => hooks.afterDay!(date, k, { state, plan, profile, goals, random, act, done, ill: !!ill, chat }));
     // neues Ziel nach dem letzten Wettkampf (ein Jahr später, gleicher Typ), Plan neu
     const g = mainGoal(goals, date);
     if (!g && goals.length) await time('neues Ziel', () => {
       const last = [...goals].filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date)).pop();
       if (!last) return;
-      goals = [...goals, { ...last, id: last.id + '-n' + k, name: last.name + ' (nächstes Jahr)', date: C.addDays(last.date, 364) }];
+      // wie ein Mensch: gleicher Name mit dem neuen Jahr („Halbmarathon 2028“), nicht „(nächstes Jahr) (nächstes Jahr)“
+      const nd = C.addDays(last.date, 364); const base = String(last.name || '').replace(/\s+(?:\(nächstes Jahr\)|\d{4})$/, '');
+      goals = [...goals, { ...last, id: last.id + '-n' + k, name: `${base} ${nd.slice(0, 4)}`, date: nd }];
       const nx = replanPlan(plan, profile, goals, C.addDays(date, 1), { state, adjustments: state.adjustments, from: C.addDays(date, 1) }); if (nx) plan = nx.plan;
       act('neues Ziel');
     });

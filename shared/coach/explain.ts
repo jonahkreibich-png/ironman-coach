@@ -49,11 +49,14 @@ export function specOf(s: any, prof: Profile, today: string): W.Spec | null {
   if (s.sport === 'swim') {
     // „Warm-up 200m Brust. Drills 8x50m. Main 6x75m Kraul locker, 20s Pause. Cool-down 200m.“
     const steps: W.Step[] = [];
-    for (const seg of desc.split(/[.;\n]+/)) {
+    // Auftrag 54 (6): auch Komma-Listen ohne „m“ („400 ein, 8×50 Technik, 4×100 locker, 200 aus“) – sonst Vorlage mit anderer Strecke als im Kopf
+    for (const seg of desc.split(/[.;,\n]+/)) {
       const t = seg.toLowerCase(); if (!t.trim()) continue;
-      const rep = /(\d+)\s*[x×]\s*(\d+)\s*m/.exec(t); const one = /(\d{2,4})\s*m\b/.exec(t);
+      // „20s Pause“ nach einem Komma gehört zur Serie davor
+      const restOnly = /^\s*(\d+)\s*s(?:ek)?\b/.exec(t); if (restOnly && !/\d\s*m\b/.test(t)) { const last = steps[steps.length - 1]; if (last) last.restSec = +restOnly[1]; continue; }
+      const rep = /(\d+)\s*[x×]\s*(\d{2,4})(?!\s*(?:s|sek|min)\b)(?:\s*m\b)?/.exec(t); const one = /(\d{2,4})(?!\s*(?:s|sek|min)\b)(?:\s*m\b)?/.exec(t);
       if (!rep && !one) continue;
-      const part: W.Step['part'] = /warm|einschwimm/.test(t) ? 'warm' : /cool|ausschwimm|locker aus/.test(t) ? 'cool' : 'main';
+      const part: W.Step['part'] = /warm|einschwimm|\bein\b/.test(t) ? 'warm' : /cool|ausschwimm|locker aus|\baus\b/.test(t) ? 'cool' : 'main';
       const mode: W.StrokeMode = /drill|technik|abschlag|catch/.test(t) ? 'drill' : /brett|beine|kick/.test(t) ? 'kick' : /brust/.test(t) ? 'breast' : /kraul|freistil/.test(t) ? 'crawl' : part === 'main' ? 'crawl' : 'easy';
       const rest = /(\d+)\s*s(?:ek)?\b/.exec(t);
       steps.push({ part, reps: rep ? +rep[1] : 1, m: rep ? +rep[2] : +one![1], zone: part === 'main' && mode === 'crawl' ? 2 : 1, mode, ...(rest ? { restSec: +rest[1] } : {}) });
@@ -74,6 +77,13 @@ export function specOf(s: any, prof: Profile, today: string): W.Spec | null {
   return null;
 }
 
+/** Auftrag 54 (6, W6 für den Plan): geplante Schwimm-Strecke = Summe des Ablaufs. Ohne Bausteine (alter Plan) aus derselben Ableitung wie die
+    Anleitung (specOf), sonst plannedKm – so steht im Kopf nie „1.600 m“ über „Summe: 800 m“. */
+export function plannedSwimKm(s: any, prof: Profile, today: string): number | null {
+  if (!s || s.sport !== 'swim') return s && s.plannedKm != null ? s.plannedKm : null;
+  if (s.spec && Array.isArray(s.spec.steps) && s.spec.steps.length) return s.plannedKm ?? null;
+  try { const sp = specOf(s, prof, today); const km = sp ? W.totals(sp).km : null; return km != null && km > 0 ? Math.round(km * 1000) / 1000 : s.plannedKm ?? null; } catch (e) { return s.plannedKm ?? null; }
+}
 export function structureOf(s: any, prof: Profile, today: string): Structure | null {
   const spec = specOf(s, prof, today); if (!spec) return null;
   const L: [string, string, string] = spec.sport === 'football' ? ['Aufwärmen', spec.kind === 'game' ? 'Spiel' : 'Training', 'Ausklang'] : LABELS[spec.sport] || LABELS.run;

@@ -767,6 +767,9 @@ details.fold[open] > summary .chev svg { transform: rotate(180deg); }
 .fold-card > .fold-body { margin-top: var(--s3); }
 .fold-card .fold-sum { font-size: var(--t-sm); font-weight: 700; color: var(--ink); }
 [data-wish] .li.lever { background: var(--accent-soft); border-radius: 10px; }
+/* Auftrag 54 (Simulation, iPhone): „sehr unwahrscheinlich“ quetschte den Text auf 40 % – die Plakette rückt bei Bedarf in die nächste Zeile */
+[data-wish] .li { flex-wrap: wrap; row-gap: 4px; }
+[data-wish] .li > .grow { flex: 1 1 60%; min-width: 60%; }
 [data-wish] .lever-t { color: var(--accent); }
 
 /* Auftrag 33: Tab-Leiste wie iOS 26 (Apples Fitness-App, Bild für Bild ausgemessen: docs/tabbar-ios26.md).
@@ -813,7 +816,8 @@ body.no-plan .tab-lens { display: none; }
   :root:not([data-theme="light"])[data-design="glas"] .tabbar-body::before { background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 40%); }
 }
 @media (prefers-reduced-transparency: reduce) { [data-design="glas"] .tabbar-body::before { display: none; } }
-.prog2 .big.approx { font-size: clamp(1.25rem, 6vw, 1.6rem); white-space: nowrap; }
+/* Auftrag 54 (Simulation, iPhone): „ca. 12:30–17:30 h“ lief mit nowrap aus der Spalte; der Bereich bleibt über .nr zusammen */
+.prog2 .big.approx { font-size: clamp(1.25rem, 6vw, 1.6rem); }
 
 /* Auftrag 25: Mehr-Tab wie die iOS-Einstellungen: Suche, Profilkarte, gruppierte Listen */
 .mehr-search { position: relative; margin: 0 0 var(--s3); }
@@ -895,3 +899,32 @@ img, svg, a { -webkit-user-drag: none; }
 input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, .selectable, .selectable * {
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
 }
+/* Auftrag 54 (1d): aufgeklappter Plan-Tag – ausgefallene/ausgelassene Einheiten einzeilig und grau; Titel bricht nur zwischen Wörtern um,
+   Hilfsmittel stehen in einer eigenen Zeile unter dem Titel, die Dauer bleibt rechts oben auf Höhe des Titels */
+.pr.pr-off { opacity: .75; }
+.pr.pr-off .pr-b { min-height: 36px; }
+.pr.pr-off .pr-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pr.pr-off .pr-t .t { font-weight: 400; color: var(--ink-2); }
+.pr.pr-off .pr-m { color: var(--ink-2); text-decoration: line-through; }
+.pr.pr-off .ic { width: 24px; height: 24px; opacity: .7; }
+.pr.wo .pr-t { overflow-wrap: break-word; hyphens: auto; }
+.pr.wo .pr-t .gear-chips { display: flex; margin: 3px 0 0; }
+.pr.wo .pr-b { align-items: flex-start; }
+.pr.wo:not(.pr-off) .pr-t { padding-top: 6px; }
+.pr.wo:not(.pr-off) .pr-m { margin-top: 7px; line-height: 1.25; }
+.pr.pr-off .pr-b { align-items: center; }
+.pr.pr-off .pr-b { flex-wrap: nowrap; }
+.pr-t .nw { white-space: nowrap; }
+.pr.wo .pr-t { hyphens: manual; }
+/* Auftrag 54 (1d): auf dem Handy nutzen die Einheiten des aufgeklappten Tags die ganze Breite (vorher 86 px eingerückt: Titel brach nach
+   10 Zeichen um, Hilfsmittel standen untereinander) */
+@media (max-width: 480px) { .cday-b { padding-left: var(--s3); } }
+/* Auftrag 54 (2): Herkunft der Zahl auf Trend-Karten */
+.tc-o { margin-top: 3px; color: var(--ink-3); }
+/* Auftrag 54 (4): Zeitraum-Umschalter der Trends rund; Bereichs-Beschriftung im Diagramm klein */
+.seg[data-trend-period], .seg[data-trend-period] button { border-radius: 999px; }
+.chart svg text.band-l { font-weight: 600; }
+/* Auftrag 54 (A11): Zahlenbereich als ein Stück auf einer Zeile; nur wenn er breiter als sein Kasten ist (320 px, große Schrift), bricht er darin um */
+.nr { display: inline-block; max-width: 100%; white-space: normal; }
+/* Auftrag 54 (Simulation, iPhone): in Feldern, die mit „…“ kürzen, wird der Bereich wie der übrige Text gekürzt (sonst brach er in 52 px um) */
+:is(.top-title, .tab span, .ring .rv span, .crit .n, .pm-st, .fold-sum, .mgroup .li .v, .pr.pr-off .pr-t) .nr { display: inline; white-space: nowrap; }

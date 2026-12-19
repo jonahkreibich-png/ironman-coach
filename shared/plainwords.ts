@@ -22,6 +22,12 @@ export const JARGON: Jargon[] = [
   { term: 'Entkopplung', re: /\bEntkopplung\b/i, plain: 'Puls steigt bei gleichem Tempo' },
   { term: 'SWOLF', re: /\bSWOLF\b/, plain: 'Züge plus Sekunden je Bahn' }
 ];
+/** Auftrag 54 (6): nur für den Prüfer (nicht automatisch erklärt) – Kennzahlen ohne Bedeutung („Belastung 0,74“) und Abkürzungen („14 Pkt.“);
+    die Stelle muss umgeschrieben werden */
+export const UNCLEAR: Jargon[] = [
+  { term: 'Belastungs-Verhältnis', re: /\bBelastungs-?[Vv]erhältnis\b|\bBelastung:? \d,\d\d\b/, plain: 'so viel wie gewohnt (in %)' },
+  { term: 'Pkt.', re: /\b\d+ Pkt\./, plain: 'Punkte' }
+];
 
 /* Titel: das einfache Wort statt des Fachworts (kurz, „Rad-Intervalle 3×10 min zügig“) */
 const TITLE_WORD: [RegExp, string][] = [[/\bSweet[ -]?Spot\b/gi, 'zügig'], [/\bOver[ -]?Unders?\b/gi, 'Schwellen-Wechsel']];
@@ -39,6 +45,7 @@ const reG = (j: Jargon) => new RegExp(j.re.source, j.re.flags.includes('g') ? j.
 export function jargonIssues(text: string): string[] {
   const s = String(text || ''); const out: string[] = [];
   for (const j of JARGON) { const m = reG(j).exec(s); if (m && !explainedAt(s, m.index, m[0].length)) out.push(`Fachwort ohne Erklärung: ${j.term} (einfacher: ${j.plain}) in „${s.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim()}“`); }
+  for (const j of UNCLEAR) { const m = reG(j).exec(s); if (m) out.push(`Unklare Kennzahl: ${m[0]} (einfacher: ${j.plain}) in „${s.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim()}“`); }
   return out;
 }
 /** Anzeige (Auftrag 53): Titel bekommen das einfache Wort; in Texten wird das erste unerklärte Fachwort erklärt

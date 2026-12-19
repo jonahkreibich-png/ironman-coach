@@ -65,7 +65,8 @@ test('Ältere Aufzeichnung nur mit km-Splits: Abschnitte nach Kilometern', () =>
   expect(main.hr).toBeGreaterThanOrEqual(146);
 });
 
-test('Von Hand: Abschnitte gewinnen, Gesamtwerte werden berechnet, eigene Gesamtwerte bleiben', () => {
+// Auftrag 54 (W6, Entscheidung 862): mit Abschnitten von Hand ist die Gesamtdauer immer deren Summe – auch gegen ein getipptes Gesamtfeld
+test('Von Hand: Abschnitte gewinnen, Gesamtwerte werden berechnet, auch ein getipptes Gesamtfeld folgt der Summe', () => {
   const rows = [{ part: 'warm', min: '10', km: '1,6', hr: '120' }, { part: 'main', min: '40', km: '7,2', hr: '147', maxHr: '158' }, { part: 'cool', min: '5', km: '0,8', hr: '125' }] as any;
   let st: any = applySections({ metrics: {} }, rows, 'run');
   expect(st.metrics.min).toBe('55'); expect(st.metrics.km).toBe('9.6'); expect(st.metricsSrc.min).toBe('sections');
@@ -74,13 +75,17 @@ test('Von Hand: Abschnitte gewinnen, Gesamtwerte werden berechnet, eigene Gesamt
   expect(sectionsOf(planned, st, easyRun(), thr).source).toBe('manual');
   const mp = mainPart(planned, st, null, thr)!;
   expect(mp.hr).toBe(147); expect(mp.paceSec).toBe(Math.round(2400 / 7.2));
-  // eigene Dauer bleibt
-  st = { ...st, metrics: { ...st.metrics, min: '56' }, metricsSrc: { ...st.metricsSrc, min: 'manual' } };
+  // getippte Gesamtdauer (60) weicht ab: die Summe der Abschnitte gilt (eine Quelle), das Feld ist danach wieder berechnet
+  st = { ...st, metrics: { ...st.metrics, min: '60' }, metricsSrc: { ...st.metricsSrc, min: 'manual' }, metricsManual: { min: true } };
   st = applySections(st, rows.map((r: any) => r.part === 'main' ? { ...r, min: '41' } : r), 'run');
-  expect(st.metrics.min).toBe('56');
-  // alles leeren: berechnete Gesamtwerte verschwinden, eigene bleiben
+  expect(st.metrics.min).toBe('56'); expect(st.metricsSrc.min).toBe('sections'); expect(st.metricsManual?.min).toBeFalsy();
+  // alles leeren: berechnete Gesamtwerte verschwinden
   st = applySections(st, [], 'run');
-  expect(st.metrics.sections).toBeUndefined(); expect(st.metrics.hr).toBeUndefined(); expect(st.metrics.min).toBe('56');
+  expect(st.metrics.sections).toBeUndefined(); expect(st.metrics.hr).toBeUndefined(); expect(st.metrics.min).toBeUndefined();
+  // Gesamtwert der Uhr (gemessen) bleibt dagegen vorrangig
+  let w: any = { metrics: { min: '57.5' }, metricsSrc: { min: 'healthfit' }, metricsAuto: { min: '57.5' } };
+  w = applySections(w, rows, 'run');
+  expect(w.metrics.min).toBe('57.5');
 });
 
 test('Gesamtwerte aus Abschnitten: Rad mit Tempo statt Strecke, Schwimmen in Metern', () => {

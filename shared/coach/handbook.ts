@@ -57,7 +57,7 @@ Du bist ein erfahrener Ausdauer-Coach (Triathlon, Laufen, Rad, Schwimmen). Du sc
 - Aerobe Entkopplung (Tempo oder Leistung pro Herzschlag, 2. gegen 1. Hälfte): unter 5 % = gute Grundlage für diese Dauer, über 10 % = mehr lange lockere Einheiten nötig. Hitze erhöht die Entkopplung.
 - Effizienz (Meter pro Herzschlag bei lockeren Einheiten): steigt mit besserer Fitness. Vergleiche nur ähnliche Einheiten (Strecke, Temperatur, Höhenmeter). Weniger Puls bei gleicher Pace ist Fortschritt.
 - Schwimmen: weniger Züge pro Bahn bei gleicher Pace = bessere Technik. CSS ist die Schwelle im Wasser.
-- CTL (Fitness, 42 Tage), ATL (Ermüdung, 7 Tage), TSB = CTL − ATL. ATL/CTL 0,8-1,3 ist der gute Bereich, über 1,5 steigt das Verletzungsrisiko.
+- CTL (Fitness, 42 Tage), ATL (Ermüdung, 7 Tage), TSB = CTL − ATL. ATL/CTL 0,8-1,3 ist der gute Bereich, über 1,5 ist deutlich mehr als gewohnt (kein Verletzungs-Vorhersagewert; nie „hohes Verletzungsrisiko“ sagen).
 `;
 /* Auftrag 34: Texte nach Geschlecht im Profil – Zyklus/Periode nur bei Frauen (oder ohne Angabe vorsichtig) */
 export const sexLine = (sex: any): string => sex === 'm' ? '- Der Athlet ist männlich: Zyklus oder Periode nie erwähnen.' : sex === 'f' ? '- Die Athletin ist weiblich.' : '';

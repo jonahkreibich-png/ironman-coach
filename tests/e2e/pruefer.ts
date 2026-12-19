@@ -186,23 +186,28 @@ export async function overflow(page: Page): Promise<string[]> {
     if (document.documentElement.scrollWidth > W + 1) out.push(`Seite scrollt seitlich (${document.documentElement.scrollWidth} > ${W})`);
     const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) { if (!(d as HTMLDetailsElement).open) { const sm = el.closest('summary'); if (!sm || sm.parentElement !== d) return true; } } return false; };
     const scroller = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === 'auto' || ox === 'scroll') return p; } return null; };
+    // Auftrag 54: in einem Kasten, der mit „…“ kürzt, ist Überstand gewollt (z. B. eingefasster Zahlenbereich in einer Kachel)
+    const ellipsed = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (s.textOverflow === 'ellipsis' && s.overflowX !== 'visible') return true; } return false; };
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]') || (el.closest('[aria-hidden="true"]') && el.tagName !== 'svg')) continue;
       if (hiddenIn(el)) continue;
       const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
       if (cs.position === 'fixed' && (r.top > window.innerHeight || r.bottom < 0)) continue;
-      if (scroller(el)) continue;
+      if (scroller(el) || ellipsed(el)) continue;
       if (r.right > W + 1 || r.left < -1) out.push(`${desc(el)} ragt heraus`);
       const card = el.parentElement && el.parentElement.closest('.card, .plan-dashboard, .plan-metric');
-      if (card && cs.position !== 'fixed' && cs.position !== 'absolute') { const cr = card.getBoundingClientRect(); if (r.bottom > cr.bottom + 2 || r.top < cr.top - 2 || r.right > cr.right + 2 || r.left < cr.left - 2) out.push(`${desc(el)} ragt aus seinem Feld`); }
+      // Auftrag 54: in einem abschneidenden Kasten (z. B. auf 3 Zeilen gekürzte Coach-Karte) ist ein Teil außerhalb unsichtbar, nicht herausragend
+      // (wie bei Text schon bisher); der Kasten selbst wird für sich geprüft
+      const clippedBy = (() => { for (let p = el.parentElement; p && p !== card && p !== document.body; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflowY !== 'visible' || s.overflowX !== 'visible') { const pr = p.getBoundingClientRect(); if (r.bottom > pr.bottom + 1 || r.top < pr.top - 1 || r.right > pr.right + 1 || r.left < pr.left - 1) return true; } } return false; })();
+      if (card && !clippedBy && cs.position !== 'fixed' && cs.position !== 'absolute') { const cr = card.getBoundingClientRect(); if (r.bottom > cr.bottom + 2 || r.top < cr.top - 2 || r.right > cr.right + 2 || r.left < cr.left - 2) out.push(`${desc(el)} ragt aus seinem Feld`); }
       if ((cs.overflowX === 'hidden' || cs.overflowX === 'clip') && el.scrollWidth > el.clientWidth + 2 && cs.textOverflow !== 'ellipsis' && el.children.length === 0 && (el.textContent || '').trim()) out.push(`${desc(el)} schneidet Text ab`);
     }
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = tw.nextNode(); n; n = tw.nextNode()) {
       const par = n.parentElement; if (!par || !(n.textContent || '').trim()) continue;
       const pcs = getComputedStyle(par); if (pcs.display === 'none' || pcs.visibility === 'hidden' || par.closest('[hidden]') || hiddenIn(par)) continue;
-      if (scroller(par) || pcs.overflowX !== 'visible') continue;
+      if (scroller(par) || pcs.overflowX !== 'visible' || ellipsed(par)) continue;
       const pr = par.getBoundingClientRect(); if (pr.width < 1) continue;
       const rg = document.createRange(); rg.selectNodeContents(n);
       for (const b of Array.from(rg.getClientRects())) if (b.width > 0 && (b.right > pr.right + 2 || b.right > W + 1)) { out.push(`${desc(par)} Text läuft aus seinem Kasten`); break; }
@@ -259,13 +264,36 @@ export async function jargon(page: Page, place = ''): Promise<string[]> {
   if (/lexikon/.test(place)) return [];
   const text = await page.evaluate(() => ['#app', '#sheetPanel', '#subPanel'].map(s => {
     const e = document.querySelector(s) as HTMLElement | null; if (!e || e.offsetParent === null || e.querySelector('[data-lexicon], .lexicon-filters')) return '';
-    const hide = [...e.querySelectorAll('.term, label[for]')] as HTMLElement[]; const keep = hide.map(l => l.style.display);
+    // Auftrag 54 (6): ein Lexikon-Knopf, der selbst nur das Fachwort zeigt („CTL 29 / 95“), zählt nicht als Erklärung – nur Knöpfe mit
+    // einfachem Wort (Fitness → Lexikon CTL) und die Begriffs-Liste [data-term-links] werden ausgeblendet
+    const hide = ([...e.querySelectorAll('.term, label[for]')] as HTMLElement[]).filter(x => !x.classList.contains('term') || x.closest('[data-term-links]') || (x.textContent || '').trim() !== (x.dataset.q || '')); const keep = hide.map(l => l.style.display);
     hide.forEach(l => { l.style.display = 'none'; });
     try { return e.innerText; } finally { hide.forEach((l, i) => { l.style.display = keep[i]; }); }
   }).join('\n'));
   return jargonIssues(text);
 }
 /** Auftrag 53: neues Design (Vorschau) für alle folgenden Seitenaufrufe einschalten (nach seed/seedAll aufrufen) */
-export async function useNewLook(page: Page) {
-  await page.addInitScript(() => { try { const u = JSON.parse(localStorage.getItem('ec_ui') || '{}'); u.look = 'neu'; localStorage.setItem('ec_ui', JSON.stringify(u)); } catch (e) { /* privat */ } });
+/** Auftrag 54: Entwurf A, B oder C (früher „neu“ = A) */
+export async function useNewLook(page: Page, v: 'a' | 'b' | 'c' = 'a') {
+  await page.addInitScript((L) => { try { const u = JSON.parse(localStorage.getItem('ec_ui') || '{}'); u.look = L; localStorage.setItem('ec_ui', JSON.stringify(u)); } catch (e) { /* privat */ } }, v);
+}
+/** Auftrag 54 (Fehlerart A11): ein Zahlenbereich („137–150 bpm“, „7-9 h“, „22–25 km/h“) bricht am Strich in zwei Zeilen um.
+    Sucht in jedem sichtbaren Text des offenen Bildschirms (bzw. Fensters) alle Bereiche Zahl–Zahl und prüft, ob sie auf einer Zeile stehen. */
+export async function brokenRanges(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = []; const re = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*/g;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const txt = n.textContent || ''; const el = n.parentElement; if (!el || el.closest('svg, [hidden], [aria-hidden="true"], input, textarea')) continue;
+      const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      for (const m of txt.matchAll(re)) {
+        const rg = document.createRange(); rg.setStart(n, m.index!); rg.setEnd(n, m.index! + m[0].length);
+        const tops = new Set(Array.from(rg.getClientRects()).filter(b => b.width > 0).map(b => Math.round(b.top / 4)));
+        if (tops.size > 1) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
+      }
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
 }

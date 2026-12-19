@@ -11,6 +11,7 @@ import { swimDistancesFromText } from './fields';
 import type { Skills } from './profile';
 import { cleanAdj } from './texttidy';
 import { paceCtx } from './plangen';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) && n > 0 ? n : null; };
 
@@ -59,7 +60,7 @@ export function swimStrokeUpdate(profile: any, state: any, weeks: any[], today: 
    (server/src/coach.ts): nennt nur, was sich sichtbar geändert hat (mit „vorher“), und gibt null, wenn sich nichts Sichtbares geändert hat
    oder derselbe Text in den letzten 7 Tagen schon kam. Die Plan-Änderung selbst steht trotzdem unter Plan → Änderungen. */
 export function swimRateNotice(before: any, after: any, msgs: Record<string, any> | null | undefined, day: string): { id: string; date: string; kind: 'adjust'; from: 'coach'; title: string; text: string } | null {
-  const mm = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  const mm = (s: number) => mmssI(s);
   const mpm = (r: number) => String(Math.round(r * 10) / 10).replace('.', ',');
   const b = before || {}, a = after || {};
   const per: string[] = [], rate: string[] = [];

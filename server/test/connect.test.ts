@@ -182,6 +182,11 @@ describe('Kurzbefehl (Apple Health)', () => {
     expect(p.weights['2026-10-14']).toBe(70.4);
     expect(p.raw[0]).toMatchObject({ sport: 'run' }); expect(p.raw[0].totals.movingSec).toBe(2460); expect(p.raw[0].totals.distanceM).toBeCloseTo(6420, 0);
   });
+  test('Auftrag 54 (3): Cardiofitness und Cardio-Erholung aus Apple Health (auch deutsche Namen, Einheit im Text), Unsinn fällt weg', () => {
+    const p = shortcutPayload({ days: [{ date: '2026-12-16', cardioFitness: '55,8 ml/kg·min', cardioErholung: '41 bpm' }, { date: '2026-12-17', vo2max: 120, cardioRecovery: 0 }] }, today);
+    expect(p.trend['2026-12-16']).toEqual({ vo2max: 55.8, cardioRecovery: 41 });
+    expect(p.trend['2026-12-17']).toBeUndefined();
+  });
   test('eigener, widerrufbarer Schlüssel; Werte und Training kommen an', async () => {
     const { env, token } = await setupUser();
     const k = (await call(env, 'POST', '/api/ingest/keys', { label: 'iPhone Kurzbefehl' }, token)).data;

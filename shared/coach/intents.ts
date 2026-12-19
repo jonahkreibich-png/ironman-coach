@@ -17,6 +17,7 @@ import { restDayReason } from '../trainingrules';
 import { loadSeriesFromDaily } from '../load';
 import { structureOf, structureText } from './explain';
 import { shortTitle } from '../texttidy';
+import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 const KNOWLEDGE_REST = 'In der Pause passt sich der Körper an das Training an und wird stärker.';
 
 export interface ChatAction { label: string; kind: 'illness-start' | 'illness-end' | 'add-note' | 'adjust' | 'go' | 'say' | 'rule-fix'; payload?: any }
@@ -96,7 +97,7 @@ export function clearDay(ctx: EngineCtx, date: string): { adj: any[]; text: stri
 }
 
 /* Auftrag 40 (Vorschlag 6): Zonen je Sportart aus den Schwellen im Profil (Laufen/Rad Puls, Rad Watt, Schwimmen Pace pro 100 m) */
-const mmssZ = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`;
+const mmssZ = (sec: number) => mmssI(sec);
 function zonesAnswer(ctx: EngineCtx, t: string[]): string {
   const th: any = ctx.profile.thresholds || {}; const est: string[] = th.estimated || [];
   const ZS = ['run', 'bike', 'swim']; const asked = sportIn(t);
@@ -277,7 +278,7 @@ export const INTENTS: Intent[] = [
       return { intent: 'tired', text: `Müdigkeit ernst nehmen ist klug.${facts.length ? ' Deine Werte zeigen es auch: ' + joinDe(facts) + '.' : ''} ${e.length ? 'Ich kann die harte Einheit heute durch eine lockere ersetzen.' : 'Heute ist sowieso nichts Hartes geplant. Locker bleiben oder ganz pausieren ist beides okay.'}`, actions: e.length ? [{ label: 'Heute nur locker', kind: 'adjust', payload: e }] : [] }; } },
   { id: 'why-easy', when: t => has(t, ['warum', 'wieso', 'weshalb']) && has(t, ['locker', 'leicht', 'easy', 'ruhig', 'langsam', 'zone 2']), answer: (ctx, _t, _r, x) => answerQuick(ctx, 'why-easy', x) },
   { id: 'pace', when: t => has(t, ['welch', 'wie schnell', 'pace']) && has(t, ['tempo', 'pace', 'schnell']),
-    answer: ctx => { const p = ctx.profile.thresholds.thresholdPaceRunSec; const m = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+    answer: ctx => { const p = ctx.profile.thresholds.thresholdPaceRunSec; const m = (s: number) => mmssI(s);
       return `Locker (Zone 2) etwa ${m(p * 1.15)}-${m(p * 1.26)} pro km, an der Schwelle etwa ${m(p * 0.99)}-${m(p * 1.04)} pro km. Wichtiger als das Tempo ist das Gefühl: locker heißt, du kannst reden.`; } },
   { id: 'can-intervals', when: t => has(t, ['kann', 'darf', 'soll', 'koennte']) && has(t, ['intervall', 'intervalle', 'hart', 'intensiv', 'schnell', 'tempo', 'vollgas']),
     answer: ctx => { const R = readinessOf(ctx);

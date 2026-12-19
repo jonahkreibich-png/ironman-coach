@@ -6,9 +6,11 @@
    Coach, Scores, Schwimm-Stufen und Sync unverändert weiterlaufen (siehe ENTSCHEIDUNGEN.md). */
 import { plannedIntervals, evaluateIntervals, actualRows, stampRows, matchRows, ivGroups, ivAttrs, ivDiff, targetOfRow, rowHasValues, secToPace, artLabel, tDrill, IV_GEAR, IV_TERRAIN, stepOrder, byDistance, likeTarget, rowSec, distTxt,
   type IvRow, type IvTarget, type IvThresholds, type IvLine, type IvEval, type IvGroup } from './intervals';
-import { sectionsOf, SEC_PARTS, plannedShape, zoneOfHr, applyTotals, plannedPart, type SecRow, type SecPart, type SecResult } from './sections';
+import { sectionsOf, SEC_PARTS, plannedShape, zoneOfHr, applyTotals, plannedPart, handAblauf, ablaufSums, SUM_KEYS, partLabel, measuredTotal, type SecRow, type SecPart, type SecResult } from './sections';
 export { plannedPart };
-import { changedOf, actualTitle } from './results';
+import { changedOf, actualTitle, actualMetrics, intervalsMode } from './results';
+import { crossCheck, type Doubt } from './validate';
+import { duration } from './i18n';
 
 export type AbSport = 'run' | 'bike' | 'swim' | 'strength';
 export interface AbVerdict { word: string; cls: '' | 'good' | 'bad' | 'warn' | 'info' | 'plan' }
@@ -149,13 +151,13 @@ function secSoll(planned: any, part: SecPart, sport: string): string {
   const pm = plannedPart(planned, part); if (pm == null) return planned && planned.spec ? '' : '';
   const z = part === 'main' ? plannedShape(planned).zone : part === 'warm' || part === 'cool' ? 1 : null;
   // Auftrag 52 (A7 ungerundete Zahl): „19.833333333333336 min“ → „20 min“ (Hügelsprints 5 × 10 s + Pausen im Hauptteil)
-  return [sport === 'swim' ? `${Math.round(pm)} m` : `${de(Math.round(pm * 2) / 2)} min`, z && sport !== 'swim' ? `Zone ${z}` : ''].filter(Boolean).join(' · ');
+  return [sport === 'swim' ? `${Math.round(pm)} m` : duration(Math.round(pm * 2) / 2), z && sport !== 'swim' ? `Zone ${z}` : ''].filter(Boolean).join(' · ');
 }
 export function secIst(r: SecRow | null, sport: string): string {
   if (!r || r.off) return '';
   if (r.plan) return 'wie geplant';
   const bits: string[] = [];
-  if (num(r.min) != null) bits.push(`${de(num(r.min)!)} min`);
+  if (num(r.min) != null) bits.push(duration(num(r.min)!)); // Auftrag 54 (1b): mm:ss statt „22,5 min“
   if (sport === 'swim' && num(r.meters) != null) bits.push(`${Math.round(num(r.meters)!)} m`); else if (num(r.km) != null) bits.push(`${de(num(r.km)!, 2)} km`);
   if (sport === 'run' && paceSec(r.pace)) bits.push(`${clock(paceSec(r.pace)!)}/km`);
   if (sport === 'swim' && paceSec(r.pace100)) bits.push(`${clock(paceSec(r.pace100)!)}/100 m`);
@@ -266,8 +268,48 @@ export function mainDuplicate(planned: any, st: any, act: any, thr: IvThresholds
   if (!['run', 'bike', 'swim'].includes(sport)) return null;
   const stored = (((st && st.metrics) || {}).sections || []).find((r: any) => r && r.part === 'main' && !r.off && !r.plan);
   if (!stored || !secIst(stored, sport)) return null;
+  // Auftrag 54 (Falscher Alarm): nur eingetragene Wiederholungen oder echte Belastungs-Runden der Uhr („work“) ersetzen den Hauptteil –
+  // automatische km-Runden (Splits) sind keine Intervalle
+  const ivs = (st.metrics || {}).intervals;
+  const handIv = Array.isArray(ivs) && ivs.some((r: any) => r && ['sec', 'm', 'hr', 'pace', 'pace100', 'power', 'speed'].some(k => r[k] != null && r[k] !== ''));
+  const watchIv = !!(act && Array.isArray(act.laps) && act.laps.some((l: any) => l && l.kind === 'work') && !(act.pattern && act.pattern.autoLaps));
+  if (!handIv && !watchIv) return null;
   const ab = buildAblauf(planned, st, act, thr, sport, { done: !!(st && st.completed) });
   return ab.items.some(x => x.kind === 'set' && x.reps.some(r => r.ist)) && !ab.items.some(x => x.kind === 'sec' && x.part === 'main') ? secIst(stored, sport) : null;
+}
+
+/** Auftrag 54 (1a): Rückfragen zu den Werten einer Einheit – eine Stelle für das Eingabe-Fenster und den Falscher-Alarm-Prüfer.
+    Dauer und Strecke kommen aus actualMetrics (mit Ablauf von Hand: dessen Summe). Stammen sie aus dem Ablauf, prüft die App die einzelnen
+    Abschnitte und bietet am Gesamtfeld keinen Korrektur-Knopf an – ein Vorschlag darf nie gültige Daten zerstören (vorher: „Meintest du 0,6 km?“
+    hätte 6 richtige km überschrieben). Ein Knopf erscheint nur, wenn der Wert ohne Ablauf getippt wurde. */
+export function entryDoubts(sport: string, st: any, act: any, planned: any = null, thr: IvThresholds = {} as any): Doubt[] {
+  const m = actualMetrics(st || {}, act);
+  const fromAb = handAblauf(st) ? ablaufSums(st, sport, null, null) || {} : {};
+  const list: Doubt[] = crossCheck(sport as any, m).map(d => (d.fix && (SUM_KEYS.has(d.fix.key) || d.key === 'speed' || d.key === 'dist0') && (fromAb.min != null || fromAb.km != null || fromAb.meters != null) ? { ...d, fix: null, text: d.text.replace(/ Meintest du [^?]*\?/, ' Bitte die Abschnitte prüfen.') } : d));
+  if (handAblauf(st)) for (const r of ((st.metrics || {}).sections || []) as any[]) {
+    if (!r || r.off || r.plan) continue;
+    for (const d of crossCheck(sport as any, { min: r.min, km: r.km, meters: r.meters, hr: r.hr, maxHr: r.maxHr })) if (d.severe) list.push({ ...d, key: d.key + ':' + r.part, fix: null, text: `${partLabel(sport, r.part)}: ${d.text.replace(/ Meintest du [^?]*\?/, ' Bitte prüfen.')}` });
+  }
+  const dup = st && st.metrics && Array.isArray(st.metrics.sections) ? mainDuplicate(planned || { sport }, st, act, thr, sport) : null;
+  if (dup) list.push({ key: 'dropMain', text: `Der Hauptteil (${dup}) steht doppelt: die Intervalle ersetzen ihn und er zählt nicht mit.`, fix: { key: 'dropMain', value: '', label: 'Hauptteil entfernen' }, severe: false });
+  return list;
+}
+
+/** Auftrag 54 (Prüfer W6 „zwei Quellen für dieselbe Zahl“): gespeicherte Dauer bzw. Strecke weicht von der Summe des von Hand eingetragenen
+    Ablaufs ab. Liefert die betroffenen Felder (gespeichert → Summe) und den reparierten Stand (dieselbe Rechnung wie beim Speichern). */
+export function sumConflicts(planned0: any, st: any, sport: string, thr: IvThresholds = {} as any): { diffs: { key: string; stored: string | null; sum: string | null }[]; fixed: any } {
+  if (!st || !handAblauf(st) || !['run', 'bike', 'swim'].includes(sport)) return { diffs: [], fixed: st };
+  // wie im Eingabe-Fenster (plannedIv): eigene Intervalle ohne Soll – der geplante Aufbau zählt dann nicht
+  const planned = planned0 && intervalsMode(st) === 'free' ? { ...planned0, spec: null } : planned0;
+  const targets = planned ? plannedIntervals(planned, thr) : null;
+  const m = st.metrics || {}, src = st.metricsSrc || {};
+  const iv = Array.isArray(m.intervals) && ['manual', 'plan'].includes(src.intervals) ? m.intervals : null;
+  const fixed = applyTotals(st, sport, iv, targets && targets.length ? targets : null, planned);
+  const n = (v: any) => (v == null || v === '' ? null : Number(String(v).replace(',', '.')));
+  const tol: Record<string, number> = { min: 0.01, km: 0.01, meters: 1 }; // Dauer auf die Sekunde
+  const diffs = [...SUM_KEYS].filter(k => !measuredTotal(st, k)).filter(k => { const a = n(m[k]), b = n(fixed.metrics[k]); return b != null && (a == null || !Number.isFinite(a) || Math.abs(a - b) > tol[k]); })
+    .map(k => ({ key: k, stored: m[k] == null ? null : String(m[k]), sum: fixed.metrics[k] == null ? null : String(fixed.metrics[k]) }));
+  return { diffs, fixed };
 }
 
 /* ---------- „Wie geplant gemacht“ ---------- */

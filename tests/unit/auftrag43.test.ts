@@ -100,6 +100,23 @@ describe('Steigerung nach Ergebnis (eine Regel für Plan-Anpassung und Daten-Che
   });
 });
 
+/* Auftrag 54 (P9, Langzeit-Simulation): zweimal nicht geschafft → leichtere Stufe; die nächste Woche hatte die Form gekürzt (30 min).
+   Der Umbau baute die volle Länge (59 min) – dann verlangte die Mindest-Häufigkeit einen zweiten Lauf. Jetzt: nie länger als geplant. */
+describe('Auftrag 54 (P9): Stufenwechsel in der Wochenanpassung macht keine Einheit länger', () => {
+  const T = add(MON, 13);
+  for (const [sport, mk, key] of [['run', runSess, 'run.threshold'], ['swim', swimSess, 'swim.css']] as const) test(`${sport}: gekürzte Einheit der nächsten Woche bleibt höchstens so lang`, () => {
+    const a = mk('a', 2), b = mk('b', 2), n0 = mk('n', 2);
+    const short = W.rebuildScaled(n0, 0.55)!; const n = { ...n0, ...short };
+    const weeks = [0, 1, 2].map(i => ({ weekNumber: i + 1, startDate: add(MON, 7 * i), endDate: add(MON, 7 * i + 6), phase: 'build',
+      days: Array.from({ length: 7 }, (_, d) => ({ date: add(MON, 7 * i + d), sessions: i === 0 && d === 5 ? [a] : i === 1 && d === 5 ? [b] : i === 2 && d === 2 ? [n] : [] })) }));
+    const st: any = { profile: { sports: [sport] }, sessions: { a: { completed: true, rpe: 9.5 }, b: { completed: true, rpe: 9.5 } }, activities: {}, customWorkouts: {}, trend: [], illnessPeriods: [], adjustments: {}, settings: {} };
+    expect(C.libStatus(st, weeks, T)[key]).toMatchObject({ target: 1 });
+    const res = C.weeklyAdjustments(st, weeks, T, { now: 1 }).adjustments.filter((x: any) => x.sessionId === 'n' && x.set && x.set.plannedMinutes != null);
+    if (sport === 'run') expect(res.length).toBe(1); // die leichtere Stufe kommt, nur kürzer
+    for (const x of res) expect(`${x.id}: ${x.set.plannedMinutes}`).toBe(`${x.id}: ${Math.min(x.set.plannedMinutes, n.plannedMinutes + 2)}`);
+  });
+});
+
 describe('Niveau: Startstufe und Steigerungstempo', () => {
   const o = (level: any) => ({ phase: 'build' as const, goal: 'run_half', level, terrain: null, gear: [] });
   test('Einsteiger steigen halb so schnell (höchstens Stufe 3), Fortgeschrittene beginnen auf der ersten, Erfahrene (18-59) auf der zweiten Stufe (Auftrag 44, Vorschlag I)', () => {

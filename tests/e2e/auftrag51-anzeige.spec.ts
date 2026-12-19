@@ -4,26 +4,27 @@
    - Darstellung: nichts ragt heraus oder wird abgeschnitten (overflow), kein gequetschter Text (narrowText, squeezedText), nichts überdeckt
      sich (overlaps). Kontrast: auftrag35-kontrast.spec.ts (gemessen auf allen Bildschirmen, hell und dunkel). */
 import { test, expect } from './storage-harness';
-import { PLACES, seedAll, overflow, overlaps, watchErrors, badText, screenText, distorted, useNewLook, jargon } from './pruefer';
+import { PLACES, seedAll, overflow, overlaps, watchErrors, badText, screenText, distorted, useNewLook, jargon, brokenRanges } from './pruefer';
 import { squeezedText } from './helpers';
 
 const SIZES = [{ name: 'iPhone SE', width: 375, height: 667 }, { name: 'groß', width: 430, height: 932 }];
 // Auftrag 53: für das bisherige und das neue Design (Vorschau in der Test-Umgebung); dazu verzerrte Punkte (A7) und Fachwörter ohne Erklärung (W1)
-for (const look of ['alt', 'neu'] as const) for (const size of SIZES) for (const dark of [false, true]) {
-  test(`Auftrag 51 Anzeige-Prüfer: ${size.name}, ${dark ? 'dunkel' : 'hell'}${look === 'neu' ? ', neues Design' : ''}`, { tag: '@nur-webkit' }, async ({ page, browserName }) => {
+// Auftrag 54 (6): alle drei Entwürfe A/B/C
+for (const look of ['alt', 'a', 'b', 'c'] as const) for (const size of SIZES) for (const dark of [false, true]) {
+  test(`Auftrag 51 Anzeige-Prüfer: ${size.name}, ${dark ? 'dunkel' : 'hell'}${look !== 'alt' ? `, Entwurf ${look.toUpperCase()}` : ''}`, { tag: '@nur-webkit' }, async ({ page, browserName }) => {
     // Anzeige wird in WebKit (iPhone) geprüft (Markierung @nur-webkit, Fehlerart T20)
     test.setTimeout(420000);
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
     const w = await watchErrors(page);
     await seedAll(page);
-    if (look === 'neu') await useNewLook(page);
+    if (look !== 'alt') await useNewLook(page, look);
     const problems: string[] = [];
     for (const pl of PLACES) {
       await pl.open(page);
       const text = await screenText(page);
-      const o1 = await overflow(page); const o2 = await squeezedText(page); const o3 = await overlaps(page); const o4 = await distorted(page); const o5 = await jargon(page, pl.name);
-      for (const p of [...badText(text), ...o1, ...o2, ...o3, ...o4, ...o5]) problems.push(`${pl.name}: ${p}`);
+      const o1 = await overflow(page); const o2 = await squeezedText(page); const o3 = await overlaps(page); const o4 = await distorted(page); const o5 = await jargon(page, pl.name); const o6 = await brokenRanges(page);
+      for (const p of [...badText(text), ...o1, ...o2, ...o3, ...o4, ...o5, ...o6]) problems.push(`${pl.name}: ${p}`);
       await page.keyboard.press('Escape').catch(() => {});
     }
     expect([...new Set(problems)]).toEqual([]);

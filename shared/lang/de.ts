@@ -63,7 +63,7 @@ export const de: Record<string, string> = {
   'm.spl': 'Züge pro Bahn', 'm.dps': 'Meter pro Zug', 'm.power': 'Leistung Ø (W)', 'm.meters': 'Meter', 'm.liftKg': 'Gewicht (kg)',
   'src.from': 'Quelle: {s}',
   'group.workouts': 'Einheiten', 'group.sleep': 'Schlaf', 'group.hrv': 'HFV (Herzfrequenz-Variabilität)', 'group.restingHR': 'Ruhepuls', 'group.temp': 'Temperatur',
-  'group.spo2': 'Sauerstoff (SpO2)', 'group.breath': 'Atemfrequenz', 'group.load': 'Belastung (Fitness und Müdigkeit, CTL/ATL)', 'group.weight': 'Gewicht',
+  'group.spo2': 'Sauerstoff (SpO2)', 'group.breath': 'Atemfrequenz', 'group.load': 'Belastung (Fitness und Müdigkeit, CTL/ATL)', 'group.cardio': 'Cardiofitness und Cardio-Erholung', 'group.weight': 'Gewicht',
 
   /* ---------- Heute ---------- */
   'heute.st.ready': 'Bereit', 'heute.st.easy': 'Locker', 'heute.st.rest': 'Ruhe', 'heute.st.novalues': 'Unsicher',
@@ -172,7 +172,7 @@ export const de: Record<string, string> = {
   /* ---------- Fortschritt ---------- */
   'trend.title': 'Trends', 'trend.aside': 'antippen für den Verlauf', 'trend.new': 'neu', 'trend.period': 'Zeitraum: {p}. Tippe auf einen Verlauf für einzelne Werte.',
   'trend.p.4w': '4 Wochen', 'trend.p.3m': '3 Monate', 'trend.p.1y': '1 Jahr',
-  'trend.g.recovery': 'Erholung', 'trend.g.fitness': 'Fitness', 'trend.g.efficiency': 'Effizienz', 'trend.g.intensity': 'Intensitätsverteilung',
+  'trend.g.goal': 'Ziel und Plan', 'trend.g.recovery': 'Erholung', 'trend.g.fitness': 'Fitness', 'trend.g.efficiency': 'Effizienz', 'trend.g.intensity': 'Intensitätsverteilung',
   'trend.g.swim': 'Schwimmen', 'trend.g.bests': 'Bestwerte', 'trend.g.long': 'Lange Einheiten', 'trend.g.relations': 'Zusammenhänge',
   'prog.form': 'Gesamt-Form', 'prog.formOf': 'für {name}', 'prog.formShare': 'Du hast {p} % der Fitness (CTL), die du für dein Ziel brauchst.', 'prog.formReached': 'Deine Fitness (CTL) reicht schon für dein Ziel.', 'prog.formHint': 'Aus gemessener Belastung der letzten Wochen im Vergleich zu dem, was dein Ziel braucht.',
   'prog.scores': 'Leistung je Sportart', 'prog.6w': '6 Wo.', 'prog.lowData': 'wenig Messdaten', 'prog.provisional': 'vorläufig', 'prog.provisionalHint': 'vorläufig: noch keine 5 brauchbaren Einheiten oder ein Test', 'prog.basis': 'Basis: {b}', 'prog.tapWhy': 'Antippen für „Warum?“',
@@ -261,8 +261,8 @@ export const de: Record<string, string> = {
   'conn.revoke': 'Widerrufen', 'conn.noKeys': 'Noch kein Code.', 'conn.keyNew': 'Code für den Kurzbefehl erzeugen', 'conn.keyLabel': 'Kurzbefehl iPhone',
   'conn.shortcutHow': 'So baust du den Kurzbefehl',
   'conn.sc1': 'Kurzbefehle-App → neuer Kurzbefehl „Werte senden“.',
-  'conn.sc2': 'Aktionen „Health-Beispiele suchen“ für Herzfrequenzvariabilität, Ruhepuls, Schlaf und Gewicht (letzte Nacht bzw. heute).',
-  'conn.sc3': 'Aktion „Wörterbuch“ mit den Feldern date, hrv, restingHR, sleepHours, weight und optional workouts.',
+  'conn.sc2': 'Aktionen „Health-Beispiele suchen“ für Herzfrequenzvariabilität, Ruhepuls, Schlaf und Gewicht (letzte Nacht bzw. heute), dazu Cardiofitness und Cardio-Erholung (neuester Wert).',
+  'conn.sc3': 'Aktion „Wörterbuch“ mit den Feldern date, hrv, restingHR, sleepHours, weight, vo2max, cardioRecovery und optional workouts.',
   'conn.sc4': 'Aktion „Inhalte von URL abrufen“: Methode POST, Adresse von oben, unter „Header“ ein Feld mit dem Namen X-Ingest-Key und deinem Code als Wert, Body JSON = das Wörterbuch.',
   'conn.sc5': 'Automation: täglich 6:30 Uhr „Werte senden“ ausführen, ohne Nachfrage.',
   'conn.sc6': 'Zweite Automation: bei „Training beendet“ (Apple Watch) oder stündlich 6-22 Uhr ausführen.',
@@ -415,7 +415,7 @@ export const de: Record<string, string> = {
   'ob.understoodTitle': 'Das habe ich verstanden', 'ob.understoodHint': 'Stimmt alles? Mit „Ändern“ springst du zur passenden Frage. Erst danach wird dein Plan gebaut.',
   'ob.change': 'Ändern', 'ob.buildPlan': 'Stimmt so, Plan erstellen', 'ob.dropped': 'Nicht alles passte in deine Zeit: {list}',
   'plan.explain': 'So ist dein Plan aufgebaut', 'plan.thisWeek': 'Diese Woche wichtig',
-  'plan.todayBtn': 'Heute', 'plan.weekMore': 'Mehr zu dieser Woche', 'plan.hard': 'hart', 'plan.weekBar': 'Wochen', 'plan.symRecovery': 'Erholungswoche', 'plan.symTest': 'Test', 'plan.symRace': 'Wettkampf', 'plan.restDay': 'Ruhetag', 'tl.more': 'Ziele und Phasen', 'tl.sel': 'gewählte Woche',
+  'plan.todayBtn': 'Heute', 'plan.unitsShort': 'Einheiten', 'plan.weekMore': 'Mehr zu dieser Woche', 'plan.hard': 'hart', 'plan.weekBar': 'Wochen', 'plan.symRecovery': 'Erholungswoche', 'plan.symTest': 'Test', 'plan.symRace': 'Wettkampf', 'plan.restDay': 'Ruhetag', 'tl.more': 'Ziele und Phasen', 'tl.sel': 'gewählte Woche',
   'tl.title': 'Dein Weg', 'tl.now': 'Jetzt: {p} bis {d}', 'tl.toward': ' → {g}', 'tl.next': ', danach {p}', 'tl.placeholder': 'Platzhalter', 'tl.aria': 'Zeitleiste mit Phasen und Zielen',
   'tl.base': 'Grundlage', 'tl.build': 'Aufbau', 'tl.specific': 'Wettkampfspezifisch', 'tl.taper': 'Tapering', 'tl.race': 'Wettkampf',
   'tl.phHint': 'Platzhalter-Termine richten sich nach Reihenfolge, Saison und deiner Form. Trag das echte Datum beim Ziel ein (Mehr → Profil und Ziele), dann plant die App neu.',

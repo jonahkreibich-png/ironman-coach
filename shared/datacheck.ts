@@ -5,7 +5,7 @@
    Die Texte enthalten keine Gesundheitswerte (Betreiber-Posteingang), nur Art, Datum und Anzahl. */
 import * as C from './core';
 import { actualMetrics } from './results';
-import { checkField, crossCheck } from './validate';
+import { checkStored, crossCheck } from './validate';
 import { IV_LIMITS, ivLimit, cleanIvRows } from './intervals';
 import { duplicateMsgIds } from './coach/feed';
 import { checkTrainingRules, TRULE_LABEL } from './trainingrules';
@@ -55,7 +55,7 @@ export function dataCheck(inp: DCInput): DCResult {
     const act = it.st.activityId ? acts[it.st.activityId] : null;
     const m = actualMetrics(it.st, act);
     const bad: string[] = [];
-    for (const [k, v] of Object.entries(m)) { if (k.startsWith('_') || v == null || v === '' || typeof v === 'object') continue; const c = checkField(it.sport, k, v); if (!c.ok) bad.push(FIELD_WORD[k] || k); }
+    for (const [k, v] of Object.entries(m)) { if (k.startsWith('_') || v == null || v === '' || typeof v === 'object') continue; const c = checkStored(it.sport, k, v); if (!c.ok) bad.push(FIELD_WORD[k] || k); }
     for (const d of crossCheck(it.sport, m)) if (d.severe) bad.push(DOUBT_WORD[d.key] || d.key);
     const rows = Array.isArray(m.intervals) ? cleanIvRows(m.intervals, it.sport) : [];
     rows.forEach((r: any) => { for (const k of Object.keys(IV_LIMITS)) { const lim = ivLimit(k, it.sport)!; const v = r && r[k]; if (typeof v === 'number' && (v < lim[0] || v > lim[1])) { bad.push('Intervall: ' + (FIELD_WORD[k] || k)); break; } } if (r && r.hr && r.maxHr && r.maxHr < r.hr) bad.push('Intervall: Ø Puls über max. Puls'); });

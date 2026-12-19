@@ -1,3 +1,4 @@
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 /* Auftrag 30, Punkt 5: Bestwert, Tageswert und Trend – eine Stelle für Coach, Stufen und Scores.
    Fehler war: „von 50 m (Di 13.10.) auf 75 m (Fr 6.11.)“ – erster gegen letzten Wert, obwohl der Bestwert 100 m (27.10.) war und 75 m nur ein
    Tageswert. Hier gilt für jeden Wert (Strecke am Stück, Pace, Watt, Bestzeiten):
@@ -65,7 +66,7 @@ export function storyText(s: Story, o: StoryText): string {
 }
 // 12,5-m-Becken: halbe Meter bleiben stehen (nicht auf 13 m runden)
 const fmtM = (v: number) => `${Number.isInteger(v) ? v.toLocaleString('de-DE') : String(Math.round(v * 10) / 10).replace('.', ',')} m`;
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mmss = (s: number) => mmssI(s);
 /* Die Werte, für die die App Bestwert/Tageswert/Trend führt (Strecke am Stück, Pace, Watt, Bestzeiten) */
 export const STORY_METRICS: Record<string, { label: string; what: string; higher: boolean; fmt: (v: number) => string; plural?: boolean; stage?: boolean }> = {
   crawl: { label: 'Kraul am Stück', what: 'Kraul am Stück', higher: true, fmt: fmtM, plural: true, stage: true },

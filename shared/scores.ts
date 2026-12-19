@@ -697,7 +697,7 @@ function swimRaw(c: Ctx): Raw {
   const spl = wmedian(swims.filter(a => a.swim && a.swim.strokesPerLength).map(a => ({ v: a.swim!.strokesPerLength!, w: recentW(end, a.date), date: a.date })));
   const parts: ScorePart[] = [
     mk('css', canCrawl ? 'CSS (Schwellen-Pace)' : 'Brust-Tempo', 0.45, cssV, scale(SCALES.swimCss, cssV / f), mmss(cssV) + '/100 m' + (source === 'Brust' ? ' Brust' : ''), { lowerBetter: true }),
-    mk('cont', 'Kraul am Stück', 0.3, cont, cont != null ? scale(SCALES.swimCont, cont) : null, cont ? Math.round(cont) + ' m' : cont == null ? 'unbekannt' : 'noch nicht'),
+    mk('cont', 'Kraul am Stück', 0.3, cont, cont != null ? scale(SCALES.swimCont, cont) : null, cont ? Math.round(cont) + ' m' : cont == null ? 'Noch kein Test' : 'noch nicht'), // Auftrag 54 (6): statt „unbekannt –“
     mk('tech', 'Meter pro Zug', 0.25, dps, dps ? scale(SCALES.swimDps, dps) : null, dps ? de(dps, 2) + ' m' + (spl ? ' (' + (Number.isInteger(spl) ? spl : de(spl)) + ' Züge/Bahn)' : '') : '–', { target: '1,6 m' })
   ];
   const latest = swims.map(a => a.date).sort().pop() || null;

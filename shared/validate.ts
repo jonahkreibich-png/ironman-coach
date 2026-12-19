@@ -1,3 +1,4 @@
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 /* Auftrag 22: Eingaben prüfen – eine Stelle für App, Import und den täglichen Daten-Check.
    - Jedes Feld hat sinnvolle Grenzen und Einheiten (Puls 30-230, Pace mm:ss, Komma oder Punkt).
      Außerhalb: freundlich ablehnen (App) bzw. nicht übernehmen (Import).
@@ -142,7 +143,7 @@ export const parsePace = (v: any): number | null => {
   const r = readTimeInput(v, 'pace');
   return r.err || r.ask ? NaN : r.sec;
 };
-const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const mmss = (s: number) => mmssI(s);
 const de = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 const LABEL: Record<string, string> = { min: 'Dauer', km: 'Distanz', meters: 'Distanz', hr: 'Ø Puls', maxHr: 'max. Puls', rpe: 'RPE', power: 'Watt', maxPower: 'max. Watt', np: 'Normalized Power', cadence: 'Kadenz', maxCadence: 'max. Kadenz', speed: 'Tempo', spl: 'Züge pro Bahn', rate: 'Züge pro Minute', dps: 'Meter pro Zug', temp: 'Temperatur', ascent: 'Höhenmeter', pace: 'Pace', pace100: 'Pace', paceBreast: 'Pace Brust', longestCrawl: 'Kraul am Stück', longestPull: 'Pull Buoy am Stück', crawlShare: 'Kraul-Anteil', swolf: 'SWOLF' };
 const UNIT: Record<string, string> = { min: 'min', km: 'km', meters: 'm', hr: '', maxHr: '', power: 'W', maxPower: 'W', np: 'W', speed: 'km/h', temp: '°C', ascent: 'm', longestCrawl: 'm', longestPull: 'm', crawlShare: '%' };
@@ -305,16 +306,16 @@ export function crossCheck(sport: VSport, m: Record<string, any>): Doubt[] {
     if (kmh > maxKmh) {
       const k10 = km / 10, m60 = min * 60;
       const fix = k10 / (min / 60) <= maxKmh && k10 >= 0.5 ? { key: 'km', value: String(Math.round(k10 * 100) / 100), label: `${de(k10)} km` } : m60 <= 1440 && km / (m60 / 60) <= maxKmh ? { key: 'min', value: String(m60), label: `${m60} min` } : null;
-      out.push({ key: 'speed', text: `${de(km)} km in ${de(min)} min (${de(kmh)} km/h)?${fix ? ` Meintest du ${fix.label}?` : ' Bitte Distanz und Dauer prüfen.'}`, fix, severe: true });
-    } else if (km === 0 || (min >= 60 && km < 0.2)) out.push({ key: 'dist0', text: `Distanz ${de(km)} km bei ${de(min)} min? Weißt du die Distanz nicht, lass das Feld leer.`, fix: { key: 'km', value: '', label: 'Distanz leeren' }, severe: false });
-    if (sport === 'run' && kmh < 2.5 && min >= 20 && km > 0) out.push({ key: 'slow', text: `${de(km)} km in ${de(min)} min wäre langsamer als Gehen. Stimmen die Werte?`, fix: null, severe: false });
+      out.push({ key: 'speed', text: `${de(km)} km in ${duration(min)} (${de(kmh)} km/h)?${fix ? ` Meintest du ${fix.label}?` : ' Bitte Distanz und Dauer prüfen.'}`, fix, severe: true });
+    } else if (km === 0 || (min >= 60 && km < 0.2)) out.push({ key: 'dist0', text: `Distanz ${de(km)} km bei ${duration(min)}? Weißt du die Distanz nicht, lass das Feld leer.`, fix: { key: 'km', value: '', label: 'Distanz leeren' }, severe: false });
+    if (sport === 'run' && kmh < 2.5 && min >= 20 && km > 0) out.push({ key: 'slow', text: `${de(km)} km in ${duration(min)} wäre langsamer als Gehen. Stimmen die Werte?`, fix: null, severe: false });
   }
   if (sport === 'swim' && meters != null && min != null && min > 0) {
     const ms = meters / (min * 60);
     if (ms > MAX_SWIM_MS) {
       const fix = meters / 10 / (min * 60) <= MAX_SWIM_MS && meters >= 100 ? { key: 'meters', value: String(Math.round(meters / 10)), label: `${Math.round(meters / 10)} m` } : null;
-      out.push({ key: 'speed', text: `${meters} m in ${de(min)} min ist schneller als Weltrekord.${fix ? ` Meintest du ${fix.label}?` : ' Bitte prüfen.'}`, fix, severe: true });
-    } else if (meters === 0 && min >= 10) out.push({ key: 'dist0', text: `0 m bei ${de(min)} min? Weißt du die Strecke nicht, lass das Feld leer.`, fix: { key: 'meters', value: '', label: 'Strecke leeren' }, severe: false });
+      out.push({ key: 'speed', text: `${meters} m in ${duration(min)} ist schneller als Weltrekord.${fix ? ` Meintest du ${fix.label}?` : ' Bitte prüfen.'}`, fix, severe: true });
+    } else if (meters === 0 && min >= 10) out.push({ key: 'dist0', text: `0 m bei ${duration(min)}? Weißt du die Strecke nicht, lass das Feld leer.`, fix: { key: 'meters', value: '', label: 'Strecke leeren' }, severe: false });
   }
   const lc = n('longestCrawl'); if (sport === 'swim' && lc != null && meters != null && lc > meters) out.push({ key: 'crawl>total', text: `${lc} m Kraul am Stück, aber nur ${meters} m gesamt?`, fix: null, severe: true });
   const p = n('power'), mp = n('maxPower'); if (p != null && mp != null && mp < p) out.push({ key: 'power>max', text: `Ø ${p} W liegt über max. ${mp} W. Vertauscht?`, fix: { key: 'swapPower', value: '', label: 'Tauschen' }, severe: true });
@@ -331,9 +332,13 @@ export function applyDoubtFix(m: Record<string, any>, key: string, value: string
   return o;
 }
 /** Import: Werte außerhalb der Grenzen nicht übernehmen (eine Uhr mit GPS-Sprung oder Pulsgurt-Fehler darf nichts verfälschen) */
+/** Auftrag 54 (F6): ein gespeicherter oder berechneter Wert ist kein Tippen – „27.4“ (Minuten) wird als Zahl geprüft, nicht als „27:40 oder 27:24?“.
+    Eine Stelle für alle Prüfungen gespeicherter Werte (Einlesen von Aufzeichnungen, nächtlicher Daten-Check). */
+export function checkStored(sport: VSport, k: string, v: any): FieldCheck { return checkField(sport, k, typeof v === 'string' && /^\d+(?:\.\d+)?$/.test(v) ? Number(v) : v); }
 export function cleanImported(sport: VSport, m: Record<string, any>): { metrics: Record<string, any>; dropped: string[] } {
   const out: Record<string, any> = {}; const dropped: string[] = [];
-  for (const [k, v] of Object.entries(m || {})) { const c = checkField(sport, k, v); if (c.ok) out[k] = v; else dropped.push(k); }
+  // Auftrag 54 (F6): Werte aus Aufzeichnungen sind gerechnet, nicht getippt – „27.4“ (Minuten) als Zahl prüfen, nicht als „27:40 oder 27:24?“
+  for (const [k, v] of Object.entries(m || {})) { const c = checkStored(sport, k, v); if (c.ok) out[k] = v; else dropped.push(k); }
   // Widerspruch Distanz/Dauer (GPS): Tempo-Felder fallen weg, die Dauer bleibt
   if (crossCheck(sport, out).some(d => d.key === 'speed')) { for (const k of ['km', 'meters', 'pace', 'pace100', 'speed']) if (k in out) { delete out[k]; dropped.push(k); } }
   if (crossCheck(sport, out).some(d => d.key === 'hr>max')) { delete out.maxHr; dropped.push('maxHr'); }
@@ -381,4 +386,5 @@ export const INPUTS: Record<string, Record<string, InputSpec>> = {
     bikeLongestMin: { label: 'Längste Ausfahrt', unit: 'min', min: 0, max: 1440, hm: 'min', units: { h: 60 } },
     trainingMinutes: { label: 'Trainingsdauer', unit: 'min', min: 10, max: 300, hm: 'min', units: { h: 60 } }, gameMinutes: { label: 'Spieldauer', unit: 'min', min: 10, max: 300, hm: 'min', units: { h: 60 } }
   }
-};
+};import { duration } from './i18n';
+

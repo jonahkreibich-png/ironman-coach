@@ -16,6 +16,7 @@ import { isAutoLaps, lapKinds } from './activity/structure';
 import { swimBase, type Profile } from './profile';
 import { localDate } from './tz';
 import { hasWattMeter } from './bikespeed';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type IvSport = 'run' | 'bike' | 'swim';
 /** Ein eingetragenes bzw. gemessenes Intervall (mit der Pause danach). Alle Werte optional. */
@@ -156,12 +157,12 @@ export interface IvEval {
 const RPE_ZONE: Record<number, [number, number]> = { 1: [1, 3], 2: [2, 4], 3: [5, 6], 4: [7, 8], 5: [8, 10] };
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 export const paceToSec = (v: any): number | null => { const m = /^(\d{1,2})[:.,](\d{2})$/.exec(String(v == null ? '' : v).trim()); return m && +m[2] < 60 ? +m[1] * 60 + +m[2] : null; };
-export const secToPace = (s: number | null | undefined): string => s == null || !Number.isFinite(s) ? '' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`.replace(/:60$/, ':59');
+export const secToPace = (s: number | null | undefined): string => s == null || !Number.isFinite(s) ? '' : mmssI(s);
 const avg = (a: (number | null | undefined)[]): number | null => { const v = a.filter((x): x is number => x != null && Number.isFinite(x)); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : null; };
 const wavg = (a: { v: number | null | undefined; w: number }[]): number | null => { const v = a.filter(x => x.v != null && Number.isFinite(x.v) && x.w > 0) as { v: number; w: number }[]; const sw = v.reduce((s, x) => s + x.w, 0); return sw ? v.reduce((s, x) => s + x.v * x.w, 0) / sw : null; };
 const r0 = (x: number | null) => (x == null ? null : Math.round(x));
 const r1 = (x: number | null) => (x == null ? null : Math.round(x * 10) / 10);
-const minTxt = (sec: number) => sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')} min` : `${sec / 60} min`;
+const minTxt = (sec: number) => sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? `${mmssI(sec)} min` : `${sec / 60} min`;
 
 /* ---------- Soll aus dem Plan ---------- */
 export interface IvThresholds { lthrRun?: number | null; lthrBike?: number | null; ftp?: number | null; runThrSec?: number | null; css?: number | null; powerMeter?: boolean;

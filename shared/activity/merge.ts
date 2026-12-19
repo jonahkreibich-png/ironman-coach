@@ -8,8 +8,9 @@ import type { Activity, Source } from './analyze';
 import { splitsFromLaps } from '../fields';
 import { crawlOf } from '../results';
 import { cleanImported } from '../validate';
+import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
-export type MetricGroup = 'workouts' | 'sleep' | 'hrv' | 'restingHR' | 'temp' | 'spo2' | 'breath' | 'load' | 'weight';
+export type MetricGroup = 'workouts' | 'sleep' | 'hrv' | 'restingHR' | 'temp' | 'spo2' | 'breath' | 'load' | 'cardio' | 'weight';
 export const DEFAULT_PRIORITY: Record<MetricGroup, Source[]> = {
   workouts: ['healthfit', 'file', 'healthkit', 'polar', 'suunto', 'coros', 'wahoo', 'zepp', 'fitbit', 'whoop', 'shortcut', 'intervals', 'manual'],
   sleep: ['oura', 'whoop', 'withings', 'fitbit', 'polar', 'healthkit', 'shortcut', 'healthfit', 'intervals', 'zepp'],
@@ -19,12 +20,14 @@ export const DEFAULT_PRIORITY: Record<MetricGroup, Source[]> = {
   spo2: ['oura', 'whoop', 'fitbit', 'withings', 'healthkit', 'shortcut', 'intervals'],
   breath: ['oura', 'whoop', 'fitbit', 'healthkit', 'shortcut', 'intervals'],
   load: ['intervals'],
+  // Auftrag 54 (3): Cardiofitness (VO2max) und Cardio-Erholung kommen vor allem aus Apple Health (Kurzbefehl), nicht nur aus intervals.icu
+  cardio: ['healthkit', 'shortcut', 'healthfit', 'intervals', 'polar', 'fitbit', 'whoop', 'zepp'],
   weight: ['withings', 'healthkit', 'shortcut', 'healthfit', 'fitbit', 'intervals']
 };
 export const FIELD_GROUP: Record<string, MetricGroup> = {
   sleepHours: 'sleep', sleepQuality: 'sleep', remSleep: 'sleep', deepSleep: 'sleep', sleepLatency: 'sleep',
   hrv: 'hrv', restingHR: 'restingHR', bodyTemp: 'temp', spo2: 'spo2', breathingRate: 'breath',
-  ctl: 'load', atl: 'load', tsb: 'load', loadRatio: 'load', vo2max: 'load', cardioRecovery: 'load', weight: 'weight'
+  ctl: 'load', atl: 'load', tsb: 'load', loadRatio: 'load', vo2max: 'cardio', cardioRecovery: 'cardio', weight: 'weight'
 };
 export const SOURCE_LABEL: Record<string, string> = {
   healthfit: 'HealthFit', file: 'Datei', shortcut: 'Kurzbefehl', intervals: 'intervals.icu', oura: 'Oura', whoop: 'WHOOP', polar: 'Polar',
@@ -142,7 +145,7 @@ export function metricsFromActivity(a: Activity): Record<string, any> {
 }
 function metricsFromActivity0(a: Activity): Record<string, any> {
   const m: Record<string, any> = {};
-  const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  const mmss = (s: number) => mmssI(s);
   if (a.min != null) m.min = String(a.min);
   if (a.avgHr != null) m.hr = String(a.avgHr);
   // Felder statt Notizen (Auftrag 7)

@@ -261,7 +261,7 @@ describe('Punkt 4: Wochenrückblick', () => {
     const t = weeklyReview(c, SUN, [], null).text; expect(t).toMatch(/Fitness gesunken: [\d,]+ → [\d,]+ \(−\d+ %\), weil du krank warst/); expect(t).not.toMatch(/leider|schlecht/i);
   });
   it('Bedeutung der Belastungswerte: Zahl und Wort', () => {
-    const l = loadLines({ ctl: 32, before: 28, atl: 40, tsb: -8, acwr: 1.25, span: 'in 4 Wochen' }); expect(l.map(x => `${x.name} ${x.value} – ${x.text}`)).toEqual(['Fitness 32 – in 4 Wochen gestiegen (vorher 28, +14 %)', 'Müdigkeit 40 – dein Training der letzten 7 Tage', 'Form −8 – ausgeglichen', 'Belastung 1,25 – passt zu dem, was du gewohnt bist']);
+    const l = loadLines({ ctl: 32, before: 28, atl: 40, tsb: -8, acwr: 1.25, span: 'in 4 Wochen' }); expect(l.map(x => `${x.name} ${x.value} – ${x.text}`)).toEqual(['Fitness 32 – in 4 Wochen gestiegen (vorher 28, +14 %)', 'Müdigkeit 40 – dein Training der letzten 7 Tage', 'Form −8 – ausgeglichen', 'Letzte 7 Tage +25 % – passt zu dem, was du gewohnt bist']);
     expect(change(31.8, 32.4)).toBe('31,8 → 32,4 (+2 %)'); expect(change(32.41, 32.42)).toBe('32,4');
   });
 });

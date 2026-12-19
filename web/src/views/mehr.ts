@@ -11,7 +11,7 @@ import { backupDue } from './daten';
 import { APP, APP_RELEASE } from '../config';
 import { daysUntil } from '../../../shared/race';
 import { notifySummary, themeLabel } from './einstellungen';
-import { LOOK_ALLOWED, newLook } from '../look';
+import { LOOK_ALLOWED, LOOKS, LOOK_NAMES, lookOf, variant } from '../look';
 
 interface Row { sub: string; icon: string; color: string; title: string; sub2?: string; value?: string; badge?: string; keys?: string }
 interface Group { title: string; rows: Row[] }
@@ -90,7 +90,7 @@ function profileCard(): string {
 }
 
 export function lookSwitch(): string {
-  return `<div class="card look-switch" data-look-switch><div class="spread"><span class="grow"><b>Neues Design ausprobieren</b><br><span class="xs muted">Nur in der Test-Umgebung. Alt und neu jederzeit wechselbar.</span></span></div><div class="seg" role="group" aria-label="Design">${[['alt', 'Bisher'], ['neu', 'Neu']].map(([v, l]) => `<button class="${(newLook() ? 'neu' : 'alt') === v ? 'on' : ''}" data-act="set-look" data-v="${v}" aria-pressed="${(newLook() ? 'neu' : 'alt') === v}">${l}</button>`).join('')}</div></div>`;
+  return `<div class="card look-switch" data-look-switch><div class="spread"><span class="grow"><b>Neues Design ausprobieren</b><br><span class="xs muted">Nur in der Test-Umgebung. Drei Entwürfe: A Ruhig, B Sportlich, C Kompakt.${variant() ? ` Jetzt: ${LOOK_NAMES[variant()!]}.` : ''}</span></span></div><div class="seg" role="group" aria-label="Design">${LOOKS.map(([v, l]) => `<button class="${lookOf() === v ? 'on' : ''}" data-act="set-look" data-v="${v}" aria-pressed="${lookOf() === v}">${l}</button>`).join('')}</div></div>`;
 }
 export function renderMehr(): string {
   const q = norm(QUERY.trim());

@@ -35,6 +35,29 @@ describe('Auftrag 36: Plan-Regeln – Ursachen behoben', () => {
     expect(eff[1].reducedByCoach && eff[2].reducedByCoach).toBe(true);
     expect(rules(o, eff, eff[1].startDate).filter(i => i.rule === 'longStep' || i.rule === 'recoveryDepth')).toEqual([]);
   });
+  test('Auftrag 54 (P8): Deckelung des langen Laufs nach dem echten Training („-long-“) ist eine Kürzung, die Woche danach kein Sprung', () => {
+    const o = plan('erfahren-md-marathon');
+    const lrs = o.weeks.map((w: any) => w.days.flatMap((d: any) => d.sessions).find((s: any) => s.sport === 'run' && (s.long || /^Lang/.test(s.title))));
+    const k = lrs.findIndex((s: any, i: number) => i > 0 && s && lrs[i + 1] && lrs[i + 1].plannedMinutes >= s.plannedMinutes && !o.weeks[i].isRecoveryWeek && !o.weeks[i + 1].isRecoveryWeek);
+    expect(k).toBeGreaterThan(0);
+    const lr = lrs[k]; const id = `week-${o.weeks[k].weekNumber}-long-${lr.id}`;
+    const adj = { [id]: { id, type: 'modify', sessionId: lr.id, set: { plannedMinutes: lr.plannedMinutes - 30 }, reason: 'An dein Training angepasst: längster Lauf zuletzt 60 min' } };
+    const eff = C.applyAdjustments(o.weeks, adj);
+    expect(rules(o, eff, eff[k].startDate).filter(i => i.rule === 'longStep')).toEqual([]);
+    // dasselbe als Umwandlung „von dir“ (kürzer), wie die App sie speichert (Kennung „<uid>-cv“, Feld converted)
+    const cv = { 'u1-cv': { id: 'u1-cv', group: 'u1', type: 'modify', sessionId: lr.id, set: { plannedMinutes: lr.plannedMinutes - 30, converted: 'shorter' }, reason: 'von dir: kürzer' } };
+    expect(rules(o, C.applyAdjustments(o.weeks, cv), eff[k].startDate).filter(i => i.rule === 'longStep')).toEqual([]);
+  });
+  test('Auftrag 54 (P8, ganze Art): jede Anpassungsart der Wochenanpassung ist als Kürzung oder ausdrücklich als keine eingeordnet', async () => {
+    const { CUT_ADJ } = await import('../../shared/trainingrules');
+    const fs = await import('node:fs');
+    const src = fs.readFileSync('shared/core.ts', 'utf8');
+    const kinds = [...new Set([...src.matchAll(/id: `\$\{group\}-([a-z]+)-/g)].map(m => m[1]))];
+    // keine Kürzung: Leitern/Stufen/Bibliothek/Schwimmtempo ändern Inhalt oder Form, nicht den Umfang
+    const NO_CUT = ['ladder', 'lib', 'stage', 'css'];
+    expect(kinds.length).toBeGreaterThan(3);
+    for (const k of kinds) expect(`${k}: ${CUT_ADJ.test(`week-1-${k}-x`) || NO_CUT.includes(k)}`).toBe(`${k}: true`);
+  });
   test('Erholungswoche nach einem A/B-Wettkampf wird nicht mit einer Aufbauwoche vor dem Rennen verglichen', () => {
     const o = plan('olympisch-erfahren');
     const weeks = copy(o.weeks);

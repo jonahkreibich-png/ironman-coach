@@ -5,6 +5,7 @@ import { GENERIC_LTHR } from '../profile';
 import { appTz } from '../tz';
 import { isAutoLaps, lapKinds, streamStructure, paceTrend, statsOf, type Pattern } from './structure';
 import { minuteSeries, type MinuteSeries } from '../sections';
+import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type Source = 'healthfit' | 'file' | 'shortcut' | 'intervals' | 'oura' | 'whoop' | 'polar' | 'withings' | 'fitbit' | 'suunto' | 'coros' | 'wahoo' | 'zepp' | 'healthkit' | 'manual';
 
@@ -193,7 +194,7 @@ export function analyze(raw: RawActivity, o: AnalyzeOpts): Activity {
     let next = 1000, startT = recs[0].t, hrs: number[] = [];
     for (const r of recs) {
       if (r.hr != null && r.hr > 30) hrs.push(r.hr);
-      if (r.dist != null && r.dist >= next) { const sec = r.t - startT; splits.push({ km: next / 1000, pace: Math.floor(sec / 60) + ':' + String(Math.round(sec % 60)).padStart(2, '0'), hr: hrs.length ? Math.round(avg(hrs)!) : null }); startT = r.t; hrs = []; next += 1000; if (splits.length >= 50) break; }
+      if (r.dist != null && r.dist >= next) { const sec = r.t - startT; splits.push({ km: next / 1000, pace: mmssI(sec), hr: hrs.length ? Math.round(avg(hrs)!) : null }); startT = r.t; hrs = []; next += 1000; if (splits.length >= 50) break; }
     }
   }
   return {
@@ -201,7 +202,8 @@ export function analyze(raw: RawActivity, o: AnalyzeOpts): Activity {
     source: o.source, sources: [o.source],
     sport, date: localDate(raw.startMs, o.tz), startMs: raw.startMs, name: raw.name,
     indoor: raw.indoor, openWater: raw.openWater,
-    min: movingSec != null ? Math.round(movingSec / 60) : null,
+    // Auftrag 54 (1c, Fehlerart W8): Dauer sekundengenau wie Abschnitte und Runden (57:17 statt „57 min“) – sonst passt die Summe der Runden nicht zur Gesamtdauer
+    min: movingSec != null ? Math.round(Math.round(movingSec) / 60 * 10000) / 10000 : null,
     elapsedMin: T.elapsedSec != null ? Math.round(T.elapsedSec / 60) : null,
     km,
     avgHr, maxHr, avgPower: T.avgPower ?? (usePower ? Math.round(avg(recs.map(r => r.power).filter((x): x is number => x != null && x > 0))!) : null),

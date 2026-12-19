@@ -16,6 +16,7 @@ import { type Env, berlinParts, addDaysStr, getMeta, setMeta } from './store';
 import { loadState } from './coach';
 import { weekReport, monthReport } from '../../shared/coach/weekly';
 import { sendPush } from './webpush';
+import { mmss as mmssI } from '../../shared/i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 
 export const DEFAULT_PREFS = {
@@ -194,8 +195,8 @@ function openCount(L, date) {
 function sessLine(s, L) {
   const st = L.state.sessions[s.id] || {};
   const t = s.slot === 'am' && !(st && st.time) && slotContradicted(L.state, addDaysStr(berlinParts().date, 0), 'morning') ? null : C.sessionTime(s, st);
-  // Auftrag 46: Dauer nur, wenn sie nicht schon im Titel steht
-  return `${t ? t + ' ' : ''}${shortTitle(s)}${s.plannedMinutes && !new RegExp(`\\b${s.plannedMinutes} min`).test(s.title) ? ' (' + s.plannedMinutes + ' min)' : ''}`;
+  // Auftrag 46: Dauer nur, wenn sie nicht schon im Titel steht. Auftrag 54: steht eine Dauer im Titel, keine zweite dazu („Schwimmen 25 min (24 min)“)
+  return `${t ? t + ' ' : ''}${shortTitle(s)}${s.plannedMinutes && !/\b\d+ min\b/.test(shortTitle(s)) ? ' (' + s.plannedMinutes + ' min)' : ''}`;
 }
 const hhmm = (m: number) => { const x = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(x / 60)).padStart(2, '0') + ':' + String(x % 60).padStart(2, '0'); };
 const dowOf = (date: string) => new Date(date + 'T12:00:00Z').getUTCDay();
@@ -445,8 +446,10 @@ export function buildJobs(L, b, prefs, prevMin, hist?: Record<string, { day: str
     if (g && (d === 6 || d === 1) && due(X.race || '18:00')) {
       const br = briefing(g, date);
       const first = br.text.split(/(?<=\.)\s/).slice(0, 2).join(' ');
-      jobs.push({ type: 'race', key: 'race-' + (g.id || g.date) + '-' + d, title: d === 6 ? `Wettkampfwoche: ${g.name || 'dein Wettkampf'}` : `${br.title}: ${g.name || 'dein Wettkampf'}`,
-        body: `${first} Countdown und Checkliste: Mehr → Wettkampf.`, url: './?go=wettkampf', until: bed });
+      // Auftrag 54: Titel höchstens 45 Zeichen – bei langem Namen steht der Name im Text (umschreiben statt abschneiden)
+      const name = g.name || 'dein Wettkampf'; const head = d === 6 ? 'Wettkampfwoche' : br.title; const full = `${head}: ${name}`; const fits = full.length <= 45;
+      jobs.push({ type: 'race', key: 'race-' + (g.id || g.date) + '-' + d, title: fits ? full : head,
+        body: `${fits ? '' : d === 6 ? `${name} in 6 Tagen. ` : `${name} ist morgen. `}${first} Countdown und Checkliste: Mehr → Wettkampf.`, url: './?go=wettkampf', until: bed });
     }
   }
   // „Wie war's?“ nach der typischen Trainingszeit (Ende der Einheit + 45 min), nur wenn noch offen; ohne bekannte Zeit zur eingestellten Abendzeit
@@ -535,7 +538,7 @@ export async function checkAchievements(env: Env, uid: number, L: any, date: str
   if (!prev) return []; // erster Lauf: nur merken
   const out: any[] = [];
   const recent = d => d >= addDaysStr(date, -2);
-  const fmtPace = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  const fmtPace = s => mmssI(s);
   if (now.swimPace && recent(now.swimPace.date) && (!prev.swimPace || now.swimPace.v < prev.swimPace.v - 0.5)) out.push({ key: 'best-swim-' + now.swimPace.id, title: 'Neuer Bestwert 🎉', body: `Schwimm-Pace ${fmtPace(now.swimPace.v)} pro 100 m. Stark!`, url: './?go=fortschritt' });
   if (now.spl && recent(now.spl.date) && (!prev.spl || now.spl.v < prev.spl.v)) out.push({ key: 'best-spl-' + now.spl.id, title: 'Neuer Bestwert 🎉', body: `Nur ${now.spl.v} Züge pro Bahn. Dein Zug wird länger!`, url: './?go=fortschritt' });
   if (now.runEff && recent(now.runEff.date) && (!prev.runEff || now.runEff.v > prev.runEff.v * 1.01)) out.push({ key: 'best-eff-' + now.runEff.id, title: 'Neuer Bestwert 🎉', body: `Lauf-Effizienz ${String(Math.round(now.runEff.v * 100) / 100).replace('.', ',')} m pro Herzschlag. Dein Herz arbeitet sparsamer.`, url: './?go=fortschritt' });

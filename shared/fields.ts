@@ -11,6 +11,7 @@ import { vdot, timeForVdot } from './vdot';
 import { testGuide, testKeyOf } from './testguide';
 import { OFF_BIKE_BASE, TRI_BIKE_IF, OPEN_WATER_F, wetsuitF, swimRaceAdd } from './prognosis';
 import { wattsTrusted } from './scores';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type FieldKind = 'num' | 'pace' | 'text' | 'select' | 'splits' | 'exercises';
 export interface FieldDef { key: string; label: string; unit?: string; kind: FieldKind; options?: [string, string][]; ph?: string; more?: boolean; /** nur bei Tests */ test?: boolean }
@@ -77,7 +78,7 @@ export const FEEL: [string, string][] = [['1', 'sehr frisch'], ['2', 'frisch'], 
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 const paceSec = (v: any): number | null => { const m = /^(\d+)[:.,](\d{1,2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };
-const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const mmss = (s: number) => mmssI(s);
 
 /* ---------- Werte einer Einheit lesen (für Scores, Coach, Analyse) ---------- */
 export interface Fields { min: number | null; km: number | null; meters: number | null; paceSec: number | null; pace100: number | null; hr: number | null; maxHr: number | null;
@@ -500,7 +501,7 @@ export function thresholdPaceFromRace(km: number, sec: number): number | null {
   return Math.round(3600 / ((lo + hi) / 2) * 1000);
 }
 const RACE_HR: Record<string, number> = { run_5k: 1.03, run_10k: 1.01, run_half: 0.98, run_marathon: 0.93 };
-const fmtH = (sec: number) => { const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = Math.round(sec % 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} h` : `${m}:${String(s).padStart(2, '0')} min`; };
+const fmtH = (sec: number) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; /* Auftrag 54: erst runden (sonst „4:60 min“) */ return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} h` : `${m}:${String(s).padStart(2, '0')} min`; };
 export function raceTestUpdate(state: any, weeks: any[], profile: any, today: string): TestUpdate | null {
   const th = profile.thresholds || {}; const applied: string[] = profile.appliedTests || [];
   const when = (d: string) => `${d.slice(8)}.${d.slice(5, 7)}.`;
@@ -612,6 +613,23 @@ const CHANGE_LABEL: Record<string, [string, (v: any) => string]> = {
   lthrBike: ['Schwellenpuls Rad', v => `${v}`], ftp: ['FTP', v => `${v} W`], thresholdSpeedBikeKmh: ['Schwellen-Tempo Rad', v => `${kmh1(v)} km/h`],
   cssSec: ['Schwimm-Schwelle (CSS)', v => `${mmss(v)}/100 m`], crawl25Sec: ['25 m Kraul', v => mmss(v)], breast100Sec: ['Brust-Tempo', v => `${mmss(v)}/100 m`]
 };
+/** Auftrag 54 (4): Schwellen und Testwerte im Verlauf – aus dem Test-Protokoll (Stand vor jedem Test) und den heutigen Werten.
+ *  Je Wert: Stand nach jedem nicht zurückgenommenen Test, dazu der Wert davor. */
+export const LOWER_IS_BETTER_THR = new Set(['thresholdPaceRunSec', 'cssSec', 'crawl25Sec', 'breast100Sec']);
+export function thresholdHistory(profile: any): { key: string; label: string; fmt: (v: any) => string; prev: number | null; pts: { date: string; v: number }[] }[] {
+  const log = (((profile && profile.testLog) || []) as TestLogEntry[]).filter(e => e && !e.undone && e.date && e.before && e.before.thresholds).sort((a, b) => a.date.localeCompare(b.date));
+  const th = (profile && profile.thresholds) || {}; const out: { key: string; label: string; fmt: (v: any) => string; prev: number | null; pts: { date: string; v: number }[] }[] = [];
+  for (const [key, [label, fmt]] of Object.entries(CHANGE_LABEL)) {
+    if (key === 'aetHr') continue;
+    const es = log.filter(e => Object.prototype.hasOwnProperty.call(e.before.thresholds, key));
+    if (!es.length) continue;
+    const pts: { date: string; v: number }[] = [];
+    es.forEach((e, i) => { const after = i + 1 < es.length ? es[i + 1].before.thresholds[key] : th[key]; if (typeof after === 'number' && Number.isFinite(after)) pts.push({ date: e.date, v: after }); });
+    const prev = es[0].before.thresholds[key];
+    if (pts.length) out.push({ key, label, fmt, prev: typeof prev === 'number' ? prev : null, pts });
+  }
+  return out;
+}
 export function testChanges(profile: any, thresholds: Record<string, any>, skills?: Record<string, any>): string[] {
   const th = profile.thresholds || {}; const out: string[] = [];
   for (const [k, v] of Object.entries(thresholds || {})) { const L = CHANGE_LABEL[k]; if (!L || v == null || JSON.stringify(th[k]) === JSON.stringify(v)) continue; out.push(`${L[0]} ${th[k] != null ? L[1](th[k]) + ' → ' : ''}${L[1](v)}`); }

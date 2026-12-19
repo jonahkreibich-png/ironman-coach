@@ -25,6 +25,7 @@ import { evaluateIntervals, plannedIntervals, evalToIntervalOut, ivDiffNotes, iv
 import { mainPart, type MainPart } from '../sections';
 import { doneSummary, doneSentence, type DoneSummary } from '../ablauf';
 import { shortTitle } from '../texttidy';
+import { duration } from '../i18n';
 
 export interface ReviewOpt { label: string; say: string; go?: string }
 export interface Review { intent: 'review'; text: string; options: ReviewOpt[]; good: string[]; better: string[]; next: string[]; missing: string[]; items: number }
@@ -428,11 +429,11 @@ function structureNote(d: Done, v: Vals, s: any, hard: boolean): { good: string[
     if (changes && p.workSec && p.workSec.length && main.min) {
       const med = [...p.workSec].sort((a, b) => a - b)[Math.floor(p.workSec.length / 2)];
       const plan = main.min * 60;
-      const n = v.intervals ? v.intervals.count : p.reps || 0; const len = de(Math.round(med / 6) / 10);
+      const n = v.intervals ? v.intervals.count : p.reps || 0; const len = duration(med / 60); // Auftrag 54 (1b): mm:ss statt „2,5 min“
       const cnt = n >= main.reps ? `${n} von ${main.reps} Intervallen geschafft` : `${n} von ${main.reps} Intervallen`;
-      if (Math.abs(med / plan - 1) <= 0.25 && n >= main.reps) out.good.push(`${cnt}, je etwa ${len} min wie geplant.`);
-      else if (Math.abs(med / plan - 1) <= 0.25) out.better.push(`${cnt}, je etwa ${len} min. Lieber alle etwas ruhiger als die letzten auslassen.`);
-      else out.better.push(`${cnt}, im Schnitt ${len} min statt ${de(main.min)} min.`);
+      if (Math.abs(med / plan - 1) <= 0.25 && n >= main.reps) out.good.push(`${cnt}, je etwa ${len} wie geplant.`);
+      else if (Math.abs(med / plan - 1) <= 0.25) out.better.push(`${cnt}, je etwa ${len}. Lieber alle etwas ruhiger als die letzten auslassen.`);
+      else out.better.push(`${cnt}, im Schnitt ${len} statt ${duration(main.min)}.`);
       out.counted = true;
     } else if (!changes && !v.intervals && v.fromWatch) {
       out.better.push(`Geplant war ${s.title}. In deinen Daten sehe ich keine Tempowechsel${p.autoLaps ? ' (die Uhr hat nur automatisch Runden gesetzt, z. B. jeden Kilometer)' : ''}. Starte die Einheit beim nächsten Mal als Workout auf der Uhr oder drück bei jeder Belastung die Rundentaste, dann sehe ich die Intervalle.`);
@@ -542,7 +543,7 @@ export function reviewWeek(ctx: EngineCtx, compare: boolean, offset = 0): Review
   if (W1.items.length || compare) {
     const dm = W1.min ? Math.round((W0.min / W1.min - 1) * 100) : null;
     cmp.push(`Umfang ${hh(W0.min)} statt ${hh(W1.min)}${dm != null ? ` (${dm >= 0 ? '+' : ''}${dm} %)` : ''}, ${doneN} statt ${W1.items.length} Einheiten.`);
-    if (dm != null && dm > 20 && !offset) better.push(`Der Umfang ist um ${dm} % gestiegen. Mehr als 10-15 % pro Woche erhöht das Verletzungsrisiko.`);
+    if (dm != null && dm > 20 && !offset) better.push(`Der Umfang ist um ${dm} % gestiegen. Mehr als 10-15 % pro Woche ist viel auf einmal.`);
     if (W0.eff && W1.eff) {
       const dp = Math.round(W0.eff.pace - W1.eff.pace), dh = Math.round(W0.eff.hr - W1.eff.hr);
       const line = `Lockere Läufe: Ø ${mmss(W0.eff.pace)}/km bei Puls ${Math.round(W0.eff.hr)}, letzte Woche ${mmss(W1.eff.pace)}/km bei ${Math.round(W1.eff.hr)}.`;

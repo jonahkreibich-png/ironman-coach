@@ -80,6 +80,8 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
   if (o.sex === 'm' && /\bFrauen\b|\bZyklus\b(?! des Plans)|\bPeriode\b|Wechseljahre/.test(t)) out.push('Hinweis für Frauen bei Männern');
   if (o.sex === 'f' && /\bals Mann\b/.test(t)) out.push('Hinweis für Männer bei Frauen');
   if (/(wird|werden) länger|geht es nach oben/.test(t + ' ' + title) && /so gut wie dein Bestwert/.test(t)) out.push('widersprüchlich: „länger“ und „so gut wie dein Bestwert“');
+  // Auftrag 54 (1b): Minuten nie mit Komma, sondern mm:ss („22:30 min“)
+  { const dm = /(?<![\d:])\d+,\d+ ?(?:min|Minuten)\b/.exec(t + ' ' + title); if (dm) out.push(`Minuten mit Komma: ${dm[0]}`); }
   // Auftrag 49: Reste aus dem Zusammenbau – doppelte bzw. verschachtelte Klammern, leere oder offene Klammern, Klammerhinweis, der ein Wort
   // davor bzw. der Überschrift wiederholt („einschwimmen … (einschwimmen)“), abgehackte Sätze („… und“, „danach Technik:“ am Ende)
   for (const line of t.split('\n')) {
@@ -90,7 +92,8 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
     for (const m of line.matchAll(/\(([^()\d]{3,40})\)/g)) {
       const inner = n(m[1]).split(' ').filter(w => w.length >= 5);
       // nur im selben Satz („…; am 14.10. 100 m (Bestwert)“ zweimal in einer Zeile mit Kraul und Pull Buoy ist kein Rest)
-      const sentence = line.slice(0, m.index).split(/[.;!?]\s|\s–\s/).pop() || '';
+      // Auftrag 54: Aufzählung („Schwimmen (Generalprobe), Rad und Koppellauf (Generalprobe)“) – jede Einheit für sich
+      const sentence = line.slice(0, m.index).split(/[.;!?]\s|\s–\s|,\s|\sund\s/).pop() || '';
       const before = new Set([...n(sentence).split(' '), ...n(o.head || '').split(' ')]);
       const rep = inner.find(w => before.has(w));
       if (rep) out.push(`Klammer wiederholt „${rep}“: ${line.slice(0, 80)}`);

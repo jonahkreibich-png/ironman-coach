@@ -21,7 +21,7 @@ import { previewReplan, replanFuture } from '../replan';
 export function renderFortschritt(): string {
   const d = D();
   const f = d.form;
-  let h = `<div class="card"><div class="spread"><div><div class="lbl">${termLink('Gesamt-Form', t('prog.form'))}</div><div class="hero-num">${f.score}<small class="xs muted"> / 100</small></div></div>${d.goal ? `<div style="text-align:right" class="small muted">${esc(t('prog.formOf', { name: d.goal.name }))}<br>${termLink('CTL')} ${num(f.ctl ?? 0, 0)} / ${f.target}</div>` : ''}</div>
+  let h = `<div class="card"><div class="spread"><div><div class="lbl">${termLink('Gesamt-Form', t('prog.form'))}</div><div class="hero-num">${f.score}<small class="xs muted"> / 100</small></div></div>${d.goal ? `<div style="text-align:right" class="small muted">${esc(t('prog.formOf', { name: d.goal.name }))}<br>${/* Auftrag 54 (6): kein „CTL 29 / 95“ */ termLink('CTL', 'Fitness')} ${num(f.ctl ?? 0, 0)} von ${f.target}</div>` : ''}</div>
     ${bar(f.score, 'var(--accent)')}${d.goal && f.ctl != null && f.target ? `<div class="xs muted" data-form-mean>${esc(f.ctl >= f.target ? t('prog.formReached') : t('prog.formShare', { p: Math.round(f.ctl / f.target * 100) }))}</div>` : ''}${f.why && f.why.length ? `<details class="more" data-form-why><summary>Warum?</summary><div class="body xs">${f.why.map((x: string) => `<p>${esc(x)}</p>`).join('')}</div></details>` : ''}</div>`;
   h += fold('scores', t('prog.scores'), d.scores.map(s => `${sportLabel(s.sport)} ${s.score}`).join(' · '), `<div class="score-grid">${d.scores.map(s => {
     const first = s.trend[0].score, last = s.score; const delta = last - first;
@@ -156,7 +156,7 @@ function markBar(sub: number | null, marks: any[], color: string): string {
    keine Zahl geht verloren. Die gezählten Einheiten bleiben eine eigene aufklappbare Liste. */
 const SHEET_BARS = 4;
 function partRow(p: any, col: string): string {
-  return `<div class="part" data-part="${esc(p.key)}"><span class="small"><b>${esc(p.label)}</b><br><span class="muted">${esc(p.value)}</span></span><span class="small num" style="align-self:center">${p.sub == null ? '–' : Math.round(p.sub)}</span>
+  return `<div class="part" data-part="${esc(p.key)}"><span class="small"><b>${esc(p.label)}</b><br><span class="muted">${esc(p.value)}</span></span>${/* Auftrag 54 (6): ohne Wert keine Zahl („unbekannt –“), mit Wert „17 von 100“ statt einer nackten Zahl */ p.sub == null ? '' : `<span class="small num" style="align-self:center" data-part-sub>${Math.round(p.sub)} <span class="xs muted">von 100</span></span>`}
       <div style="grid-column:1/-1">${markBar(p.sub, p.marks || [], col)}</div>${(p.marks || []).length ? `<div class="xs marks" style="grid-column:1/-1">${p.marks.map((m: any) => `<span class="mk-t ${m.kind}">${esc(m.text)}</span>`).join(' · ')}</div>` : p.target ? `<div class="xs muted" style="grid-column:1/-1">${esc(t('prog.good'))} ${esc(p.target)}</div>` : ''}</div>`;
 }
 export function sheetParts(parts: any[]): { top: any[]; rest: any[] } {

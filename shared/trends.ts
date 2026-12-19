@@ -8,11 +8,15 @@ import { zoneSeconds, type Activity } from './activity/analyze';
 import { sleepNeed, type Profile } from './profile';
 import { wattsTrusted, withMain } from './scores';
 import { change, ratioWord } from './meaning';
+import { cardioPoints, cardioOrigin, vo2Class, recoveryText, VO2_MAX_AGE_DAYS } from './cardio';
+import { ageOf } from './profile';
+import { thresholdHistory, LOWER_IS_BETTER_THR } from './fields';
 
 export type Period = '4w' | '3m' | '1y';
 export const PERIOD_DAYS: Record<Period, number> = { '4w': 28, '3m': 91, '1y': 365 };
-export type TrendGroup = 'recovery' | 'fitness' | 'efficiency' | 'intensity' | 'swim' | 'bests' | 'long' | 'relations';
-export const GROUPS: TrendGroup[] = ['recovery', 'fitness', 'efficiency', 'intensity', 'swim', 'bests', 'long', 'relations'];
+export type TrendGroup = 'goal' | 'recovery' | 'fitness' | 'efficiency' | 'intensity' | 'swim' | 'bests' | 'long' | 'relations';
+/** Auftrag 54 (4): Wichtigstes zuerst – Ziel und Plan, dann Erholung und Fitness */
+export const GROUPS: TrendGroup[] = ['goal', 'recovery', 'fitness', 'efficiency', 'intensity', 'swim', 'bests', 'long', 'relations'];
 export interface Pt { date: string; [k: string]: number | string | null }
 export interface TrendSeries { key: string; name: string; color: string; dashed?: boolean }
 export interface TrendCard {
@@ -27,11 +31,14 @@ export interface TrendCard {
   /** kleine Linie (Sparkline) */
   spark?: number[];
   /** Verlauf für die Detailansicht */
-  chart?: { pts: Pt[]; series: TrendSeries[]; lines?: { v: number; label: string; color?: string }[]; invert?: boolean; fmt?: 'pace' | 'pace100' | 'num' | 'pct' | 'h' };
+  chart?: { pts: Pt[]; series: TrendSeries[]; lines?: { v: number; label: string; color?: string }[]; invert?: boolean; fmt?: 'pace' | 'pace100' | 'num' | 'pct' | 'h' | 'time';
+    /** Auftrag 54 (4): guter bzw. normaler Bereich als Fläche */ band?: { lo: number | null; hi: number | null; label: string }; min?: number; max?: number };
   /** Liste statt Zahl (Bestwerte, Intensität) */
   rows?: { label: string; value: string; date?: string; badge?: 'neu' | 'best' }[];
   /** zu wenig Daten: Hinweis statt Zahl */
   locked?: string;
+  /** Auftrag 54 (2): Herkunft der Zahl (kurz, grau) und eine Erklärung in der Detailansicht */
+  origin?: string; originMore?: string;
 }
 export interface TrendInput {
   today: string; period: Period;
@@ -40,6 +47,8 @@ export interface TrendInput {
   profile: Profile;
   /** App-Zustand (sessions, customWorkouts, nutrition …) und Plan-Wochen für die Belastung */
   state: any; weeks: any[];
+  /** Auftrag 54 (4): Ziele und Prognose an einem früheren Tag (aus der App; ohne: keine Prognose-Karte) */
+  goals?: any[]; progAt?: (goal: any, date: string) => { low: number; high: number; best: number } | null;
 }
 
 /* ---------- kleine Helfer ---------- */
@@ -116,6 +125,113 @@ function loadState(I: TrendInput): any {
 }
 export function loadsFromActivities(I: TrendInput): Record<string, number> { return C.dailyLoads(loadState(I), I.weeks); }
 function loadSeries(I: TrendInput) { return C.ownLoadSeries(loadState(I), I.weeks, I.today); }
+/* ---------- Auftrag 54 (4): Ziel und Plan ---------- */
+const hm = (sec: number) => { sec = Math.round(sec); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60; return h ? `${h}:${String(m).padStart(2, '0')} h` : `${m}:${String(x).padStart(2, '0')} min`; };
+const minDiff = (sec: number) => { const m = Math.round(Math.abs(sec) / 60); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : m >= 1 ? `${m} min` : `${Math.round(Math.abs(sec))} s`; };
+/** Prognose-Verlauf je Ziel (höchstens 3 Ziele mit Datum in der Zukunft): erwartete Zeit an mehreren Tagen im Zeitraum */
+function progCards(I: TrendInput, from: string): TrendCard[] {
+  if (!I.progAt || !I.goals) return [];
+  const goals = I.goals.filter(g => g && g.date && g.date >= I.today && g.type !== 'fitness').sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const span = daysApart(from, I.today), step = Math.max(7, Math.ceil(span / 10 / 7) * 7);
+  const dates: string[] = []; for (let d = I.today; d >= from; d = C.addDays(d, -step)) dates.unshift(d);
+  const out: TrendCard[] = [];
+  for (const g of goals) {
+    const pts = dates.map(d => { try { const p = I.progAt!(g, d); return p ? { date: d, v: Math.round(p.best), lo: Math.round(p.low), hi: Math.round(p.high) } : null; } catch (e) { return null; } }).filter(Boolean) as { date: string; v: number; lo: number; hi: number }[];
+    if (pts.length < 2) continue;
+    const first = pts[0], last = pts.at(-1)!, diff = last.v - first.v;
+    const text = Math.abs(diff) < 30 ? 'Die erwartete Zeit ist im Zeitraum gleich geblieben.' : diff < 0 ? `Seit ${dShort(first.date)} um ${minDiff(diff)} schneller geworden.` : `Seit ${dShort(first.date)} um ${minDiff(diff)} langsamer geworden.`;
+    out.push({ id: 'prog-' + g.id, group: 'goal', title: `Prognose ${g.name}`.slice(0, 40), value: hm(last.v).replace(/ (h|min)$/, ''), unit: / h$/.test(hm(last.v)) ? 'h' : 'min', delta: Math.abs(diff) < 30 ? 'gleich' : `${diff < 0 ? '▼' : '▲'} ${minDiff(diff)}`,
+      text, tone: diff <= 0 ? 'good' : diff > 60 ? 'warn' : 'info', spark: pts.map(p => p.v),
+      origin: 'Aus deinen Einheiten und Tests berechnet', originMore: 'So hätte die App an diesen Tagen deine Zeit am Wettkampftag geschätzt. Neue Tests und Einheiten verschieben sie.',
+      chart: { pts: pts.map(p => ({ date: p.date, v: p.v })), series: [{ key: 'v', name: 'erwartete Zeit', color: 'var(--accent)' }], invert: true, fmt: 'time', ...(g.targetTimeSec ? { lines: [{ v: g.targetTimeSec, label: 'Wunschzeit' }] } : {}) } });
+  }
+  return out;
+}
+const SPORT_NAME: Record<string, string> = { run: 'Laufen', bike: 'Rad', swim: 'Schwimmen', strength: 'Kraft', football: 'Teamsport', walk: 'Gehen' };
+/** Plan-Treue: Anteil der erledigten geplanten Einheiten je Woche und Sportart (ausgefallene zählen nicht als geplant) */
+function adherenceCard(I: TrendInput, from: string): TrendCard {
+  const sess = (I.state && I.state.sessions) || {};
+  const rows: { date: string; sport: string; done: boolean }[] = [];
+  for (const d of C.planDays(I.weeks || [])) {
+    if (d.date < from || d.date > I.today) continue;
+    for (const s of d.sessions || []) {
+      if (!s || s.sport === 'rest' || s.cancelled) continue;
+      const st = sess[s.id] || {}; const done = !!st.completed;
+      if (d.date === I.today && !done) continue; // heute noch offen zählt noch nicht
+      rows.push({ date: d.date, sport: s.sport === 'walk' ? 'run' : s.sport, done });
+    }
+  }
+  const weeks: Record<string, { n: number; d: number }> = {};
+  for (const r of rows) { const w = monday(r.date); const x = weeks[w] = weeks[w] || { n: 0, d: 0 }; x.n++; if (r.done) x.d++; }
+  const keys = Object.keys(weeks).sort();
+  if (keys.length < 2) return lock('adherence', 'goal', 'Plan geschafft', 2, keys.length, 'Wochen mit Plan');
+  const recent = rows.filter(r => r.date >= C.addDays(monday(I.today), -21)); // diese und die 3 Wochen davor
+  const pct = (a: { done: boolean }[]) => a.length ? Math.round(a.filter(x => x.done).length / a.length * 100) : 0;
+  const p = pct(recent);
+  const sports = [...new Set(rows.map(r => r.sport))];
+  return { id: 'adherence', group: 'goal', title: 'Plan geschafft', value: String(p), unit: '%', delta: 'letzte 4 Wochen',
+    text: p === 0 ? 'In den letzten 4 Wochen keine geplante Einheit abgehakt. Wenn du anders trainierst, kannst du den Plan unter Plan anpassen.' : p >= 85 ? 'Du machst fast alles, was geplant ist.' : p >= 65 ? 'Das meiste klappt. Einzelne Einheiten fallen aus – das ist normal.' : 'Viele Einheiten fallen aus. Passt der Plan zu deiner Woche? Tage und Zeiten kannst du unter Plan ändern.',
+    tone: p >= 85 ? 'good' : p >= 65 || p === 0 ? 'info' : 'warn', spark: keys.map(k => Math.round(weeks[k].d / weeks[k].n * 100)),
+    rows: sports.map(sp => { const a = recent.filter(r => r.sport === sp); return { label: SPORT_NAME[sp] || sp, value: a.length ? `${a.filter(x => x.done).length} von ${a.length} (${pct(a)} %)` : '–' }; }),
+    chart: { pts: keys.map(k => ({ date: k, v: Math.round(weeks[k].d / weeks[k].n * 100) })), series: [{ key: 'v', name: 'geschafft je Woche', color: 'var(--good)' }], fmt: 'pct', min: 0, max: 100, band: { lo: 80, hi: 100, label: 'gut' } } };
+}
+/** Schwellen und Testwerte im Verlauf (nur wer Tests gemacht hat) */
+function testValuesCard(I: TrendInput, from: string): TrendCard[] {
+  const hist = thresholdHistory(I.profile);
+  if (!hist.length) return [];
+  const inP = hist.flatMap(h => h.pts.filter(p => p.date >= from).map(p => p.date));
+  const main = [...hist].sort((a, b) => b.pts.length - a.pts.length)[0];
+  const better = (h: typeof main, a: number, b: number) => LOWER_IS_BETTER_THR.has(h.key) ? b < a : b > a;
+  const rows = hist.map(h => { const last = h.pts.at(-1)!; const prev = h.pts.length > 1 ? h.pts.at(-2)!.v : h.prev; return { label: h.label, value: h.fmt(last.v) + (prev != null && prev !== last.v ? ` (vorher ${h.fmt(prev)})` : ''), date: last.date, badge: prev != null && better(h, prev, last.v) ? 'neu' as const : undefined }; });
+  const n = new Set(inP).size;
+  return [{ id: 'tests', group: 'goal', title: 'Schwellen und Testwerte', value: String(n), unit: n === 1 ? 'Test im Zeitraum' : 'Tests im Zeitraum',
+    text: n ? 'Nach jedem Test rechnet die App Zonen und Prognose neu.' : 'Im Zeitraum kein neuer Test. Ein Test alle 6 bis 8 Wochen hält Zonen und Prognose genau.',
+    tone: n ? 'good' : 'info', rows,
+    ...(main.pts.length >= 2 ? { chart: { pts: main.pts.map(p => ({ date: p.date, v: p.v })), series: [{ key: 'v', name: main.label, color: 'var(--accent)' }], invert: LOWER_IS_BETTER_THR.has(main.key), fmt: (/Pace|Schwelle \(CSS\)|Kraul|Brust/.test(main.label) ? 'pace' : 'num') as any } } : {}) }];
+}
+/** Atemfrequenz in der Nacht (nur mit Messwerten): 7-Tage-Schnitt gegen die 60-Tage-Basis */
+function breathCard(I: TrendInput, from: string): TrendCard[] {
+  const pts = sorted((I.trend || []).filter(p => p && num(p.breathingRate) != null && p.date <= I.today));
+  if (!pts.length) return [];
+  const last7 = pts.filter(p => p.date > C.addDays(I.today, -7)).map(p => num(p.breathingRate)!);
+  const base = pts.filter(p => p.date <= C.addDays(I.today, -7) && p.date > C.addDays(I.today, -67) && !C.illnessAt(I.illness, p.date)).map(p => num(p.breathingRate)!);
+  if (last7.length < 3 || base.length < 14) return [lock('breath', 'recovery', 'Atemfrequenz nachts', 14, base.length, 'Nächten mit Messwerten')];
+  const a7 = avg(last7)!, b = avg(base)!, diff = a7 - b;
+  return [{ id: 'breath', group: 'recovery', title: 'Atemfrequenz nachts', value: de(a7, 1), unit: 'Atemzüge/min', delta: `${diff >= 0 ? '▲ +' : '▼ '}${de(Math.abs(diff), 1)} zur Basis`,
+    text: diff >= 1 ? 'Höher als sonst. Das kann ein Infekt im Anmarsch sein – lieber locker trainieren.' : diff >= 0.5 ? 'Etwas höher als sonst. Achte auf Schlaf und Erholung.' : 'Wie sonst – ein ruhiges Zeichen.',
+    tone: diff >= 1 ? 'warn' : diff >= 0.5 ? 'info' : 'good', spark: pts.filter(p => p.date >= from).map(p => num(p.breathingRate)!),
+    chart: { pts: pts.filter(p => p.date >= from).map(p => ({ date: p.date, v: num(p.breathingRate) })), series: [{ key: 'v', name: 'Atemfrequenz', color: 'var(--info)' }], fmt: 'num', band: { lo: Math.round((b - 0.5) * 10) / 10, hi: Math.round((b + 0.5) * 10) / 10, label: 'deine Basis' } } }];
+}
+
+/* ---------- Auftrag 54 (3): Cardiofitness und Cardio-Erholung – nur, wer solche Werte hat ---------- */
+const daysApart = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400000);
+const dShort = (d: string) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.`;
+function cardioFitCard(I: TrendInput, from: string): TrendCard[] {
+  const all = cardioPoints(I.state, I.weeks, I.today).filter(p => p.vo2max != null);
+  if (!all.length) return [];
+  const last = all.at(-1)!, inP = all.filter(p => p.date >= from);
+  const age = daysApart(last.date, I.today), stale = age > VO2_MAX_AGE_DAYS;
+  const cls = vo2Class(last.vo2max, ageOf(I.profile, I.today), (I.profile as any).sex);
+  const fl = inP.length >= 2 && inP[0].vo2max !== last.vo2max ? { first: inP[0].vo2max!, last: last.vo2max! } : null;
+  const text = [cls ? cls.text : 'Wie gut Herz und Kreislauf Sauerstoff zu den Muskeln bringen. Höher ist besser.', stale ? `Letzter Wert vom ${dShort(last.date)} – für die Prognose zu alt.` : ''].filter(Boolean).join(' ');
+  const b = cls && !cls.hint ? cls.bounds : null;
+  return [{ id: 'cardiofit', group: 'fitness', title: 'Cardiofitness', value: de(last.vo2max!, 1), unit: 'VO2max', delta: fl ? `${fl.last >= fl.first ? '▲' : '▼'} ${change(fl.first, fl.last, '', 1)}` : stale ? `vom ${dShort(last.date)}` : undefined,
+    text, tone: stale ? 'info' : cls ? (cls.level === 'low' ? 'warn' : cls.level === 'below' ? 'info' : 'good') : 'info',
+    origin: cardioOrigin(last), originMore: 'Cardiofitness (VO2max): wie viel Sauerstoff dein Körper bei voller Anstrengung aufnehmen kann, in ml je kg und Minute. Die Uhr schätzt den Wert aus Puls und Tempo; Einstufung nach Alter und Geschlecht (FRIEND-Studie, wie Apple Health).', spark: inP.map(p => p.vo2max!),
+    chart: { pts: inP.map(p => ({ date: p.date, v: p.vo2max })), series: [{ key: 'v', name: 'Cardiofitness (VO2max)', color: 'var(--accent)' }], fmt: 'num', ...(b ? { band: { lo: b.p50, hi: null, label: 'über dem Durchschnitt' } } : {}) } }];
+}
+function cardioRecCard(I: TrendInput, from: string): TrendCard[] {
+  const all = cardioPoints(I.state, I.weeks, I.today).filter(p => p.cardioRecovery != null);
+  if (!all.length) return [];
+  const last = all.at(-1)!, inP = all.filter(p => p.date >= from);
+  const r = recoveryText(last.cardioRecovery!);
+  const age = daysApart(last.date, I.today);
+  const fl = inP.length >= 2 && inP[0].cardioRecovery !== last.cardioRecovery ? { first: inP[0].cardioRecovery!, last: last.cardioRecovery! } : null;
+  return [{ id: 'cardiorec', group: 'recovery', title: 'Cardio-Erholung', value: String(last.cardioRecovery), unit: 'Schläge/min', delta: fl ? `${fl.last >= fl.first ? '▲' : '▼'} ${change(fl.first, fl.last, '', 0)}` : age > 14 ? `vom ${dShort(last.date)}` : undefined,
+    text: r.text, tone: r.tone,
+    origin: cardioOrigin(last), originMore: 'Cardio-Erholung: um wie viele Schläge dein Puls in der ersten Minute nach dem Training fällt. Höher ist besser; unter 13 gilt als niedrig.', spark: inP.map(p => p.cardioRecovery!),
+    chart: { pts: inP.map(p => ({ date: p.date, v: p.cardioRecovery })), series: [{ key: 'v', name: 'Cardio-Erholung (Schläge/min)', color: 'var(--good)' }], fmt: 'num', band: { lo: 13, hi: null, label: 'normal' } } }];
+}
 function temperatureCard(I: TrendInput, from: string): TrendCard {
   const pts = sorted((I.trend || []).filter(p => p && p.date >= from && p.date <= I.today && num(p.bodyTemp) != null)).map(p => ({ date: p.date, v: num(p.bodyTemp) }));
   if (pts.length < 2) return lock('bodytemp', 'recovery', 'Temperaturabweichung', 2, pts.length, 'Tagen mit Messwerten');
@@ -123,13 +239,28 @@ function temperatureCard(I: TrendInput, from: string): TrendCard {
     text: 'Abweichung von deiner persönlichen Basis laut Messquelle. Einzelne Messungen erlauben keine Diagnose.',
     chart: { pts, series: [{ key: 'v', name: 'Temperaturabweichung (°C)', color: 'var(--warn)' }], lines: [{ v: 0, label: 'Basis' }] } };
 }
+/** Auftrag 54 (2): Herkunft der Belastungszahlen – eigene Rechnung, intervals.icu oder von Hand */
+const LOAD_ORIGIN: Record<string, string> = { 'eigene Einheiten': 'Aus deinen Einheiten berechnet', 'intervals.icu': 'Von intervals.icu übernommen', 'von Hand': 'Von dir eingetragen' };
+const LOAD_MORE = 'Andere Apps rechnen die Belastung anders (z. B. HealthFit mit TRIMP aus dem Puls) und kommen deshalb auf andere Zahlen. Vergleiche nur Zahlen aus derselben Quelle – wichtig ist der Verlauf.';
+/** Auftrag 54 (2): eine Karte, eine Rechnung – Müdigkeit (7 Tage) geteilt durch Fitness (6 Wochen), wie im Coach und in der Planung.
+ *  Ersetzt die getrennte Karte „Belastungssteigerung (ACWR)“ (7 gegen 28 Tage), die dasselbe mit anderer Rechnung zeigte. */
 function loadRatioCard(I: TrendInput, from: string): TrendCard {
-  const pts = loadSeries(I).filter(p => p.date >= from);
+  const all = loadSeries(I);
+  const pts = all.filter(p => p.date >= from);
   const last = pts.at(-1);
   if (!last || last.loadRatio == null) return lock('loadratio', 'fitness', 'Belastung gegen gewohnt', 1, 0, 'Tag mit Training');
-  return { id: 'loadratio', group: 'fitness', title: 'Belastung gegen gewohnt', value: de(last.loadRatio, 2), tone: last.inconsistent ? 'warn' : 'info',
-    text: last.inconsistent ? 'Separater Handwert widerspricht Fitness (CTL) und Müdigkeit (ATL). Korrektur unter Mehr → Werte prüfen.' : `Die letzten 7 Tage gegen die letzten 6 Wochen: ${ratioWord(last.loadRatio)}. Gut sind 0,8–1,3; eine Verletzung sagt der Wert nicht voraus.`,
-    chart: { pts: pts.map(p => ({ date: p.date, v: p.loadRatio })), series: [{ key: 'v', name: 'Belastung gegen gewohnt', color: 'var(--info)' }], fmt: 'num' } };
+  const r = last.loadRatio;
+  const text = last.inconsistent ? 'Separater Handwert widerspricht Fitness und Müdigkeit. Korrektur unter Mehr → Werte prüfen.'
+    : r > 1.5 ? 'Diese Woche deutlich mehr als gewohnt. Die nächsten Tage lieber locker.'
+    : r > 1.3 ? 'Etwas mehr als gewohnt: noch in Ordnung, aber nicht weiter steigern.'
+    : r >= 0.8 ? 'Passt zu dem, was du gewohnt bist (gut ist 0,8 bis 1,3).'
+    : 'Weniger als gewohnt: gut in Erholungswochen, sonst geht die Fitness langsam zurück.';
+  const step = pts.length > 120 ? Math.ceil(pts.length / 120) : 1;
+  return { id: 'loadratio', group: 'fitness', title: 'Belastung gegen gewohnt', value: de(r, 2), delta: 'letzte 7 Tage gegen 6 Wochen',
+    tone: last.inconsistent || r > 1.5 ? 'warn' : r >= 0.8 && r <= 1.3 ? 'good' : 'info', text,
+    origin: LOAD_ORIGIN[last.source] || LOAD_ORIGIN['eigene Einheiten'], originMore: LOAD_MORE + ' Der Wert sagt keine Verletzung voraus, er zeigt nur, ob es gerade schnell mehr wird.',
+    spark: pts.map(p => p.loadRatio as number).filter(v => v != null),
+    chart: { pts: pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map(p => ({ date: p.date, v: p.loadRatio })), series: [{ key: 'v', name: 'Belastung gegen gewohnt', color: 'var(--info)' }], lines: [{ v: 1.3, label: '1,3', color: 'var(--warn)' }, { v: 0.8, label: '0,8', color: 'var(--ink-3)' }], fmt: 'num' } };
 }
 function loadCard(I: TrendInput, from: string): TrendCard {
   const s = loadSeries(I);
@@ -137,9 +268,9 @@ function loadCard(I: TrendInput, from: string): TrendCard {
   if (inP.length < 14 || !s.length || s[s.length - 1].ctl < 1) return lock('load', 'fitness', 'Fitness, Müdigkeit, Form', 14, inP.length, 'Tagen mit Training');
   const last = s[s.length - 1], first = inP[0];
   const tsb = last.tsb;
-  const text = tsb > 10 ? `Form (TSB) +${de(tsb, 0)}: du bist frisch, gut vor einem Wettkampf – auf Dauer verliert man so Fitness.` : tsb >= -10 ? `Form (TSB) ${de(tsb, 0)}: ausgeglichen, Fitness wächst, ohne dich zu überlasten.` : tsb >= -25 ? `Form (TSB) ${de(tsb, 0)}: du trainierst produktiv hart, plane bald lockere Tage ein.` : `Form (TSB) ${de(tsb, 0)}: sehr müde. Jetzt Erholung, sonst steigt das Risiko für Krankheit und Verletzung.`;
+  const text = tsb > 10 ? `Form +${de(tsb, 0)}: du bist frisch, gut vor einem Wettkampf – auf Dauer geht so Fitness verloren.` : tsb >= -10 ? `Form ${de(tsb, 0)}: ausgeglichen, die Fitness wächst, ohne dich zu überlasten.` : tsb >= -25 ? `Form ${de(tsb, 0)}: du trainierst gerade hart, plane bald lockere Tage ein.` : `Form ${de(tsb, 0)}: sehr müde. Jetzt Erholung einplanen.`;
   const pts = inP.filter((_, i) => inP.length <= 120 || i % Math.ceil(inP.length / 120) === 0 || i === inP.length - 1);
-  return { id: 'load', group: 'fitness', title: 'Fitness, Müdigkeit, Form', value: de(last.ctl, 0), unit: 'CTL', delta: `${last.ctl >= first.ctl ? '▲' : '▼'} ${change(first.ctl, last.ctl, '', 0)}`,
+  return { id: 'load', group: 'fitness', title: 'Fitness, Müdigkeit, Form', value: de(last.ctl, 0), unit: 'Fitness', origin: LOAD_ORIGIN[last.source] || LOAD_ORIGIN['eigene Einheiten'], originMore: LOAD_MORE, delta: `${last.ctl >= first.ctl ? '▲' : '▼'} ${change(first.ctl, last.ctl, '', 0)}`,
     text, tone: tsb < -25 ? 'warn' : tsb > 25 ? 'info' : 'good', spark: inP.map(p => p.ctl),
     chart: { pts: pts.map(p => ({ date: p.date, ctl: p.ctl, atl: p.atl, tsb: p.tsb })), series: [{ key: 'ctl', name: 'Fitness (CTL)', color: 'var(--accent)' }, { key: 'atl', name: 'Müdigkeit (ATL)', color: 'var(--warn)' }, { key: 'tsb', name: 'Form (TSB)', color: 'var(--good)', dashed: true }] } };
 }
@@ -160,25 +291,10 @@ function volumeCard(I: TrendInput, from: string): TrendCard {
   const rows = sports.map(s => ({ label: SPORT_DE[s], value: `${de(avg(lastFull.map(w => weeks[w][s] || 0))!, 1)} h/Woche` }));
   const grow = fl ? (fl.last - fl.first) / Math.max(0.5, fl.first) * 100 : 0;
   return { id: 'volume', group: 'fitness', title: 'Wochenumfang je Sportart', value: de(a4, 1), unit: 'h/Woche', delta: fl ? pctTxt(grow) : undefined, rows,
-    text: grow > 25 ? `Der Umfang steigt schnell. Mehr als etwa 10 % pro Woche erhöht das Verletzungsrisiko.` : grow >= -10 ? `Umfang ${grow >= 3 ? 'steigt gleichmäßig' : 'ist stabil'}: gute Grundlage für Fortschritt.` : `Weniger Umfang als zu Beginn des Zeitraums${I.illness.some((p: any) => p.start >= from) ? ' (Krankheit eingerechnet)' : ''}.`,
+    text: grow > 25 ? `Der Umfang steigt schnell. Mehr als etwa 10 % pro Woche ist viel auf einmal.` : grow >= -10 ? `Umfang ${grow >= 3 ? 'steigt gleichmäßig' : 'ist stabil'}: gute Grundlage für Fortschritt.` : `Weniger Umfang als zu Beginn des Zeitraums${I.illness.some((p: any) => p.start >= from) ? ' (Krankheit eingerechnet)' : ''}.`,
     tone: grow > 25 ? 'warn' : grow >= -10 ? 'good' : 'info', spark: keys.map(tot),
     chart: { pts: keys.map(k => ({ date: k, ...Object.fromEntries(sports.map(s => [s, Math.round((weeks[k][s] || 0) * 10) / 10])), total: Math.round(tot(k) * 10) / 10 })), series: [{ key: 'total', name: 'Gesamt', color: 'var(--ink-2)', dashed: true }, ...sports.map(s => ({ key: s, name: SPORT_DE[s], color: SPORT_COL[s] }))], fmt: 'h' } };
 }
-function acwrCard(I: TrendInput, from: string): TrendCard {
-  const loads = loadsFromActivities(I);
-  const sumOf = (end: string, n: number) => { let s = 0; for (let i = 0; i < n; i++) s += loads[C.addDays(end, -i)] || 0; return s; };
-  const days = Object.keys(loads).filter(d => d <= I.today).sort();
-  if (!days.length || days[0] > C.addDays(I.today, -28)) return lock('acwr', 'fitness', 'Belastungssteigerung (ACWR)', 4, days.length ? Math.max(0, Math.floor((+new Date(I.today) - +new Date(days[0])) / 6048e5)) : 0, 'Wochen Trainingsdaten');
-  const ratio = (d: string) => { const ch = sumOf(d, 28) / 4; return ch > 0 ? Math.round(sumOf(d, 7) / ch * 100) / 100 : null; };
-  const pts: Pt[] = []; for (let d = from; d <= I.today; d = C.addDays(d, from < C.addDays(I.today, -100) ? 7 : 1)) { if (d >= C.addDays(days[0], 28)) pts.push({ date: d, v: ratio(d) }); }
-  const r = ratio(I.today);
-  if (r == null) return lock('acwr', 'fitness', 'Belastungssteigerung (ACWR)', 4, 0, 'Wochen Trainingsdaten');
-  return { id: 'acwr', group: 'fitness', title: 'Belastungssteigerung (ACWR)', value: de(r, 2), unit: '', delta: 'letzte 7 gegen 28 Tage',
-    text: r > 1.5 ? `Diese Woche viel mehr als sonst: hohes Verletzungsrisiko, die nächsten Tage lockerer.` : r > 1.3 ? `Etwas mehr als gewohnt: noch ok, aber nicht weiter steigern.` : r >= 0.8 ? `Im grünen Bereich (0,8-1,3): du steigerst dich in einem gesunden Tempo.` : `Weniger als gewohnt: gut in Erholungswochen, sonst verliert man langsam Fitness.`,
-    tone: r > 1.5 ? 'warn' : r >= 0.8 && r <= 1.3 ? 'good' : 'info', spark: pts.map(p => p.v as number).filter(v => v != null),
-    chart: { pts, series: [{ key: 'v', name: 'ACWR', color: 'var(--accent)' }], lines: [{ v: 1.3, label: '1,3', color: 'var(--warn)' }, { v: 0.8, label: '0,8', color: 'var(--ink-3)' }], fmt: 'num' } };
-}
-
 /* ---------- Effizienz ---------- */
 /* Tempo bzw. Leistung auf einen Bezugspuls umrechnen (über die Herzfrequenz-Reserve, nur nahe am Bezugspuls) */
 function atRef(val: number, hr: number, ref: number, rest: number): number | null {
@@ -368,7 +484,7 @@ function longCard(I: TrendInput, from: string): TrendCard {
   const recent = keys.slice(-4), early = keys.slice(0, Math.max(1, keys.length - 4));
   const grow = (sp: 'run' | 'bike') => Math.max(...recent.map(k => weeks[k][sp])) - Math.max(...early.map(k => weeks[k][sp]));
   const gr = grow('run'), gb = grow('bike');
-  const h = (m: number) => m >= 60 ? `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} h` : `${Math.round(m)} min`;
+  const h = (m0: number) => { const m = Math.round(m0); /* Auftrag 54: erst runden (sonst „1:60 h“) */ return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} h` : `${m} min`; };
   return { id: 'long', group: 'long', title: 'Längster Lauf und längste Fahrt', value: lr ? h(lr) : h(lb), unit: lr ? 'Lauf' : 'Rad', rows: [...(lr ? [{ label: 'Längster Lauf', value: h(lr) }] : []), ...(lb ? [{ label: 'Längste Fahrt', value: h(lb) }] : [])],
     delta: gr > 0 || gb > 0 ? `▲ länger als zu Beginn` : undefined,
     text: gr > 0 || gb > 0 ? 'Die langen Einheiten werden länger: genau das baut Ausdauer für lange Wettkämpfe auf.' : 'Die langen Einheiten sind gleich lang geblieben. Für längere Wettkämpfe wachsen sie Schritt für Schritt (höchstens 10-15 min pro Woche).',
@@ -414,15 +530,20 @@ export function trendCards(I: TrendInput): TrendCard[] {
   const safe = (f: () => TrendCard | TrendCard[]): TrendCard[] => { try { const r = f(); return Array.isArray(r) ? r : [r]; } catch (e) { return []; } };
   const sports = (I.profile.sports || []) as string[];
   return [
+    ...safe(() => progCards(I, from)),
+    ...safe(() => adherenceCard(I, from)),
+    ...safe(() => testValuesCard(I, from)),
     ...safe(() => rollingVsBase(I, 'hrv', 'hrv', 'Erholung (HFV)', 'ms', true, 0, from)),
     ...safe(() => rollingVsBase(I, 'restingHR', 'rhr', 'Ruhepuls', 'bpm', false, 0, from)),
     ...safe(() => sleepCard(I, from)),
       ...safe(() => temperatureCard(I, from)),
+    ...safe(() => breathCard(I, from)),
     ...safe(() => readinessCard(I, from, PERIOD_DAYS[I.period])),
+    ...safe(() => cardioRecCard(I, from)),
     ...safe(() => loadCard(I, from)),
       ...safe(() => loadRatioCard(I, from)),
     ...safe(() => volumeCard(I, from)),
-    ...safe(() => acwrCard(I, from)),
+    ...safe(() => cardioFitCard(I, from)),
     ...(sports.includes('run') || runs(I, from).length ? safe(() => runPaceCard(I, from)) : []),
     ...(sports.includes('bike') || rides(I, from).length ? safe(() => bikeCard(I, from)) : []),
     ...safe(() => decouplingCard(I, from)),

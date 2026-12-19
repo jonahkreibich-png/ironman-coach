@@ -167,7 +167,7 @@ function compute(): Derived {
     // Auftrag 24: Trend aus mehreren Ständen (12, 8, 5 Wochen zurück), nur wo es damals eigene Daten gab; krank = Pause läuft
     const est = estimatesAt(inp, today), history = trendHistory(x => estimatesAt(inp, x), today), correction = correctionFromGoals(gl);
     // Auftrag 36: VO2max der Uhr für den Abgleich mit der Schwelle
-    const vo2max = watchVo2max(STATE, prof, today);
+    const vo2max = watchVo2max(STATE, prof, today, PLAN.weeks || []);
     progs = goalPrognoses(gl, PLAN.meta || {}, today, est, { profile: prof, history, correction, ill: ill ? ill.start : null, vo2max, planFor: g => planFacts(g, today) });
     const own = goal && progs.find(x => x.goal.id === goal.id);
     prog = own ? own.p : goal ? prognosis(goal, est, { profile: prof, today, history, plan: planFacts(goal, today), correction, ill: ill ? ill.start : null, vo2max }) : null;

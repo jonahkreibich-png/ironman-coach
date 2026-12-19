@@ -32,3 +32,7 @@ PLAN-C-STATUS.txt
 docs/vergleich/*.mp4
 docs/vergleich/*.webm
 .playwright-mcp/
+
+# Auftrag 54: Design-Bilder mit echten Daten (Repository ist öffentlich)
+docs/design/a54/
+docs/design/a54-demo/bilder/

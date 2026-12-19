@@ -4,7 +4,7 @@
    erledigte Gespräche werden nach 3 Tagen zu einer Zeile. Mit aktivem KI-Coach antwortet der Server, die Oberfläche bleibt gleich. */
 import { STATE, saveState, UI, profile, saveProfile, rebuildPlanIndex, findDay } from '../store';
 import { storage } from '../persistence';
-import { esc, fmtDate, dowShort, todayStr, addDays, ymd } from '../util';
+import { esc, fmtDate, dowShort, todayStr, addDays, ymd, nowrapRanges } from '../util';
 import { t } from '../../../shared/i18n';
 import { D, invalidate, coachText } from '../data';
 import { shortTitle, plainText, splitMsg, cardTitle } from '../../../shared/texttidy';
@@ -13,6 +13,7 @@ import { WEATHER_Q } from '../../../shared/weather';
 import { weatherFor } from '../weather';
 import { on, onChange, ic, openSheet, refreshSheet, empty, pill } from '../kit';
 import { type ChatAction } from '../../../shared/coach/intents';
+import { sameCount } from '../../../shared/coach/texts';
 import { converse, quickOptions, type Opt } from '../../../shared/coach/dialog';
 import { applyOps, undoOps, type Op } from '../../../shared/coach/ops';
 import { arrangeFeed, searchMsgs, isOpen } from '../../../shared/coach/feed';
@@ -140,7 +141,7 @@ function seesCard(): string {
       const cur = D(); if (SEES && SEES.d === cur) return;
       const html = seesHtml(cur); const changed = !SEES || SEES.html !== html; SEES = { d: cur, html };
       const el = document.querySelector('[data-sees-wrap]');
-      if (changed && el) { const follow = nearBottom(); el.innerHTML = html; if (follow) toBottom(); }
+      if (changed && el) { const follow = nearBottom(); el.innerHTML = nowrapRanges(html); if (follow) toBottom(); }
     };
     if (ric) ric(run, { timeout: 1500 }); else setTimeout(run, 120);
   }
@@ -161,7 +162,7 @@ function nowCard(open: any[]): string {
   const list = today ? today.sessions.filter((s: any) => s.sport !== 'rest' && !s.cancelled) : [];
   const done = list.filter((s: any) => ((STATE.sessions || {})[s.id] || {}).completed).length;
   const R = d.readiness; const lvl = d.ill ? t('chat.now.sick') : R && R.level < 3 ? [t('chat.now.green'), t('chat.now.yellow'), t('chat.now.red')][R.level] : '';
-  const line = list.length ? `${t('chat.now.today')}: ${list.map((s: any) => shortTitle(s.title)).join(', ')}${done ? ` (${done}/${list.length} ${t('chat.now.done')})` : ''}` : t('chat.now.rest');
+  const line = list.length ? `${t('chat.now.today')}: ${sameCount(list.map((s: any) => shortTitle(s.title))).join(', ')}${done ? ` (${done}/${list.length} ${t('chat.now.done')})` : ''}` : t('chat.now.rest');
   return `<div class="card now-card" data-now><div class="spread"><b>${esc(t('chat.now.title'))}</b>${lvl ? pill(lvl, R && R.level === 0 ? 'good' : R && R.level === 1 ? 'warn' : 'bad') : ''}</div>
     <div class="small">${esc(line)}</div>${open.length ? `<div class="small" data-now-open>${esc(t('chat.now.open', { n: open.length }))}: ${open.map(m => `<button class="link" data-act="chat-jump" data-id="${esc(m.id)}">${esc((m.title || coachText(m) || '').slice(0, 50))}</button>`).join(' · ')}</div>` : ''}</div>`;
 }

@@ -24,3 +24,17 @@ export function secToPace(sec: number | null | undefined): string { if (sec == n
 export function round5(x: number): number { return Math.round(x / 5) * 5; }
 export function round50(x: number): number { return Math.round(x / 50) * 50; }
 export function rng(a: number, b: number): string { return a === b ? String(a) : a + '-' + b; }
+/** Auftrag 54 (Fehlerart A11): Zahlenbereiche („137–150 bpm“, „7,0-9,0 h“) brechen sonst am Strich in zwei Zeilen um.
+    Fasst jeden Bereich Zahl–Zahl im sichtbaren Text in <span class="nr"> (kein Umbruch); der Text selbst bleibt gleich.
+    Läuft auf dem fertigen HTML einer Ansicht bzw. eines Fensters; nicht in Attributen, Eingabefeldern, Auswahllisten, SVG, Skripten. */
+const NR_SKIP = /^<(\/?)(textarea|select|option|svg|script|style|title)\b/i;
+/* Auftrag 54 (A11): ganze Zahlen mit allen Teilen („3:53:53 – 4:56:50“, „1.234–1.500 m“); vorher nur ein Teil je Seite → „3:<span>53:53 – 4:56</span>:50“ */
+const NR_RANGE = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*/g;
+export function nowrapRanges(html: string): string {
+  if (!/\d\s?[-–]\s?\d/.test(html)) return html;
+  let depth = 0;
+  return html.replace(/(<[^>]*>)|([^<]+)/g, (m, tag: string | undefined, txt: string | undefined) => {
+    if (tag) { const s = NR_SKIP.exec(tag); if (s && !tag.endsWith('/>')) depth = Math.max(0, depth + (s[1] ? -1 : 1)); return tag; }
+    return depth || !txt || !/\d\s?[-–]\s?\d/.test(txt) ? m : txt.replace(NR_RANGE, '<span class="nr">$&</span>');
+  });
+}

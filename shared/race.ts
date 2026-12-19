@@ -6,6 +6,7 @@ import { addDays } from './core';
 import type { Prognosis } from './prognosis';
 import { raceFuelPlan, type FuelPlan } from './nutrition';
 import { taperDays } from './periodize';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export function daysUntil(today: string, date: string): number { return Math.round((+new Date(date + 'T12:00:00Z') - +new Date(today + 'T12:00:00Z')) / 86400000); }
 export function raceModeGoal(goals: Goal[], today: string): Goal | null {
@@ -45,7 +46,7 @@ export function pacingPlan(goal: Goal, prog: Prognosis | null, thr: { lthrRun: n
   const out: PaceSegment[] = [];
   const legs = legsOf(goal);
   const long = GOALS[goal.type].hours[1] >= 4;
-  const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  const mmss = (s: number) => mmssI(s);
   // Auftrag 18: Aufwärmen gehört zum Rennplan
   out.push({ leg: 'Aufwärmen', part: 'vor dem Start', target: long ? '10-15 min' : '15-20 min', hint: long ? 'Locker einlaufen oder einrollen, 2-3 kurze Steigerungen, 10 min vor dem Start fertig.' : 'Locker einlaufen, 3-4 Steigerungen, 10 min vor dem Start fertig. Kurze Rennen brauchen mehr Aufwärmen.' });
   legs.forEach((l, i) => {
@@ -84,7 +85,7 @@ export function wishPacing(goal: Goal, prog: Prognosis | null, rows: { sport: st
   const wishProg: Prognosis = { ...prog, parts: parts.map(x => ({ ...x, best: x.best * f(x.sport) })), race: null,
     bike: bike0 ? { ...bike0, watts: bike0.watts ? Math.round(bike0.watts * Math.pow(1 / f('bike'), 2.5)) : null, kmh: Math.round(bike0.kmh / f('bike') * 10) / 10 } : null };
   const warnings: string[] = [];
-  const mmss = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+  const mmss = (s: number) => mmssI(s);
   const legs = legsOf(goal);
   const km = (s: string) => legs.filter(l => l.sport === s).reduce((a, l) => a + l.km, 0);
   for (const r of rows) {

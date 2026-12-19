@@ -97,7 +97,11 @@ const minOf = (s: any) => (s && s.plannedMinutes) || 0;
    als Bezug ganz weg; dann galt eine viel ältere, kleinere Woche, und die Rückkehr zum Plan sah wie ein zu großer Sprung aus
    (Daten-Check nachts: „Lange Einheit höchstens +10 min/Woche“, „Erholungswoche zu niedrig/hoch“; die Pflege kürzte morgens wieder). */
 /* nur bei Kürzungen (Coach „Umfang −x %“, Ampel/Tagesanpassung, Wochen-Vorschlag „leichter“), nicht bei Stufen- oder Formwechseln */
-const cutAdj = (s: any) => (s && s._adj || []).some((id: string) => /-vol-|^daily-|^ana-week-|^pause-/.test(String(id)));
+/* Auftrag 54 (P8): auch die Deckelung langer Einheiten nach dem echten Training (Auftrag 41, „-long-“) ist eine Kürzung. Vorher zählte der
+   gekürzte Wert als Bezug, und die noch nicht angepasste Woche danach sah wie ein zu großer Sprung aus (Daten-Check nachts: longStep). */
+/* Ebenso eine Umwandlung „von dir“ (Feld converted, z. B. „kürzer“): eine Entscheidung für diesen Tag, kein neuer Bezug für die Steigerung. */
+export const CUT_ADJ = /-vol-|-long-|^daily-|^ana-week-|^pause-/;
+const cutAdj = (s: any) => !!s && (!!s.converted || (s._adj || []).some((id: string) => CUT_ADJ.test(String(id))));
 const abRaceWeek = (w: any) => (w.days || []).some((d: any) => live(d).some((s: any) => s.race && (s.priority || 'A') !== 'C'));
 const origMinOf = (s: any) => cutAdj(s) ? Math.max(minOf(s), (s && s._orig && Number(s._orig.plannedMinutes)) || 0) : minOf(s);
 /* Bezug für Steigerung und Erholungswoche ist immer der Plan-Wert (vor Kürzungen durch Coach, Ampel oder Tagesanpassung), die geprüfte
@@ -1295,7 +1299,9 @@ export function addRaceRehearsals(weeks: any[], p: Profile, o: TOpts & { sports?
     if (swimOk && !live(x.d).some((s: any) => s.sport === 'swim')) {
       const sp = W.swimNormal(ctx, 'endurance', 25, 'specific', W.swimRepMax(p as any)); sp.title = 'Schwimmen 25 min (Generalprobe)'; sp.why = why;
       (sp as any).notes = ['Ein- und Ausschwimmen locker, dazwischen 10-15 min im Wettkampftempo (wie die erste Rennstrecke).'];
-      const sw = { ...W.build(sp), id: `${bike.id}-gp-swim`, raceSim: true };
+      const sw: any = { ...W.build(sp), id: `${bike.id}-gp-swim`, raceSim: true };
+      // Auftrag 54: Titel mit der Dauer aus den Bausteinen (aus Metern gerundet z. B. 24 statt 25 min – sonst „Schwimmen 25 min (24 min)“)
+      if (sw.plannedMinutes) sw.title = `Schwimmen ${sw.plannedMinutes} min (Generalprobe)`;
       out.push(sw);
     }
     const swimNow = live(x.d).find((s: any) => s.sport === 'swim');

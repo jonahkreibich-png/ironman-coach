@@ -12,7 +12,9 @@
 import { HR_ZONES } from './sports';
 import { fieldsFor } from './partfields';
 import { watchMapOn } from './intervals';
+import { duration } from './i18n';
 import type { RawActivity } from './activity/types';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type SecPart = 'warm' | 'tech' | 'main' | 'cool';
 export type SecSport = 'run' | 'bike' | 'swim';
@@ -45,7 +47,7 @@ export const partLabel = (sport: string, p: SecPart) => ((SEC_PARTS as any)[spor
 
 const num = (v: any): number | null => { if (v == null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.')); return Number.isFinite(n) ? n : null; };
 const paceSec = (v: any): number | null => { if (typeof v === 'number') return v; const m = /^(\d+)[:.,](\d{2})$/.exec(String(v == null ? '' : v).trim()); return m ? +m[1] * 60 + +m[2] : null; };
-export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`.replace(/:60$/, ':59');
+export const mmss = (s: number) => mmssI(s);
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const median = (a: number[]) => { const v = [...a].sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
 /** Pulszone wie im Coach (Anteil vom Schwellenpuls) */
@@ -226,7 +228,8 @@ export function mainPart(planned: any, st: any, act: any, thr: { lthrRun?: numbe
 /** „Hauptteil 40 min, Ø Puls 147 (Zone 2)“ */
 export function mainText(mp: MainPart | null, lthr: number | null | undefined, sport = 'run', zone?: number | null): string {
   if (!mp) return '';
-  const parts = [`${sport === 'swim' ? 'Hauptserie' : 'Hauptteil'} ${Math.round(mp.sec / 60)} min`];
+  // Auftrag 54 (1c): dieselbe Schreibweise wie die Zeile des Abschnitts („22:32 min“), nicht gerundet „23 min“
+  const parts = [`${sport === 'swim' ? 'Hauptserie' : 'Hauptteil'} ${duration(mp.sec / 60)}`];
   if (mp.hr) parts.push(`Ø Puls ${Math.round(mp.hr)}${lthr ? ` (Zone ${zoneOfHr(mp.hr, lthr)})` : ''}`);
   if (mp.zoneSec && zone) { const tot = mp.zoneSec.reduce((a, b) => a + b, 0); if (tot) parts.push(`${Math.round(mp.zoneSec[zone - 1] / tot * 100)} % der Zeit in Zone ${zone}`); }
   return parts.join(', ');
@@ -296,7 +299,8 @@ export function totalsFromSections(rows: SecRow[], sport: string, ivRows?: any[]
   const out: Record<string, string> = {};
   const mins = R.map(r => num(r.min));
   const de = (x: number, d = 1) => String(Math.round(x * 10 ** d) / 10 ** d);
-  if (mins.every(x => x != null)) out.min = de(mins.reduce((a, b) => a! + b!, 0)!);
+  // Auftrag 54 (1c): Dauer sekundengenau (wie die Abschnitte „6.9667“), nicht auf eine Kommastelle gerundet – sonst 36:24 statt 36:22
+  if (mins.every(x => x != null)) { const sec = Math.round(mins.reduce((a, b) => a! + b!, 0)! * 60); out.min = String(Math.round(sec / 60 * 10000) / 10000); }
   const dk = sport === 'swim' ? 'meters' : 'km';
   // Pausen ohne bekannte Strecke (Traben, Rollen): dann keine Gesamtstrecke – sie wäre zu kurz
   const ds = R.map(r => num((r as any)[dk]) ?? (sport === 'run' && num(r.min) && paceSec(r.pace) ? num(r.min)! * 60 / paceSec(r.pace)! : sport === 'bike' && num(r.min) && num(r.speed) ? num(r.min)! / 60 * num(r.speed)! : null));
@@ -332,12 +336,45 @@ export function applyTotals(st: any, sport: string, ivRows?: any[] | null, targe
   const iv = ivRows !== undefined ? ivRows : Array.isArray(out.metrics.intervals) && ['manual', 'plan'].includes(out.metricsSrc.intervals) ? out.metrics.intervals : null;
   const any = secs.some(r => r && !r.off && Object.keys(r).some(k => !META.has(k) && (r as any)[k] != null && (r as any)[k] !== '')) || !!(iv && iv.length);
   const tot = any ? totalsFromSections(secs, sport, iv, targets, planned) : {};
+  // Auftrag 54 (1a, Fehlerart W6 „zwei Quellen für dieselbe Zahl“): von Hand eingetragene Abschnitte bzw. Wiederholungen bestimmen Dauer und
+  // Strecke der Einheit immer – auch wenn das Gesamtfeld vorher getippt wurde oder von der Uhr kam. Vorher blieb ein getipptes „6 km“ stehen,
+  // während die Dauer schon aus dem ersten Abschnitt kam: „6 km in 7 min?“. „Wie geplant“ (nicht gemessen) ersetzt nichts Gemessenes.
+  const hand = handAblauf(out);
   for (const k of ['min', 'km', 'meters', 'hr', 'maxHr', 'power', 'cadence', 'strideLen', 'gct', 'ascent', 'spl', 'swolf']) {
     const own = out.metricsSrc[k] === 'sections';
     const empty = out.metrics[k] == null || out.metrics[k] === '';
-    if (tot[k] != null && (own || empty)) { out.metrics[k] = tot[k]; out.metricsSrc[k] = 'sections'; }
+    const sum = hand && SUM_KEYS.has(k) && !measuredTotal(out, k);
+    if (tot[k] != null && (own || empty || sum)) { out.metrics[k] = tot[k]; out.metricsSrc[k] = 'sections'; if (sum && out.metricsManual && out.metricsManual[k]) { out.metricsManual = { ...out.metricsManual }; delete out.metricsManual[k]; } }
     else if (tot[k] == null && own) { delete out.metrics[k]; delete out.metricsSrc[k]; }
   }
+  return out;
+}
+/** Auftrag 54: Gesamtwert von einem Gerät gemessen (Uhr, HealthFit, Strava …) – auch wenn er von Hand mit demselben Wert bestätigt wurde.
+    Gemessenes hat Vorrang vor dem von Hand eingetragenen Ablauf (der Ablauf ist die Aufteilung, die Uhr misst das Ganze). */
+export function measuredTotal(st: any, k: string): boolean {
+  const m = (st && st.metrics) || {}, src = ((st && st.metricsSrc) || {})[k], auto = ((st && st.metricsAuto) || {})[k];
+  if (m[k] == null || m[k] === '') return false;
+  if (src && !['manual', 'calc', 'sections', 'plan'].includes(src)) return true;
+  return auto != null && auto !== '' && Number(String(auto).replace(',', '.')) === Number(String(m[k]).replace(',', '.'));
+}
+/** Dauer und Strecke: Summe des Ablaufs (Auftrag 54) */
+export const SUM_KEYS = new Set(['min', 'km', 'meters']);
+const hasVals = (r: any) => !!r && !r.off && Object.keys(r).some(k => !META.has(k) && r[k] != null && r[k] !== '');
+/** Auftrag 54: Abschnitte bzw. Wiederholungen von Hand eingetragen (nicht „wie geplant“, nicht aus der Uhr) */
+export function handAblauf(st: any): boolean {
+  const m = (st && st.metrics) || {}, src = (st && st.metricsSrc) || {};
+  return (src.sections === 'manual' && Array.isArray(m.sections) && m.sections.some((r: any) => hasVals(r) && !r.plan))
+    || (src.intervals === 'manual' && Array.isArray(m.intervals) && m.intervals.some((r: any) => r && ['sec', 'm', 'hr', 'pace', 'pace100', 'power', 'speed'].some(k => r[k] != null && r[k] !== '')));
+}
+/** Auftrag 54: Dauer und Strecke aus dem von Hand eingetragenen Ablauf – eine Rechnung für Anzeige, Prüfung, Plan-Zeile, Scores, Belastung
+    und Coach. Null, wenn kein Ablauf von Hand da ist. */
+export function ablaufSums(st: any, sport: string, targets?: any[] | null, planned?: any): Record<string, string> | null {
+  if (!handAblauf(st)) return null;
+  const m = (st && st.metrics) || {}, src = (st && st.metricsSrc) || {};
+  const secs = Array.isArray(m.sections) && ['manual', 'plan'].includes(src.sections) ? m.sections : [];
+  const iv = Array.isArray(m.intervals) && ['manual', 'plan'].includes(src.intervals) ? m.intervals : null;
+  const tot = totalsFromSections(secs, sport, iv, targets, planned);
+  const out: Record<string, string> = {}; for (const k of SUM_KEYS) if (tot[k] != null) out[k] = tot[k];
   return out;
 }
 /** Grenze korrigieren (Minuten ab Start); null/null = automatische Erkennung */

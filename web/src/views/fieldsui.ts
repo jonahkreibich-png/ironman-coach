@@ -12,7 +12,7 @@ import { nav } from '../nav';
 import { toast } from '../toast';
 import { checkTestResult, checkSwimSkill } from '../testupdate';
 import { testGuide, testFieldKeys } from '../../../shared/testguide';
-import { mainDuplicate } from '../../../shared/ablauf';
+import { entryDoubts } from '../../../shared/ablauf';
 import { reviewSoon } from '../review';
 import * as C from '../../../shared/core';
 import { strengthNumber, lastStrengthExercises, strengthHistoryOf } from '../../../shared/strength';
@@ -28,6 +28,7 @@ import { ablaufBlock } from './ablaufui';
 import { registerAbHost, UIH, SUB, setSubKey } from './ablaufstate';
 import { registerUndoHost } from '../undo';
 import { checkField, crossCheck, applyDoubtFix, parseNum, parseInput, inputDisplay, timeSpecOf, paceLimits, sessionInputSpec } from '../../../shared/validate';
+import { SUM_KEYS, ablaufSums } from '../../../shared/sections';
 import { actualMetrics, CHANGE_KINDS, CHANGE_REASONS, changedOf, intervalsMode } from '../../../shared/results';
 
 export type Target = { kind: 'session' | 'custom'; id: string; date: string; sport: string; planned?: any };
@@ -77,7 +78,12 @@ function oneField(tg: Target, f: FieldDef, st: any): string {
   const dur = f.key === 'min';
   // Auftrag 51: Tastatur und ±-Knopf aus den Grenzen (Temperatur, Entkopplung dürfen negativ sein)
   const lim = dur ? null : sessionInputSpec(tg.sport, f.key);
-  return `<div class="fld"><label for="${id}">${lab}</label>${withSign(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, m[f.key]))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`, lim)}${dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
+  // Auftrag 54 (1a): mit von Hand eingetragenem Ablauf sind Dauer und Strecke dessen Summe (eine Quelle) – nur anzeigen, nicht frei tippen
+  const sums = SUM_KEYS.has(f.key) ? ablaufSums(st, tg.sport, null, tg.kind === 'custom' && st.spec ? st : null) : null;
+  const stored = (st.metricsSrc || {})[f.key] === 'sections'; // beim Speichern mit den geplanten Teilen gerechnet
+  const fromAb = !!(sums && (stored ? m[f.key] != null : sums[f.key] != null));
+  const shown = fromAb && !stored ? sums![f.key] : m[f.key];
+  return `<div class="fld" ${fromAb ? 'data-sum-field' : ''}><label for="${id}">${lab}</label>${withSign(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${fromAb ? 'readonly aria-readonly="true"' : ''} ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, shown))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`, lim)}${fromAb ? '<div class="xs muted" data-sum-hint>Summe der Abschnitte</div>' : dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
 }
 function splitsHtml(tg: Target, list: any[]): string {
   return `<div class="fld wide" data-splits><span class="lab">${esc(t('fd.splits'))}</span>${list.length ? `<div class="splits">${list.map((s: any, i: number) => `<div class="split-row"><b class="xs">${s.km} km</b>
@@ -214,12 +220,10 @@ function tg0(el: HTMLElement): Target { return tgOf(el); }
 /* Auftrag 22: Rückfrage bei widersprüchlichen Werten (z. B. 200 km in 30 min, Puls über max. Puls) mit Vorschlag */
 function doubtsHtml(tg: Target, st: any): string {
   const act = st && st.activityId ? (STATE.activities || {})[st.activityId] : null;
-  const list = crossCheck(tg.sport, actualMetrics(st || {}, act));
+  // Auftrag 54: eine Stelle für die Rückfragen (shared/ablauf entryDoubts) – auch für den Falscher-Alarm-Prüfer
+  const list = entryDoubts(tg.sport, st || {}, act, tg.planned || null, ivThr());
   // Auftrag 52 (E1): Testwerte gegen dieselbe Einheit bzw. die eigenen Werte – „Meinst du 5:02 (Zeit für 200 m)?“, mit einem Antippen korrigieren
   const tests = tg.kind === 'session' && tg.planned && st && st.completed ? testValueDoubts({ ...tg.planned, sport: tg.sport }, st, act, profile()) : [];
-  // Auftrag 52 (P3): alter Hauptteil neben eingetragenen Intervallen – mit Vorschau bereinigen
-  const dup = st && st.metrics && Array.isArray(st.metrics.sections) ? mainDuplicate(tg.planned || { sport: tg.sport }, st, act, ivThr(), tg.sport) : null;
-  if (dup) list.push({ key: 'dropMain', text: `Der Hauptteil (${dup}) steht doppelt: die Intervalle ersetzen ihn und er zählt nicht mit.`, fix: { key: 'dropMain', value: '', label: 'Hauptteil entfernen' }, severe: false });
   if (!list.length && !tests.length) return '';
   const row = (text: string, btns: string) => `<div class="spread" style="gap:6px;flex-wrap:wrap"><span>${esc(text)}</span><span class="row" style="gap:6px">${btns}</span></div>`;
   return `<div class="banner" role="status" data-doubts>${list.map(d => row(d.text, d.fix ? `<button class="btn ghost sm" data-act="fd-doubt" data-k="${esc(d.fix.key)}" data-v="${esc(d.fix.value)}" ${attrs(tg)}>${esc(d.fix.label)}</button>` : '')).join('')}${tests.map(d => `<div data-test-doubt="${esc(d.key)}">${row(d.text, `${d.fix ? `<button class="btn sm" data-act="fd-doubt" data-k="${esc(d.key)}" data-v="${esc(d.fix.value)}" ${attrs(tg)}>${esc(d.fix.label)}</button>` : ''}<button class="btn ghost sm" data-act="fd-test-ok" data-k="${esc(d.key)}" ${attrs(tg)}>${esc(d.ok.label)}</button>`)}</div>`).join('')}</div>`;

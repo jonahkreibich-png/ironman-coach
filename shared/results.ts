@@ -2,7 +2,9 @@ import {effectiveCustomBuckets} from './custom-state26';
 import { manualIntervals, rowsToLaps, swimIvFacts, cleanIvRows, type SwimIvFacts } from './intervals';
 import { statsOf } from './activity/structure';
 import { checkField } from './validate';
+import { ablaufSums, measuredTotal } from './sections';
 import { plainWords } from './plainwords';
+import { mmss } from './i18n';
 /* Tatsächliche Ergebnisse, ohne Planwerte. Eine manuelle Korrektur (auch ein bewusst
    geleertes Feld) hat Vorrang. Keine Mutation der importierten Originalaufzeichnung. */
 export function resultNumber(v: any, signed = false): number | null {
@@ -15,7 +17,7 @@ const pace = (s: any): number | null => {
   const m = /^(\d+):([0-5]\d)$/.exec(String(s ?? ''));
   return m ? +m[1] * 60 + +m[2] : null;
 };
-const time = (s: any) => s == null ? null : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const time = (s: any) => s == null ? null : mmss(s);
 export function crawlOf(a: any): number | null {
   const sw = a?.swim;
   if (!sw) return null;
@@ -44,10 +46,29 @@ export function actualMetrics(st: any = {}, a: any = null): Record<string, any> 
   for (const [k, v] of Object.entries(st?.metrics || {})) {
     const src = st.metricsSrc?.[k];
     // Auftrag 22: übernommene Werte außerhalb sinnvoller Grenzen (Uhr ohne GPS: 0 km, Pulsgurt-Fehler) zählen nicht; von Hand Eingetragenes bleibt
-    if (src && src !== 'manual' && !st.metricsManual?.[k] && sport && !checkField(sport, k, v).ok) continue;
+    // Auftrag 54 (F6): berechnete bzw. übernommene Werte (Ablauf, Strecke × Pace, Uhr) sind Zahlen, keine Tipp-Eingabe – „36.4“ ist 36,4 min und
+    // nicht „36:40 oder 36:24?“. Vorher fiel die Dauer deshalb weg: „?“ in der Plan-Zeile, Tageskopf mit 36:24 min. Getipptes wurde beim Tippen geprüft.
+    const computed = !!src && src !== 'manual';
+    if (src && src !== 'manual' && !st.metricsManual?.[k] && sport && !checkField(sport, k, computed && typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v).ok) continue;
     if (!a || !src || src === 'manual' || st.metricsManual?.[k] || (m[k] == null && k !== 'longestCrawl')) m[k] = v;
   }
   for (const k of Object.keys(st?.metricsManual || {})) if (st.metricsManual[k] && !Object.prototype.hasOwnProperty.call(st.metrics || {}, k)) m[k] = null;
+  /* Auftrag 54 (1a, W6): eine Quelle für Dauer und Strecke. Beim Speichern schreibt applyTotals die Summe des von Hand eingetragenen Ablaufs
+     (Quelle „sections“). Steht bei einer Extra-Einheit noch ein älteres getipptes Gesamtfeld daneben, gilt auch beim Lesen die Summe –
+     Anzeige, Prüfung, Plan-Zeile, Scores, Belastung und Coach lesen alle hier. (Geplante Einheiten: Summe mit den geplanten Teilen nur beim
+     Speichern bekannt; alte Widersprüche dort behebt die Reparatur mit Vorschau.) */
+  if (st && st.id && st.sport && !a) {
+    const sums = ablaufSums(st, st.sport, null, st.spec ? st : null);
+    // auch ein als „aus Abschnitten“ markierter Wert kann veraltet sein (Summe nur des ersten Abschnitts, 15.12.: 7 statt 36:24 min)
+    if (sums) for (const [k, v] of Object.entries(sums)) if (v != null && !measuredTotal(st, k)) m[k] = v;
+    // Tempo aus denselben Summen (sonst „6 km · 1:10/km“ neben 36:24 min)
+    const mn = sums ? Number(m.min) : NaN, dk = sums ? Number(m.km) : NaN, dm = sums ? Number(m.meters) : NaN;
+    if (sums && mn > 0) {
+      if (st.sport === 'run' && dk > 0 && !measuredTotal(st, 'pace')) m.pace = mmss(mn * 60 / dk);
+      if (st.sport === 'bike' && dk > 0 && !measuredTotal(st, 'speed')) m.speed = String(Math.round(dk / (mn / 60) * 10) / 10);
+      if (st.sport === 'swim' && dm > 0 && !measuredTotal(st, 'pace100')) m.pace100 = mmss(mn * 60 / (dm / 100));
+    }
+  }
   // Vor dem Entwurfsmodell waren Zusatztrainings ausschließlich manuelle Ergebnislogs.
   // Die damalige Eingabemaske speicherte ihre eingegebene Ist-Dauer unter plannedMinutes.
   // Explizit abgeschlossene moderne Pläne und geleerte Felder dürfen diesen Altpfad nicht nutzen.
@@ -240,7 +261,7 @@ export function omitOptions(s: any): [string, string][] {
 const OMIT_WORD: Record<string, string> = { brick: 'ohne Koppellauf', aids: 'ohne Hilfsmittel', breastOnly: 'nur Brust', warmup: 'ohne Ein-/Auslaufen', exercises: 'nicht alle Übungen', other: 'ohne einen Teil' };
 export const omitLabel = (k: string | undefined) => OMIT_WORD[k || ''] || 'ohne einen Teil';
 const stripNums = (t: string) => String(t || '').replace(/\s*\d+(?:[.,]\d+)?\s*×\s*\d+(?:[.,]\d+)?\s*(?:min|s|m)\b|\s*\(\s*\d{1,3}(?:\.\d{3})*\s*m\s*\)|\s*\d+(?:[.,]\d+)?\s*(?:min|km|m)\b/g, '').replace(/\s+mit\s*$/, '').replace(/\s{2,}/g, ' ').trim();
-const fmtMin = (m: number) => m >= 60 && m % 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : m >= 60 ? `${m / 60} h` : `${Math.round(m)} min`;
+const fmtMin = (m0: number) => { const m = Math.round(m0); /* Auftrag 54: erst runden (sonst „1 h 60 min“) */ return m >= 60 && m % 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : m >= 60 ? `${m / 60} h` : `${m} min`; };
 /** Titel dessen, was wirklich gemacht wurde („Rad Zone 2 · 60 min“); ohne Änderung der geplante Titel */
 export function actualTitle(s: any, st: any, act: any = null): string {
   const c = changedOf(st); if (!c) return s.title;

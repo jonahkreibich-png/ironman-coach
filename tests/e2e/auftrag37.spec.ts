@@ -121,7 +121,8 @@ test('Schwimmen: Einschwimmen ändern, Ausschwimmen löschen und wieder hinzufü
   await closeSub(page);
   const st = await stored(page);
   expect(st.sessions.s37.metrics.meters).toBe('700');
-  expect(st.sessions.s37.metrics.min).toBe(String(Math.round((7 + 7.5 + 40 / 60 + 3) * 10) / 10));
+  // Auftrag 54 (1a): Gesamtdauer = Summe der Abschnitte, sekundengenau (18:10 min), nicht mehr auf 0,1 min gerundet
+  expect(st.sessions.s37.metrics.min).toBe(String(Math.round(Math.round((7 + 7.5 + 40 / 60 + 3) * 60) / 60 * 10000) / 10000));
   expect(st.sessions.s37.metricsSrc.meters).toBe('sections');
 });
 

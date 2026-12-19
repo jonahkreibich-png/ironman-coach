@@ -1,5 +1,15 @@
 # Für Jonah
 
+**Cardiofitness und Cardio-Erholung regelmäßig (Auftrag 54, nur wenn du magst):**
+Die App liest diese Werte schon, wenn du sie bei einer Einheit unter „Weitere Werte“ einträgst (so machst du es bisher). Automatisch geht es so:
+1. Kurzbefehle-App → deinen Kurzbefehl „Werte senden“ öffnen (ohne Kurzbefehl: Mehr → Verbindungen → Apple Health, dort steht die ganze Anleitung).
+2. Aktion „Health-Beispiele suchen“: Typ **Cardiofitness**, sortiert nach Startdatum, neueste zuerst, Limit 1.
+3. Noch einmal „Health-Beispiele suchen“: Typ **Herzfrequenzerholung nach 1 Minute** (heißt je nach iOS auch „Cardio-Erholung“), neueste zuerst, Limit 1. Gibt es den Typ bei dir nicht, diesen Schritt weglassen.
+4. Im „Wörterbuch“ zwei Felder dazu: `vo2max` = Ergebnis aus 2, `cardioRecovery` = Ergebnis aus 3.
+5. Fertig – die Werte kommen mit der täglichen Automation. Unter Fortschritt → Trends erscheinen dann „Cardiofitness“ und „Cardio-Erholung“.
+
+---
+
 **Nach dem Update auf 3.34.0:**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
 2. Sonst nichts. Passt alles, sag kurz Bescheid, dann übernehme ich 3.34.0 nach `main`.

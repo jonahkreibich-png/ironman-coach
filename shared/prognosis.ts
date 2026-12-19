@@ -1,4 +1,5 @@
 import { localDate } from './tz';
+import { lastVo2 } from './cardio';
 /* Ziel-Prognose (Auftrag 12): immer eine Prognose, als Bereich mit wahrscheinlichstem Wert, zweimal:
    „Wenn du heute starten würdest“ und „Erwartet am [Renntag]“ (persönlicher Fortschritt der letzten 8-12 Wochen und geplantes Training,
    vorsichtig abgeflacht). Ohne Test breiterer Bereich und Hinweis, welcher Test sie genauer macht.
@@ -97,10 +98,12 @@ export function thrSpeedForVdot(v: number): number {
   return (lo + hi) / 2;
 }
 /** VO2max der Uhr: neuester Wert aus den Tageswerten (120 Tage), sonst aus dem Profil */
-export function watchVo2max(state: any, profile: any, today: string): Vo2Source | null {
+/** Auftrag 54 (3): VO2max der Uhr aus Tageswerten und aus den bei Einheiten eingetragenen Werten (eine Stelle: cardioPoints);
+ *  älter als 4 Wochen zählt nicht mehr (vorher 120 Tage – ein Wert vom 13.10. lief im Dezember noch in die Prognose) */
+export function watchVo2max(state: any, profile: any, today: string, weeks: any[] = []): Vo2Source | null {
   const ok = (x: any) => { const n = Number(String(x ?? '').replace(',', '.')); return x != null && x !== '' && Number.isFinite(n) && n >= 20 && n <= 95 ? n : null; };
-  const t = ((state && state.trend) || []).filter((p: any) => p && p.date && p.date <= today && ok(p.vo2max) != null && daysBetween(p.date, today) <= 120).sort((a: any, b: any) => b.date.localeCompare(a.date))[0];
-  if (t) return { v: ok(t.vo2max)!, date: t.date, from: 'Uhr (Tageswerte)' };
+  const t = lastVo2(state, weeks, today);
+  if (t && t.fresh && ok(t.v) != null) return { v: t.v, date: t.date, from: 'Uhr' };
   const th = (profile && profile.thresholds) || {};
   if (ok(th.vo2max) != null) return { v: ok(th.vo2max)!, date: null, from: 'Profil' };
   return null;
@@ -561,7 +564,7 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
     if (km > 10 && (nowM.runK || 1.06) > 1.075) tests.push({ what: `längere lockere Läufe (langer Lauf Schritt für Schritt bis ${km >= 40 ? 150 : 100} min)`, s: tryWith({ longRun: km >= 40 ? 150 : 100 }) });
   }
   if (need.has('bike')) {
-    tests.push({ what: 'eine 5 % höhere Radschwelle (1× pro Woche Sweet Spot, z. B. 3×12 min)', s: tryWith({ ftp: sideNow.ftp ? sideNow.ftp * 1.05 : null, bikeKmh: sideNow.bikeKmh * Math.cbrt(1.05) }) });
+    tests.push({ what: 'eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min)', s: tryWith({ ftp: sideNow.ftp ? sideNow.ftp * 1.05 : null, bikeKmh: sideNow.bikeKmh * Math.cbrt(1.05) }) });
     const bikeMin = (nowM.parts.find(p => p.sport === 'bike') || { best: 0 }).best / 60;
     if (bikeMin > 60 && (sideNow.longRide || 0) < bikeMin * 0.8) tests.push({ what: `längere Ausfahrten (lange Ausfahrt bis ${Math.round(bikeMin * 0.8 / 15) * 15} min)`, s: tryWith({ longRide: Math.round(bikeMin * 0.8) }) });
   }

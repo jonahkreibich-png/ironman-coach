@@ -55,9 +55,12 @@ describe('Trends mit genug Daten', () => {
     expect(c.rows.some((r: any) => r.badge === 'neu')).toBe(true); expect(c.delta).toMatch(/neu/);
   });
   test('Lange Einheiten wachsen', () => { expect(byId(cards, 'long').tone).toBe('good'); });
-  test('Belastung (eigene Rechnung) und ACWR vorhanden', () => {
+  test('Belastung (eigene Rechnung) und eine Karte „Belastung gegen gewohnt“ (Auftrag 54: ersetzt ACWR, eine Rechnung)', () => {
     const l = byId(cards, 'load'); expect(l.locked).toBeUndefined(); expect(l.chart.series.map((s: any) => s.key)).toEqual(['ctl', 'atl', 'tsb']);
-    expect(byId(cards, 'acwr').value).toMatch(/^\d,\d\d$/);
+    const r = byId(cards, 'loadratio'); expect(r.value).toMatch(/^\d,\d\d$/); expect(r.origin).toBe('Aus deinen Einheiten berechnet'); expect(r.originMore).toMatch(/HealthFit/);
+    expect(r.chart.lines.map((x: any) => x.v)).toEqual([1.3, 0.8]);
+    expect(cards.some((c: any) => c.id === 'acwr')).toBe(false);
+    for (const c of cards) expect(c.text, c.id).not.toMatch(/Verletzungsrisiko|Risiko für Krankheit/);
   });
   test('Gewicht neutral formuliert', () => { const c = byId(cards, 'weight'); expect(c.tone).toBe('info'); });
   test('Zusammenhang Schlaf und Qualität wird berechnet', () => { expect(byId(cards, 'sleepq').locked).toBeUndefined(); });

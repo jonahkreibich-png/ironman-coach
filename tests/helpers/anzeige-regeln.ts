@@ -9,7 +9,15 @@ export const BAD_TEXT: Array<[string, RegExp]> = [
   ['A3 negative Dauer oder Strecke', /(?<![\w\-+−±])-\d+(?:[.,]\d+)? ?(?:min|Minuten|km|m)\b(?![\wäöü])/],
   ['A3 Puls 0', /\b(?:Puls|Ø Puls|Ruhepuls|max\. Puls)\s*:?\s*0\b(?![,.]\d)/],
   ['A3 Dauer 0 min', /\b(?:Dauer|von)\s*:?\s*0 (?:min|km)\b/],
-  ['A3 „,0 min“', /\d,0 (?:min|Minuten)\b/]
+  ['A3 „,0 min“', /\d,0 (?:min|Minuten)\b/],
+  // Auftrag 54 (1b): Minuten nie mit Komma („22,5 min“), sondern mm:ss („22:30 min“)
+  ['A8 Minuten mit Komma', /(?<![\d:])\d+,\d+ ?(?:min|Minuten)\b/],
+  // Auftrag 54 (2): Belastungszahlen sagen keine Verletzung voraus – keine Angst-Wörter
+  ['A9 Angst-Wort Belastung', /hohes Verletzungsrisiko|Risiko für Krankheit und Verletzung|erhöht das Verletzungsrisiko/],
+  // Auftrag 54 (A12): Sekunden bzw. Minuten 60 („1:60 /100 m“, „1 h 60 min“) – falsch gerundet, eine Stelle: mmss/hhmm in shared/i18n.ts
+  ['A12 Zeit mit 60', /(?<![\d.,])\d{1,2}:60\b|\b\d+ h 60 min\b/],
+  // Auftrag 54 (P10): derselbe Namensteil zweimal hintereinander („kurze schnelle Stücke, kurze schnelle Stücke“ nach Stufenwechsel)
+  ['A15 Name doppelt', /(?<![\wäöüß])([A-Za-zäöüß][\wäöüß -]{5,}), \1(?![\wäöüß])/]
 ];
 /** alle Verstöße in einem Text (Zeilen mit Fundstelle) */
 export function badText(text: string): string[] {

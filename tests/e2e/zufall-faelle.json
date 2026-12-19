@@ -6352,7 +6352,7 @@
    },
    {
     "a": "tap",
-    "sel": "#app button[data-act=\"set-look\"][data-v=\"neu\"]"
+    "sel": "#app button[data-act=\"set-look\"][data-v=\"a\"]"
    },
    {
     "a": "tab",
@@ -6585,5 +6585,18 @@
   "gefunden": "2026-12-16",
   "behoben": true,
   "ursache": "T8: Last während des Pflichtlaufs 3.44.0 (2. Lauf, Logik doppelt so langsam); allein in Chromium und WebKit grün. Ab jetzt schreibt der Zufalls-Tester bei Startfehlern die Meldung mit (T18)"
+ },
+ {
+  "who": "frisch",
+  "seed": 691020602,
+  "found": "Schritt 1 (tab „fortschritt“): Z3 Start fehlgeschlagen (render: Importing a module script failed.)",
+  "steps": [
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   }
+  ],
+  "gefunden": "2026-12-19",
+  "behoben": false
  }
 ]

@@ -201,11 +201,15 @@ export function noFast(spec: W.Spec): W.Spec {
 }
 /* Kurzer harter Teil in einer Schwimmeinheit (Auftrag 19, Punkt 1b): Lernende kurze schnelle Stücke in der eigenen Strecke, ab 200 m am Stück
    Schwellen-Sets, ab 400 m CSS-Intervalle. Die Technik bleibt in jeder Einheit. base: die Einheit wie bisher (Technik, Lernstufe). */
-export function swimQuality(key: string, stage: number, base: W.Spec, o: { repMax: number; learner: boolean; minutes?: number }): W.Spec {
+const SWIM_Q_VARIANTS = ['kurze schnelle Stücke', 'Pyramide', 'absteigend'];
+export function swimQuality(key: string, stage: number, base: W.Spec, o: { repMax: number; learner: boolean; minutes?: number; noLonger?: boolean }): W.Spec {
   const out: W.Spec = JSON.parse(JSON.stringify(base));
   const gear = (out.ctx && out.ctx.gear) || [];
-  // vorhandene zügige Serien (Variante „zügige Bahnen“) ersetzen, damit es nicht doppelt wird
-  out.steps = out.steps.filter(s => !(s.part === 'main' && (s.zone || 2) >= 3 && s.mode !== 'drill' && s.mode !== 'kick'));
+  // vorhandene zügige Serien (Variante „zügige Bahnen“) ersetzen, damit es nicht doppelt wird.
+  // Auftrag 54 (P10): auch der zügige Beinschlag-Block einer früheren Stufe (Zone 3) und ihr Name gehen weg. Vorher blieben sie bei jedem
+  // Stufenwechsel stehen: die Einheit wurde länger und hieß „kurze schnelle Stücke, kurze schnelle Stücke“
+  out.steps = out.steps.filter(s => !(s.part === 'main' && (s.zone || 2) >= 3 && s.mode !== 'drill'));
+  if (out.variant) out.variant = out.variant.split(', ').filter(v => !SWIM_Q_VARIANTS.includes(v)).join(', ') || undefined;
   const at = Math.max(1, out.steps.findIndex(s => s.part === 'main' && s.mode !== 'drill' && s.mode !== 'kick' && (s.zone || 2) <= 2));
   const ins = (steps: W.Step[]) => { const i = at > 0 && at < out.steps.length ? at : out.steps.length - 1; out.steps.splice(i, 0, ...steps); };
   if (key === 'swim.fast') {
@@ -235,10 +239,12 @@ export function swimQuality(key: string, stage: number, base: W.Spec, o: { repMa
   }
   out.lib = { key, stage };
   if (out.variant) out.variant = out.variant.replace(/zügige Bahnen(, )?/, '').replace(/, $/, '') || undefined;
-  // Dauer wie geplant: Brust- bzw. lockere Kraul-Wiederholungen anpassen
+  // Dauer wie geplant: Brust- bzw. lockere Kraul-Wiederholungen anpassen. Auftrag 54 (P9): Stufenwechsel einer schon geplanten Einheit
+  // (noLonger) macht sie nicht länger – sonst kippte z. B. die Mindest-Häufigkeit (51 → 54 min Schwimmen verlangt 2 Einheiten)
   if (o.minutes) {
+    const tol = o.noLonger ? 0 : 3;
     const easy = out.steps.filter(s => s.part === 'main' && (s.mode === 'breast' || s.mode === 'crawl' || s.mode === 'pull') && (s.zone || 2) <= 2 && (s.reps || 1) > 1);
-    for (let k = 0; k < 30 && W.totals(out).min > o.minutes + 3; k++) { const x = easy.filter(s => (s.reps || 1) > 2).sort((a, b) => (b.reps || 1) - (a.reps || 1))[0]; if (!x) break; x.reps = (x.reps || 1) - 1; }
+    for (let k = 0; k < 30 && W.totals(out).min > o.minutes + tol; k++) { const x = easy.filter(s => (s.reps || 1) > 2).sort((a, b) => (b.reps || 1) - (a.reps || 1))[0]; if (!x) break; x.reps = (x.reps || 1) - 1; }
     out.steps = out.steps.filter(s => (s.reps ?? 1) > 0);
   }
   return out;

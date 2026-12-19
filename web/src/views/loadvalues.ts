@@ -12,6 +12,7 @@ let date = todayStr();
 const point = () => (STATE.trend || []).find(p => p.date === date) || { date };
 const current = (d = date) => C.ownLoadSeries(STATE, PLAN.weeks || [], d).at(-1);
 const label = (k: string) => k === 'loadRatio' ? 'ATL/CTL' : k.toUpperCase();
+const TERM = { ctl: 'CTL', atl: 'ATL', tsb: 'TSB', ratio: 'ATL/CTL' } as const;
 const show = (v: any) => v == null ? '–' : Number(v).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 function put(p: any) {
   STATE.trend = (STATE.trend || []).filter(x => x.date !== date).concat(p).sort((a, b) => a.date.localeCompare(b.date));
@@ -19,7 +20,9 @@ function put(p: any) {
 }
 export function renderLoadValues(): string {
   const value = current(todayStr());
-  return sec('Trainingsbelastung', `<div class="card stack" data-load-values><div class="crit-grid">${LOAD_FIELDS.map(k => `<div><div class="lbl">${termLink(label(k))}</div><div class="big">${show(value?.[k])}</div></div>`).join('')}</div>${value ? `<ul class="load-lines small" data-load-lines>${loadLines({ ctl: value.ctl, atl: value.atl, tsb: value.tsb, acwr: value.loadRatio, before: current(addDays(todayStr(), -28))?.ctl, span: 'in 4 Wochen' }).map(x => `<li><b>${esc(x.name)}</b> – ${esc(x.text)}</li>`).join('')}</ul>` : ''}<div class="hint">${value ? esc(value.source) + ' · ' + fmtDate(value.date) : 'Noch keine Belastungsdaten'}</div>${value?.inconsistent ? '<div class="banner warn">Manuelle Werte widersprechen CTL und ATL.</div>' : ''}<button class="btn ghost" data-act="load-edit">Belastungswerte bearbeiten</button></div>`);
+  // Auftrag 54 (6): einfache Namen statt CTL/ATL/TSB/ATL-CTL (Lexikon hinter dem Namen), jede Zahl nur einmal, Verhältnis in Prozent
+  const lines = value ? loadLines({ ctl: value.ctl, atl: value.atl, tsb: value.tsb, acwr: value.loadRatio, before: current(addDays(todayStr(), -28))?.ctl, span: 'in 4 Wochen' }) : [];
+  return sec('Trainingsbelastung', `<div class="card stack" data-load-values>${lines.length ? `<div class="crit-grid">${lines.map(x => `<div><div class="lbl">${termLink(TERM[x.k], x.name)}</div><div class="big">${esc(x.value)}</div></div>`).join('')}</div><ul class="load-lines small" data-load-lines>${lines.map(x => `<li><b>${esc(x.name)}</b> – ${esc(x.text)}</li>`).join('')}</ul>` : ''}<div class="hint">${value ? esc(value.source) + ' · ' + fmtDate(value.date) : 'Noch keine Belastungsdaten'}</div>${value?.inconsistent ? '<div class="banner warn">Manuelle Werte widersprechen CTL und ATL.</div>' : ''}<button class="btn ghost" data-act="load-edit">Belastungswerte bearbeiten</button></div>`);
 }
 function sheet(): string {
   const p = point(), value = current(), constants = loadConstants(STATE.settings);

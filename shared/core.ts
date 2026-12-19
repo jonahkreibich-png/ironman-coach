@@ -106,7 +106,7 @@ function readinessFor(trend, illness, date, fallback) {
         const st = z < -1.5 ? 'bad' : z < -1 ? 'warn' : 'ok';
         add({ k: 'HFV', v: fmt(q.hrv, 0) + ' ms', t: `normal ${fmt(Math.exp(base.mean), 0)} · z ${sign(z, 1)}`, st });
         score -= Math.max(0, -z) * 15;
-        why(st, st === 'bad' ? 'HFV deutlich unter deinem Normalbereich' : 'HFV etwas unter deinem Normalbereich', st === 'bad' ? 3 : 2);
+        why(st, st === 'bad' ? 'Erholungswert (HFV) deutlich unter deinem Normalbereich' : 'Erholungswert (HFV) etwas unter deinem Normalbereich', st === 'bad' ? 3 : 2);
       } else if (base && base.n >= 3 && num(fallback.hrvMin) == null) {
         // vorläufige Basis (3-6 Tage): nur deutliche Abweichungen zählen
         const norm = Math.exp(base.mean); const pct = (q.hrv / norm - 1) * 100;
@@ -120,7 +120,7 @@ function readinessFor(trend, illness, date, fallback) {
         const st = q.hrv >= fallback.hrvMin ? 'ok' : (q.hrv >= fallback.hrvMin - 7 ? 'warn' : 'bad');
         add({ k: 'HFV', v: fmt(q.hrv, 0) + ' ms', t: `Ziel ≥${fallback.hrvMin}`, st });
         if (st !== 'ok') score -= st === 'bad' ? 25 : 12;
-        why(st, st === 'bad' ? 'HFV deutlich niedrig' : 'HFV etwas niedrig', st === 'bad' ? 3 : 2);
+        why(st, st === 'bad' ? 'Erholungswert (HFV) deutlich niedrig' : 'Erholungswert (HFV) etwas niedrig', st === 'bad' ? 3 : 2);
       }
     }
     // Ruhepuls: heute minus Normalwert
@@ -304,10 +304,27 @@ function sessionLoad(s, st, thr?) {
   if (s.sport === 'bike' && power > 0 && toNum(thr && thr.ftp) > 0) return Math.round(h * Math.pow(power / thr.ftp, 2) * 100);
   // Auftrag 40 (Vorschlag 2): Teamsport aus der Zeit in den Zonen (Pulsverlauf oder Runden der Uhr) – Halbzeit und Bank drücken den
   // Ø Puls, die harten Abschnitte eines Spiels gingen darin unter. Je Zone die Mitte des Bereichs (Anteil vom Schwellenpuls).
-  if (s.sport === 'football') {
-    const zs = zoneSeconds({ hrZones: st.hrZones, laps: st.laps, min }, (thr && thr.lthrRun) || LTHR_DEFAULT.run);
-    const tot = zs ? zs.reduce((a, x) => a + x, 0) : 0;
-    if (zs && tot >= 600) { const IFZ = [0.7, 0.85, 0.91, 0.965, 1.05]; return Math.round(zs.reduce((a, sec, i) => a + sec / 3600 * IFZ[i] * IFZ[i] * 100, 0)); }
+  // Auftrag 54 (2): Laufen und Rad genauso – aus der Zeit in den Zonen (Zonen der Uhr, Runden, Minuten-Verlauf oder der von Hand eingetragene
+  // Ablauf mit Puls je Abschnitt bzw. Wiederholung) statt aus dem Ø Puls. Bei wechselnder Intensität (Intervalle, Spiel) unterschätzt der
+  // Ø Puls die Belastung, weil harte Minuten im Quadrat zählen. Zeit ohne Puls (z. B. Pausen) zählt wie Zone 1.
+  if (s.sport === 'football' || s.sport === 'run' || s.sport === 'bike' || s.sport === 'walk') {
+    const lthr = s.sport === 'bike' ? ((thr && thr.lthrBike) || LTHR_DEFAULT.bike) : ((thr && thr.lthrRun) || LTHR_DEFAULT.run);
+    const own = ablaufLaps(m);
+    // von Hand geändert (nicht nur derselbe Wert wie die Uhr bestätigt): dann gelten Runden und Zonen der Uhr nicht mehr
+    const handHr = ['hr', 'min'].some(k => (st.metricsManual?.[k] || st.metricsSrc?.[k] === 'manual') && !(st.metricsAuto && st.metricsAuto[k] != null && toNum(st.metricsAuto[k]) === toNum((st.metrics || {})[k])));
+    // Reihenfolge (fein vor grob): eigener Ablauf mit Puls → Minuten-Verlauf der Uhr → Zeit je Zone der Uhr → Runden der Uhr.
+    // Jede Zeitspanne zählt mit ihrem eigenen Puls (harte Minuten im Quadrat); nur Zeit je Zone: je Zone die Mitte des Bereichs.
+    const fromOwn = lapLoad(own, lthr, min);
+    if (fromOwn != null) return fromOwn;
+    if (!handHr) {
+      const fromSeries = lapLoad(seriesLaps(st.series, min), lthr, min);
+      if (fromSeries != null) return fromSeries;
+      const zs = zoneSeconds({ hrZones: st.hrZones, laps: null, min }, lthr);
+      const tot = zs ? zs.reduce((a, x) => a + x, 0) : 0;
+      if (zs && tot >= 600) return zoneLoad(zs, min);
+      const fromLaps = lapLoad(st.laps, lthr, min);
+      if (fromLaps != null) return fromLaps;
+    }
   }
   if (hr && hr > 60 && s.sport !== 'swim' && s.sport !== 'strength') {
     const lthr = s.sport === 'bike' ? ((thr && thr.lthrBike) || LTHR_DEFAULT.bike) : ((thr && thr.lthrRun) || LTHR_DEFAULT.run);
@@ -317,6 +334,36 @@ function sessionLoad(s, st, thr?) {
   // Ohne RPE: Fußball 6 (Spiel 7), sonst dieselbe Schätzung wie für die geplante Einheit
   const IF = rpe != null ? Math.max(0, Math.min(rpe / 9, 1.05)) : plannedIF(s);
   return Math.round(h * IF * IF * 100);
+}
+/** Auftrag 54 (2): Belastung aus Zeit je Zone (nur wenn die Uhr keinen Verlauf liefert): je Zone die Mitte des Bereichs (Anteil vom Schwellenpuls) */
+const ZONE_IF = [0.7, 0.85, 0.91, 0.965, 1.05];
+function zoneLoad(zs, min) {
+  const tot = zs.reduce((a, x) => a + x, 0); const rest = Math.max(0, (min || 0) * 60 - tot);
+  return Math.round(zs.reduce((a, sec, i) => a + sec / 3600 * ZONE_IF[i] * ZONE_IF[i] * 100, 0) + rest / 3600 * ZONE_IF[0] * ZONE_IF[0] * 100);
+}
+/** Auftrag 54 (2): Last aus Zeitspannen mit eigenem Puls (Abschnitte, Runden, Minuten): Σ Stunden × (Puls/Schwelle)² × 100, Zeit ohne Puls wie
+ *  Zone 1; null, wenn weniger als 2 Spannen, unter 10 min oder unter 60 % der Dauer abgedeckt sind */
+function lapLoad(laps, lthr, min) {
+  const ls = (laps || []).filter(l => l && toNum(l.sec) > 0 && toNum(l.avgHr) > 40);
+  const tot = ls.reduce((a, l) => a + toNum(l.sec), 0);
+  if (ls.length < 2 || tot < 600 || (min && tot < min * 60 * 0.6) || !(lthr > 0)) return null;
+  const rest = Math.max(0, (min || 0) * 60 - tot);
+  return Math.round(ls.reduce((a, l) => a + toNum(l.sec) / 3600 * Math.pow(Math.min(toNum(l.avgHr) / lthr, 1.15), 2) * 100, 0) + rest / 3600 * ZONE_IF[0] * ZONE_IF[0] * 100);
+}
+/** Runden aus dem von Hand eingetragenen Ablauf (Abschnitte und Wiederholungen mit Dauer und Puls); Wiederholungen ersetzen den Hauptteil */
+function ablaufLaps(m) {
+  const out = []; const iv = Array.isArray(m && m.intervals) ? m.intervals.filter(r => r && toNum(r.sec) > 0 && toNum(r.hr) > 40) : [];
+  (Array.isArray(m && m.sections) ? m.sections : []).forEach(r => { if (r && !r.off && !r.plan && !(iv.length && r.part === 'main') && toNum(r.min) > 0 && toNum(r.hr) > 40) out.push({ sec: toNum(r.min) * 60, avgHr: toNum(r.hr) }); });
+  iv.forEach(r => { out.push({ sec: toNum(r.sec), avgHr: toNum(r.hr) }); if (toNum(r.restSec) > 0 && toNum(r.restHr) > 40) out.push({ sec: toNum(r.restSec), avgHr: toNum(r.restHr) }); });
+  return out;
+}
+/** Minuten-Verlauf der Uhr als Runden */
+/* Minuten-Verlauf der Uhr als Zeitspannen. Auftrag 54 (L2): die letzte Spanne ist meist angefangen (57:17 → 58 Minuten-Werte) und Pausen
+   stecken mit drin – die Spannen werden auf die Dauer der Einheit gebracht (anteilig), sonst zählte bis zu einer Minute zu viel. */
+function seriesLaps(sr, min) {
+  if (!sr || !Array.isArray(sr.hr)) return null;
+  const step = sr.step || 60; const tot = sr.hr.length * step; const k = min > 0 && tot > min * 60 ? (min * 60) / tot : 1;
+  return sr.hr.map(h => ({ sec: step * k, avgHr: h }));
 }
 function plannedIF(s) {
   // Auftrag 30: Teamsport aus Dauer und Intensität (mit Puls oder RPE zählen diese, sonst Schätzung): Spiel > Training, Turnier/Doppelspiel noch höher
@@ -604,7 +651,7 @@ function dailyLoadEntries(state, weeks) {
     const aid = canonicalActivityId(state, st.activityId), dedup = aid ? 'act:' + aid : key;
     if (seen.has(dedup)) return; seen.add(dedup);
     const a = aid && state.activities?.[aid];
-    const record = { ...st, metrics: actualMetrics(st, a), rpe: st.rpe ?? a?.rpe, hrZones: a?.hrZones || null, laps: a?.laps || null };
+    const record = { ...st, metrics: actualMetrics(st, a), rpe: st.rpe ?? a?.rpe, hrZones: a?.hrZones || null, laps: a?.laps || null, series: a?.series || null };
     // Abgehakt bedeutet abgeschlossen, nicht dass die geplante Dauer gemessen wurde.
     if (toNum(record.metrics?.min) == null && toNum(record.icuLoad) == null) return;
     out.push({ date, sport: actualSport(s, st), key, load: sessionLoad(s, record, thrOf(state)) });
@@ -1417,10 +1464,20 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
       nextSessions.filter(x => x.spec && x.spec.lib && x.spec.lib.key === key && x.spec.lib.stage > target && !x.cancelled && !x.locked).forEach(x => {
         // Auftrag 22: auch lockere Formen (z. B. Steigerungen) zurücksetzen können
         // Auftrag 43: Schwimmen aus denselben Bausteinen (Technik-Teil bleibt, nur der harte Teil wechselt die Stufe)
-        const sp0 = x.sport === 'swim' ? swimQuality(key, target, x.spec, { repMax: Math.max(25, ...(x.spec.steps || []).filter(q => q.mode === 'crawl').map(q => q.m || 0)), learner: !!x.stage, minutes: x.plannedMinutes }) : x.sport === 'run' ? runQualitySpec(key, target, x.spec.ctx, ({ 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' } as Record<string, string>)[x.spec.lib.label || ''] || null, {}) : bikeQualitySpec(key, target, x.spec.ctx, null, { total: x.plannedMinutes });
+        const sp0 = x.sport === 'swim' ? swimQuality(key, target, x.spec, { repMax: Math.max(25, ...(x.spec.steps || []).filter(q => q.mode === 'crawl').map(q => q.m || 0)), learner: !!x.stage, minutes: x.plannedMinutes, noLonger: true }) : x.sport === 'run' ? runQualitySpec(key, target, x.spec.ctx, ({ 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' } as Record<string, string>)[x.spec.lib.label || ''] || null, {}) : bikeQualitySpec(key, target, x.spec.ctx, null, { total: x.plannedMinutes });
         const sp = sp0 || (x.sport === 'run' ? runEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 40) : x.sport === 'bike' ? bikeEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 60) : null);
         // Auftrag 22: gleicher Titel heißt nicht gleiche Stufe – entscheidend ist die Stufe im Bauplan
-        if (!sp) return; sp.why = x.spec.why; const b = W.build(sp); if (b.title === x.title && b.spec && b.spec.lib && b.spec.lib.stage === x.spec.lib.stage) return;
+        if (!sp) return; sp.why = x.spec.why; let b = W.build(sp);
+        // Auftrag 54 (P9): ein Stufenwechsel macht die geplante Einheit nicht länger (z. B. Schwellen-Intervalle 30 → 59 min; dann verlangte
+        // die Mindest-Häufigkeit einen zweiten Lauf). Passt die Stufe nicht in die Zeit, wird sie gekürzt; geht das nicht, bleibt die Einheit.
+        // bis 2 min Rundung bleiben erlaubt (Stufe 58 → 59 min ließ sich nicht anteilig kürzen; sonst blieb die zu schwere Stufe stehen)
+        if (x.plannedMinutes && b.plannedMinutes > x.plannedMinutes + 2) {
+          let rb = null;
+          for (let f = x.plannedMinutes / b.plannedMinutes; f > 0.3; f -= 0.05) { rb = W.rebuildScaled({ sport: x.sport, spec: b.spec, plannedMinutes: b.plannedMinutes }, f); if (!rb || rb.plannedMinutes <= x.plannedMinutes + 2) break; }
+          if (!rb || rb.plannedMinutes > x.plannedMinutes + 2) return;
+          b = { ...b, ...rb };
+        }
+        if (b.title === x.title && b.spec && b.spec.lib && b.spec.lib.stage === x.spec.lib.stage) return;
         push({ id: `${group}-lib-${x.id}`, type: 'modify', sessionId: x.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec },
           what: `${x.title} → ${b.title}`, reason: `${LIB[key].name}: ${why}` });
       });

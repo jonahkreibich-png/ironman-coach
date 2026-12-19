@@ -18,12 +18,13 @@ import { checkPlanRules } from './planrules';
 import { nameIssues } from './sessiontypes';
 import { testGuide } from './testguide';
 import { checkTrainingRules, type TRuleId } from './trainingrules';
+import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type CheckRule = 'ability' | 'frequency' | 'dayTime' | 'teamSport' | 'strength' | 'goals' | 'distance' | 'volume' | 'hardDays' | 'runVolume' | 'hardCount' | 'illness' | 'age' | 'format' | 'constraint' | 'sport' | 'sameSport' | 'strengthGroup' | 'names' | 'tripleDay' | TRuleId;
 export interface CheckIssue { rule: CheckRule; week?: number; date?: string; msg: string }
 
 const dowOf = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
-const pace = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const pace = (s: number) => mmssI(s);
 
 export function checkPlan(weeks: any[], profile: Profile, goals: Goal[], today: string, o: { from?: number; fromDate?: string | null } = {}): CheckIssue[] {
   const out: CheckIssue[] = [];
@@ -195,7 +196,9 @@ export function checkSession(s: any, week?: number, date?: string): CheckIssue[]
   }
   // Titel mit Minuten
   const tm = /(?<![×\d])(\d+) min\b(?!\))/.exec(String(s.title || '').replace(/\d+×\d+ min/g, ''));
-  if (tm && spec && ['easy', 'long', 'recovery', 'strength', 'brick'].includes(spec.kind) && !/Wechsel-Lauf/.test(s.title) && +tm[1] !== s.plannedMinutes) bad(`Titel sagt ${tm[1]} min, geplant sind ${s.plannedMinutes} min.`);
+  // Auftrag 54: auch Generalproben („Schwimmen 25 min (Generalprobe)“ mit 24 min fiel nicht auf). Bei Qualitäts-Einheiten meint die Zahl im
+  // Titel den Hauptteil („Tempodauerlauf 20 min an der Schwelle“), bei Tests die Testdauer – dort gilt die Regel nicht.
+  if (tm && spec && (['easy', 'long', 'recovery', 'strength', 'brick'].includes(spec.kind) || (s as any).raceSim) && !/Wechsel-Lauf/.test(s.title) && +tm[1] !== s.plannedMinutes) bad(`Titel sagt ${tm[1]} min, geplant sind ${s.plannedMinutes} min.`);
   // Pace × Distanz ≈ Dauer
   if (s.plannedKm && s.plannedMinutes) {
     const secPerKm = s.plannedMinutes * 60 / s.plannedKm;

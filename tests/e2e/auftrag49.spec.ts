@@ -85,9 +85,11 @@ test('Lauftest: Teil A mit Pace und Puls, fehlende Werte genannt', async ({ page
   await expect(sheet(page).locator('[data-test-results] #fd-testPace')).toHaveValue('4:40');
 });
 
-test('Vorschlag Y: Extra-Einheit im Plan mit „Gemacht: 45 min · 8 km · 5:38/km“', async ({ page }) => {
+test('Vorschlag Y: Extra-Einheit im Plan mit „Gemacht: 8 km · 5:38/km“, 45 min rechts', async ({ page }) => {
   await seed49(page); await open(page, '/?go=plan');
   const row = page.locator('[data-act="custom-open"][data-cid="cx49"]');
   if (!(await row.count())) await page.locator(`.cday-h[data-date="${TODAY}"]`).click();
-  await expect(row.locator('[data-extra-done]')).toHaveText('Gemacht: 45 min · 8,0 km · 5:38/km');
+  // Auftrag 54 (1d): die Dauer steht rechts in der Zeile und nicht noch einmal hinter „Gemacht:“
+  await expect(row.locator('[data-extra-done]')).toHaveText('Gemacht: 8,0 km · 5:38/km');
+  await expect(row.locator('.pr-m')).toHaveText('45 min');
 });

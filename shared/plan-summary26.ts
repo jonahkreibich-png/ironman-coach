@@ -33,7 +33,10 @@ export function daySummary(day: any, state: any) {
     const actual = completed ? minutes(actualMetrics(st, activity).min) : null;
     // Auftrag 29: Eine erledigte Extra-Einheit hat keinen eigenen Sollwert – ihre Dauer ist die eingetragene (dasselbe Feld wie in der
     // Einheit, auch wenn sie erst ohne Werte gespeichert und später nachgetragen wurde). Vorher blieb plannedMinutes leer: „+ ?“.
-    const planned = minutes(session.plannedMinutes) ?? (source === 'custom' && completed ? actual : null);
+    // Auftrag 54 (W6): war die Soll-Dauer nur ein Spiegel der gespeicherten Dauer (Eingabe ohne Vorgabe), gilt die gemachte Dauer
+    // (Tageskopf = Zeile = Einheit; 15.12.: Spiegel 7 min, Ablauf 36:24). Eine echte Vorgabe (30 min geplant, 27 gemacht) bleibt Soll.
+    const mirror = source === 'custom' && completed && actual != null && minutes(session.plannedMinutes) != null && minutes(session.plannedMinutes) === minutes((st.metrics || {}).min);
+    const planned = mirror ? actual : minutes(session.plannedMinutes) ?? (source === 'custom' && completed ? actual : null);
     return { id: session.id, source, session: { ...session, date: day.date }, completed, cancelled,
       plannedMinutes: planned, actualMinutes: actual };
   };

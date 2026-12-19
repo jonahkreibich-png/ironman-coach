@@ -3,11 +3,11 @@ import { storage as localStorage } from "../persistence";
    Zeitraum wählen, je Gruppe Karten mit großer Zahl, Veränderung und einem Satz; Antippen zeigt den Verlauf. */
 import { STATE, PLAN, BASE_WEEKS } from '../store';
 import { esc, fmtDate } from '../util';
-import { D } from '../data';
+import { D, prognosisFor } from '../data';
 import { on, sparkline, openSheet, fold, ic } from '../kit';
 import { lineChart } from '../charts';
 import { trendCards, GROUPS, type Period, type TrendCard, type TrendGroup } from '../../../shared/trends';
-import { t } from '../../../shared/i18n';
+import { t, mmss } from '../../../shared/i18n';
 import { nav } from '../nav';
 
 const KEY = 'trendPeriod';
@@ -24,14 +24,18 @@ export function currentTrends(): TrendCard[] {
 }
 function computeTrends(d: ReturnType<typeof D>): TrendCard[] {
   const state = { ...STATE, profile: d.profile, settings: { ...STATE.settings, readiness: d.fallback } };
-  return trendCards({ today: d.today, period: PERIOD, activities: d.activities, trend: STATE.trend || [], illness: STATE.illnessPeriods || [], profile: d.profile, state, weeks: BASE_WEEKS.length ? PLAN.weeks : [] });
+  // Auftrag 54 (4): Prognose an früheren Tagen – dieselbe Rechnung wie im Fortschritt (prognosisFor)
+  const progAt = (g: any, date: string) => { const p = prognosisFor(g, date); const r = p && p.ok ? (p.race ? p.race.total : p.total) : null; return r ? { low: r.low, high: r.high, best: r.best } : null; };
+  return trendCards({ today: d.today, period: PERIOD, activities: d.activities, trend: STATE.trend || [], illness: STATE.illnessPeriods || [], profile: d.profile, state, weeks: BASE_WEEKS.length ? PLAN.weeks : [], goals: d.goals, progAt });
 }
 const TONE: Record<string, string> = { good: 'var(--good)', warn: 'var(--warn)', info: 'var(--info)' };
+/** Auftrag 54 (4): eine Stelle für die Diagramm-Optionen einer Karte (Vorschau und Detail gleich): Bereich als Fläche, feste Grenzen */
+const chartOpts = (c: TrendCard) => { const ch = c.chart!; return { invert: ch.invert, fmt: ch.fmt && FMT[ch.fmt] ? FMT[ch.fmt] : undefined, label: c.title, min: ch.min, max: ch.max, bands: ch.band ? [{ from: ch.band.lo ?? -1e9, to: ch.band.hi ?? 1e9, color: 'var(--good)', label: ch.band.label }] : undefined }; };
 function card(c: TrendCard): string {
   if (c.locked) return `<div class="tcard locked" data-trend="${esc(c.id)}"><div class="tc-main"><div class="tc-t">${esc(c.title)}</div><div class="tc-s">${esc(c.locked)}</div></div></div>`;
-  const preview = c.chart && c.chart.pts.length > 1 ? lineChart(c.chart.pts, c.chart.series, { h: 115, legend: c.chart.series.length > 1, endLabel: false, invert: c.chart.invert, fmt: c.chart.fmt && FMT[c.chart.fmt] ? FMT[c.chart.fmt] : undefined, label: c.title }) : '';
+  const preview = c.chart && c.chart.pts.length > 1 ? lineChart(c.chart.pts, c.chart.series, { ...chartOpts(c), h: 115, legend: c.chart.series.length > 1, endLabel: false }) : '';
   return `<div class="card tight trend-panel"><button class="tcard" data-act="trend-open" data-id="${esc(c.id)}" data-trend="${esc(c.id)}" style="--c:${TONE[c.tone]}">
-    <div class="tc-main"><div class="tc-t"><i class="tc-dot"></i>${esc(c.title)}</div><div class="tc-s">${esc(c.text)}</div></div>
+    <div class="tc-main"><div class="tc-t"><i class="tc-dot"></i>${esc(c.title)}</div><div class="tc-s">${esc(c.text)}</div>${c.origin ? `<div class="tc-o xs muted" data-origin>${esc(c.origin)}</div>` : ''}</div>
     <div class="tc-val"><div class="tc-n num">${esc(c.value || '-')}${c.unit ? `<small> ${esc(c.unit)}</small>` : ''}</div>${c.delta ? `<div class="tc-d">${esc(c.delta)}</div>` : ''}</div></button>${preview}</div>`;
 }
 function lockedGroup(): string {
@@ -58,10 +62,11 @@ export function renderTrends(): string {
 }
 
 const FMT: Record<string, (v: number) => string> = {
-  pace: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`,
-  pace100: v => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`,
+  pace: v => mmss(v),
+  pace100: v => mmss(v),
   pct: v => `${String(Math.round(v * 10) / 10).replace('.', ',')} %`,
-  h: v => `${String(Math.round(v * 10) / 10).replace('.', ',')} h`
+  h: v => `${String(Math.round(v * 10) / 10).replace('.', ',')} h`,
+  time: v => { v = Math.round(v); const h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), s = v % 60; return h ? `${h}:${String(m).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; }
 };
 function sheet(id: string): string {
   const c = CARDS.find(x => x.id === id); if (!c) return '';
@@ -69,7 +74,8 @@ function sheet(id: string): string {
   return `<div class="stack" data-trend-sheet="${esc(c.id)}"><div class="spread"><span class="hero-num" style="color:${TONE[c.tone]}">${esc(c.value || '–')}<small class="xs muted"> ${esc(c.unit || '')}</small></span>${c.delta ? `<span class="small muted" style="text-align:right">${esc(c.delta)}</span>` : ''}</div>
     <div class="banner ${c.tone === 'warn' ? 'warn' : c.tone === 'good' ? 'good' : 'info'}">${esc(c.text)}</div>
     ${c.rows ? `<div class="list">${c.rows.map(r => `<div class="li"><span class="grow small">${esc(r.label)}${r.date ? `<br><span class="muted xs">${esc(fmtDate(r.date))}</span>` : ''}</span><span class="v small num">${esc(r.value)}${r.badge === 'neu' ? ` <span class="pill good">${esc(t('trend.new'))}</span>` : r.badge === 'best' ? ' ★' : ''}</span></div>`).join('')}</div>` : ''}
-    ${ch && ch.pts.length > 1 ? lineChart(ch.pts, ch.series, { legend: ch.series.length > 1, lines: ch.lines, invert: ch.invert, fmt: ch.fmt && FMT[ch.fmt] ? FMT[ch.fmt] : undefined, label: c.title }) : ''}
+    ${ch && ch.pts.length > 1 ? lineChart(ch.pts, ch.series, { ...chartOpts(c), legend: ch.series.length > 1, lines: ch.lines }) : ''}
+    ${c.origin ? `<div class="small muted" data-origin-more><b>${esc(c.origin)}.</b> ${esc(c.originMore || '')}</div>` : ''}
     <div class="hint">${esc(t('trend.period', { p: t('trend.p.' + PERIOD) }))}</div></div>`;
 }
 on('trend-period', el => { PERIOD = el.dataset.p as Period; try { localStorage.setItem(KEY, PERIOD); } catch (e) { /* privat */ } nav.rerender(); });

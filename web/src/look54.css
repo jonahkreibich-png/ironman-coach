@@ -1,0 +1,56 @@
+/* Auftrag 54 (6): Design Runde 2 – drei Entwürfe auf der Grundlage von look53.css, nur in der Test-Umgebung
+   (<html data-look="neu" data-variant="a|b|c">, Schalter Mehr → „Neues Design ausprobieren“). Farben bleiben (theme.css).
+   Für alle drei: Bereitschaft groß oben (die ganze Zeile ist zum Antippen), Titel kurz und ohne Wortbruch, große Zahlen groß mit
+   kleiner grauer Einheit, höchstens 4 Schriftgrößen (13 klein, 16 Text, 20 Titel, 32/40 Kennzahl), runde Formen.
+   A „Ruhig“: viel Luft, leichte Schrift, keine Schatten.  B „Sportlich“: kräftige Zahlen, Farbe der Sportart, klare Kanten-Akzente.
+   C „Kompakt“: mehr auf einen Blick, kleinere Abstände, Ring kleiner neben dem Text. */
+
+/* ---------- gemeinsam (A, B, C) ---------- */
+[data-look="neu"] { --r: 24px; --r-lg: 24px; }
+[data-look="neu"] .btn, [data-look="neu"] .pill, [data-look="neu"] .chip, [data-look="neu"] .btn.sm { border-radius: 999px; }
+/* Bereitschaft groß oben */
+[data-look="neu"] .ampel-top { margin: 0; }
+[data-look="neu"] .ampel-top > summary { display: flex; align-items: center; gap: var(--s4); list-style: none; cursor: pointer; min-height: 44px; padding: 0; }
+[data-look="neu"] .ampel-top > summary::-webkit-details-marker { display: none; }
+[data-look="neu"] .ampel-top > summary .grow { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+[data-look="neu"] .ampel-top .ring { width: 112px; height: 112px; }
+[data-look="neu"] .ampel-top .ring .rv b { font-size: var(--t-2xl); letter-spacing: -.02em; }
+[data-look="neu"] .ampel-top .ring .rv span { display: none; }
+[data-look="neu"] .ampel-top .status-word { font: 700 var(--t-lg)/1.2 var(--f-body); text-transform: none; letter-spacing: 0; }
+[data-look="neu"] .ampel-top .coach-line { font-size: var(--t-sm); line-height: 1.35; color: var(--ink-2); }
+[data-look="neu"] .ampel-top > .body { margin-top: var(--s4); }
+/* Titel: kurz (shortTitle), Titel-Größe, kein Wortbruch mitten im Wort */
+[data-look="neu"] .today-main .session-hero .t, [data-look="neu"] .today-main .stack > .session-hero:only-child .t { font: 700 var(--t-lg)/1.25 var(--f-body); -webkit-hyphens: manual; hyphens: manual; overflow-wrap: normal; word-break: normal; }
+[data-look="neu"] .sheet-h h2, [data-look="neu"] .li .t, [data-look="neu"] .pr-t { -webkit-hyphens: manual; hyphens: manual; overflow-wrap: normal; word-break: normal; }
+/* große Zahl groß, Einheit klein und grau */
+[data-look="neu"] .hero-num small, [data-look="neu"] .big small, [data-look="neu"] .plan-metric-value small, [data-look="neu"] .tc-n small, [data-look="neu"] [data-part-sub] .muted { font-size: var(--t-xs); font-weight: 600; color: var(--ink-3); letter-spacing: 0; }
+[data-look="neu"] .wk-r .big { font: 700 var(--t-2xl)/1 var(--f-body); white-space: nowrap; }
+/* ganze Karte tippbar: Score-Karten und Listen-Zeilen zeigen das mit der Hand */
+[data-look="neu"] .score, [data-look="neu"] .tcard, [data-look="neu"] .li[data-act] { cursor: pointer; }
+
+/* ---------- A „Ruhig“ ---------- */
+[data-variant="a"] { --s4: 20px; --s5: 32px; }
+[data-variant="a"] .card, [data-variant="a"] .answer, [data-variant="a"] .tcard, [data-variant="a"] .score { box-shadow: none; }
+[data-variant="a"] .ampel-top > summary { flex-direction: column; align-items: flex-start; text-align: left; }
+[data-variant="a"] .ampel-top .ring { width: 132px; height: 132px; }
+[data-variant="a"] .top-title, [data-variant="a"] .status-word, [data-variant="a"] .wk-r .big, [data-variant="a"] .hero-num { font-weight: 600; }
+[data-variant="a"] .today-main .session-hero { background: transparent; padding: var(--s3) 0; border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; }
+
+/* ---------- B „Sportlich“ ---------- */
+[data-variant="b"] .ampel-top .ring svg circle:last-child { stroke-width: 14; }
+[data-variant="b"] .ampel-top .ring .rv b, [data-variant="b"] .hero-num, [data-variant="b"] .wk-r .big, [data-variant="b"] .score .val, [data-variant="b"] .tc-n { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+[data-variant="b"] .today-main .session-hero { background: color-mix(in srgb, var(--c, var(--accent)) 14%, var(--surface-solid)); border-left: 6px solid var(--c, var(--accent)); }
+[data-variant="b"] .today-main .session-hero .ic { background: var(--c, var(--accent)); color: #fff; border-radius: 999px; }
+[data-variant="b"] .lbl, [data-variant="b"] .sec-h h2 { text-transform: uppercase; letter-spacing: .06em; font-size: var(--t-xs); color: var(--ink-2); }
+[data-variant="b"] .card, [data-variant="b"] .answer { box-shadow: var(--shadow); }
+[data-variant="b"] .wk-sum { border-left: 6px solid var(--accent); }
+
+/* ---------- C „Kompakt“ ---------- */
+[data-variant="c"] { --s4: 12px; --s5: 16px; --s6: 24px; }
+[data-variant="c"] .card, [data-variant="c"] .answer { padding: 12px; }
+[data-variant="c"] .ampel-top .ring { width: 92px; height: 92px; }
+[data-variant="c"] .ampel-top .ring .rv b { font-size: var(--t-xl); }
+[data-variant="c"] .today-main .session-hero { padding: 10px 12px; }
+[data-variant="c"] .today-main .session-hero .ic { width: 40px; height: 40px; }
+[data-variant="c"] .li { padding-top: 8px; padding-bottom: 8px; }
+[data-variant="c"] .top-title { font-size: var(--t-lg); }

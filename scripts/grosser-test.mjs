@@ -35,10 +35,13 @@ console.log(`Großer Test: ${CPU} Kerne · Simulation ${SIM_WORKERS} Worker · B
 const okBuild = await run('build', npx, ['vite', 'build']);
 if (!okBuild) { console.log('Build rot – Abbruch.'); process.exit(1); }
 fs.rmSync('test-results/sim36', { recursive: true, force: true });
+fs.rmSync('test-results/sim54-snap', { recursive: true, force: true });
 const jobs = [
   run('typecheck', npx, ['tsc', '--noEmit', '-p', 'tsconfig.json']),
   run('unit', npx, ['vitest', 'run', `--maxWorkers=${UNIT_WORKERS}`, '--reporter=default', '--reporter=json', '--outputFile=test-results/gross-unit.json']),
-  run('simulation', npx, ['vitest', 'run', '--config', 'vitest.sim.config.ts', '--reporter=default', '--reporter=json', '--outputFile=test-results/gross-sim.json'], { SIM_WORKERS: String(SIM_WORKERS) }),
+  // Auftrag 54: danach die Schnappschuss-Tage der Simulation in der echten iPhone-Oberfläche (WebKit), alle Tage
+  run('simulation', npx, ['vitest', 'run', '--config', 'vitest.sim.config.ts', '--reporter=default', '--reporter=json', '--outputFile=test-results/gross-sim.json'], { SIM_WORKERS: String(SIM_WORKERS) })
+    .then(ok => run('simulation-iphone', npx, ['playwright', 'test', 'tests/e2e/auftrag54-sim.spec.ts', '--project=webkit-iphone'], { SIM54_SNAPS: 'alle' }).then(ok2 => ok && ok2)),
   ...Array.from({ length: PW_SHARDS }, (_, i) => run(`browser-${i + 1}`, npx, ['playwright', 'test', '--config', 'playwright.gross.config.ts', `--shard=${i + 1}/${PW_SHARDS}`], { PW_PORT: String(4181 + i) }))
 ];
 // KI nur bei Coach-Änderung und vorhandenem Schlüssel
@@ -51,12 +54,14 @@ try {
 const results = await Promise.all(jobs);
 
 // Auswertung: Simulation
-const sim = { users: 0, days: 0, actions: 0, byAction: {}, failures: 0, dcNight: {}, slowest: [] };
+const sim = { users: 0, days: 0, actions: 0, byAction: {}, failures: 0, dcNight: {}, slowest: [], entered: 0, ways: {}, checks: 0, findings: {} };
 for (const f of fs.existsSync('test-results/sim36') ? fs.readdirSync('test-results/sim36') : []) {
   const r = JSON.parse(fs.readFileSync(`test-results/sim36/${f}`, 'utf8'));
   sim.users++; sim.days += r.days; sim.failures += r.failures.length;
   for (const [k, v] of Object.entries(r.actions)) { sim.byAction[k] = (sim.byAction[k] || 0) + v; sim.actions += v; }
   for (const [k, v] of Object.entries(r.dcNight)) sim.dcNight[k] = (sim.dcNight[k] || 0) + v;
+  // Auftrag 54: Wahrheits-Abgleich
+  if (r.sim54) { sim.entered += r.sim54.entered + r.sim54.extras; for (const [k, v] of Object.entries(r.sim54.ways)) sim.ways[k] = (sim.ways[k] || 0) + v; for (const v of Object.values(r.sim54.checks)) sim.checks += v; for (const [k, v] of Object.entries(r.sim54.findings)) sim.findings[k] = (sim.findings[k] || 0) + v.n; }
   sim.slowest.push({ id: r.id, sec: Math.round(r.wallMs / 1000), weeks: r.weeks });
 }
 sim.slowest = sim.slowest.sort((a, b) => b.sec - a.sec).slice(0, 5);
@@ -71,6 +76,7 @@ const report = { at: new Date().toISOString(), ok, totalSec: total, parts, ki, s
 fs.writeFileSync('test-results/grosser-test.json', JSON.stringify(report, null, 1));
 console.log(`\nGesamt: ${mmss(total)} min ${ok ? 'GRÜN' : 'ROT'}`);
 console.log(`Simulation: ${sim.users} Nutzer, ${sim.days} Tage, ${sim.actions} Aktionen, ${sim.failures} Fehler, Daten-Check nachts: ${JSON.stringify(sim.dcNight)}`);
+console.log(`Wahrheits-Abgleich: ${sim.entered} Einheiten wie ein Mensch eingetragen (${JSON.stringify(sim.ways)}), ${sim.checks} Prüfungen, Befunde: ${JSON.stringify(sim.findings)}`);
 console.log(`Browser: ${browser.tests} Abläufe (beide Browser), ${browser.failed} rot, ${browser.skipped || 0} übersprungen (nur für einen Browser)`);
 console.log(`KI: ${ki}`);
 console.log('Langsamste Simulation:', sim.slowest.map(x => `${x.id} ${x.sec}s`).join(', '));
