@@ -1,5 +1,12 @@
 # Für Jonah
 
+**Design wählen (Auftrag 54):**
+1. Bilder ansehen: `docs/design/a54/entwuerfe.png` (mit deinen Daten, nur auf diesem Rechner), dazu `entwuerfe-dunkel.png` und `entwuerfe-se.png` im selben Ordner.
+2. Ausprobieren: https://stamio-test.pages.dev → Mehr → „Neues Design ausprobieren“ → Bisher / A Ruhig / B Sportlich / C Kompakt.
+3. Mir sagen: „A“, „B“, „C“ oder „bisher“ (gern mit Wünschen). Erst dann kommt es in die echte App.
+
+---
+
 **Cardiofitness und Cardio-Erholung regelmäßig (Auftrag 54, nur wenn du magst):**
 Die App liest diese Werte schon, wenn du sie bei einer Einheit unter „Weitere Werte“ einträgst (so machst du es bisher). Automatisch geht es so:
 1. Kurzbefehle-App → deinen Kurzbefehl „Werte senden“ öffnen (ohne Kurzbefehl: Mehr → Verbindungen → Apple Health, dort steht die ganze Anleitung).

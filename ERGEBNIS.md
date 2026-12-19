@@ -57,9 +57,9 @@ Was du genannt hast und überall gilt (auch im bisherigen Design): „Noch kein 
 16 Einheiten haben eine andere Last (meist ±1–4), z. B. 12.11. Lauf 56 → 60, 18.11. Rad 65 → 62, 15.12. Tempolauf neu 52 (vorher ohne Last). Heute: Fitness 28,7 → 29,9, Müdigkeit 24,5 → 29,3. Andere Nutzer: unverändert.
 
 ## Simulation
-36 erfundene Nutzer (alle Zielarten, 16–64 Jahre, mit/ohne Uhr, Teamsport, fleißig bis faul), 12–24 Monate: zusammen 19.292 Tage, 8.607 eingetragene Einheiten (davon 678 Extra) auf 8 Wegen (Uhr 2.897, Uhr-Datei 1.378, Gesamtwerte 1.417, Abschnitte 1.331, erst Summe dann Abschnitte 915, Wiederholungen 919, nur Teilwerte 815, Tempo statt Dauer 428).
-Jeden Tag geprüft gegen die Wahrheit: Summen und Fehlalarme (je 9.285), Plan-Zeile, Belastung (Gegenprobe), Ausgelassenes, Mitteilungen (je 19.292), Plan-Titel (2.756 Wochen), nachts der Daten-Check vor der Pflege. Dazu 354 Tage auf dem iPhone (WebKit): zuerst 32 von 36 Nutzern mit Befund (Fachwörter, doppelter Name, Bereiche, gequetschte Zeile, dazu 2 Test-/Prüfer-Fehler), nach der Behebung alle sauber.
-**Ergebnis: 4 Durchgänge.** Gefunden und an der Ursache behoben: A12, F6, L2, A13, A14, P8, P9, P10 und Prüfer-Fehlalarme (Tabelle oben). **Letzter Durchgang: alle 36 Nutzer ohne Befund.** Jeder Fund bleibt als schneller Test. Abdeckung: [docs/simulation-abdeckung.md](docs/simulation-abdeckung.md).
+36 erfundene Nutzer (alle Zielarten, 16–64 Jahre, mit/ohne Uhr, Teamsport, fleißig bis faul), 12–24 Monate: zusammen 19.292 Tage, 8.636 eingetragene Einheiten (davon 685 Extra) auf 8 Wegen (Uhr 2.896, Uhr-Datei 1.388, Gesamtwerte 1.416, Abschnitte 1.339, erst Summe dann Abschnitte 929, Wiederholungen 924, nur Teilwerte 817, Tempo statt Dauer 429).
+Jeden Tag geprüft gegen die Wahrheit: Summen und Fehlalarme (je 9.321), Plan-Zeile, Belastung (Gegenprobe), Ausgelassenes, Mitteilungen (je 19.292), Plan-Titel (2.756 Wochen), nachts der Daten-Check vor der Pflege. Dazu 354 Tage auf dem iPhone (WebKit): zuerst 32 von 36 Nutzern mit Befund (Fachwörter, doppelter Name, Bereiche, gequetschte Zeile, dazu 2 Test-/Prüfer-Fehler), nach der Behebung alle 36 sauber.
+**Ergebnis: 5 Durchgänge.** Gefunden und an der Ursache behoben: A12, F6, L2, A13, A14, P8, P9, P10 und Prüfer-Fehlalarme (Tabelle oben). **Letzter Durchgang: alle 36 Nutzer ohne Befund.** Jeder Fund bleibt als schneller Test. Abdeckung: [docs/simulation-abdeckung.md](docs/simulation-abdeckung.md).
 
 ## Tests
 TESTS_TBD
