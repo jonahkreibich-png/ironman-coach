@@ -6,7 +6,7 @@ import path from 'node:path';
 import * as C from '../../shared/core';
 import { applyOnboarding } from '../../shared/onboarding';
 import { manyUsers } from '../../fixtures/manyusers';
-import { inQuiet, prefsOf, prevMinFor, checkAchievements, notifyTick, setPushOverride, monthLine } from '../../server/src/notify';
+import { inQuiet, prefsOf, prevMinFor, checkAchievements, notifyTick, setPushOverride, monthLine, dropReplaced } from '../../server/src/notify';
 import { berlinParts, setMeta } from '../../server/src/store';
 import { withTz } from '../../server/src/tz';
 // @ts-ignore
@@ -121,5 +121,55 @@ describe('5-Minuten-Lauf: ein Tag auf der Test-Datenbank', () => {
     const rows = E.DB.db.prepare('SELECT key, mid FROM push_log WHERE delivered = 1').all() as any[];
     expect(rows.length).toBe(got.length);
     for (const x of rows) expect(x.mid).toBe(day.date + '|' + x.key);
+  });
+});
+
+/* Auftrag 54 (Mutationstest „Mitteilungen“): ersetztes Gerät und Tageslimit waren ungeprüft. */
+describe('Ersetztes Gerät (dropReplaced)', () => {
+  const DAY = 86400000;
+  function envDevs(rows: string) {
+    const E = env(false);
+    E.DB.db.exec(rows + `; INSERT INTO push_subs (id, user_id, device_id, endpoint, p256dh, auth, created_at) VALUES ('p1', 1, 'alt', 'https://push.example/alt', 'k', 'a', 0)`);
+    return E;
+  }
+  test('altes Gerät, später gleiches Gerät neu angemeldet: Abo weg', async () => {
+    const now = Date.now();
+    const E = envDevs(`INSERT INTO devices (id, user_id, name, token_hash, created_at, last_seen) VALUES ('alt', 1, 'iPhone', 'h1', ${now - 30 * DAY}, ${now - 10 * DAY}), ('neu', 1, 'iPhone', 'h2', ${now - 9 * DAY}, ${now})`);
+    expect(await dropReplaced(E, 1)).toBe(1);
+    expect(E.DB.db.prepare('SELECT COUNT(*) AS n FROM push_subs').get().n).toBe(0);
+  });
+  test('Zweitgerät mit anderem Namen oder vor dem letzten Öffnen angemeldet: Abo bleibt', async () => {
+    const now = Date.now();
+    const a = envDevs(`INSERT INTO devices (id, user_id, name, token_hash, created_at, last_seen) VALUES ('alt', 1, 'iPhone', 'h1', ${now - 30 * DAY}, ${now - 10 * DAY}), ('neu', 1, 'iPad', 'h2', ${now - 9 * DAY}, ${now})`);
+    expect(await dropReplaced(a, 1)).toBe(0);
+    const b = envDevs(`INSERT INTO devices (id, user_id, name, token_hash, created_at, last_seen) VALUES ('alt', 1, 'iPhone', 'h1', ${now - 30 * DAY}, ${now - 10 * DAY}), ('neu', 1, 'iPhone', 'h2', ${now - 11 * DAY}, ${now})`);
+    expect(await dropReplaced(b, 1)).toBe(0);
+    const c = envDevs(`INSERT INTO devices (id, user_id, name, token_hash, created_at, last_seen) VALUES ('alt', 1, 'iPhone', 'h1', ${now - 30 * DAY}, ${now - 3 * DAY}), ('neu', 1, 'iPhone', 'h2', ${now - 2 * DAY}, ${now})`);
+    expect(await dropReplaced(c, 1)).toBe(0);   // erst 3 Tage nicht benutzt
+  });
+});
+describe('Tageslimit', () => {
+  test('geplante Mitteilung über dem Limit steht als „Schlüssel~limit“ im Protokoll, nicht gesendet', async () => {
+    const T0 = '2027-03-02';
+    const u = manyUsers()[0]; const r = applyOnboarding(u.answers, T0); if (!r.gen) throw new Error('kein Plan');
+    const profile: any = r.profile; const plan = r.gen.plan;
+    const state: any = { sessions: {}, customWorkouts: {}, trend: [], illnessPeriods: [], adjustments: {}, coachMsgs: {}, activities: {}, nutrition: {}, weekNotes: {}, settings: { readiness: {}, notify: { maxPerDay: 1 } }, profile };
+    const L: any = { plan, baseWeeks: plan.weeks, planMeta: plan.meta || {}, profile, goals: r.goals, state, nutritionProfile: null };
+    const day = C.planDays(plan.weeks).find((d: any) => d.date >= T0 && d.sessions.some((s: any) => s.sport !== 'rest'))!;
+    const s = day.sessions.find((x: any) => x.sport !== 'rest');
+    state.sessions[s.id] = { time: '17:00' };
+    const E = env(); const got: any[] = [];
+    setPushOverride(async (_s: any, body: any) => { got.push(body); return { ok: true, status: 201 }; });
+    try {
+      const dayStart = Date.parse(day.date + 'T00:00:00Z') - 3600000;
+      for (let t = dayStart + 4 * 3600000; t < dayStart + 24 * 3600000; t += 15 * 60000) {
+        const b = await withTz('Europe/Berlin', async () => berlinParts(t));
+        await withTz('Europe/Berlin', async () => { await notifyTick(E, 1, { berlin: b, state: L, now: t }); });
+      }
+    } finally { setPushOverride(null); }
+    expect(got.length).toBe(1);
+    const lim = E.DB.db.prepare("SELECT key, skipped FROM push_log WHERE skipped = 'limit'").all() as any[];
+    expect(lim.length).toBeGreaterThan(0);
+    for (const x of lim) { expect(x.key).toMatch(/^[a-z].*~limit$/); expect(got.map(m => m.tag)).not.toContain(x.key.replace(/~limit$/, '')); }
   });
 });

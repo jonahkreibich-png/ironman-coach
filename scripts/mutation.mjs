@@ -76,6 +76,15 @@ export const EQUIV = [
     test: (c, line) => c.from.trim() === '<=' && line.includes('gain = weeks <= R ? -loss * (1 - weeks / R) : gain * (weeks - R) / weeks') },
   { why: 'inWindow: a = b ist vorher schon ausgeschlossen, „a > b“ und „a >= b“ sind gleich',
     test: (c, line) => c.from.trim() === '>' && line.includes('a === b) return false; return a > b ?') && line.slice(c.col - 1, c.col + 4) === 'a > b' },
+  // Auftrag 54
+  { why: 'dayRanking: Startgrenze −1 → −2; alle Zeitpunkte sind Minuten ≥ 0 (Erinnerung ab 9 Uhr minus Vorlauf, sonst feste Uhrzeiten), „> −1“ und „> −2“ trennen gleich',
+    test: (c, line) => c.from === '1' && line.includes('buildJobs(L, { ...b, hour: 23, minute: 59 }, prefs, -1, hist)') && line.slice(c.col - 1, c.col + 1) === '-1' },
+  { why: 'withSteady: cur = p hieße, eine Zeile gehört schon zu diesem Teil – solche Teile sind vorher übersprungen (used.has), „>“ und „>=“ trennen gleich',
+    test: (c, line) => c.from.trim() === '>' && line.includes('if (cur > p) { at = k; break; }') && line.slice(c.col - 3, c.col + 3) === 'cur > ' },
+  { why: 'withSteady: „steady“ setzt danach stampRows aus dem Soll neu (einziger Aufruf: ivRowsFor → stampRows)',
+    test: (c, line) => c.from === 'true' && line.includes('out.splice(at, 0, { ti: t.i, set: t.set, steady: true });') },
+  { why: 'Prognose, Kraul-Lernende: Am Stück zählt nur als „reicht für die Strecke“ (contM ≥ raceM); min(max(raceM, 25), x) und min(max(raceM, 26), x) liegen für jedes x auf derselben Seite von raceM',
+    test: (c, line) => c.from === '25' && line.includes(': learn ? Math.min(Math.max(raceM, 25), 25 * Math.pow(2, (W - 26) / 8)) : 0;') && c.col > line.indexOf(': learn ?') && line.slice(c.col - 16, c.col) === 'Math.max(raceM, ' },
   { why: 'markText: cur ist immer p.raw und nie leer (Aufrufer überspringen p.raw == null) – die Zeile wird nie erreicht',
     test: (c, line) => c.from === 'false' && line.includes('if (cur == null) return { text: `${label}: ${fmt(raw)}`, done: false };') }
 ];

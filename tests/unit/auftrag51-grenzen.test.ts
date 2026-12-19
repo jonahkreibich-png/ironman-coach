@@ -3,8 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import { readTimeInput, checkField, crossCheck, parseNum, sessionInputSpec } from '../../shared/validate';
 import { tripleRead, tripleConflict, tripleSet, IV_T, SEC_T } from '../../shared/triple';
-import { swimRaceAdd, wetsuitF, watchVo2max, runSourceCheck, planFactsOf } from '../../shared/prognosis';
-import { repIst, doneSummary, buildAblauf, ivRowsFor } from '../../shared/ablauf';
+import { swimRaceAdd, wetsuitF, watchVo2max, runSourceCheck, planFactsOf, prognosis, thrSpeedForVdot } from '../../shared/prognosis';
+import { repIst, doneSummary, buildAblauf, ivRowsFor, fillAsPlanned } from '../../shared/ablauf';
 import * as W from '../../shared/workouts';
 import { longRunTempoOk, longQWeeks, deficitOrder, phasePlan } from '../../shared/plangen';
 import { base as gpBase, goal as gpGoal } from '../helpers/goal-people';
@@ -237,5 +237,66 @@ describe('Plan (plangen.ts): Grenzen (Auftrag 53)', () => {
     const without = deficitOrder({ ...gpBase, sports: ['swim', 'bike', 'run'], thresholds: { ...gpBase.thresholds, thresholdSpeedBikeKmh: 45, thresholdPaceRunSec: undefined } }, g, false);
     expect(deficitOrder({ ...gpBase, sports: ['swim', 'bike', 'run'], thresholds: { ...gpBase.thresholds, thresholdSpeedBikeKmh: 45, thresholdPaceRunSec: 0 } }, g, false)).toEqual(without);
     expect(without.indexOf('run')).toBeLessThan(without.indexOf('bike'));   // schnelles Rad: Rad zuletzt
+  });
+});
+
+/* Auftrag 54 (Mutationstest, Fehlerart M1): Stellen, die durch neuen Code ins Los kamen und kein Test prüfte. */
+describe('Auftrag 54: Grenzen, die der Mutationstest fand', () => {
+  const CTX: any = { css: null, crawl100: 159, breast100: 169, pool: 25, gear: [], runThrSec: 320, lthrRun: 170, lthrBike: 169, bikeKmh: 30, ftp: 250 };
+  const THR: any = { runThrSec: 320, lthrRun: 170, lthrBike: 169, ftp: 250 };
+  it('Felder: Vorschlag „Dauer × 60“ nur bis 24 h und nur, wenn das Tempo dann passt', () => {
+    expect(crossCheck('run', { km: '200', min: '24' })[0].fix).toMatchObject({ key: 'min', value: '1440' });   // genau 24 h, 8,3 km/h
+    expect(crossCheck('run', { km: '4', min: '0.1' })[0].fix).toBeNull();                                      // 6 min für 4 km: immer noch 40 km/h
+  });
+  it('Felder: Schwimm-Prüfung nur beim Schwimmen und nur mit Dauer über 0', () => {
+    expect(crossCheck('swim', { meters: '100', min: '0' })).toEqual([]);
+    expect(crossCheck('run', { meters: '10000', min: '30' })).toEqual([]);
+  });
+  it('Prognose: „erst n Einheiten“ nur unter 3', () => {
+    const e = (n: number): any => ({ runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: n, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16' });
+    const P: any = { today: '2026-11-16', profile: { sports: ['run'] } };
+    const G: any = { id: 'g', type: 'run_10k', name: '10 km', date: null, priority: 'A' };
+    expect(prognosis(G, e(2), P).confReasons).toEqual(['Laufen: erst 2 Einheiten in 6 Wochen']);
+    expect(prognosis(G, e(3), P).confReasons).toEqual([]);
+  });
+  it('Prognose: Streuung genau 5 % ist noch „hoch“', () => {
+    const e = (cv: number): any => ({ runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runSpread: cv });
+    const P: any = { today: '2026-11-16', profile: { sports: ['run'] } };
+    const G: any = { id: 'g', type: 'run_10k', name: '10 km', date: null, priority: 'A' };
+    expect(prognosis(G, e(0.025), P).confidence).toBe('hoch');    // 2,5 % Grund + 2,5 % Streuung = 5 %
+    expect(prognosis(G, e(0.0251), P).confidence).toBe('mittel');
+  });
+  it('Prognose: ab 40 km langer Lauf bis 150 min', () => {
+    const e: any = { runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runLongMin: 40, runDec: 9 };
+    const P: any = { today: '2026-11-16', profile: { sports: ['run'] } };
+    const at = (km: number) => String(prognosis({ id: 'g', type: 'run_marathon', name: 'M', date: null, priority: 'A', legs: [{ sport: 'run', km }] } as any, e, P).improve || '');
+    expect(at(40)).toContain('bis 150 min');
+    expect(at(39)).toContain('bis 100 min');
+    // auch gerechnet mit 150 min: gleiche Ersparnis wie knapp über 40 km
+    const gain = (km: number) => /etwa (\d+) min/.exec(at(km))![1];
+    expect(gain(40)).toBe(gain(40.01));
+  });
+  it('Ablauf: Uhr mit einer Wiederholung mehr – die zusätzliche wird trotzdem bewertet', () => {
+    const run: any = { sport: 'run', ...W.build(W.runIntervals(CTX, 4, 3, 2, 4)) };
+    const act = { id: 'a', sport: 'run', laps: [{ n: 1, sec: 900, m: 2500, avgHr: 130, kind: 'warmup' }, ...[0, 1, 2, 3, 4].flatMap(i => [{ n: 2 + i * 2, sec: 180, m: 750, avgHr: 165, kind: 'work' }, { n: 3 + i * 2, sec: 120, m: 250, avgHr: 140, kind: 'rest' }]), { n: 20, sec: 600, m: 1500, avgHr: 125, kind: 'cooldown' }] };
+    const a = buildAblauf(run, { completed: true, activityId: 'a' }, act, THR, 'run', { done: true });
+    const reps = a.items.filter((x: any) => x.kind === 'set').flatMap((x: any) => x.reps);
+    expect(reps).toHaveLength(5);
+    expect(reps[4].line).toMatchObject({ extra: true });
+  });
+  it('Ablauf: einzelner Block mit anderer Dauer (über 7 %) zählt als Änderung', () => {
+    const p: any = { id: 't', sport: 'run', title: 'Tempo', plannedMinutes: 45, ...W.build({ sport: 'run', kind: 'tempo', ctx: CTX, steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', min: 20, zone: 3 }, { part: 'cool', min: 10, zone: 1 }] } as any) };
+    const s = (sec: number) => ({ completed: true, metrics: { min: '45', intervals: [{ ti: 0, set: 1, full: true, sec, zone: 3 }] }, metricsSrc: { intervals: 'manual', sections: 'manual' }, metricsManual: { intervals: true } });
+    expect(doneSummary(p, s(1200), null, THR, 'run')!.changes).toEqual([]);
+    expect(doneSummary(p, s(1260), null, THR, 'run')!.changes).toEqual([]);   // 5 % anders: noch dieselbe Dauer
+    expect(doneSummary(p, s(1320), null, THR, 'run')!.changes).toEqual(['22 min statt 20 min']);
+  });
+  it('„Wie geplant“: Abschnitte gelten als „wie geplant“, eigene bleiben „von Hand“', () => {
+    const easy: any = { sport: 'run', title: 'Lockerer Lauf', spec: { sport: 'run', kind: 'easy', ctx: CTX, steps: [{ part: 'warm', min: 10, zone: 1 }, { part: 'main', min: 40, zone: 2 }, { part: 'cool', min: 5, zone: 1 }] } };
+    expect(fillAsPlanned(easy, { completed: true }, null, THR, 'run').metricsSrc.sections).toBe('plan');
+    const own = { completed: true, metrics: { sections: [{ part: 'cool', min: '5' }, { part: 'main', min: '40' }, { part: 'warm', min: '10' }] }, metricsSrc: { sections: 'manual' }, metricsManual: { sections: true } };
+    const f = fillAsPlanned(easy, own, null, THR, 'run');
+    expect(f.metricsSrc.sections).toBe('manual');
+    expect(f.metrics.sections.map((r: any) => r.part)).toEqual(['warm', 'main', 'cool']);
   });
 });
