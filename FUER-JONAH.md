@@ -1,9 +1,8 @@
 # Für Jonah
 
-**Design wählen (Auftrag 54):**
-1. Bilder ansehen: `docs/design/a54/entwuerfe.png` (mit deinen Daten, nur auf diesem Rechner), dazu `entwuerfe-dunkel.png` und `entwuerfe-se.png` im selben Ordner.
-2. Ausprobieren: https://stamio-test.pages.dev → Mehr → „Neues Design ausprobieren“ → Bisher / A Ruhig / B Sportlich / C Kompakt.
-3. Mir sagen: „A“, „B“, „C“ oder „bisher“ (gern mit Wünschen). Erst dann kommt es in die echte App.
+**Nach dem Update auf 3.45.0:**
+1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
+2. Sonst nichts. Das neue Design (Auftrag 55) kommt erst nach deinem „ja“.
 
 ---
 

@@ -14,6 +14,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
+// 19.12.: der Lauf belegt alle Kerne, der PC ruckelte. Niedrige Priorität (erben alle Browser, Server und Test-Arbeiter):
+// eigene Programme gehen vor, die Tests nehmen, was übrig bleibt. Was dadurch unter Last scheitert, läuft wie immer allein nach.
+if (!process.env.PFLICHT_NORMAL_PRIO) { try { os.setPriority(0, os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* egal */ } }
 const args = process.argv.slice(2);
 const FAST = args.includes('--schnell');
 const CORES = os.availableParallelism ? os.availableParallelism() : os.cpus().length;
