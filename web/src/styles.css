@@ -50,7 +50,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #app-startup { position: fixed; left: 0; right: 0; top: 42%; margin: 0; padding: var(--s4); text-align: center; color: var(--ink-2); font-size: var(--t-sm); z-index: 5; }
 
 /* ---------- Kopf und Navigation ---------- */
-.top { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.top { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top, 0px); background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .top-in { max-width: 720px; margin: 0 auto; padding: var(--s2) max(var(--s4), env(safe-area-inset-right, 0px)) var(--s2) max(var(--s4), env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: var(--s2); min-height: 52px; }
 .top-title { flex: 1; min-width: 0; font: 700 var(--t-xl)/1.1 var(--f-display); text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top-title small { display: block; font: 500 var(--t-xs)/1.2 var(--f-body); letter-spacing: .06em; color: var(--ink-2); }
@@ -67,6 +67,9 @@ main { --main-pb: calc(var(--nav-h) + 40px + env(safe-area-inset-bottom, 0px)); 
 .tab span { max-width: 100%; white-space: nowrap; overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; font-size: var(--tab-fs, min(0.66rem, 3.3vw, 15px)); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; }
 .tab .dot { position: absolute; top: 9px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--hl); border: 2px solid var(--surface); }
 body.no-plan .tabbar { display: none; }
+/* Auftrag 55 (Fehlerart A16): Kante unten wie in iOS – hinter der schwebenden Leiste läuft der Inhalt in den Hintergrund aus,
+   statt lesbar neben und unter der Leiste zu stehen. Ganz unten gescrollt endet der Inhalt über dieser Kante (main --main-pb). */
+body:not(.no-plan)::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 29; pointer-events: none; height: calc(var(--nav-h) + 36px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 92%, transparent) 45%, var(--bg)); }
 
 /* ---------- Bausteine ---------- */
 .stack { display: flex; flex-direction: column; gap: var(--s3); }

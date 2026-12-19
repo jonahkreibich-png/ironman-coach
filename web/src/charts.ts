@@ -2,13 +2,13 @@
 import { STATE } from './store';
 import { chartSegments } from '../../shared/chartdata';
 import { validDate } from '../../shared/load';
-import { $, esc, de, daysBetween, addDays, fmtDate, dowShort, todayStr } from './util';
+import { $, esc, de, daysBetween, addDays, fmtDate, dowShort, todayStr, smoothPath } from './util';
 import { newLook } from './look';
 
 export const CHARTS = {};
 export let chartSeq = 0;
 export function chartWidth() { const m = $('#app'); const w = m ? m.clientWidth - 32 - 30 : 320; return Math.max(260, Math.min(700, Math.round(w))); }
-/** Schriftgrößen der Achsen- und Endbeschriftung in px (wie styles.css bzw. look53.css) */
+/** Schriftgrößen der Achsen- und Endbeschriftung in px (wie styles.css bzw. ds.css) */
 function textPx(neu) { const root = typeof document !== 'undefined' ? parseFloat(getComputedStyle(document.documentElement).fontSize) || 17 : 17; return neu ? { tick: 12, end: 13 } : { tick: Math.min(root * 0.6471, 22), end: Math.min(root * 0.7059, 24) }; }
 export function niceStep(range, target) {
   const raw = range / Math.max(1, target); const mag = Math.pow(10, Math.floor(Math.log10(raw))); const f = raw / mag;
@@ -70,7 +70,7 @@ export function lineChart(pts, series, o) {
     if (b.label && Math.abs(c - a) >= 12) s += `<text class="band-l" x="${L + 4}" y="${Math.min(a, c) + 11}" style="fill:${b.color}">${esc(b.label)}</text>`;
   });
   for (let t = Math.ceil(lo / tick) * tick; t <= hi + 1e-9; t += tick) {
-    s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line);stroke-width:1"/>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line);stroke-width:1${NEW ? ';opacity:.6' : ''}"/>`;
     s += `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`;
   }
   (o.lines || []).forEach(l => {
@@ -89,10 +89,11 @@ export function lineChart(pts, series, o) {
       const base = o.invert ? T : H - B;
       s += `<polygon points="${c[0][0].toFixed(1)},${base} ${poly} ${c[c.length - 1][0].toFixed(1)},${base}" style="fill:${ser.color};opacity:.12"/>`;
     }
-    if (c.length > 1) s += `<polyline points="${poly}" style="fill:none;stroke:${ser.color};stroke-width:${ser.dashed ? 1.6 : 2.4};stroke-linejoin:round;stroke-linecap:round${ser.dashed ? ';stroke-dasharray:5 4' : ''}"/>`;
+    if (c.length > 1 && NEW && !ser.dashed) s += `<path d="${smoothPath(c)}" style="fill:none;stroke:${ser.color};stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round"/>`;
+    else if (c.length > 1) s += `<polyline points="${poly}" style="fill:none;stroke:${ser.color};stroke-width:${ser.dashed ? 1.6 : 2.4};stroke-linejoin:round;stroke-linecap:round${ser.dashed ? ';stroke-dasharray:5 4' : ''}"/>`;
     });
     if (!ser.dashed) {
-      if (n <= 45) c.slice(0, -1).forEach(q => { s += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" style="fill:${ser.color}"/>`; });
+      if (n <= (NEW ? 12 : 45)) c.slice(0, -1).forEach(q => { s += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" style="fill:${ser.color}"/>`; });
       const e = c[c.length - 1];
       s += `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4.6" style="fill:${ser.color};stroke:var(--surface);stroke-width:2"/>`;
       if (o.endLabel !== false && si < 3) s += `<text class="end-l" x="${(e[0] + 8).toFixed(1)}" y="${(e[1] + 4).toFixed(1)}" style="fill:${ser.color}">${esc((ser.fmt || fmt)(e[2]))}</text>`;

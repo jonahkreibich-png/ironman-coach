@@ -384,10 +384,10 @@ function generatePlanIn(inp: GenInput): GenResult {
     ownStart = done != null && done < lastPlanned * 0.9 ? Math.max(done * (1 + prog.incPct / 100), lastPlanned * 0.5) : lastPlanned;
     startWhy = done != null && done < lastPlanned * 0.9 ? `wie in deiner letzten Aufbauwoche erledigt (${hh0(ownStart)} h von ${hh0(lastPlanned)} h)` : `auf Höhe deiner letzten Aufbauwoche (${hh0(lastPlanned)} h)`;
     const ctlComplete = ctlMin != null && ctlMin >= ownStart * 0.8;
-    if (ctlComplete && ctlMin! * (1 + prog.incPct / 100) < ownStart) { ownStart = ctlMin! * (1 + prog.incPct / 100); startWhy += `, begrenzt durch deine Belastung (CTL ${Math.round(ctlBase!)})`; }
-    else if (ctlMin != null && !ctlComplete) startWhy += `; die CTL (${Math.round(ctlBase!)}) ist niedriger, weil nicht alle Einheiten in den Daten sind, deshalb zählt sie hier nicht`;
-  } else if (ctlMin != null) { ownStart = ctlMin; startWhy = `aus deiner Belastung (CTL ${Math.round(ctlBase!)}${usePre ? ' vor der Krankheit' : ''}${L && L.source ? ', ' + L.source : ''})`; }
-  if (ownStart != null && L && L.atl != null && L.ctl && L.atl > L.ctl * 1.3 && !afterIllness) { ownStart *= 0.9; startWhy += ', 10 % weniger, weil die Müdigkeit (ATL) gerade hoch ist'; }
+    if (ctlComplete && ctlMin! * (1 + prog.incPct / 100) < ownStart) { ownStart = ctlMin! * (1 + prog.incPct / 100); startWhy += `, begrenzt durch deine Fitness (${Math.round(ctlBase!)})`; }
+    else if (ctlMin != null && !ctlComplete) startWhy += `; deine Fitness (${Math.round(ctlBase!)}) ist niedriger, weil nicht alle Einheiten in den Daten sind, deshalb zählt sie hier nicht`;
+  } else if (ctlMin != null) { ownStart = ctlMin; startWhy = `aus deiner Fitness (${Math.round(ctlBase!)}${usePre ? ' vor der Krankheit' : ''}${L && L.source ? ', ' + L.source : ''})`; }
+  if (ownStart != null && L && L.atl != null && L.ctl && L.atl > L.ctl * 1.3 && !afterIllness) { ownStart *= 0.9; startWhy += ', 10 % weniger, weil die Müdigkeit gerade hoch ist'; }
   // Auftrag 17: nie mehr als +Steigerung auf das, was zuletzt wirklich erledigt wurde
   const doneCap = inp.recentOwnMin && inp.recentOwnMin > 0 ? Math.round(Math.max(60, inp.recentOwnMin) * (1 + prog.incPct / 100)) : null;
   if (doneCap != null && (ownStart == null || ownStart > doneCap)) { ownStart = doneCap; startWhy = `aus deinem echten Training der letzten Wochen (zuletzt ${hh0(inp.recentOwnMin!)} h eigenes Training), höchstens +${prog.incPct} %`; }

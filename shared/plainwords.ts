@@ -4,13 +4,16 @@
    - im Lexikon selbst.
    Eine Liste für Bildschirme (Anzeige-Prüfer), Coach-Texte und Mitteilungen (Text-Prüfer). Das Lexikon (shared/glossary.ts) erklärt jedes Wort. */
 
-export interface Jargon { term: string; re: RegExp; plain: string }
+export interface Jargon { term: string; re: RegExp; plain: string; internal?: boolean }
 export const JARGON: Jargon[] = [
-  { term: 'CTL', re: /\bCTL\b/, plain: 'Fitness' },
-  { term: 'ATL', re: /\bATL\b/, plain: 'Müdigkeit' },
-  { term: 'TSB', re: /\bTSB\b/, plain: 'Form' },
-  { term: 'ACWR', re: /\bACWR\b/, plain: 'Belastung zuletzt im Vergleich' },
-  { term: 'TSS', re: /\bTSS\b/, plain: 'Belastung' },
+  /* Auftrag 55 (Fehlerart W1): Rechengrößen der App (internal) stehen außerhalb des Lexikons gar nicht da, auch nicht in Klammern
+     („Fitness (CTL)“ → „Fitness“) – sie bedeuten dir nichts. Gerätewörter (HFV, FTP …) dürfen hinter dem einfachen Wort stehen,
+     damit du den Wert auf Uhr oder Ring wiederfindest. */
+  { term: 'CTL', re: /\bCTL\b/, plain: 'Fitness', internal: true },
+  { term: 'ATL', re: /\bATL\b/, plain: 'Müdigkeit', internal: true },
+  { term: 'TSB', re: /\bTSB\b/, plain: 'Form', internal: true },
+  { term: 'ACWR', re: /\bACWR\b/, plain: 'Belastung zuletzt im Vergleich', internal: true },
+  { term: 'TSS', re: /\bTSS\b/, plain: 'Belastung', internal: true },
   { term: 'HFV', re: /\bHFV\b|\bHRV\b/, plain: 'Erholungswert' },
   { term: 'RPE', re: /\bRPE\b/, plain: 'Anstrengung 1–10' },
   { term: 'VDOT', re: /\bVDOT\b/, plain: 'Lauf-Leistungswert' },
@@ -44,7 +47,7 @@ const reG = (j: Jargon) => new RegExp(j.re.source, j.re.flags.includes('g') ? j.
 /** Fachwörter, die in einem Text ohne Erklärung stehen. Erklärt beim ersten Vorkommen reicht für den ganzen Text. */
 export function jargonIssues(text: string): string[] {
   const s = String(text || ''); const out: string[] = [];
-  for (const j of JARGON) { const m = reG(j).exec(s); if (m && !explainedAt(s, m.index, m[0].length)) out.push(`Fachwort ohne Erklärung: ${j.term} (einfacher: ${j.plain}) in „${s.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim()}“`); }
+  for (const j of JARGON) { const m = reG(j).exec(s); if (m && (j.internal || !explainedAt(s, m.index, m[0].length))) out.push(`Fachwort ohne Erklärung: ${j.term} (einfacher: ${j.plain}) in „${s.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim()}“`); }
   for (const j of UNCLEAR) { const m = reG(j).exec(s); if (m) out.push(`Unklare Kennzahl: ${m[0]} (einfacher: ${j.plain}) in „${s.slice(Math.max(0, m.index - 30), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim()}“`); }
   return out;
 }
@@ -60,7 +63,10 @@ export function plainWordsSeq(): (text: any) => string {
   const seen = new Set<string>();
   return (text: any) => {
     let s = String(text == null ? '' : text);
+    // Auftrag 55: Rechengrößen nie zeigen – „Fitness (CTL)“ → „Fitness“, „(CTL 51)“ → „(51)“, sonst das einfache Wort
+    for (const j of JARGON) if (j.internal) s = s.replace(new RegExp(`\\s?\\(\\s?${j.term}\\s?\\)`, 'g'), '').replace(new RegExp(`\\(${j.term}\\s+`, 'g'), '(').replace(reG(j), j.plain);
     for (const j of JARGON) {
+      if (j.internal) continue;
       if (seen.has(j.term)) continue;
       const m = reG(j).exec(s); if (!m) continue; seen.add(j.term);
       if (explainedAt(s, m.index, m[0].length)) continue;

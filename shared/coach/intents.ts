@@ -141,7 +141,7 @@ function fitnessAnswer(ctx: EngineCtx, x: Extra): string {
   const g = mainGoal(ctx.goals, ctx.today);
   const f = x && x.form;
   if (f && typeof f.score === 'number') out.push(`Gesamt-Form ${f.score} von 100${g ? ` für ${g.name}` : ''}: deine Trainingsbelastung der letzten Wochen (Fitness ${Math.round(f.ctl || 0)}) im Vergleich zu dem, was ${g ? 'das Ziel' : 'allgemeine Fitness'} etwa braucht (${f.target}).`);
-  else { const L = loadNow(ctx); out.push(L && L.ctl >= 1 ? `Deine Fitness (CTL, Belastung der letzten etwa 6 Wochen) liegt bei ${Math.round(L.ctl)}.` : 'Deine Fitness kann ich noch nicht berechnen: Dafür brauche ich erledigte Einheiten mit Dauer.'); }
+  else { const L = loadNow(ctx); out.push(L && L.ctl >= 1 ? `Deine Fitness (Belastung der letzten etwa 6 Wochen) liegt bei ${Math.round(L.ctl)}.` : 'Deine Fitness kann ich noch nicht berechnen: Dafür brauche ich erledigte Einheiten mit Dauer.'); }
   const sc = (x && x.scores || []).filter((s: any) => s && typeof s.score === 'number');
   if (sc.length) out.push(`Scores: ${sc.map((s: any) => `${SPN[s.sport] || s.sport} ${s.score}`).join(', ')}.`);
   const R: any = readinessOf(ctx);
@@ -178,7 +178,7 @@ function formLossAnswer(ctx: EngineCtx, x: Extra): string {
   const at = (d: string) => { const p = series.filter((s: any) => s.date <= d).at(-1); return p && p.ctl > 0 ? p.ctl : null; };
   const now = at(ctx.today), w4 = at(C.addDays(ctx.today, -28)), w8 = at(C.addDays(ctx.today, -56));
   const out: string[] = [];
-  if (now != null && w4 != null) out.push(now < w4 - 1 ? `Deine Fitness (CTL) ist in 4 Wochen von ${Math.round(w4)} auf ${Math.round(now)} gesunken${w8 != null ? ` (vor 8 Wochen ${Math.round(w8)})` : ''}.` : `Deine Fitness (CTL) liegt bei ${Math.round(now)}, vor 4 Wochen bei ${Math.round(w4)} – also kaum gesunken.`);
+  if (now != null && w4 != null) out.push(now < w4 - 1 ? `Deine Fitness ist in 4 Wochen von ${Math.round(w4)} auf ${Math.round(now)} gesunken${w8 != null ? ` (vor 8 Wochen ${Math.round(w8)})` : ''}.` : `Deine Fitness liegt bei ${Math.round(now)}, vor 4 Wochen bei ${Math.round(w4)} – also kaum gesunken.`);
   const real = C.actualTraining(ctx.state, ctx.baseWeeks, ctx.today);
   const h = (m: number) => de(Math.round(m / 6) / 10);
   if (real && real.weeksMin) out.push(`Trainiert hast du zuletzt ${real.weeksMin.slice().reverse().map((m: number) => h(m) + ' h').join(', ')} pro Woche (die letzte Zahl ist diese Woche).`);

@@ -38,3 +38,17 @@ export function nowrapRanges(html: string): string {
     return depth || !txt || !/\d\s?[-–]\s?\d/.test(txt) ? m : txt.replace(NR_RANGE, '<span class="nr">$&</span>');
   });
 }
+/** Auftrag 55 (B neu): weiche Linie durch alle Punkte (monotone Kurve nach Fritsch–Carlson: kein Überschwingen, also keine
+    Spitzen und Täler, die es in den Daten nicht gibt) */
+export function smoothPath(c: number[][]): string {
+  const n = c.length; const f = (v: number) => v.toFixed(1);
+  if (n < 3) return c.map((q, i) => (i ? 'L' : 'M') + f(q[0]) + ',' + f(q[1])).join(' ');
+  const d: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) { const dx = c[i + 1][0] - c[i][0]; d.push(dx ? (c[i + 1][1] - c[i][1]) / dx : 0); }
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { if (!d[i]) { m[i] = 0; m[i + 1] = 0; continue; } const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b; if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; } }
+  let p = 'M' + f(c[0][0]) + ',' + f(c[0][1]);
+  for (let i = 0; i < n - 1; i++) { const dx = (c[i + 1][0] - c[i][0]) / 3; p += ' C' + f(c[i][0] + dx) + ',' + f(c[i][1] + m[i] * dx) + ' ' + f(c[i + 1][0] - dx) + ',' + f(c[i + 1][1] - m[i + 1] * dx) + ' ' + f(c[i + 1][0]) + ',' + f(c[i + 1][1]); }
+  return p;
+}

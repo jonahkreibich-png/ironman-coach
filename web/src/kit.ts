@@ -68,11 +68,12 @@ export function gearChips(s: any): string {
   return `<span class="gear-chips" data-gear>${aids.map(g => `<span class="gear-chip">${ic(g)}${esc(GEAR_TXT[g] || g)}</span>`).join('')}</span>`;
 }
 export function sportIc(sport: string): string { return `<span class="ic" style="--c:${SPORT_COLOR[sport] || 'var(--rest)'}">${sportIcon(sport)}</span>`; }
-export function ring(score: number | null, level: number, label: string, small = false): string {
-  const r = 40, c = 2 * Math.PI * r, v = score == null ? 0 : Math.max(0, Math.min(100, score));
+/** Ring mit Zahl. Auftrag 55: o.pct füllt unabhängig von der Zahl (Fortschritt „3 von 7“: Zahl 3, Füllung 43 %), o.sub ersetzt die Beschriftung, o.big = großer Ring */
+export function ring(score: number | null, level: number, label: string, small = false, o: { pct?: number; sub?: string; big?: boolean } = {}): string {
+  const r = 40, c = 2 * Math.PI * r, v = o.pct != null ? Math.max(0, Math.min(100, o.pct)) : score == null ? 0 : Math.max(0, Math.min(100, score));
   const col = ['var(--good)', 'var(--warn)', 'var(--bad)', 'var(--rest)'][level] || 'var(--rest)';
-  return `<div class="ring ${small ? 'sm' : ''}" role="img" aria-label="${esc(label)} ${score ?? ''}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c - v / 100 * c).toFixed(1)}"/></svg>
-    <div class="rv"><div><b>${score == null ? '–' : score}</b>${small ? '' : `<span>${esc(label)}</span>`}</div></div></div>`;
+  return `<div class="ring ${small ? 'sm' : ''}${o.big ? ' k-big' : ''}" role="img" aria-label="${esc(label)} ${score ?? ''}${o.sub ? ' ' + esc(o.sub) : ''}"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="10"/><circle cx="50" cy="50" r="${r}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c - v / 100 * c).toFixed(1)}"/></svg>
+    <div class="rv"><div><b>${score == null ? '–' : score}</b>${small && !o.sub ? '' : `<span>${esc(o.sub || label)}</span>`}</div></div></div>`;
 }
 export function sparkline(vals: (number | null)[], color = 'var(--accent)'): string {
   const v = vals.map(x => (x == null ? null : x));
@@ -88,6 +89,38 @@ export function sparkline(vals: (number | null)[], color = 'var(--accent)'): str
 export function bar(pct: number, color = 'var(--accent)'): string { return `<div class="bar" style="--c:${color}"><i style="width:${Math.max(0, Math.min(100, pct)).toFixed(1)}%"></i></div>`; }
 export function pill(text: string, kind = ''): string { return `<span class="pill ${kind}">${esc(text)}</span>`; }
 export function empty(text: string): string { return `<div class="empty">${esc(text)}</div>`; }
+
+/* ---------- Auftrag 55: Bausteine des Design-Systems „B neu“ (Regeln: docs/design/system.md, Aussehen: ds.css, alle auf #/design) ---------- */
+export type Metric = { v: string; u?: string; l: string; c?: string; trend?: 'up' | 'down' | '' };
+/** „1:30 h“ → { v: „1:30“, u: „h“ }; „ca. 8,2 km“ → { v: „8,2“, u: „km“, ca: true } – Zahl groß, Einheit klein dahinter */
+export function splitUnit(s: string): { v: string; u: string; ca: boolean } {
+  const ca = /^ca\.\s*/.test(s); const x = s.replace(/^ca\.\s*/, '');
+  const m = /^(.*\d)\s*([^\d\s].*)$/.exec(x);
+  return m ? { v: m[1], u: m[2], ca } : { v: x, u: '', ca };
+}
+/** große Kennzahl: Zahl (gerundete Schrift), Einheit klein und grau, Beschriftung darunter; size s = Abschnittsgröße (für Wörter) */
+export function metric(m: Metric, size: '' | 's' | 'l' = ''): string {
+  return `<div class="k-metric ${size}" data-metric><div class="k-mv"><b>${esc(m.v)}</b>${m.u ? `<span class="k-unit">${esc(m.u)}</span>` : ''}</div><div class="k-ml">${esc(m.l)}</div>${m.c ? `<div class="k-mc ${m.trend || ''}">${esc(m.c)}</div>` : ''}</div>`;
+}
+export function metrics(list: Metric[], size: '' | 's' | 'l' = ''): string {
+  return list.length ? `<div class="k-metrics" style="--n:${list.length}">${list.map(m => metric(m, size || (/\d/.test(m.v) ? '' : 's'))).join('')}</div>` : '';
+}
+/** schmales Hinweis-Banner: ein Satz, links ein Farbstreifen (Status), optional ein Knopf */
+export function banner(text: string, o: { kind?: 'info' | 'warn' | 'bad' | 'good'; icon?: string; act?: string; data?: Record<string, string>; label?: string } = {}): string {
+  const data = Object.entries(o.data || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+  return `<div class="banner ${o.kind || 'info'}" data-banner>${o.icon ? ic(o.icon) : ''}<span class="grow">${esc(text)}</span>${o.act ? `<button class="btn sm soft" data-act="${o.act}"${data}>${esc(o.label || '')}</button>` : ''}</div>`;
+}
+/** Leerzustand: ein Satz und (wenn möglich) eine Handlung – nie nur „–“ */
+export function emptyState(text: string, action?: { act: string; label: string; data?: Record<string, string> }): string {
+  const data = Object.entries((action && action.data) || {}).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+  return `<div class="k-empty" data-empty><div>${esc(text)}</div>${action ? `<button class="btn soft" data-act="${action.act}"${data}>${esc(action.label)}</button>` : ''}</div>`;
+}
+/** Lade-Platzhalter in Kartenform (statt springender Inhalte) */
+export function skeleton(lines = 3, big = false): string {
+  return `<div class="k-skel" aria-busy="true" aria-label="${esc(t('common.loading'))}"><i></i>${big ? '<i class="k-skel-big"></i>' : ''}${Array.from({ length: Math.max(0, lines - 1) }, (_, i) => `<i style="width:${[92, 76, 60][i % 3]}%"></i>`).join('')}</div>`;
+}
+/** Sport-Kachel: Symbol der Sportart auf ihrer Farbe (das eine farbige Element einer Karte) */
+export function sportTile(sport: string): string { return `<span class="k-tile" style="--c:${SPORT_COLOR[sport] || 'var(--rest)'}" aria-hidden="true">${sportIcon(sport)}</span>`; }
 /* Auftrag 23: einklappbarer Bereich, Zustand je Gerät gemerkt. Eingeklappt zeigt die Kopfzeile das Wichtigste (sum).
    kind 'sec': Abschnitt mit Überschrift; 'card': Karte innerhalb eines Abschnitts (z. B. eine Prognose je Ziel). */
 const FOLD_KEY = 'fold:';

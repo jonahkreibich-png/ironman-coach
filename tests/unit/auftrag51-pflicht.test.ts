@@ -176,3 +176,20 @@ describe('Browser-Auswahl über Markierung, nicht per test.skip im Test (T20)', 
     expect(/test\.skip\(\s*browserName/.test("    test.skip(browserName === 'webkit', 'Knopf-Roboter nur Chromium');")).toBe(true);
   });
 });
+
+describe('Pflichtlauf meldet fremde Läufe auch während des Laufs (T8, Release 3.45.0)', () => {
+  it('eigene Kind-Prozesse zählen nicht, ein später dazugekommener fremder Lauf wird einmal gemeldet', async () => {
+    const { descendants, othersWatch } = await import('../../scripts/lib/fremdlast.mjs');
+    const me = process.pid;
+    const list = [{ pid: me, ppid: 1, cmd: 'node scripts/pflichtlauf.mjs' }, { pid: 90001, ppid: me, cmd: 'node node_modules/vitest/vitest.mjs run' }, { pid: 90002, ppid: 90001, cmd: 'node worker.js' }];
+    expect([...descendants(list, me)].sort()).toEqual([me, 90001, 90002].sort());
+    const logs: string[] = [];
+    let cur = list;
+    const w = othersWatch(3600000, () => cur, (m: string) => logs.push(m));
+    w.check(); expect(logs).toEqual([]);
+    cur = [...list, { pid: 90010, ppid: 4242, cmd: 'node node_modules/@playwright/test/cli.js test -c playwright.par.config.ts' }];
+    w.check(); w.check();
+    expect(logs).toHaveLength(1); expect(logs[0]).toMatch(/T8.*90010/);
+    expect(w.stop()).toEqual([expect.stringMatching(/^90010 .*playwright/)]);
+  });
+});

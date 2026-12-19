@@ -7,7 +7,7 @@ import { STATE, PLAN, saveState, currentWeekIdx, HAS_PLAN, profile, goals } from
 import { esc, fmtDate, todayStr } from '../util';
 import { t, num } from '../../../shared/i18n';
 import { D, progMove, invalidate } from '../data';
-import { on, ic, sparkline, bar, openSheet, closeSheet, armed, more, sportLabel, termLink, fold } from '../kit';
+import { on, ic, sparkline, bar, openSheet, closeSheet, armed, more, sportLabel, termLink, fold, ring } from '../kit';
 import { SPORT_COLOR, sportIcon } from '../icons';
 import { fmtDuration, type Prognosis, type Prediction, type Growth } from '../../../shared/prognosis';
 import { pacingPlan, wishPacing } from '../../../shared/race';
@@ -21,13 +21,16 @@ import { previewReplan, replanFuture } from '../replan';
 export function renderFortschritt(): string {
   const d = D();
   const f = d.form;
-  let h = `<div class="card"><div class="spread"><div><div class="lbl">${termLink('Gesamt-Form', t('prog.form'))}</div><div class="hero-num">${f.score}<small class="xs muted"> / 100</small></div></div>${d.goal ? `<div style="text-align:right" class="small muted">${esc(t('prog.formOf', { name: d.goal.name }))}<br>${/* Auftrag 54 (6): kein „CTL 29 / 95“ */ termLink('CTL', 'Fitness')} ${num(f.ctl ?? 0, 0)} von ${f.target}</div>` : ''}</div>
+  // Auftrag 55 (B neu): Form als großer Ring (Zahl + Wort), daneben „Fitness X von Y“ – dieselben Zahlen wie bisher, jede einmal
+  const formMean = d.goal && f.ctl != null && f.target ? (f.ctl >= f.target ? t('prog.formReached') : t('prog.formShare', { p: Math.round(f.ctl / f.target * 100) })) : '';
+  const formWhy = f.why && f.why.length ? `<details class="more" data-form-why><summary>Warum?<span class="chev">${ic('down')}</span></summary><div class="body xs">${f.why.map((x: string) => `<p>${esc(x)}</p>`).join('')}</div></details>` : '';
+  let h = newLook() ? `<div class="card k-form" data-form-card><div class="row" style="gap:var(--sp-4);align-items:center">${ring(f.score, 0, t('prog.form'), false, { big: true, sub: 'von 100' })}<div class="grow" style="min-width:0"><div class="k-word">${termLink('Gesamt-Form', t('prog.form'))}</div>${d.goal ? `<div class="small muted">${esc(t('prog.formOf', { name: d.goal.name }))}</div><div class="small" data-form-fit>${termLink('CTL', 'Fitness')} ${num(f.ctl ?? 0, 0)} von ${f.target}</div>` : ''}${formMean ? `<div class="small muted" data-form-mean>${esc(formMean)}</div>` : ''}</div></div>${formWhy}</div>` : `<div class="card"><div class="spread"><div><div class="lbl">${termLink('Gesamt-Form', t('prog.form'))}</div><div class="hero-num">${f.score}<small class="xs muted"> / 100</small></div></div>${d.goal ? `<div style="text-align:right" class="small muted">${esc(t('prog.formOf', { name: d.goal.name }))}<br>${/* Auftrag 54 (6): kein „CTL 29 / 95“ */ termLink('CTL', 'Fitness')} ${num(f.ctl ?? 0, 0)} von ${f.target}</div>` : ''}</div>
     ${bar(f.score, 'var(--accent)')}${d.goal && f.ctl != null && f.target ? `<div class="xs muted" data-form-mean>${esc(f.ctl >= f.target ? t('prog.formReached') : t('prog.formShare', { p: Math.round(f.ctl / f.target * 100) }))}</div>` : ''}${f.why && f.why.length ? `<details class="more" data-form-why><summary>Warum?</summary><div class="body xs">${f.why.map((x: string) => `<p>${esc(x)}</p>`).join('')}</div></details>` : ''}</div>`;
   h += fold('scores', t('prog.scores'), d.scores.map(s => `${sportLabel(s.sport)} ${s.score}`).join(' · '), `<div class="score-grid">${d.scores.map(s => {
     const first = s.trend[0].score, last = s.score; const delta = last - first;
     return `<button class="score" data-act="score-open" data-sport="${s.sport}" style="--c:${SPORT_COLOR[s.sport]}"><div class="top-l"><span style="color:var(--c);width:20px;height:20px;display:inline-block">${sportIcon(s.sport)}</span><span class="nm">${esc(sportLabel(s.sport))}</span></div>
       <div class="spread"><span class="val">${s.score}<small class="xs muted rng" data-range> ±${s.range}${s.provisional ? ' ' + esc(t('prog.provisional')) : ''}</small><small class="xs muted lvl"> ${esc(s.measured == null ? 'Schätzwert' : s.level)}</small></span><span class="delta ${delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat'}">${delta > 0 ? '▲ +' : delta < 0 ? '▼ ' : '± '}${Math.abs(delta) || ''} ${esc(t('prog.6w'))}</span></div>
-      ${newLook() ? '' : sparkline(s.trend.map((x: any) => x.score), SPORT_COLOR[s.sport])}<div class="xs muted">${esc(s.provisional ? t('prog.provisionalHint') : s.confidence < 0.3 ? t('prog.lowData') : (s.gains[0] && s.gains[0].delta ? s.gains[0].text : t('prog.scale')))}</div></button>`;
+      ${sparkline(s.trend.map((x: any) => x.score), SPORT_COLOR[s.sport])}<div class="xs muted">${esc(s.provisional ? t('prog.provisionalHint') : s.confidence < 0.3 ? t('prog.lowData') : (s.gains[0] && s.gains[0].delta ? s.gains[0].text : t('prog.scale')))}</div></button>`;
   }).join('')}</div><div class="xs muted">${termLink('Score', t('prog.scaleLink'))} · ${esc(t('prog.tapWhy'))}</div>`);
   // Auftrag 13: Trends (Erholung, Fitness, Effizienz, Intensität, Schwimmen, Bestwerte, lange Einheiten, Zusammenhänge)
   h += renderTrends();

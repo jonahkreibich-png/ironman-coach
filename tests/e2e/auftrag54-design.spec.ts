@@ -29,8 +29,9 @@ async function brokenWords(page: Page, sel: string): Promise<string[]> {
 }
 const hoursIn = (t: string) => (t.match(/\b\d+,\d h\b|\b\d+ h \d+ min\b/g) || []).length;
 
-for (const look of ['a', 'b', 'c'] as const) for (const [dev, w, h] of DEVICES) for (const dark of [false, true]) {
-  test(`Auftrag 54 Entwurf ${look.toUpperCase()}, iPhone ${dev}, ${dark ? 'dunkel' : 'hell'}: Ring oben, Titel, Plan-Kopf, Achsen, Summen`, { tag: '@nur-webkit' }, async ({ page }) => {
+// Auftrag 55: nur noch „B neu“ (Jonahs Wahl); die Entwürfe A und C sind entfernt, ihre Prüfungen ersetzt durch auftrag55-design.spec.ts (A17, je Bildschirm)
+for (const look of ['b'] as const) for (const [dev, w, h] of DEVICES) for (const dark of [false, true]) {
+  test(`Auftrag 54 Entwurf ${look.toUpperCase()} neu, iPhone ${dev}, ${dark ? 'dunkel' : 'hell'}: Ring oben, Titel, Plan-Kopf, Achsen, Summen`, { tag: '@nur-webkit' }, async ({ page }) => {
     test.setTimeout(240000);
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' });
@@ -50,12 +51,12 @@ for (const look of ['a', 'b', 'c'] as const) for (const [dev, w, h] of DEVICES) 
     const ring = page.locator('[data-ampel-top] .ring').first();
     await expect(ring).toBeVisible();
     const rb = (await ring.boundingBox())!; if (rb.width < 88) found.push(`Heute: Ring nur ${Math.round(rb.width)} px`);
-    const hero = page.locator('.today-main .session-hero').first();
+    const hero = page.locator('[data-sess-card]').first();
     if (await hero.count()) { const hb = (await hero.boundingBox())!; if (hb.y < rb.y) found.push('Heute: Ring nicht über der Einheit'); }
     const score = ((await ring.locator('.rv b').textContent()) || '').trim();
-    const line = (await page.locator('[data-ampel-top] .coach-line').textContent()) || '';
+    const line = (await page.locator('[data-ampel-top] .k-line').textContent()) || '';
     if (/^\d+$/.test(score) && new RegExp(`\\b${score}\\s*/\\s*100`).test(line)) found.push(`Heute: Zahl ${score} steht noch einmal im Text`);
-    for (const x of await brokenWords(page, '.today-main .session-hero .t, .top-title')) found.push(`Heute: ${x}`);
+    for (const x of await brokenWords(page, '[data-sess-card] .k-title, .lt')) found.push(`Heute: ${x}`);
     await general('heute');
     // Plan
     await page.goto('/?go=plan'); await expect(page.locator('#app')).not.toBeEmpty();

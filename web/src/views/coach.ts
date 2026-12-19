@@ -2,6 +2,7 @@
    Antwort; Rückfragen und Knöpfe statt Raten; Planänderungen mit Vorschau, Bestätigen und Rückgängig über dieselben Aktionen
    (shared/coach/ops.ts) und Regeln wie überall. Alte Briefings und Kommentare wandern nach 3/7/14 Tagen in den Verlauf,
    erledigte Gespräche werden nach 3 Tagen zu einer Zeile. Mit aktivem KI-Coach antwortet der Server, die Oberfläche bleibt gleich. */
+import { newLook } from '../look';
 import { STATE, saveState, UI, profile, saveProfile, rebuildPlanIndex, findDay } from '../store';
 import { storage } from '../persistence';
 import { esc, fmtDate, dowShort, todayStr, addDays, ymd, nowrapRanges } from '../util';
@@ -91,13 +92,16 @@ on('typing-skip', el => { const id = el.dataset.msg!; if (TYPING[id]) { finishTy
 
 /* ältere Überschriften in einfacher Sprache */
 const titleOf = cardTitle; // Auftrag 51: eine Stelle (shared/texttidy.ts)
+const KIND_IC: Record<string, string> = { warning: 'info', adjust: 'calendar', week: 'calendar', briefing: 'sun', session: 'check', info: 'info', proposal: 'wand', answer: 'chat' };
 function msgHtml(m: any, latest: boolean): string {
   if (isTyping(m.id)) {
     const ty = TYPING[m.id]; const before = ty.ms < 0;
     return `<div class="msg coach typing" data-msg="${esc(m.id)}" data-act="typing-skip" role="button" tabindex="0" aria-live="polite" title="${esc(t('chat.tapAll'))}">${before ? dotsHtml() : ''}<span class="mt">${esc(before ? '' : partial(ty))}</span></div>`;
   }
   const cls = m.from === 'user' ? 'user' : `coach ${m.kind === 'warning' ? 'warning' : m.kind === 'adjust' ? 'adjust' : m.kind === 'proposal' || m.kind === 'proposal-local' ? 'proposal' : ''}`;
-  const head = m.from !== 'user' && m.title ? `<div class="h">${m.kind === 'warning' ? ic('info') : m.kind === 'adjust' ? ic('calendar') : m.from === 'ai' ? ic('wand') : ''}${esc(titleOf(m.title))}</div>` : '';
+  // Auftrag 55 (B neu): jede Art hat ihr Symbol (Karte erkennbar ohne zu lesen), Titel fett und einzeilig
+  const kindIc = newLook() ? (KIND_IC[m.kind] || (m.from === 'ai' ? 'wand' : 'chat')) : m.kind === 'warning' ? 'info' : m.kind === 'adjust' ? 'calendar' : m.from === 'ai' ? 'wand' : '';
+  const head = m.from !== 'user' && m.title ? `<div class="h">${kindIc ? (newLook() ? `<span class="k-msg-ic" data-kind="${esc(m.kind || '')}">${ic(kindIc)}</span>` : ic(kindIc)) : ''}<span class="k-msg-t">${esc(titleOf(m.title))}</span></div>` : '';
   // Auftrag 21: jeder Vorschlag zeigt klar, was sich ändert (Einheit, von wann, nach wann)
   // Auftrag 32: der Vorschlag hängt an der Antwort selbst (eine Nachricht, ein „Übernehmen“); alte Vorschlags-Karten bleiben lesbar
   const hasProp = (m.kind === 'proposal' || m.kind === 'answer') && m.proposal && Array.isArray(m.proposal.changes);
@@ -121,7 +125,7 @@ function msgHtml(m: any, latest: boolean): string {
   const full = coachText(m); const auto = m.from !== 'user' && (['briefing', 'session', 'adjust', 'week', 'warning', 'info'].includes(m.kind) || (m.kind === 'answer' && m.intent === 'today')); /* Auftrag 53 (AJ): Ablauf beim Antippen */ const sp = auto ? splitMsg(full) : { lead: full, more: '' };
   // Auftrag 47: Korrektur = dieselbe Nachricht mit kleinem „aktualisiert“ (auch bei älteren Texten mit „Neu bewertet:“)
   const upd = m.kind === 'session' && (!!m.updated || /^(?:Neu bewertet|Korrigiert):/.test(m.text || ''));
-  return `<div class="msg ${cls}${m.pinned ? ' pinned' : ''}" data-msg="${esc(m.id)}">${pin}${head}<span class="mt">${esc(sp.lead)}</span>${sp.more ? `<details class="more msg-more" data-msg-more data-key="mm-${esc(m.id)}"><summary>Details<span class="chev">${ic('down')}</span></summary><span class="mt">${esc(sp.more)}</span></details>` : ''}${by}${prop}${m.details?.length ? '<details class="more"><summary>Details zu den betroffenen Einheiten</summary><div class="body">'+m.details.map((x:string)=>'<p>'+esc(x)+'</p>').join('')+'</div></details>' : ''}${acts}${opts}${undo}${adjUndo}${sugg}<div class="time">${time(m.at)}${upd ? ' · <span data-updated>aktualisiert</span>' : ''}</div></div>`;
+  return `<div class="msg ${cls}${m.pinned ? ' pinned' : ''}" data-msg="${esc(m.id)}"${m.unread ? ' data-unread' : ''}>${pin}${head}<span class="mt">${esc(sp.lead)}</span>${sp.more ? `<details class="more msg-more" data-msg-more data-key="mm-${esc(m.id)}"><summary>Details<span class="chev">${ic('down')}</span></summary><span class="mt">${esc(sp.more)}</span></details>` : ''}${by}${prop}${m.details?.length ? '<details class="more"><summary>Details zu den betroffenen Einheiten</summary><div class="body">'+m.details.map((x:string)=>'<p>'+esc(x)+'</p>').join('')+'</div></details>' : ''}${acts}${opts}${undo}${adjUndo}${sugg}<div class="time">${time(m.at)}${upd ? ' · <span data-updated>aktualisiert</span>' : ''}</div></div>`;
 }
 
 /* Was der Coach gerade sieht (Auftrag 7): die 3 wichtigsten Erkenntnisse der Analyse mit Begründung und Tipp.
@@ -265,6 +269,16 @@ export function warmCoach(): void {
   const all = Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted) as any[];
   const { feed } = arrangeFeed(all, Date.now(), UI.coachSeenPrev || UI.coachSeenAt || 0, keepDays());
   feed.slice(-FEED_PAGE).forEach(f => { if (f.msg) coachText(f.msg); });
+}
+/* Auftrag 55 (Fehlerart A16): Beim Öffnen beginnt die erste ungelesene (sonst die neueste) Nachricht direkt unter dem Kopf –
+   nie halb darunter. Darunter folgen die neueren bis zum Eingabefeld. */
+export function scrollCoachOpen() {
+  showQuick(true);
+  const all = [...document.querySelectorAll('.feed [data-msg]')] as HTMLElement[]; if (!all.length) return;
+  const target = (document.querySelector('.feed [data-unread]') as HTMLElement | null) || all[all.length - 1];
+  const head = document.querySelector('.top') as HTMLElement | null; const hb = head ? head.getBoundingClientRect().bottom : 0;
+  const max = document.documentElement.scrollHeight - window.innerHeight;
+  window.scrollTo(0, Math.max(0, Math.min(max, target.getBoundingClientRect().top + window.scrollY - hb - 12)));
 }
 export function scrollCoachBottom() { showQuick(true); const f = document.querySelector('.feed'); if (f) window.scrollTo(0, document.body.scrollHeight); }
 

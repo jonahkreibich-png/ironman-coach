@@ -350,7 +350,10 @@ describe('Auftrag 53: Fachwörter erklärt (W1)', () => {
   });
   test('Prüfer erkennt Fachwörter und lässt Erklärtes durch (Gegenprobe)', () => {
     expect(jargonIssues('CTL 51 · ATL 38 · TSB +13').length).toBe(3);
-    expect(jargonIssues('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13')).toEqual([]);
+    // Auftrag 55: Rechengrößen auch in Klammern nicht (nur im Lexikon); die Anzeige-Hilfe lässt sie weg
+    expect(jargonIssues('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13').length).toBe(3);
+    expect(plainWords('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13, Belastung (CTL 40)')).toBe('Fitness 51, Müdigkeit 38, Form +13, Belastung (40)');
+    expect(jargonIssues('Erholung (HFV) 46 ms')).toEqual([]);
     expect(jargonIssues('3×10 min Sweet Spot (Puls 150–155)').length).toBe(1);
     expect(jargonIssues('HFV (ms)').length).toBe(1); expect(jargonIssues('FTP (Watt)').length).toBe(1); expect(jargonIssues('Erholung (HFV, ms)')).toEqual([]);
     expect(jargonIssues(plainWords('3×10 min Sweet Spot (Puls 150–155)'))).toEqual([]);
@@ -392,4 +395,17 @@ describe('Auftrag 53: Texte der Vorschläge AH, AL, AM', () => {
     expect(am).toHaveLength(1);
     expect(textIssues(am[0].msg).filter(x => !/Zahl/.test(x)), am[0].msg).toEqual([]);
   }, 120000);
+});
+
+// Auftrag 55 (Design B neu): neue Texte auf Heute, Einheit, Baukasten und Design-Schalter
+describe('Auftrag 55: neue Texte', () => {
+  test('Heute (Etwas nicht okay?, Als Nächstes, Hinweise), Einheit (Details), Design-Schalter: ohne Befund und ohne Fachwort', () => {
+    const xs = [DE['heute.notOk'], DE['heute.notOkSick'], DE['heute.notOkPain'], DE['heute.notOkValues'], DE['heute.next'], DE['heute.hintsN'].replace('{n}', '3'), DE['sess.details'], DE['sub.design'],
+      'Eintragen', 'Erledigt', 'Geplant', 'Gemacht', 'Dauer', 'Dauer, ungefähr', 'Strecke', 'Strecke, ungefähr', 'Bereich', 'Bisher', 'B neu',
+      'Nur in der Test-Umgebung. Alle Bausteine:', 'Alle Bausteine von „B neu“, hell und dunkel.'];
+    for (const x of xs) { expect(textIssues(x), x).toEqual([]); expect(jargonIssues(x), x).toEqual([]); }
+    for (const k of ['heute.notOk', 'heute.next', 'sess.details', 'sub.design']) expect(DE[k].length, k).toBeLessThanOrEqual(TITLE_MAX);
+    // Erklärzeilen unter einem Titel wiederholen den Titel nicht
+    for (const [t, l] of [['heute.imSick', 'heute.notOkSick'], ['heute.pain', 'heute.notOkPain'], ['heute.enterValues', 'heute.notOkValues']]) expect(textIssues(DE[l], { title: DE[t], card: true }), l).toEqual([]);
+  });
 });

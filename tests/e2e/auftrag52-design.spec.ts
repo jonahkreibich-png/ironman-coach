@@ -41,8 +41,8 @@ async function designIssues(page: Page): Promise<string[]> {
   });
 }
 
-// Auftrag 54 (6): alle drei Entwürfe A/B/C
-for (const look of ['alt', 'a', 'b', 'c'] as const) for (const [dev, w, h] of DEVICES) for (const mode of ['light', 'dark'] as const) {
+// Auftrag 55: Bisher und „B neu“ (A und C entfernt; Ersatz: auftrag55-design.spec.ts, A17 je Bildschirm)
+for (const look of ['alt', 'b'] as const) for (const [dev, w, h] of DEVICES) for (const mode of ['light', 'dark'] as const) {
   test(`Design-Prüfer ${dev} ${mode === 'dark' ? 'dunkel' : 'hell'}${look !== 'alt' ? `, Entwurf ${look.toUpperCase()}` : ''}: keine Mini-Schrift, keine leeren Symbole, Aufklappen mit Pfeil, Tippflächen 44 px`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.emulateMedia({ colorScheme: mode });

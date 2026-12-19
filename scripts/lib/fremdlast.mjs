@@ -13,11 +13,11 @@ export function otherRuns(list, self = [process.pid, process.ppid]) {
 /** laufende Prozesse mit Befehlszeile (Windows über CIM, sonst ps) */
 export function processList() {
   if (process.platform === 'win32') {
-    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "node.exe" } | Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', timeout: 30000 });
-    try { const j = JSON.parse(r.stdout || '[]'); return (Array.isArray(j) ? j : [j]).map(x => ({ pid: x.ProcessId, cmd: String(x.CommandLine || '') })); } catch (e) { return []; }
+    const r = spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "node.exe" } | Select-Object ProcessId,ParentProcessId,CommandLine | ConvertTo-Json -Compress'], { encoding: 'utf8', timeout: 30000 });
+    try { const j = JSON.parse(r.stdout || '[]'); return (Array.isArray(j) ? j : [j]).map(x => ({ pid: x.ProcessId, ppid: x.ParentProcessId, cmd: String(x.CommandLine || '') })); } catch (e) { return []; }
   }
-  const r = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' });
-  return String(r.stdout || '').split('\n').map(l => /^\s*(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map(m => ({ pid: +m[1], cmd: m[2] }));
+  const r = spawnSync('ps', ['-eo', 'pid=,ppid=,args='], { encoding: 'utf8' });
+  return String(r.stdout || '').split('\n').map(l => /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean).map(m => ({ pid: +m[1], ppid: +m[2], cmd: m[3] }));
 }
 
 /* Zweiter Release-Lauf 3.41.0 (12.12.): wieder 73 rote Browser-Tests, diesmal ohne eigenen Nebenlauf. Alle roten Tests waren allein grün,
@@ -61,4 +61,21 @@ export function vitestFailures(log) {
   const loadOnly = unhandled.every(u => /^Error: \[vitest-worker\]: Timeout calling "\w+"$/.test(u));
   const counted = /Tests\s+(?:\d+ failed \| )?\d+ passed/.test(txt);
   return { files, unhandled, loadOnly, counted };
+}
+
+/* Release-Lauf 3.45.0 (19.12.): erst nach dem Start kamen fremde Läufe dazu (Bau, Vitest und ein Browser-Gegenlauf in einer zweiten
+   Arbeitskopie); 3 von 6 Browser-Teilen wurden rot, die Prüfung beim Start sah nichts. Deshalb sieht der Pflichtlauf während des ganzen
+   Laufs nach (jede Minute), meldet jeden fremden Lauf sofort und schreibt ihn ins Ergebnis. Eigene Kind-Prozesse zählen nicht. */
+/** alle Nachfahren von root (inklusive root) in einer Prozessliste mit ppid */
+export function descendants(list, root) {
+  const set = new Set([root]); let grew = true;
+  while (grew) { grew = false; for (const p of list || []) if (p && p.ppid != null && set.has(p.ppid) && !set.has(p.pid)) { set.add(p.pid); grew = true; } }
+  return set;
+}
+/** fremde Test-Läufe während des Laufs beobachten; stop() liefert die gesehenen (pid + Befehl) */
+export function othersWatch(ms = 60000, list = processList, log = console.log) {
+  const seen = new Map();
+  const check = () => { const l = list(); const own = descendants(l, process.pid); for (const p of otherRuns(l, [...own, process.ppid])) if (!seen.has(p.pid)) { seen.set(p.pid, p.cmd.slice(0, 160)); log(`WARNUNG (T8): fremder Test-Lauf während des Pflichtlaufs: ${p.pid} ${p.cmd.slice(0, 120)}`); } };
+  const iv = setInterval(check, ms); iv.unref?.();
+  return { check, stop() { clearInterval(iv); return [...seen].map(([pid, cmd]) => `${pid} ${cmd}`); } };
 }

@@ -7,20 +7,21 @@ import { parkCustomDraft } from './views/custom';
 import { parkCoachDraft } from './views/coach';
 import { morph } from './morph';
 import { STATE, UI, HAS_PLAN, findDay, saveState, saveUi, refreshStoredState, rebuildPlanIndex, readPlan, replacePlanInPlace, dataVersion } from './store';
-import { esc, todayStr, addDays, nowrapRanges } from './util';
+import { esc, todayStr, addDays, nowrapRanges, dowLong, fmtDate } from './util';
 import { validDate } from '../../shared/load';
 import { t } from '../../shared/i18n';
 import { ACTIONS, CHANGE, INPUT, on, ic, closeSheet, sheetOpen, subOpen, closeSub, safeBlock, safeRun, refreshSheet, onSheetClose, tfFill } from './kit';
 import { undoBegin, undoEnd, undoToast, undoCount, clearUndo, updateUndoSlots, type UTg, type UToken } from './undo';
 import { icFill } from './icons';
 import { CHARTS, chartTap } from './charts';
-import { applyLook, lookFromUrl } from './look';
+import { applyLook, lookFromUrl, newLook, LOOK_ALLOWED } from './look';
+import { renderDesign } from './views/design';
 import { effStatus } from './domain';
 import { D, invalidate } from './data';
 import './sync';
 import { renderHeute } from './views/heute';
 import { renderPlan, scrollToPlanDay, centerWeekBar } from './views/plan';
-import { renderCoach, scrollCoachBottom, healthAction, warmCoach } from './views/coach';
+import { renderCoach, scrollCoachOpen, healthAction, warmCoach } from './views/coach';
 import { currentTrends } from './views/trends';
 import { renderFortschritt } from './views/fortschritt';
 import { renderMehr, resetMehrSearch } from './views/mehr';
@@ -111,10 +112,12 @@ const TABS: { id: Tab; icon: string; render: () => string }[] = [
 const SUBS: Record<string, () => string> = {
   lexikon: renderLexikon, strength: renderStrength, vorlagen: renderTrainingTemplates, werte: renderWerte, essen: renderEssen, profil: renderProfil, verbindungen: renderVerbindungen,
   daten: renderDaten, konto: renderKonto, ueber: renderUeber, betreiber: renderBetreiber, zonen: renderZonen, ausruestung: renderAusruestung,
-  mitteilungen: renderMitteilungen, darstellung: renderDarstellung, coachset: renderCoachSet, einheiten: renderEinheiten, sprache: renderSprache, wettkampf: renderWettkampf, onboarding: renderOnboarding, beruecksichtigungen: renderBeruecksichtigungen, feedback: renderFeedback
+  mitteilungen: renderMitteilungen, darstellung: renderDarstellung, coachset: renderCoachSet, einheiten: renderEinheiten, sprache: renderSprache, wettkampf: renderWettkampf, onboarding: renderOnboarding, beruecksichtigungen: renderBeruecksichtigungen, feedback: renderFeedback,
+  // Auftrag 55: Baukasten (#/design) nur in der Test-Umgebung
+  ...(LOOK_ALLOWED ? { design: renderDesign } : {})
 };
 /* Unterseiten, die auch ohne Plan erreichbar sind (Start, Verbinden) */
-const NO_PLAN_SUBS = new Set(['onboarding', 'daten', 'konto', 'ueber', 'verbindungen', 'feedback', 'lexikon']);
+const NO_PLAN_SUBS = new Set(['onboarding', 'daten', 'konto', 'ueber', 'verbindungen', 'feedback', 'lexikon', ...(LOOK_ALLOWED ? ['design'] : [])]);
 /* Auftrag 25: alte Namen (Links aus Mitteilungen, gespeicherter Zustand) führen auf die neue Seite; „einstellungen“ ist jetzt die Gruppe im Mehr-Tab */
 const SUB_ALIAS: Record<string, string | null> = { einstellungen: null, settings: null, generator: null, notify: 'mitteilungen', ki: 'coachset' };
 
@@ -136,9 +139,22 @@ function coachUnread(): number {
   return Object.values(STATE.coachMsgs || {}).filter((m: any) => m && !m.deleted && !m.folded && m.from !== 'user' && (m.at || 0) > seen).length;
 }
 
-function renderTop() {
+function topTitle(): { sub: string | null; title: string } {
   const sub = UI.tab === 'mehr' || !HAS_PLAN ? UI.sub : null;
-  const title = sub === 'vorlagen' ? 'Trainingsvorlagen' : sub ? t('sub.' + sub, { app: APP.name }) : HAS_PLAN ? t('tab.' + UI.tab) : APP.name;
+  return { sub, title: sub === 'vorlagen' ? 'Trainingsvorlagen' : sub ? t('sub.' + sub, { app: APP.name }) : HAS_PLAN ? t('tab.' + UI.tab) : APP.name };
+}
+/* Auftrag 55 (B neu): großer Titel am Anfang der Seite (wie iOS); beim Scrollen erscheint er klein im Kopf (html[data-scrolled]).
+   Für Vorlesen steht der Titel weiter als Überschrift im Kopf, der große ist nur Bild (aria-hidden). */
+function largeTitle(): string {
+  if (!newLook() || !HAS_PLAN) return '';
+  const { sub, title } = topTitle();
+  const kicker = !sub && UI.tab === 'heute' ? `${dowLong(D().today)}, ${fmtDate(D().today)}` : '';
+  return `<div class="lt-wrap" data-lt aria-hidden="true">${kicker ? `<div class="lt-sub">${esc(kicker)}</div>` : ''}<div class="lt">${esc(title)}</div></div>`;
+}
+function markScrolled() { if (!newLook()) { delete document.documentElement.dataset.scrolled; return; } const lt = document.querySelector('[data-lt]') as HTMLElement | null; const on = !lt || window.scrollY > lt.offsetTop + lt.offsetHeight - 56; if (on) document.documentElement.dataset.scrolled = ''; else delete document.documentElement.dataset.scrolled; }
+window.addEventListener('scroll', markScrolled, { passive: true });
+function renderTop() {
+  const { sub, title } = topTitle();
   morph(byId('top'), sub
     ? `<button class="icon-btn" data-act="back" aria-label="${esc(t('common.back'))}">${ic('back')}</button><h1 class="top-title">${esc(title)}</h1><span style="width:40px"></span>`
     : `<h1 class="top-title"><img class="mark" src="icons/icon-192.png" alt="" aria-hidden="true" draggable="false" width="26" height="26">${esc(title)}</h1>${HAS_PLAN && UI.tab === 'heute' ? `<button class="icon-btn" data-act="checkin-open" aria-label="${esc(t('heute.enterValues'))}">${ic('heart')}</button>` : '<span style="width:40px"></span>'}`);
@@ -168,9 +184,10 @@ function render() {
     if (UI.tab === 'mehr' && UI.sub && SUBS[UI.sub]) return SUBS[UI.sub]();
     return TABS.find(x => x.id === UI.tab)!.render();
   }, true));
+  const lt = largeTitle();
   const app = byId('app'), cur = app.firstElementChild as HTMLElement | null;
-  if (cur && app.childElementCount === 1 && cur.classList.contains('view') && cur.dataset.view === viewId) morph(cur, html, softInserted || undefined);
-  else app.innerHTML = `<div class="view" data-view="${esc(viewId)}">${html}</div>`;
+  if (cur && app.childElementCount === 1 && cur.classList.contains('view') && cur.dataset.view === viewId) morph(cur, lt + html, softInserted || undefined);
+  else app.innerHTML = `<div class="view" data-view="${esc(viewId)}">${lt}${html}</div>`;
   tfFill(app);
   document.getElementById('app-startup')?.setAttribute('hidden', '');
   if (HAS_PLAN && UI.tab === 'coach') { if (!UI.coachVisit) { UI.coachSeenPrev = UI.coachSeenAt || 0; UI.coachVisit = true; } UI.coachSeenAt = Date.now(); saveUi(); } else if (UI.coachVisit) { UI.coachVisit = false; saveUi(); }
@@ -178,7 +195,7 @@ function render() {
   const here = UI.sub && (UI.tab === 'mehr' || !HAS_PLAN) ? UI.sub : (HAS_PLAN ? UI.tab : 'start');
   const trail: string[] = UI.trail || []; if (trail[trail.length - 1] !== here && here !== 'feedback') { UI.trail = [...trail, here].slice(-6); saveUi(); }
   if (HAS_PLAN && UI.tab === 'plan' && !UI.sub) safeRun('week-bar', centerWeekBar);
-  safeRun('top', renderTop); safeRun('tabs', renderTabs); safeRun('badge', updateBadge);
+  safeRun('top', renderTop); safeRun('scrolled', markScrolled); safeRun('tabs', renderTabs); safeRun('badge', updateBadge);
   if (HAS_PLAN) safeRun('tab-lens', initTabLens);
   if (HAS_PLAN) warmSoon();
 }
@@ -214,7 +231,7 @@ function go(target: string, scroll?: string | null) {
   saveUi(); render();
   if (scroll) { const el = document.getElementById(scroll); if (el) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); return; } }
   if (UI.tab === 'plan' && !UI.sub && UI.planDate) { scrollToPlanDay(); return; }
-  if (UI.tab === 'coach' && !UI.sub) { scrollCoachBottom(); return; }
+  if (UI.tab === 'coach' && !UI.sub) { scrollCoachOpen(); return; }
   window.scrollTo(0, 0);
 }
 function rerender() { const y = window.scrollY; invalidate(); render(); window.scrollTo(0, y); }
@@ -365,6 +382,8 @@ function openFromUrl(href: string) {
   let u: URL; try { u = new URL(href, location.href); } catch (e) { return; }
   // Einladung als Link (Auftrag 5 E3)
   if (takeInviteFromUrl(u)) { UI.sub = null; render(); try { history.replaceState(null, '', location.pathname); } catch (e) {} return; }
+  // Auftrag 55: #/design öffnet den Baukasten (nur Test-Umgebung)
+  if (LOOK_ALLOWED && u.hash === '#/design') { go('design'); try { history.replaceState(null, '', location.pathname); } catch (e) {} return; }
   const view = u.searchParams.get('go'), open = u.searchParams.get('open');
   if (!view && !open && !u.searchParams.get('verbunden') && !u.searchParams.get('fehler')) return;
   noteDeepLink(); // Auftrag 48: der Link bestimmt die Ansicht, kein Zurücksetzen gleich danach
@@ -413,6 +432,7 @@ render();
 try { performance.mark('stamio:first-render'); } catch (e) { /* alte Browser */ }
 if (UI.sub) pushSub();
 openFromUrl(location.href);
+window.addEventListener('hashchange', () => openFromUrl(location.href));
 startPwa();
 setTimeout(maybeWhatsNew, 400);
 // Auftrag 26: Konto und KI-Stand im Hintergrund; neu gezeichnet wird nur, wenn sie sich geändert haben und die Ansicht sie zeigt

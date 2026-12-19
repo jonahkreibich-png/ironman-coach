@@ -4,7 +4,7 @@ import {renderPlanDashboard} from './plan-dashboard27';
 import { STATE, PLAN, UI, saveState, rebuildPlanIndex, currentWeekIdx, findDay, saveUi, effectiveCustomWorkouts, SESS_BY_ID } from '../store';
 import { esc, fmtDate, dowShort, dowLong, addDays, todayStr } from '../util';
 import { t, num, hours } from '../../../shared/i18n';
-import { on, sec, ic, pill, empty, more } from '../kit';
+import { on, sec, ic, pill, empty, more, ring } from '../kit';
 import { metaLine, statusIcon, sessionTitle, plannedHtml, adjLabel, doneLineOf } from './session';
 import { editBar, editing, canUndoGroups } from './planedit';
 import { sportIc, gearChips } from '../kit';
@@ -109,7 +109,7 @@ export function renderPlan(): string {
   const head = String(w.headline || [t('plan.weekShort', { n: w.weekNumber }), t('tl.' + (w.phase || 'base'))].join(' · ')).replace(/Block (\d+), Woche (\d+)/, '$2. Woche im Block $1');
   h += `<div class="card wk-sum"><div class="spread wk-head"><div class="wk-l"><div class="lbl"><i class="wkc-dot tl-${esc(w.phase || 'base')}"></i>${fmtDate(w.startDate)} – ${fmtDate(w.endDate)}${w.isRecoveryWeek ? ' · ' + esc(t('plan.recovery')) : ''}</div><div class="week-head" data-week-head>${esc(head)}</div>${volTxt ? `<div class="xs muted" data-week-volume>${esc(volTxt)}</div>` : ''}
     <div class="xs wk-line" data-week-line>${esc(NL ? weekLine(w.days.flatMap(liveS), currentSummary.plannedMinutes).replace(/ · [\d,]+ h$/, '') : weekLine(w.days.flatMap(liveS), currentSummary.plannedMinutes))}</div></div>
-    ${NL /* Auftrag 54 (6, Entwürfe): „3 von 7 Einheiten“, Stunden nur hier */ ? `<div class="wk-r" data-week-count><div class="big">${done} <small>von ${total}</small></div><div class="xs muted">${esc(t('plan.unitsShort'))} · ${esc(hours(currentSummary.plannedMinutes / 60))}${currentSummary.unknownPlannedMinutes ? ' + ?' : ''}</div></div>` : `<div class="wk-r" data-week-count><div class="big">${done}/${total}</div><div class="xs muted">${esc(hours(currentSummary.plannedMinutes / 60))}${currentSummary.unknownPlannedMinutes ? ' + ?' : ''}</div></div>`}</div>
+    ${NL /* Auftrag 54 (6, Entwürfe): „3 von 7 Einheiten“, Stunden nur hier */ ? `<div class="wk-r" data-week-count>${ring(done, 0, t('plan.unitsShort'), true, { pct: total ? done / total * 100 : 0, sub: 'von ' + total })}<div class="xs muted">${esc(t('plan.unitsShort'))} · ${esc(hours(currentSummary.plannedMinutes / 60))}${currentSummary.unknownPlannedMinutes ? ' + ?' : ''}</div></div>` : `<div class="wk-r" data-week-count><div class="big">${done}/${total}</div><div class="xs muted">${esc(hours(currentSummary.plannedMinutes / 60))}${currentSummary.unknownPlannedMinutes ? ' + ?' : ''}</div></div>`}</div>
     ${w.important ? `<div class="hint" style="margin-top:6px"><b>${esc(t('plan.thisWeek'))}:</b> ${esc(w.important)}</div>` : ''}
     ${w.focus ? more(t('plan.weekMore'), `<p class="small">${esc(w.focus)}</p>`) : ''}</div>`;
   h += renderPlanDashboard(currentSummary, UI.planDashboardOpen !== false, NL);

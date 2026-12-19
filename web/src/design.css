@@ -17,7 +17,7 @@
 [data-design="glas"] .tcard.locked { background: var(--surface-2); border-style: solid; }
 [data-design="glas"] .crit, [data-design="glas"] .session-hero { background: var(--surface-2); border: 1px solid var(--line); }
 /* Kopf: Glas, damit gescrollter Inhalt den Titel nicht überdeckt */
-[data-design="glas"] .top { background: color-mix(in srgb, var(--grad-top) 72%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+[data-design="glas"] .top { /* Auftrag 55 (A16): fast deckend, Text darunter ist nicht mehr lesbar */ background: color-mix(in srgb, var(--grad-top) 93%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 [data-design="glas"] .top-title { text-transform: none; letter-spacing: -.01em; font: 700 30px/1.1 var(--f-body); }
 [data-design="glas"] .sec-h h2 { text-transform: none; letter-spacing: 0; font: 700 var(--t-lg)/1.2 var(--f-body); color: var(--ink); }
 [data-design="glas"] .lbl { text-transform: none; letter-spacing: 0; font-size: var(--t-sm); }

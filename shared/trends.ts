@@ -272,7 +272,7 @@ function loadCard(I: TrendInput, from: string): TrendCard {
   const pts = inP.filter((_, i) => inP.length <= 120 || i % Math.ceil(inP.length / 120) === 0 || i === inP.length - 1);
   return { id: 'load', group: 'fitness', title: 'Fitness, Müdigkeit, Form', value: de(last.ctl, 0), unit: 'Fitness', origin: LOAD_ORIGIN[last.source] || LOAD_ORIGIN['eigene Einheiten'], originMore: LOAD_MORE, delta: `${last.ctl >= first.ctl ? '▲' : '▼'} ${change(first.ctl, last.ctl, '', 0)}`,
     text, tone: tsb < -25 ? 'warn' : tsb > 25 ? 'info' : 'good', spark: inP.map(p => p.ctl),
-    chart: { pts: pts.map(p => ({ date: p.date, ctl: p.ctl, atl: p.atl, tsb: p.tsb })), series: [{ key: 'ctl', name: 'Fitness (CTL)', color: 'var(--accent)' }, { key: 'atl', name: 'Müdigkeit (ATL)', color: 'var(--warn)' }, { key: 'tsb', name: 'Form (TSB)', color: 'var(--good)', dashed: true }] } };
+    chart: { pts: pts.map(p => ({ date: p.date, ctl: p.ctl, atl: p.atl, tsb: p.tsb })), series: [{ key: 'ctl', name: 'Fitness', color: 'var(--accent)' }, { key: 'atl', name: 'Müdigkeit', color: 'var(--warn)' }, { key: 'tsb', name: 'Form', color: 'var(--good)', dashed: true }] } };
 }
 const SPORT_DE: Record<string, string> = { run: 'Laufen', bike: 'Rad', swim: 'Schwimmen', strength: 'Kraft', football: 'Teamsport', walk: 'Gehen', multi: 'Multisport', other: 'Sonstiges' };
 const SPORT_COL: Record<string, string> = { swim: 'var(--swim)', bike: 'var(--bike)', run: 'var(--run)', strength: 'var(--strength)', football: 'var(--football)' };
