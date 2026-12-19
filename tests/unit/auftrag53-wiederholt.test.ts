@@ -123,8 +123,9 @@ describe('Auftrag 53: wiederholt Ausgelassenes', () => {
     expect(skipAsks(s, plan(), profile(), TODAY)).toEqual([]);
   });
 
-  // echte Daten (nur auf dem eigenen Rechner): Nutzer 1 aus der letzten Release-Sicherung
-  const REL = fs.existsSync('data-export') ? fs.readdirSync('data-export').filter(f => /^production-vor-.*-releasecheck\.sqlite$/.test(f)).sort().pop() : undefined;
+  // echte Daten (nur auf dem eigenen Rechner): Nutzer 1 aus der festen Sicherung vor 3.44.0 (Stand 18.12.). Fehlerart T23: nie „die neueste
+  // Sicherung“ – echte Daten ändern sich (am 19.12. trug Nutzer 1 die Fußball-Winterpause ein, die Frage entfiel zu Recht).
+  const REL = fs.existsSync('data-export') ? fs.readdirSync('data-export').filter(f => /^production-vor-3\.44\.0-.*-releasecheck\.sqlite$/.test(f)).sort()[0] : undefined;
   test.skipIf(!REL)('echte Daten Nutzer 1: Fußball, Kraft Di und Rad Sa werden erkannt', async () => {
     const { DatabaseSync } = await import('node:sqlite' as any);
     const db = new DatabaseSync('data-export/' + REL, { readOnly: true });

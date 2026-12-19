@@ -176,3 +176,28 @@ describe('Browser-Auswahl über Markierung, nicht per test.skip im Test (T20)', 
     expect(/test\.skip\(\s*browserName/.test("    test.skip(browserName === 'webkit', 'Knopf-Roboter nur Chromium');")).toBe(true);
   });
 });
+
+/* Fehlerart T23: Ein Test mit echten Daten nahm „die neueste Release-Sicherung“. Echte Daten ändern sich (Nutzer 1 trug am 19.12. die
+   Fußball-Winterpause ein), der Test wurde rot, obwohl die App richtig rechnete – Veröffentlichung 3.45.0 hielt an. Prüft alle Tests:
+   eine Sicherung aus data-export wird über die Version fest gewählt, nie über Sortieren + letzte Datei. */
+describe('Tests mit echten Daten: feste Sicherung, nie die neueste (T23)', () => {
+  const files = (d: string): string[] => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(d, e.name)) : /\.(ts|mjs)$/.test(e.name) ? [path.join(d, e.name)] : []);
+  const newest = /data-export[\s\S]{0,300}?\.sort\(\)\s*\.(pop\(\)|at\(-1\)|reverse\(\))/;
+  it('kein Test wählt eine Sicherung über „sortieren und letzte nehmen“', () => {
+    const bad = files(path.resolve('tests')).filter(f => !f.endsWith('auftrag51-pflicht.test.ts')).filter(f => newest.test(fs.readFileSync(f, 'utf8'))).map(f => path.relative(process.cwd(), f));
+    expect(bad).toEqual([]);
+  });
+  it('Gegenprobe: der Prüfer erkennt das alte Muster', () => {
+    expect(newest.test("fs.readdirSync('data-export').filter(f => /x/.test(f)).sort().pop()")).toBe(true);
+    expect(newest.test("fs.readdirSync('data-export').filter(f => /^production-vor-3\\.44\\.0-/.test(f)).sort()[0]")).toBe(false);
+  });
+});
+
+describe('Pflichtlauf läuft mit niedriger Priorität (PC bleibt bedienbar)', () => {
+  it('setzt PRIORITY_BELOW_NORMAL vor dem Start der Teile', () => {
+    const src = fs.readFileSync(path.resolve('scripts/pflichtlauf.mjs'), 'utf8');
+    const at = src.indexOf('PRIORITY_BELOW_NORMAL');
+    expect(at).toBeGreaterThan(0);
+    expect(at).toBeLessThan(src.indexOf('spawn('));
+  });
+});
