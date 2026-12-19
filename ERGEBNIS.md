@@ -61,6 +61,20 @@ Was du genannt hast und überall gilt (auch im bisherigen Design): „Noch kein 
 Jeden Tag geprüft gegen die Wahrheit: Summen und Fehlalarme (je 9.321), Plan-Zeile, Belastung (Gegenprobe), Ausgelassenes, Mitteilungen (je 19.292), Plan-Titel (2.756 Wochen), nachts der Daten-Check vor der Pflege. Dazu 354 Tage auf dem iPhone (WebKit): zuerst 32 von 36 Nutzern mit Befund (Fachwörter, doppelter Name, Bereiche, gequetschte Zeile, dazu 2 Test-/Prüfer-Fehler), nach der Behebung alle 36 sauber.
 **Ergebnis: 5 Durchgänge.** Gefunden und an der Ursache behoben: A12, F6, L2, A13, A14, P8, P9, P10 und Prüfer-Fehlalarme (Tabelle oben). **Letzter Durchgang: alle 36 Nutzer ohne Befund.** Jeder Fund bleibt als schneller Test. Abdeckung: [docs/simulation-abdeckung.md](docs/simulation-abdeckung.md).
 
+## Mutationstest (eingebaute Fehler, die die Tests finden müssen)
+Neuer Code brachte neue Stellen ins Los, die kein Test prüfte (Fehlerart M1). Dafür gibt es jetzt Grenz-Tests; 4 Änderungen ändern nachweislich nichts und zählen mit Grund nicht mit.
+| Bereich | Auftrag 53 | erster Lauf | nachher |
+|---|---|---|---|
+| Plan | 20 von 24 | 20 von 24 | 20 von 24 |
+| Ablauf | 19 von 23 | 17 von 23 | 21 von 21 |
+| Uhr-Zuordnung | 22 von 23 | 22 von 23 | 22 von 23 |
+| Scores | 17 von 21 | 17 von 21 | 17 von 21 |
+| Prognose | 20 von 23 | 20 von 24 | 23 von 23 |
+| Zwei von drei | 22 von 23 | 22 von 23 | 22 von 23 |
+| Felder | 20 von 22 | 19 von 22 | 22 von 22 |
+| Mitteilungen | 22 von 23 | 20 von 23 | 22 von 22 |
+| **Gesamt** | **162 von 182 (89 %)** | 157 von 183 (86 %) | **169 von 179 (94 %)** |
+
 ## Tests
 TESTS_TBD
 

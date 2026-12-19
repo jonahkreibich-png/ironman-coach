@@ -1,5 +1,11 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.45.0', items: [
+    'Einheiten mit Abschnitten: Dauer und Strecke sind immer deren Summe. Zeiten stehen überall als Minuten:Sekunden.',
+    'Belastung zählt jetzt nach dem Puls in jedem Abschnitt. Eine Karte zeigt die letzten 7 Tage gegen das Gewohnte.',
+    'Cardiofitness und Cardio-Erholung aus Apple Health haben eigene Karten. Neu unter Trends: „Ziel und Plan“ und Atemfrequenz.',
+    'Plan: Ausgefallenes steht nur noch als eine graue Zeile da.'
+  ] },
   { version: '3.44.0', items: [
     'Ausgelassenes verschwindet überall. Lässt du etwas öfter aus, fragt die App einmal, ob du es verschieben oder pausieren willst.',
     'Einfache Wörter: zum Beispiel „Fitness“ und „Müdigkeit“ statt Abkürzungen. Fachwörter stehen nur noch mit Erklärung da.',
