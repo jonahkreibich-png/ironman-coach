@@ -1,0 +1,27 @@
+[
+ {
+  "muster": "^Nutzer 1 2026-12-15 custom-2026-12-15-f045b018-eb49-4adf-bf92-126a1e4520d7 \\| Coach-Bewertung$",
+  "grund": "gewollt: Auftrag 54, 1a (eine Quelle). Die Extra-Einheit vom 15.12. hat Abschnitte von zusammen 36:24 min; die Gesamtdauer ist jetzt immer deren Summe. Damit sind Dauer und Tempo bekannt (6 km in 36:24 = 6:04/km), die Entkopplung (ab 20 min) wird berechnet und „Es fehlen: Pace oder Strecke“ entfällt. Höchstens 3 Lob-Punkte (review.ts), daher fällt „Anstrengung 5/10“ heraus. Sonst gleich (geprüft mit genauer Ersetzung).",
+  "ersetze": [
+   ["Tempolauf \\(Di 15\\.12\\.\\): 6 km, 210 W", "Tempolauf (Di 15.12.): 36 min, 6 km, 6:04/km, 210 W"],
+   [" • Schrittfrequenz 163: gut\\. • Anstrengung 5/10 passt zur Vorgabe\\.", " • Entkopplung 4,2 %: der Puls blieb stabil, deine Grundlage trägt. • Schrittfrequenz 163: gut."],
+   [" Es fehlen: Pace oder Strecke\\. Trag es nach, dann wird die Bewertung genauer\\.", ""]
+  ]
+ },
+ {
+  "muster": "^Nutzer 1 Scores$",
+  "grund": "gewollt: Auftrag 54, 1a. Das Tempo des Tempolaufs vom 15.12. (6:04/km) ist jetzt bekannt und zählt für den Lauf-Wert: 44 → 45. Andere Sportarten gleich.",
+  "ersetze": [["run 44", "run 45"]]
+ },
+ {
+  "muster": "^Nutzer 1 Prognosen$",
+  "grund": "gewollt: Folge des Lauf-Werts 45 statt 44 (Auftrag 54, 1a). Alle Prognosen höchstens 1,5 min schneller, Schwimmen und Rad unverändert.",
+  "ersetze": [
+   ["Halbmarathon 1:56:51", "Halbmarathon 1:55:24"],
+   ["Sprint-Triathlon 1:29:38", "Sprint-Triathlon 1:29:21"],
+   ["Olympische Distanz 2:58:45", "Olympische Distanz 2:58:12"],
+   ["Halb-Ironman 5:54:51", "Halb-Ironman 5:54:05"],
+   ["Ironman 11:53:38", "Ironman 11:52:43"]
+  ]
+ }
+]
