@@ -1,6 +1,6 @@
 # Auftrag 54: eine Quelle je Zahl, Belastung, Cardiofitness, Trends, Langzeit-Simulation, Design-Entwürfe (19.12.)
 
-**Stand:** STAND_TBD
+**Stand:** **3.45.0 ist live** (19.12., 3. Versuch, geprüft, 10 Minuten ohne Startfehler). Vorher gesichert, Start-Test aller echten Nutzer fehlerfrei, Vergleichslauf: 3 Abweichungen bei dir, alle erklärt (Folge von 1a). Deine 2 alten Einheiten und der doppelte Titel bei Nutzer 5 sind danach über den normalen Abgleich repariert (mit Sicherung, Ergebnis nachgelesen). Das neue Design gibt es weiter nur in stamio-test. `entwicklung` ist gepusht; `main` ziehe ich erst nach deinem Wort nach.
 
 ## Was neu ist
 | Teil | Vorher | Jetzt |
@@ -76,7 +76,10 @@ Neuer Code brachte neue Stellen ins Los, die kein Test prüfte (Fehlerart M1). D
 | **Gesamt** | **162 von 182 (89 %)** | 157 von 183 (86 %) | **169 von 179 (94 %)** |
 
 ## Tests
-TESTS_TBD
+- Pflichtlauf voll (90 min): 4147 Logik- und 1221 Browser-Tests bestanden; was unter Last scheiterte, hat allein bestanden.
+- Start-Test aller echten Nutzer, Vergleichslauf mit 262 Einheiten, Prüfung nach dem Release: grün.
+- Warum 3 Versuche: (1) meine Nebenarbeit machte den PC zu langsam (T8, der Pflichtlauf meldet das jetzt auch während des Laufs); (2) Vergleich fand 3 gewollte Abweichungen ohne Erklärung; (3) ein Test nahm die neueste Sicherung deiner Daten, in der schon deine Fußball-Winterpause stand – jetzt feste Sicherung und Prüfer für alle Tests (T23).
+- Der Testlauf läuft jetzt mit niedriger Priorität, damit dein PC nicht mehr ruckelt.
 
 ---
 
