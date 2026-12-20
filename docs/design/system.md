@@ -108,3 +108,5 @@ Systemschrift (SF Pro auf dem iPhone).
 - Titel stehen auf einer Zeile, auch auf dem iPhone SE.
 - Nichts ist unter Kopf oder Leiste verdeckt.
 - Die erste Coach-Nachricht steht nicht unter dem Titel.
+- Kein Wort bricht mitten im Wort um (Knöpfe, Titel, Kennzahlen nie; Fließtext nur mit Trennstrich).
+- Jede Aufklapp-Zeile hat genau einen Pfeil.
