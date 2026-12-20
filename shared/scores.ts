@@ -1135,7 +1135,7 @@ export function formScore(inp: ScoreInput): FormScore {
   const parts = Object.entries(bySport).map(([k, v]) => `${SP[k] || k} ${Math.round(v!.ctl)} von ${v!.target}`);
   const why = [
     `Zählt: deine Trainingsbelastung der letzten Wochen (Fitness-Wert ${Math.round(total)}) im Vergleich zu dem, was ${inp.goal ? inp.goal.name : 'allgemeine Fitness'} etwa braucht (${req.ctl}) = ${score} von 100.${parts.length ? ' Je Sportart: ' + parts.join(', ') + '.' : ''}`,
-    `Frische (TSB ${tsb == null ? '–' : (tsb > 0 ? '+' : '') + Math.round(tsb)}) zählt nicht mit: Sie schwankt jeden Tag und soll im Aufbau niedrig, vor dem Wettkampf hoch sein. Sie steht bei der Trainingsampel.`,
+    `Frische${tsb == null ? '' : ` (${(tsb > 0 ? '+' : '') + Math.round(tsb)})`} zählt nicht mit: Sie schwankt jeden Tag und soll im Aufbau niedrig, vor dem Wettkampf hoch sein. Sie steht bei der Trainingsampel.`,
     'Die Leistungs-Scores (Tempo, Watt, Schwimm-Tempo, Kraft) zählen hier nicht mit: Sie stehen darunter und fließen in die Prognose – sonst würde Leistung doppelt zählen.'
   ];
   return { ctl: total || null, target: req.ctl, score, bySport, tsb, why };

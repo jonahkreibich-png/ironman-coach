@@ -78,12 +78,17 @@ async function overflow(page: Page): Promise<string[]> {
     // in einem zugeklappten Abschnitt (auch verschachtelt, Auftrag 15) ist nichts sichtbar, außer der eigenen Überschrift
     const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) { if (!(d as HTMLDetailsElement).open) { const sm = el.closest('summary'); if (!sm || sm.parentElement !== d) return true; } } return false; };
     const scroller = (el: Element) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === 'auto' || ox === 'scroll') return p; } return null; };
+    /* Auftrag 55: sichtbarer Bereich in X – ein Vorfahr mit overflow hidden/clip (z. B. Zeile mit „…“) schneidet ab; was dahinter liegt, sieht niemand
+       (Prognose-Zeile „… ca. 1:46–2:31 · Langdistanz …“ wurde sonst als „ragt heraus“ gemeldet) */
+    const clipX = (el: Element): [number, number] => { let l = -Infinity, rr = Infinity; for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) { const ox = getComputedStyle(p).overflowX; if (ox === 'hidden' || ox === 'clip') { const pr = p.getBoundingClientRect(); l = Math.max(l, pr.left); rr = Math.min(rr, pr.right); } } return [l, rr]; };
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || el.closest('[hidden]') || el.closest('[aria-hidden="true"]') && el.tagName !== 'svg') continue;
       // Inhalt zugeklappter Abschnitte ist nicht sichtbar (WebKit meldet trotzdem eine Position)
       if (hiddenIn(el)) continue;
-      const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      const r0 = el.getBoundingClientRect(); if (r0.width < 1 || r0.height < 1) continue;
+      const [cl, cr0] = clipX(el); const r = { top: r0.top, bottom: r0.bottom, left: Math.max(r0.left, cl), right: Math.min(r0.right, cr0) };
+      if (r.right - r.left < 1) continue;
       if (cs.position === 'fixed' && (r.top > window.innerHeight || r.bottom < 0)) continue;
       if (scroller(el)) continue;
       if (r.right > W + 1 || r.left < -1) out.push(`${desc(el)} ragt heraus (${Math.round(r.left)}..${Math.round(r.right)} bei ${W})`);
@@ -121,8 +126,8 @@ async function overflow(page: Page): Promise<string[]> {
       // eigener Scroll-Kasten oder bewusst abgeschnitten (mit „…“ eigener Test oben)
       if (scroller(par) || pcs.overflowX !== 'visible') continue;
       const pr = par.getBoundingClientRect(); if (pr.width < 1) continue;
-      const rg = document.createRange(); rg.selectNodeContents(n);
-      for (const b of Array.from(rg.getClientRects())) if (b.width > 0 && (b.right > pr.right + 2 || b.right > W + 1)) { out.push(`${desc(par)} Text läuft aus seinem Kasten (${Math.round(b.right)} > ${Math.round(pr.right)})`); break; }
+      const rg = document.createRange(); rg.selectNodeContents(n); const cut = clipX(par)[1];
+      for (const b0 of Array.from(rg.getClientRects())) { const b = { width: b0.width, right: Math.min(b0.right, cut) }; if (b.width > 0 && (b.right > pr.right + 2 || b.right > W + 1)) { out.push(`${desc(par)} Text läuft aus seinem Kasten (${Math.round(b.right)} > ${Math.round(pr.right)})`); break; } }
     }
     return [...new Set(out)].slice(0, 15);
   });

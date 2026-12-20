@@ -105,13 +105,15 @@ function vitestCounts(log) {
 }
 
 // Fehlerart T8: kein Pflichtlauf neben einem anderen Test-Lauf (sonst rote Browser-Tests durch Last statt durch Fehler)
-const { otherRuns, processList, loadWatch, vitestFailures } = await import('./lib/fremdlast.mjs');
+const { otherRuns, processList, loadWatch, vitestFailures, othersWatch } = await import('./lib/fremdlast.mjs');
 {
   const others = process.env.PFLICHT_TROTZ_LAST ? [] : otherRuns(processList());
   if (others.length) { console.error(`Abbruch: es läuft schon ein anderer Test-Lauf (Fehlerart T8), Ergebnisse wären durch die Last verfälscht:\n${others.map(p => `  ${p.pid} ${p.cmd.slice(0, 160)}`).join('\n')}\nErst beenden (oder PFLICHT_TROTZ_LAST=1).`); process.exit(2); } }
 const T0 = Date.now();
 // Last mitschreiben (Fehlerart T8): zeigt bei roten Browser-Tests, ob der Rechner gerade überlastet war
 const LOAD = loadWatch(15000, T0);
+// Auftrag 55 (T8): auch fremde Läufe, die erst während des Laufs dazukommen, sofort melden und im Ergebnis nennen
+const OTHERS = process.env.PFLICHT_TROTZ_LAST ? null : othersWatch(60000);
 console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${Math.round(MEM_GB)} GB, ${SHARDS}+${WK_SHARDS} Browser-Teile (Chromium+WebKit), ${VITEST_WORKERS} Logik-Arbeiter. Protokolle: ${path.relative(ROOT, OUT)}`);
 // 1. Typprüfung, Logik-Tests und Build gleichzeitig
 const step1 = await Promise.all([
@@ -197,6 +199,8 @@ function finish() {
   summary.pruefungen = (summary.logik ? summary.logik.passed : 0) + summary.browser.passed;
   summary.rot = red;
   summary.last = LOAD.stop();
+  summary.fremdeLaeufe = OTHERS ? OTHERS.stop() : [];
+  if (summary.fremdeLaeufe.length) console.log(`Achtung (T8): fremde Test-Läufe während des Pflichtlaufs – rote Browser-Tests können daher kommen:\n  ${summary.fremdeLaeufe.join('\n  ')}`);
   fs.writeFileSync(OUT + '.json', JSON.stringify(summary, null, 2));
   const mm = s => `${Math.floor(s / 60)} min ${s % 60} s`;
   console.log(`\nPflichtlauf ${summary.art}: ${mm(summary.dauer_s)} · Logik ${summary.logik ? summary.logik.passed : 0} bestanden${summary.logik && summary.logik.failed ? `, ${summary.logik.failed} ROT` : ''} · Browser ${summary.browser.passed} bestanden${summary.browser.failed ? `, ${summary.browser.failed} ROT` : ''}, ${summary.browser.skipped} übersprungen`);

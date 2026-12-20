@@ -350,7 +350,10 @@ describe('Auftrag 53: Fachwörter erklärt (W1)', () => {
   });
   test('Prüfer erkennt Fachwörter und lässt Erklärtes durch (Gegenprobe)', () => {
     expect(jargonIssues('CTL 51 · ATL 38 · TSB +13').length).toBe(3);
-    expect(jargonIssues('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13')).toEqual([]);
+    // Auftrag 55: Rechengrößen auch in Klammern nicht (nur im Lexikon); die Anzeige-Hilfe lässt sie weg
+    expect(jargonIssues('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13').length).toBe(3);
+    expect(plainWords('Fitness (CTL) 51, Müdigkeit (ATL) 38, Form (TSB) +13, Belastung (CTL 40)')).toBe('Fitness 51, Müdigkeit 38, Form +13, Belastung (40)');
+    expect(jargonIssues('Erholung (HFV) 46 ms')).toEqual([]);
     expect(jargonIssues('3×10 min Sweet Spot (Puls 150–155)').length).toBe(1);
     expect(jargonIssues('HFV (ms)').length).toBe(1); expect(jargonIssues('FTP (Watt)').length).toBe(1); expect(jargonIssues('Erholung (HFV, ms)')).toEqual([]);
     expect(jargonIssues(plainWords('3×10 min Sweet Spot (Puls 150–155)'))).toEqual([]);
@@ -392,4 +395,34 @@ describe('Auftrag 53: Texte der Vorschläge AH, AL, AM', () => {
     expect(am).toHaveLength(1);
     expect(textIssues(am[0].msg).filter(x => !/Zahl/.test(x)), am[0].msg).toEqual([]);
   }, 120000);
+});
+
+// Auftrag 55 (Design B neu): neue Texte auf Heute, Einheit, Baukasten und Design-Schalter
+describe('Auftrag 55: neue Texte', () => {
+  test('Heute (Etwas nicht okay?, Als Nächstes, Hinweise), Einheit (Details), Design-Schalter: ohne Befund und ohne Fachwort', () => {
+    const xs = [DE['heute.notOk'], DE['heute.notOkSick'], DE['heute.notOkPain'], DE['heute.notOkValues'], DE['heute.next'], DE['heute.hintsN'].replace('{n}', '3'), DE['sess.details'], DE['sub.design'],
+      'Eintragen', 'Erledigt', 'Geplant', 'Gemacht', 'Dauer', 'Dauer, ungefähr', 'Strecke', 'Strecke, ungefähr', 'Bereich', 'Bisher', 'B neu',
+      'Nur in der Test-Umgebung.', 'Alle Bausteine ansehen', 'Alle Bausteine von „B neu“, hell und dunkel.',
+      // Auftrag 55: Gründe der Ampel und Abschnitt anders als geplant
+      '▲ +1 in 6 Wo.', '▼ −2 in 6 Wo.', 'gleich in 6 Wo.', 'Temperatur erhöht – wirst du krank?', 'nur 6,4 h geschlafen (du brauchst 7-9 h)', 'du fühlst dich sehr müde', 'Aufwärmen 10:30 statt 15 min'];
+    for (const x of xs) { expect(textIssues(x), x).toEqual([]); expect(jargonIssues(x), x).toEqual([]); }
+    for (const k of ['heute.notOk', 'heute.next', 'sess.details', 'sub.design']) expect(DE[k].length, k).toBeLessThanOrEqual(TITLE_MAX);
+    // Erklärzeilen unter einem Titel wiederholen den Titel nicht
+    for (const [t, l] of [['heute.imSick', 'heute.notOkSick'], ['heute.pain', 'heute.notOkPain'], ['heute.enterValues', 'heute.notOkValues']]) expect(textIssues(DE[l], { title: DE[t], card: true }), l).toEqual([]);
+  });
+});
+
+describe('Auftrag 55: Titel ohne doppelte Dauer (withoutDur)', () => {
+  test('nur die Gesamtdauer als eigenes Wort fällt weg', async () => {
+    const { withoutDur } = await import('../../shared/texttidy');
+    expect(withoutDur('Lockere Ausfahrt 40 min (Gravelbike)', 40)).toBe('Lockere Ausfahrt (Gravelbike)');
+    expect(withoutDur('Langer Lauf 105 min', 105)).toBe('Langer Lauf');
+    expect(withoutDur('Lauf 3×10 min zügig', 30)).toBe('Lauf 3×10 min zügig');
+    expect(withoutDur('Rad 2×40 min Schwelle', 40)).toBe('Rad 2×40 min Schwelle');
+    expect(withoutDur('Rad 2× 40 min Schwelle', 40)).toBe('Rad 2× 40 min Schwelle');
+    expect(withoutDur('Lockere Ausfahrt 45 min', 40)).toBe('Lockere Ausfahrt 45 min');  // andere Zahl: bleibt
+    expect(withoutDur('40 min', 40)).toBe('40 min');                                   // nichts übrig: bleibt
+    expect(withoutDur('Schwimmen Technik', 40)).toBe('Schwimmen Technik');
+    expect(withoutDur('Lockere Ausfahrt 40 min', null)).toBe('Lockere Ausfahrt 40 min');
+  });
 });

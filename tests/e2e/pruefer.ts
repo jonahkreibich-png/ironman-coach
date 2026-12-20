@@ -63,7 +63,8 @@ export const PLACES: Place[] = [
   } },
   { name: 'Einheit anders gemacht', open: async (page: Page) => {  // Fehlerart W4
     await page.goto('/?go=plan'); await app(page); await openPlanSession(page, 'w4-ou');
-    await expect(page.locator('#sheetPanel [data-kopf-plan]')).toBeVisible(); await openAll(page);
+    // Auftrag 55: in „B neu“ steht das Geplante in der Tabelle „Geplant / Gemacht“ (data-vs)
+    await expect(page.locator('#sheetPanel [data-kopf-plan], #sheetPanel [data-vs]').first()).toBeVisible(); await openAll(page);
   } }
 ];
 
@@ -241,6 +242,115 @@ export async function overlaps(page: Page): Promise<string[]> {
     return [...new Set(out)].slice(0, 10);
   });
 }
+/** Auftrag 55 (Fehlerart A16): verdeckt von Kopf oder Leiste. Ein Element, das ganz oben gescrollt unter dem festen Kopf liegt oder ganz
+    unten gescrollt unter der Leiste bzw. ihrer Kante (body::after), ist nie ganz lesbar. Dazu: Der Kopf deckt (Text darunter nicht lesbar,
+    Deckkraft mindestens 90 %), die Kante unten ist da, und beim Coach beginnt die erste ungelesene bzw. neueste Nachricht unter dem Kopf.
+    Nur die Hauptansicht (#app); offene Fenster haben eigene Köpfe. Am Ende steht die Seite wieder dort, wo sie war. */
+export async function covered(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
+    if (!(document.getElementById('sheet') as HTMLElement).hidden || !(document.getElementById('sub') as HTMLElement).hidden) return [];
+    const out: string[] = []; const y0 = window.scrollY;
+    const frame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const shown = (e: HTMLElement) => {
+      const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+      if (r.width < 2 || r.height < 2 || cs.visibility === 'hidden' || +cs.opacity < 0.05 || e.closest('[hidden], [aria-hidden="true"], svg')) return false;
+      for (let d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!(d as HTMLDetailsElement).open && !(e.closest('summary') && e.closest('summary')!.parentElement === d)) return false;
+      return true;
+    };
+    const leaves = () => (Array.from(document.querySelectorAll('#app button, #app a, #app input, #app select, #app textarea, #app h1, #app h2, #app h3, #app p, #app span, #app b, #app li, #app .pill, #app .chip')) as HTMLElement[])
+      .filter(e => (e.matches('button, a, input, select, textarea') || ((e.textContent || '').trim() && ![...e.children].some(c => (c.textContent || '').trim()))) && shown(e));
+    const name = (e: Element) => `${e.tagName.toLowerCase()} „${(e.textContent || (e as HTMLInputElement).value || '').trim().replace(/\s+/g, ' ').slice(0, 30)}“`;
+    const alpha = (c: string) => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return 1; const p = m[1].split(/[ ,/]+/).filter(Boolean); return p.length > 3 ? parseFloat(p[3]) : 1; };
+    const top = document.querySelector('.top') as HTMLElement | null;
+    const bar = document.querySelector('.tabbar') as HTMLElement | null; const barOn = !!bar && getComputedStyle(bar).display !== 'none';
+    if (top) { const a = alpha(getComputedStyle(top).backgroundColor); if (a < 0.9) out.push(`Kopf durchsichtig (Deckkraft ${Math.round(a * 100)} %): Text darunter ist lesbar`); }
+    const edge = getComputedStyle(document.body, '::after'); const edgeH = barOn && edge.content !== 'none' && edge.position === 'fixed' ? parseFloat(edge.height) || 0 : 0;
+    if (barOn && !edgeH) out.push('Leiste ohne Kante: Inhalt steht lesbar neben und unter der Leiste');
+    // erst messen, wenn die Seite ruhig steht (z. B. „Verbindungen“ lädt nach): Höhe 250 ms gleich, höchstens 3 s warten
+    for (let t = 0, h = -1; t < 3000; t += 250) { const n = document.documentElement.scrollHeight; if (n === h) break; h = n; await new Promise(r => setTimeout(r, 250)); }
+    window.scrollTo(0, 0); await frame();
+    if (top) { const hb = top.getBoundingClientRect().bottom; for (const e of leaves()) { const r = e.getBoundingClientRect(); if (r.top < hb - 1 && r.bottom > 0) out.push(`ganz oben unter dem Kopf: ${name(e)}`); } }
+    if (barOn) {
+      window.scrollTo(0, document.documentElement.scrollHeight); await frame();
+      const limit = Math.min(bar!.getBoundingClientRect().top, window.innerHeight - edgeH);
+      for (const e of leaves()) { const r = e.getBoundingClientRect(); if (r.bottom > limit + 1 && r.top < window.innerHeight) out.push(`ganz unten unter der Leiste: ${name(e)}`); }
+    }
+    window.scrollTo(0, y0); await frame();
+    return [...new Set(out)].slice(0, 10);
+  });
+}
+/** Auftrag 55 (A16): Coach – nach dem Öffnen beginnt die erste ungelesene (sonst die neueste) Nachricht unter dem Kopf */
+/** Auftrag 55 (Fehlerart A17): Regeln des Design-Systems „B neu“ (docs/design/system.md) auf dem sichtbaren Bildschirm –
+    nur erlaubte Schriftgrößen, Abstände und Ecken, keine Rahmen, Kontrast (Text 4,5:1, große Zahlen 3:1), Tippflächen 44 × 44, Titel einzeilig. */
+export const DS = { fonts: [11, 13, 15, 17, 22, 34, 40, 48, 64], space: [0, 4, 8, 12, 16, 24, 32, 48], radii: [0, 8, 12, 16, 20] };
+export async function designRules(page: Page, only?: ('font' | 'space' | 'radius' | 'border' | 'contrast' | 'tap' | 'title')[]): Promise<string[]> {
+  return page.evaluate(({ DS, only }) => {
+    const on = (k: string) => !only || (only as string[]).includes(k);
+    const out: string[] = [];
+    const sheetOpen = !(document.getElementById('sheet') as HTMLElement).hidden; const subOpen = !(document.getElementById('sub') as HTMLElement).hidden;
+    const root = subOpen ? '#subPanel' : sheetOpen ? '#sheetPanel' : '#app, .top, .tabbar';
+    const near = (v: number, list: number[], tol = 0.6) => list.some(x => Math.abs(v - x) <= tol);
+    const shown = (e: Element) => {
+      const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
+      if (r.width < 1 || r.height < 1 || cs.visibility === 'hidden' || cs.display === 'none' || e.closest('[hidden], [aria-hidden="true"]:not([data-lt])')) return false;
+      for (let d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!(d as HTMLDetailsElement).open && !(e.closest('summary') && e.closest('summary')!.parentElement === d)) return false;
+      let o = 1; for (let x: Element | null = e; x; x = x.parentElement) o *= +getComputedStyle(x).opacity; return o > 0.05;
+    };
+    const name = (e: Element) => `${e.tagName.toLowerCase()}${e.classList.length ? '.' + [...e.classList].slice(0, 2).join('.') : ''} „${(e.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 28)}“`;
+    const rgba = (c: string): number[] | null => { const m = /rgba?\(([^)]+)\)/.exec(c); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(parseFloat); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+    const lum = (c: number[]) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const mix = (a: number[], b: number[]) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+    const bgOf = (e: Element): number[] => {
+      const layers: number[][] = [];
+      for (let x: Element | null = e; x; x = x.parentElement) { const c = rgba(getComputedStyle(x).backgroundColor); if (c && c[3] > 0) { layers.push(c); if (c[3] >= 1) break; } }
+      let base = rgba(getComputedStyle(document.body).backgroundColor) || [255, 255, 255, 1]; if (base[3] < 1) base = rgba(getComputedStyle(document.documentElement).backgroundColor) || [255, 255, 255, 1];
+      for (let i = layers.length - 1; i >= 0; i--) base = mix(layers[i], base);
+      return base;
+    };
+    const els = (Array.from(document.querySelectorAll(root.split(',').map(r => `${r.trim()}, ${r.trim()} *`).join(', '))) as Element[]).filter(e => !e.closest('svg') || e.tagName.toLowerCase() === 'svg').filter(shown);
+    for (const e of els) {
+      const cs = getComputedStyle(e); const r = e.getBoundingClientRect();
+      const ownText = [...e.childNodes].some(n => n.nodeType === 3 && (n.textContent || '').trim());
+      if (ownText && on('font')) { const fs = parseFloat(cs.fontSize); if (!near(fs, DS.fonts) || (Math.abs(fs - 11) < 0.6 && !e.closest('.tabbar'))) out.push(`Schriftgröße ${Math.round(fs * 10) / 10} px nicht erlaubt: ${name(e)}`); }
+      if (ownText && on('contrast')) {
+        const fg = rgba(cs.color); if (fg && !(e as HTMLButtonElement).disabled && !e.closest('[disabled], [aria-disabled="true"]')) {
+          const bg = bgOf(e); const f = mix(fg, bg); const L1 = lum(f), L2 = lum(bg); const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+          const fs = parseFloat(cs.fontSize); const big = fs >= 22 || (fs >= 18.6 && +cs.fontWeight >= 600);
+          if (ratio < (big ? 3 : 4.5) - 0.05) out.push(`Kontrast ${ratio.toFixed(1)}:1 zu gering: ${name(e)}`);
+        }
+      }
+      if (on('space') && e.matches('.card, .list, .banner, .k-empty, .k-skel, .li, .answer, .score, .tcard')) for (const p of ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const) { const v = parseFloat((cs as any)[p]); if (!near(v, DS.space)) { out.push(`Abstand innen ${v} px nicht erlaubt: ${name(e)}`); break; } }
+      if (on('space') && e.matches('.sec')) { const v = parseFloat(cs.marginTop); if (!near(v, DS.space)) out.push(`Abschnitts-Abstand ${v} px nicht erlaubt: ${name(e)}`); }
+      if (on('space') && e.matches('.stack, .k-metrics, .k-today, .row, .ds-cols')) for (const g of [cs.rowGap, cs.columnGap]) { const v = parseFloat(g); if (Number.isFinite(v) && !near(v, DS.space)) { out.push(`Lücke ${v} px nicht erlaubt: ${name(e)}`); break; } }
+      if (on('radius') && e.tagName.toLowerCase() !== 'svg') { const bg = rgba(cs.backgroundColor); const rad = parseFloat(cs.borderTopLeftRadius) || parseFloat(cs.borderBottomLeftRadius);
+        if (bg && bg[3] > 0.02 && r.width > 24 && rad > 0 && !near(rad, DS.radii) && rad < Math.min(r.width, r.height) / 2 - 1 && !/%/.test(cs.borderTopLeftRadius)) out.push(`Ecke ${rad} px nicht erlaubt: ${name(e)}`); }
+      if (on('border') && !e.matches('input, select, textarea') && e.tagName.toLowerCase() !== 'svg') {
+        const sides = (['Top', 'Right', 'Bottom', 'Left'] as const).filter(s => { const w = parseFloat((cs as any)['border' + s + 'Width']); const c = rgba((cs as any)['border' + s + 'Color']); return w >= 0.5 && (cs as any)['border' + s + 'Style'] !== 'none' && !!c && c[3] > 0.05; });
+        // erlaubt (system.md): feine Trennlinie zwischen Zeilen einer Liste – nur oben oder nur unten, höchstens 1 px, und ein Nachbar gleicher Art
+        const cls = e.classList[0]; const sib = (x: Element | null) => !!x && !!cls && x.classList.contains(cls);
+        const sep = sides.length === 1 && (sides[0] === 'Top' || sides[0] === 'Bottom') && parseFloat((cs as any)['border' + sides[0] + 'Width']) <= 1 && (sib(e.previousElementSibling) || sib(e.nextElementSibling));
+        if (sides.length && !sep) out.push(`Rahmen (${sides[0].toLowerCase()} ${parseFloat((cs as any)['border' + sides[0] + 'Width'])} px): ${name(e)}`);
+      }
+      if (on('tap') && e.matches('button, a[href], [data-act], summary, select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), label.switch') && cs.display !== 'inline' && e.tagName.toLowerCase() !== 'svg' && !e.closest('.chart')) {
+        if (r.height < 43.5 || r.width < 43.5) out.push(`Tippfläche ${Math.round(r.width)} × ${Math.round(r.height)} px zu klein: ${name(e)}`);
+      }
+      if (on('title') && e.matches('.lt, .k-title, .sheet-h h2, .sec-h h2, .top-title, .fold-sec > summary h2')) {
+        const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.25;
+        if ((e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1 && cs.overflow !== 'visible') out.push(`Titel abgeschnitten: ${name(e)}`);
+        else if (r.height > lh * 1.5) out.push(`Titel umbricht (${Math.round(r.height / lh)} Zeilen): ${name(e)}`);
+      }
+    }
+    return [...new Set(out)].slice(0, 40);
+  }, { DS, only: only || null });
+}
+export async function coachAnchor(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const all = [...document.querySelectorAll('.feed [data-msg]')] as HTMLElement[]; if (!all.length) return [];
+    let i = all.length; while (i > 0 && all[i - 1].hasAttribute('data-unread')) i--; const t = all[Math.min(i, all.length - 1)];  // wie scrollCoachOpen
+    const hb = (document.querySelector('.top') as HTMLElement).getBoundingClientRect().bottom; const r = t.getBoundingClientRect();
+    return r.top < hb - 1 ? [`Coach: erste Nachricht beginnt unter dem Kopf (${Math.round(hb - r.top)} px verdeckt)`] : r.top > window.innerHeight ? ['Coach: erste Nachricht nicht im Bild'] : [];
+  });
+}
 /** Auftrag 53 (Fehlerart A7): verzerrte Punkte und Kreise – ein Kreis im gestreckten SVG (preserveAspectRatio="none") wird zum Oval.
     Prüft jeden sichtbaren Kreis und jede runde Markierung (border-radius 50 %): Breite und Höhe dürfen höchstens 15 % auseinander liegen. */
 export async function distorted(page: Page): Promise<string[]> {
@@ -274,8 +384,94 @@ export async function jargon(page: Page, place = ''): Promise<string[]> {
 }
 /** Auftrag 53: neues Design (Vorschau) für alle folgenden Seitenaufrufe einschalten (nach seed/seedAll aufrufen) */
 /** Auftrag 54: Entwurf A, B oder C (früher „neu“ = A) */
-export async function useNewLook(page: Page, v: 'a' | 'b' | 'c' = 'a') {
+export async function useNewLook(page: Page, v: 'b' = 'b') {
   await page.addInitScript((L) => { try { const u = JSON.parse(localStorage.getItem('ec_ui') || '{}'); u.look = L; localStorage.setItem('ec_ui', JSON.stringify(u)); } catch (e) { /* privat */ } }, v);
+}
+/** Auftrag 55 (Fehlerart A18): ein Wort bricht mitten im Wort um, ohne Trennstrich („Erledi / gt“ im Knopf).
+    Prüft jedes Wort ab 4 Buchstaben im offenen Bildschirm (bzw. Fenster): steht es auf mehr als einer Zeile, ist das ein Fund.
+    In Knöpfen, Chips, Beschriftungen, Kennzahlen und Titeln ist jede Trennung ein Fund; im Fließtext ist die Silbentrennung des Browsers
+    (hyphens: auto, mit Strich) erlaubt. */
+export async function brokenWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = []; const re = /[A-Za-zÄÖÜäöüß]{4,}/g;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const txt = n.textContent || ''; const el = n.parentElement; if (!el || el.closest('svg, [hidden], [aria-hidden="true"], input, textarea, pre')) continue;
+      const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const ui = !!el.closest('button, .btn, .chip, .pill, .seg, .lbl, .k-ml, .k-mv, .k-title, .k-word, h1, h2, h3, summary, .tab, label');
+      if (!ui && (cs.hyphens === 'auto' || (cs as any).webkitHyphens === 'auto')) continue;
+      for (const m of txt.matchAll(re)) {
+        const rg = document.createRange(); rg.setStart(n, m.index!); rg.setEnd(n, m.index! + m[0].length);
+        const tops = new Set(Array.from(rg.getClientRects()).filter(b => b.width > 0).map(b => Math.round(b.top / 4)));
+        if (tops.size > 1) out.push(`Wort getrennt: „${m[0]}“ in ${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''}`);
+      }
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
+/** Auftrag 55 (Fehlerart A19): eine Aufklapp-Zeile zeigt zwei Pfeile – den des Browsers („▶“) und den eigenen (.chev).
+    Prüft jede sichtbare Aufklapp-Zeile im offenen Bildschirm (bzw. Fenster) mit eigenem Pfeil: der Browser-Pfeil muss aus sein
+    Gemessen, nicht aus dem Stil gelesen (WebKit meldet den Stil von ::-webkit-details-marker nicht): der Browser-Pfeil steht vor dem
+    ersten Inhalt der Zeile – beginnt der erste Inhalt mehr als 6 px hinter dem Innenrand, ist er da. */
+export async function doubleMarker(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = [];
+    const firstLeft = (s: HTMLElement): number | null => {
+      for (const n of Array.from(s.childNodes)) {
+        if (n.nodeType === 3 && !(n.textContent || '').trim()) continue;
+        const r = n.nodeType === 3 ? (() => { const rg = document.createRange(); rg.selectNodeContents(n); return rg.getClientRects()[0]; })() : (n as HTMLElement).getClientRects()[0];
+        if (r && r.width > 0) return r.left;
+      }
+      return null;
+    };
+    for (const s of Array.from(root.querySelectorAll('summary')) as HTMLElement[]) {
+      if (!s.querySelector('.chev') || !s.getClientRects().length || s.closest('[hidden]')) continue;
+      const cs = getComputedStyle(s); const left = firstLeft(s); if (left == null) continue;
+      const inner = s.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+      const browserArrow = cs.direction !== 'rtl' && cs.textAlign !== 'center' && left - inner > 6;
+      if (browserArrow) out.push(`Zwei Pfeile: ${(s.parentElement?.className || 'details').toString().trim().split(/\s+/)[0]} „${(s.textContent || '').trim().slice(0, 30)}“`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
+/** Auftrag 55 (Fehlerart A17, Regel „Felder einer Zeile auf einer Linie“): im Raster nebeneinander stehende Eingabefelder beginnen auf derselben Höhe
+    („Temperatur-Abweichung (°C)“ zweizeilig neben „Atemfrequenz“ – das Feld stand eine Zeile tiefer). */
+export async function misalignedFields(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = [];
+    for (const g of Array.from(root.querySelectorAll('.fgrid')) as HTMLElement[]) {
+      if (!g.getClientRects().length) continue;
+      const rows = new Map<number, { name: string; top: number }[]>();
+      for (const f of Array.from(g.children) as HTMLElement[]) {
+        if (!f.classList.contains('fld') || f.classList.contains('wide') || !f.getClientRects().length) continue;
+        const inp = f.querySelector('input:not([type="hidden"]), select, textarea') as HTMLElement | null; if (!inp) continue;
+        const key = Math.round(f.getBoundingClientRect().top);
+        const lab = (f.querySelector('label')?.textContent || '').trim().slice(0, 30);
+        rows.set(key, [...(rows.get(key) || []), { name: lab, top: inp.getBoundingClientRect().top }]);
+      }
+      for (const r of rows.values()) if (r.length > 1) { const tops = r.map(x => x.top); if (Math.max(...tops) - Math.min(...tops) > 2) out.push(`Felder nicht auf einer Linie: ${r.map(x => `„${x.name}“`).join(' / ')}`); }
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
+/** Auftrag 55 (Fehlerart A17, Regel „Beschriftung ganz“): Beschriftung im Ring und unter Kennzahlen wird nicht mit „…“ abgeschnitten („78 Bereitsc…“). */
+export async function cutCaptions(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = [];
+    for (const el of Array.from(root.querySelectorAll('.ring .rv span, .k-ml')) as HTMLElement[]) {
+      if (!el.getClientRects().length || el.closest('[hidden]')) continue;
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`Beschriftung abgeschnitten: „${(el.textContent || '').trim()}“`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
 }
 /** Auftrag 54 (Fehlerart A11): ein Zahlenbereich („137–150 bpm“, „7-9 h“, „22–25 km/h“) bricht am Strich in zwei Zeilen um.
     Sucht in jedem sichtbaren Text des offenen Bildschirms (bzw. Fensters) alle Bereiche Zahl–Zahl und prüft, ob sie auf einer Zeile stehen. */
@@ -283,15 +479,24 @@ export async function brokenRanges(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
     const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
-    const out: string[] = []; const re = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*/g;
+    // Auftrag 55: auch Zahl + Einheit („normal 67 / ms“) und Bereich + Einheit („7-9 / h“)
+    const U = '(?:km\\/h|\\/km|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
+    const out: string[] = []; const re = new RegExp(`\\d+(?:[.,:]\\d+)*(?:\\s?[-–]\\s?\\d+(?:[.,:]\\d+)*(?:\\s${U})?|\\s${U})`, 'g');
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const txt = n.textContent || ''; const el = n.parentElement; if (!el || el.closest('svg, [hidden], [aria-hidden="true"], input, textarea')) continue;
       const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       for (const m of txt.matchAll(re)) {
         const rg = document.createRange(); rg.setStart(n, m.index!); rg.setEnd(n, m.index! + m[0].length);
-        const tops = new Set(Array.from(rg.getClientRects()).filter(b => b.width > 0).map(b => Math.round(b.top / 4)));
-        if (tops.size > 1) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
+        const rects = Array.from(rg.getClientRects()).filter(b => b.width > 0);
+        const tops = new Set(rects.map(b => Math.round(b.top / 4)));
+        if (tops.size < 2) continue;
+        // Auftrag 55: ein Fund nur, wenn es auf eine Zeile gepasst hätte – ist die Spalte schmaler als „133–146 bpm“, darf die Einheit in die nächste Zeile
+        let box: HTMLElement | null = el; while (box && getComputedStyle(box).display.startsWith('inline')) box = box.parentElement;
+        const bcs = box ? getComputedStyle(box) : null;
+        const room = box && bcs ? box.clientWidth - parseFloat(bcs.paddingLeft) - parseFloat(bcs.paddingRight) : Infinity;
+        const need = rects.reduce((s, b) => s + b.width, 0);
+        if (need <= room - 1) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
       }
     }
     return [...new Set(out)].slice(0, 10);

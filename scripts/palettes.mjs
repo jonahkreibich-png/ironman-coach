@@ -104,7 +104,9 @@ export function themeCss() {
   let out = '/* Erzeugt von scripts/palettes.mjs (Auftrag 27: B + C) – nicht von Hand ändern: node scripts/palettes.mjs */\n';
   out += `:root { ${block(THEME.light)} color-scheme: light; }\n`;
   out += `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { ${block(THEME.dark)} color-scheme: dark; } }\n`;
-  out += `:root[data-theme="dark"] { ${block(THEME.dark)} color-scheme: dark; }\n`;
+  // Auftrag 55: .ds-dark / .ds-light – ein Ausschnitt in Dunkel bzw. Hell (Bausteine-Seite zeigt beide nebeneinander)
+  out += `:root[data-theme="dark"], .ds-dark { ${block(THEME.dark)} color-scheme: dark; }\n`;
+  out += `.ds-light { ${block(THEME.light)} color-scheme: light; }\n`;
   out += `html { background: var(--bg); }\n`;
   out += `body { background: transparent; }\n`;
   out += `body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(180deg, ${GRADIENT_STOPS}); }\n`;

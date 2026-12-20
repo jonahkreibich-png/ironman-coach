@@ -17,7 +17,7 @@
 [data-design="glas"] .tcard.locked { background: var(--surface-2); border-style: solid; }
 [data-design="glas"] .crit, [data-design="glas"] .session-hero { background: var(--surface-2); border: 1px solid var(--line); }
 /* Kopf: Glas, damit gescrollter Inhalt den Titel nicht überdeckt */
-[data-design="glas"] .top { background: color-mix(in srgb, var(--grad-top) 72%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+[data-design="glas"] .top { /* Auftrag 55 (A16): fast deckend, Text darunter ist nicht mehr lesbar */ background: color-mix(in srgb, var(--grad-top) 93%, transparent); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 [data-design="glas"] .top-title { text-transform: none; letter-spacing: -.01em; font: 700 30px/1.1 var(--f-body); }
 [data-design="glas"] .sec-h h2 { text-transform: none; letter-spacing: 0; font: 700 var(--t-lg)/1.2 var(--f-body); color: var(--ink); }
 [data-design="glas"] .lbl { text-transform: none; letter-spacing: 0; font-size: var(--t-sm); }
@@ -30,7 +30,8 @@
 [data-design="glas"] .score .val { font-size: min(2rem, 68px); }
 /* Zahl und Veränderung: bei wenig Platz rutscht die Veränderung als Ganzes unter die Zahl */
 [data-design="glas"] .score .spread { flex-wrap: wrap; row-gap: 2px; }
-[data-design="glas"] .score .delta { font-size: min(0.7059rem, 24px); white-space: nowrap; max-width: 100%; }
+[data-design="glas"] .score .delta { font-size: min(0.7059rem, 24px); max-width: 100%; } /* Auftrag 55: „in 6 Wo.“ darf bei großer Schrift in die nächste Zeile, „▲ +18“ bleibt zusammen (.nw) */
+.score .delta .nw { white-space: nowrap; }
 [data-design="glas"] .score .lvl { -webkit-hyphens: manual; hyphens: manual; }
 [data-design="glas"] .sheet-h h2 { text-transform: none; letter-spacing: -.01em; font: 700 24px/1.15 var(--f-body); }
 [data-design="glas"] .status-word, [data-design="glas"] .day-h b, [data-design="glas"] .session-hero .t { text-transform: none; font-family: var(--f-body); letter-spacing: -.01em; }

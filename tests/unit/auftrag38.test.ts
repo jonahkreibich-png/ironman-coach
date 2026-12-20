@@ -73,6 +73,13 @@ describe('Gemacht gilt überall', () => {
     // 10 + 3×10 + 2 Pausen à 4 + Ausklang 10 (wie geplant)
     expect(st.metrics.min).toBe('58');
   });
+  it('Auftrag 55 (A8): Abschnitt mit Bruchteil-Minuten als m:ss, nie „10,5 statt 15 min“', () => {
+    let s2: any = { completed: true, metrics: { intervals: rows, sections: [{ part: 'warm', min: '10.5' }] }, metricsSrc: { intervals: 'manual', sections: 'manual' } };
+    s2 = applyTotals(s2, 'bike', rows, targets, ss);
+    const d = doneSummary(ss, s2, null, THR, 'bike')!;
+    expect(d.changes).toContain('Aufwärmen 10:30 statt 15 min');
+    expect(d.changes.join(' ')).not.toMatch(/\d,\d/);
+  });
   it('Belastung steigt gegenüber dem Plan', () => {
     const planned = C.sessionLoad(ss, { completed: true }, { ftp: 250, lthrBike: 160 });
     const done = C.sessionLoad(ss, st, { ftp: 250, lthrBike: 160 });

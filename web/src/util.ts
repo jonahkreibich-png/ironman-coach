@@ -29,12 +29,31 @@ export function rng(a: number, b: number): string { return a === b ? String(a) :
     Läuft auf dem fertigen HTML einer Ansicht bzw. eines Fensters; nicht in Attributen, Eingabefeldern, Auswahllisten, SVG, Skripten. */
 const NR_SKIP = /^<(\/?)(textarea|select|option|svg|script|style|title)\b/i;
 /* Auftrag 54 (A11): ganze Zahlen mit allen Teilen („3:53:53 – 4:56:50“, „1.234–1.500 m“); vorher nur ein Teil je Seite → „3:<span>53:53 – 4:56</span>:50“ */
-const NR_RANGE = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*/g;
+/* Auftrag 55: eine Einheit mit Leerzeichen dahinter bleibt mit dran („7-9 h“ brach vor dem „h“ um); angehängte („6:56–7:37/km“)
+   nicht – in schmalen Tabellenspalten darf „/km“ in die nächste Zeile */
+/* Auftrag 55 (A11 erweitert): auch eine einzelne Zahl bleibt bei ihrer Einheit („normal 67 / ms“ brach im Coach zwischen Zahl und Einheit um) */
+const NR_UNIT = '(?:km\\/h|\\/km|\\/100 m|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
+const NR_RANGE = new RegExp(`\\d+(?:[.,:]\\d+)*(?:\\s?[-–]\\s?\\d+(?:[.,:]\\d+)*(?:\\s${NR_UNIT})?|\\s${NR_UNIT})`, 'g');
+const NR_ANY = new RegExp(`\\d\\s?[-–]\\s?\\d|\\d\\s${NR_UNIT}`);
 export function nowrapRanges(html: string): string {
-  if (!/\d\s?[-–]\s?\d/.test(html)) return html;
+  if (!NR_ANY.test(html)) return html;
   let depth = 0;
   return html.replace(/(<[^>]*>)|([^<]+)/g, (m, tag: string | undefined, txt: string | undefined) => {
     if (tag) { const s = NR_SKIP.exec(tag); if (s && !tag.endsWith('/>')) depth = Math.max(0, depth + (s[1] ? -1 : 1)); return tag; }
-    return depth || !txt || !/\d\s?[-–]\s?\d/.test(txt) ? m : txt.replace(NR_RANGE, '<span class="nr">$&</span>');
+    return depth || !txt || !NR_ANY.test(txt) ? m : txt.replace(NR_RANGE, '<span class="nr">$&</span>');
   });
+}
+/** Auftrag 55 (B neu): weiche Linie durch alle Punkte (monotone Kurve nach Fritsch–Carlson: kein Überschwingen, also keine
+    Spitzen und Täler, die es in den Daten nicht gibt) */
+export function smoothPath(c: number[][]): string {
+  const n = c.length; const f = (v: number) => v.toFixed(1);
+  if (n < 3) return c.map((q, i) => (i ? 'L' : 'M') + f(q[0]) + ',' + f(q[1])).join(' ');
+  const d: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) { const dx = c[i + 1][0] - c[i][0]; d.push(dx ? (c[i + 1][1] - c[i][1]) / dx : 0); }
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { if (!d[i]) { m[i] = 0; m[i + 1] = 0; continue; } const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b; if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; } }
+  let p = 'M' + f(c[0][0]) + ',' + f(c[0][1]);
+  for (let i = 0; i < n - 1; i++) { const dx = (c[i + 1][0] - c[i][0]) / 3; p += ' C' + f(c[i][0] + dx) + ',' + f(c[i][1] + m[i] * dx) + ' ' + f(c[i + 1][0] - dx) + ',' + f(c[i + 1][1] - m[i + 1] * dx) + ' ' + f(c[i + 1][0]) + ',' + f(c[i + 1][1]); }
+  return p;
 }

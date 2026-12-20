@@ -8,11 +8,11 @@ import { lastDoneItem } from '../../../shared/coach/review';
 import { esc, fmtDate, dowShort, dowLong, addDays, daysBetween, ymd } from '../util';
 import { t, tn, num, duration } from '../../../shared/i18n';
 import { D, RETURN_STAGES, coachText } from '../data';
-import { on, ring, li, sec, srcBadge, sportIc, ic, pill, bar, openSheet, closeSheet, armed, safeBlock, refreshSheet } from '../kit';
+import { on, ring, li, sec, srcBadge, sportIc, ic, pill, bar, openSheet, closeSheet, armed, safeBlock, refreshSheet, sportTile, metrics, sportLabel, ACTIONS } from '../kit';
 import { sessState, effStatus, forgottenSessions, dayStats, ensureSess } from '../domain';
 import { saveState } from '../store';
 import { toast } from '../toast';
-import { sessionRow, metaLine, doneLine, sessionTitle, plannedHtml, openSession, adjLabel } from './session';
+import { sessionRow, metaLine, doneLine, sessionTitle, plannedHtml, openSession, adjLabel, sessFigures } from './session';
 import { changedOf } from '../../../shared/results';
 import { openCheckin } from './werte';
 import { nav } from '../nav';
@@ -108,14 +108,23 @@ function answerCard(): string {
       ${status === 'cancelled' || status === 'sick' ? '' : `<button class="check ${st.completed ? 'on' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${!!st.completed}" aria-label="${esc(st.completed ? t('sess.undone') : t('sess.done'))}">${ic('check')}</button>`}</div>`;
   }).join('') : `<div class="session-hero" style="--c:var(--rest)"><span class="ic">${sportIcon('rest')}</span><span class="grow"><span class="t">${esc(t(beforeStart ? 'plan.beforeStart' : skipped.length ? 'heute.freeNow' : 'heute.restDay'))}</span><br><span class="m">${esc(t(beforeStart ? 'heute.startsSoon' : skipped.length ? 'heute.freeNowLine' : 'heute.restLine'))}</span></span></div>`;
   const skippedHtml = skipped.map((x: any) => `<div class="skipped-line xs muted" data-skipped-line="${esc(x.id)}"><span class="grow">${esc(t('heute.skippedLine', { t: skippedLabel(x) }))}</span><button class="link" data-act="sess-skip" data-sid="${esc(x.id)}">${esc(t('plan.undo'))}</button></div>`).join('');
-  // Auftrag 54 (6, Entwürfe A/B/C, nur Test-Umgebung): Bereitschaft groß oben – die ganze Zeile ist zum Antippen und klappt „Warum?“ auf;
-  // darunter die Einheit von heute (Titel kurz, höchstens etwa 40 Zeichen)
-  if (newLook()) return `<div class="answer today-main l${s.level}" data-look-today>
-    <details class="more ampel-top" data-ampel-top><summary>${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'))}<span class="grow"><span class="status-word">${esc(s.word)}</span><span class="coach-line">${esc(lineWithoutScore(s.line))}</span></span><span class="chev">${ic('down')}</span></summary>
-      <div class="body stack">${critTiles()}${historyChart()}${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}</div></details>
-    ${noValues && !d.ill ? `<button class="btn soft block" data-act="checkin-open">${ic('plus')} ${esc(t('heute.enterValues'))}</button>` : ''}
-    <div class="stack">${sessions}</div>${skippedHtml}
-  </div>`;
+  // Auftrag 55 (B neu, nur Test-Umgebung): großer Ring mit Zahl und Wort + ein Satz (antippen = „Warum?“), darunter die Einheit von heute
+  // als große Karte (Sportfarbe nur in der Kachel, Titel einzeilig, 3 große Kennzahlen, Knopf „Eintragen“)
+  if (newLook()) {
+    const cards = list.length ? list.map((x: any) => {
+      const st = sessState(x.id); const status = effStatus(x); const done = !!st.completed; const off = status === 'cancelled' || status === 'sick';
+      const adj = adjLabel(x);
+      return `<div class="card k-sess${done ? ' done' : ''}" data-sess-card="${esc(x.id)}">
+        <button class="k-row-btn" data-act="sess-open" data-sid="${esc(x.id)}">${sportTile(x.sport)}<span class="grow" style="min-width:0"><span class="k-kicker">${esc(sportLabel(x.sport))}${adj ? ' · ' + esc(adj) : ''}</span><br><span class="k-title">${esc(shortTitle(sessionTitle(x, st, { noDur: true })))}</span></span><span class="chev">${ic('right')}</span></button>
+        ${plannedHtml(x, st)}${done ? `<div class="k-line" data-done-line>${esc(doneLine(x) || metaLine(x))}</div>` : metrics(sessFigures(x))}
+        ${off ? '' : `<div class="k-actions"><button class="btn${done ? ' soft' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${done}" aria-label="${esc(done ? t('sess.undone') : t('sess.done'))}">${ic('check')} ${esc(done ? 'Erledigt' : 'Eintragen')}</button></div>`}</div>`;
+    }).join('') : `<div class="card k-sess" data-sess-card><div class="k-sess-h">${sportTile('rest')}<span class="grow" style="min-width:0"><span class="k-title">${esc(t(beforeStart ? 'plan.beforeStart' : skipped.length ? 'heute.freeNow' : 'heute.restDay'))}</span><br><span class="k-kicker">${esc(t(beforeStart ? 'heute.startsSoon' : skipped.length ? 'heute.freeNowLine' : 'heute.restLine'))}</span></span></div></div>`;
+    return `<div class="k-today l${s.level}" data-look-today>
+      <div class="card"><details class="k-ampel lv${d.ill ? 3 : s.level}" data-ampel-top><summary>${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'), false, { big: true })}<span class="grow" style="min-width:0"><span class="k-word">${esc(s.word)}</span></span><span class="chev">${ic('down')}</span><span class="k-line">${esc(lineWithoutScore(s.line))}</span></summary>
+        <div class="body stack">${critTiles()}${historyChart()}${d.readiness.point && !d.readiness.personal ? `<div class="hint">${esc(t('heute.fixedLimits', { n: C.MIN_DAYS }))}</div>` : ''}</div></details>
+        ${noValues && !d.ill ? `<button class="btn soft block" data-act="checkin-open">${ic('plus')} ${esc(t('heute.enterValues'))}</button>` : ''}</div>
+      ${cards}${skippedHtml}</div>`;
+  }
   return `<div class="answer l${s.level}">
     <div class="answer-top">${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'))}
       <div class="grow"><div class="status-word">${esc(s.word)}</div><div class="coach-line">${esc(s.line)}</div></div></div>
@@ -415,6 +424,24 @@ function ergaenzenCard(): string {
 }
 on('erg-go', el => startSingle(el.dataset.b!));
 on('erg-later', el => { const st = STATE.settings || {}; const e = st.ergaenzen || {}; STATE.settings = { ...st, ergaenzen: { ...e, later: { ...(e.later || {}), [el.dataset.b!]: D().today } } }; saveState(); nav.rerender(); });
+/** Auftrag 55: Kernsatz eines Hinweises für das Banner – der fette Titel der Karte, sonst ihr erster Satz (umgeschrieben wird nichts) */
+export function hintHeadline(html: string): string {
+  const plain = (x: string) => x.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  const b = /<b>([\s\S]*?)<\/b>/.exec(html); const bt = b ? plain(b[1]) : '';
+  if (bt.length >= 12) return bt;
+  const all = plain(html); const m = /^(.{8,}?[.?!])(\s|$)/.exec(all);
+  return m ? m[1] : all;
+}
+const WARN_HINTS = new Set(['conn', 'weather', 'testfix']);
+function hintBanner(shown: [string, string][]): string {
+  if (!shown.length) return '';
+  const kind = shown.some(([k]) => WARN_HINTS.has(k)) ? 'warn' : 'info';
+  const first = shown.find(([k]) => WARN_HINTS.has(k)) || shown[0];
+  return `<details class="k-hints" data-more-hints><summary class="banner ${kind}">${ic(kind === 'warn' ? 'info' : 'bell')}<span class="grow k-oneline">${esc(hintHeadline(first[1]))}</span>${shown.length > 1 ? `<span class="pill">${esc(t('heute.hintsN', { n: shown.length }))}</span>` : ''}<span class="chev">${ic('down')}</span></summary><div class="body stack">${shown.map(([, h]) => h).join('')}</div></details>`;
+}
+/* Auftrag 55: „Etwas nicht okay?“ – ein ruhiger Knopf statt zwei auffälliger (krank / Schmerzen), dieselben Abläufe dahinter */
+on('not-ok', () => openSheet(t('heute.notOk'), () => `<div class="stack"><div class="small muted">${esc(t('heute.sickOrHurt'))}</div><div class="list">${li({ act: 'notok-pick', data: { to: 'ill-start' }, icon: ic('sick'), color: 'var(--rest)', title: t('heute.imSick'), sub: t('heute.notOkSick') })}${li({ act: 'notok-pick', data: { to: 'coach-ask', text: t('heute.painSay') }, icon: ic('pulse'), color: 'var(--rest)', title: t('heute.pain'), sub: t('heute.notOkPain') })}${li({ act: 'notok-pick', data: { to: 'checkin-open' }, icon: ic('heart'), color: 'var(--rest)', title: t('heute.enterValues'), sub: t('heute.notOkValues') })}</div></div>`));
+on('notok-pick', (el, ev) => { const to = el.dataset.to || ''; closeSheet(); const fn = ACTIONS[to]; if (fn) fn(el, ev); });
 export function renderHeute(): string {
   const d = D();
   // Fix 3.23.0: Datum schrumpft nicht (bei langem Zielnamen war es 12 px breit), die Ziel-Pille bricht in die nächste Zeile um
@@ -430,6 +457,13 @@ export function renderHeute(): string {
   const shown = hints.map(([k, fn]) => [k, b(k, fn)] as [string, string]).filter(([, h]) => h && h.trim());
   const top = new Map(shown.slice(0, 2)); const rest = shown.slice(2);
   const hint = (k: string) => top.get(k) || '';
+  // Auftrag 55 (B neu): Hauptsache oben (Ring, Einheit), alle Hinweise in einem schmalen Banner (antippen = alle Hinweise mit ihren Knöpfen)
+  if (newLook()) {
+    const headB = `${d.goal && d.goal.date ? `<div class="heute-head"><span class="pill hl">${esc(t('heute.goalIn', { name: d.goal.name, n: daysUntil(d.today, d.goal.date) }))}</span></div>` : ''}${syncStatusLine()}`;
+    const ill = b('illness', illnessBlock);
+    const nok = ill.includes('data-health') ? `<button class="btn ghost block k-notok" data-act="not-ok">${esc(t('heute.notOk'))}</button>` : ill;
+    return headB + b('answer', answerCard) + hintBanner(shown) + b('race', raceBanner) + sec(t('heute.next'), b('next', nextRows)) + nok + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder);
+  }
   const more = () => rest.length ? `<details class="more" data-more-hints style="margin-top:var(--s3)"><summary>${esc(t('heute.moreHints', { n: rest.length }))}<span class="chev">${ic('down')}</span></summary><div class="body stack">${rest.map(([, h]) => h).join('')}</div></details>` : '';
   return head + hint('conn') + hint('testfix') + hint('weather') + hint('goaloffer') + b('answer', answerCard) + b('illness', illnessBlock) + hint('weekask') + hint('skipask') + hint('breakask') + hint('timeask') + hint('doubt') + b('race', raceBanner) + hint('care') + b('next', nextRows) + hint('notify') + hint('erg') + more() + b('week', week) + b('coach', coachPreview) + b('food', foodMini) + b('recovery', recoveryReminder); // Auftrag 28: unten, damit nichts verrutscht
 }

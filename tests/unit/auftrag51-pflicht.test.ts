@@ -177,6 +177,23 @@ describe('Browser-Auswahl über Markierung, nicht per test.skip im Test (T20)', 
   });
 });
 
+describe('Pflichtlauf meldet fremde Läufe auch während des Laufs (T8, Release 3.45.0)', () => {
+  it('eigene Kind-Prozesse zählen nicht, ein später dazugekommener fremder Lauf wird einmal gemeldet', async () => {
+    const { descendants, othersWatch } = await import('../../scripts/lib/fremdlast.mjs');
+    const me = process.pid;
+    const list = [{ pid: me, ppid: 1, cmd: 'node scripts/pflichtlauf.mjs' }, { pid: 90001, ppid: me, cmd: 'node node_modules/vitest/vitest.mjs run' }, { pid: 90002, ppid: 90001, cmd: 'node worker.js' }];
+    expect([...descendants(list, me)].sort()).toEqual([me, 90001, 90002].sort());
+    const logs: string[] = [];
+    let cur = list;
+    const w = othersWatch(3600000, () => cur, (m: string) => logs.push(m));
+    w.check(); expect(logs).toEqual([]);
+    cur = [...list, { pid: 90010, ppid: 4242, cmd: 'node node_modules/@playwright/test/cli.js test -c playwright.par.config.ts' }];
+    w.check(); w.check();
+    expect(logs).toHaveLength(1); expect(logs[0]).toMatch(/T8.*90010/);
+    expect(w.stop()).toEqual([expect.stringMatching(/^90010 .*playwright/)]);
+  });
+});
+
 /* Fehlerart T23: Ein Test mit echten Daten nahm „die neueste Release-Sicherung“. Echte Daten ändern sich (Nutzer 1 trug am 19.12. die
    Fußball-Winterpause ein), der Test wurde rot, obwohl die App richtig rechnete – Veröffentlichung 3.45.0 hielt an. Prüft alle Tests:
    eine Sicherung aus data-export wird über die Version fest gewählt, nie über Sortieren + letzte Datei. */
