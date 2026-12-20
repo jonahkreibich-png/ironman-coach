@@ -110,3 +110,4 @@ Systemschrift (SF Pro auf dem iPhone).
 - Die erste Coach-Nachricht steht nicht unter dem Titel.
 - Kein Wort bricht mitten im Wort um (Knöpfe, Titel, Kennzahlen nie; Fließtext nur mit Trennstrich).
 - Jede Aufklapp-Zeile hat genau einen Pfeil.
+- Felder nebeneinander stehen auf einer Linie, auch bei zweizeiliger Beschriftung.

@@ -4,6 +4,7 @@ import { chartSegments } from '../../shared/chartdata';
 import { validDate } from '../../shared/load';
 import { $, esc, de, daysBetween, addDays, fmtDate, dowShort, todayStr, smoothPath } from './util';
 import { newLook } from './look';
+import { meaningLine } from '../../shared/meaning';
 
 export const CHARTS = {};
 export let chartSeq = 0;
@@ -129,20 +130,8 @@ export function chartTap(e) {
 }
 export function illnessShades() { return STATE.illnessPeriods.filter(p => p.start).map(p => ({ from: p.start, to: p.end || todayStr() })); }
 
-/* Auftrag 53 (neues Design): eine Zeile Bedeutung über jedem Diagramm, z. B. „Gestiegen um 3 in 4 Wochen“. Gleiche Regel für alle Diagramme. */
-export function meaningLine(pts: any[], ser: any, o: any = {}): string {
-  if (!ser) return '';
-  const l = (pts || []).filter(p => p && typeof p[ser.key] === 'number' && Number.isFinite(p[ser.key]));
-  if (l.length < 2) return '';
-  const a = l[0][ser.key], b = l[l.length - 1][ser.key]; const days = Math.max(1, daysBetween(l[0].date, l[l.length - 1].date));
-  const when = days >= 14 ? `${Math.round(days / 7)} Wochen` : days === 1 ? '1 Tag' : `${days} Tagen`;
-  const d = b - a; const tiny = Math.max(Math.abs(a) * 0.01, o.tiny != null ? o.tiny : 0.05);
-  const unit = o.unit ? ' ' + o.unit : '';
-  const dec = Math.abs(d) < 10 && Math.round(d) !== d ? 1 : 0;
-  const amt = o.fmtDelta ? o.fmtDelta(Math.abs(d)) : de(Math.abs(d), dec) + unit;
-  if (Math.abs(d) <= tiny) return `Etwa gleich geblieben in ${when}`;
-  return `${d > 0 ? 'Gestiegen' : 'Gesunken'} um ${amt} in ${when}${o.better ? (o.better === (d > 0 ? 'up' : 'down') ? ' (gut)' : '') : ''}`;
-}
+/* Auftrag 55: die Zeile über jedem Diagramm steht jetzt in shared/meaning.ts (ohne Browser testbar) */
+export { meaningLine } from '../../shared/meaning';
 /* Auftrag 53 (neues Design): kleiner Verlauf statt der Mini-Linie ohne Achse – gleicher Aufbau wie alle Diagramme
    (Achse mit Zahlen, Datum am Anfang und Ende, aktueller Wert beschriftet, Antippen zeigt Datum und Wert, Bedeutungs-Zeile). */
 export function trendChart(pts: { date: string; v: number | null }[], o: { name: string; color?: string; band?: { from: number; to: number } | null; min?: number; max?: number; minSpan?: number; floor?: number; better?: 'up' | 'down'; fmt?: (v: number) => string; invert?: boolean } ): string {

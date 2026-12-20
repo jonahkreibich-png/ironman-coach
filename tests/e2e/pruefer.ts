@@ -438,21 +438,52 @@ export async function doubleMarker(page: Page): Promise<string[]> {
     return [...new Set(out)].slice(0, 10);
   });
 }
+/** Auftrag 55 (Fehlerart A17, Regel „Felder einer Zeile auf einer Linie“): im Raster nebeneinander stehende Eingabefelder beginnen auf derselben Höhe
+    („Temperatur-Abweichung (°C)“ zweizeilig neben „Atemfrequenz“ – das Feld stand eine Zeile tiefer). */
+export async function misalignedFields(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = [];
+    for (const g of Array.from(root.querySelectorAll('.fgrid')) as HTMLElement[]) {
+      if (!g.getClientRects().length) continue;
+      const rows = new Map<number, { name: string; top: number }[]>();
+      for (const f of Array.from(g.children) as HTMLElement[]) {
+        if (!f.classList.contains('fld') || f.classList.contains('wide') || !f.getClientRects().length) continue;
+        const inp = f.querySelector('input:not([type="hidden"]), select, textarea') as HTMLElement | null; if (!inp) continue;
+        const key = Math.round(f.getBoundingClientRect().top);
+        const lab = (f.querySelector('label')?.textContent || '').trim().slice(0, 30);
+        rows.set(key, [...(rows.get(key) || []), { name: lab, top: inp.getBoundingClientRect().top }]);
+      }
+      for (const r of rows.values()) if (r.length > 1) { const tops = r.map(x => x.top); if (Math.max(...tops) - Math.min(...tops) > 2) out.push(`Felder nicht auf einer Linie: ${r.map(x => `„${x.name}“`).join(' / ')}`); }
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
 /** Auftrag 54 (Fehlerart A11): ein Zahlenbereich („137–150 bpm“, „7-9 h“, „22–25 km/h“) bricht am Strich in zwei Zeilen um.
     Sucht in jedem sichtbaren Text des offenen Bildschirms (bzw. Fensters) alle Bereiche Zahl–Zahl und prüft, ob sie auf einer Zeile stehen. */
 export async function brokenRanges(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
     const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
-    const out: string[] = []; const re = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*/g;
+    // Auftrag 55: auch Zahl + Einheit („normal 67 / ms“) und Bereich + Einheit („7-9 / h“)
+    const U = '(?:km\\/h|\\/km|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
+    const out: string[] = []; const re = new RegExp(`\\d+(?:[.,:]\\d+)*(?:\\s?[-–]\\s?\\d+(?:[.,:]\\d+)*(?:\\s${U})?|\\s${U})`, 'g');
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       const txt = n.textContent || ''; const el = n.parentElement; if (!el || el.closest('svg, [hidden], [aria-hidden="true"], input, textarea')) continue;
       const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       for (const m of txt.matchAll(re)) {
         const rg = document.createRange(); rg.setStart(n, m.index!); rg.setEnd(n, m.index! + m[0].length);
-        const tops = new Set(Array.from(rg.getClientRects()).filter(b => b.width > 0).map(b => Math.round(b.top / 4)));
-        if (tops.size > 1) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
+        const rects = Array.from(rg.getClientRects()).filter(b => b.width > 0);
+        const tops = new Set(rects.map(b => Math.round(b.top / 4)));
+        if (tops.size < 2) continue;
+        // Auftrag 55: ein Fund nur, wenn es auf eine Zeile gepasst hätte – ist die Spalte schmaler als „133–146 bpm“, darf die Einheit in die nächste Zeile
+        let box: HTMLElement | null = el; while (box && getComputedStyle(box).display.startsWith('inline')) box = box.parentElement;
+        const bcs = box ? getComputedStyle(box) : null;
+        const room = box && bcs ? box.clientWidth - parseFloat(bcs.paddingLeft) - parseFloat(bcs.paddingRight) : Infinity;
+        const need = rects.reduce((s, b) => s + b.width, 0);
+        if (need <= room - 1) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
       }
     }
     return [...new Set(out)].slice(0, 10);

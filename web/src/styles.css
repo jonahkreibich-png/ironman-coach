@@ -933,6 +933,6 @@ input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, 
 .seg[data-trend-period], .seg[data-trend-period] button { border-radius: 999px; }
 .chart svg text.band-l { font-weight: 600; }
 /* Auftrag 54 (A11): Zahlenbereich als ein Stück auf einer Zeile; nur wenn er breiter als sein Kasten ist (320 px, große Schrift), bricht er darin um */
-.nr { display: inline-block; max-width: 100%; white-space: normal; }
+.nr { display: inline-block; max-width: 100%; white-space: inherit; } /* Auftrag 55: wie die Umgebung – in einer Zelle ohne Umbruch („0,0 °C“) bricht auch die Hülle nicht */
 /* Auftrag 54 (Simulation, iPhone): in Feldern, die mit „…“ kürzen, wird der Bereich wie der übrige Text gekürzt (sonst brach er in 52 px um) */
 :is(.top-title, .tab span, .ring .rv span, .crit .n, .pm-st, .fold-sum, .mgroup .li .v, .pr.pr-off .pr-t) .nr { display: inline; white-space: nowrap; }

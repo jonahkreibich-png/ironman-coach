@@ -124,6 +124,10 @@
 [data-look="neu"] .icon-btn { width: var(--tap); height: var(--tap); border-radius: var(--r-pill); }
 [data-look="neu"] .inp, [data-look="neu"] input.inp, [data-look="neu"] select.inp, [data-look="neu"] textarea.inp { border-radius: var(--r-inner); border: 0; background: var(--card-2); min-height: var(--tap); font-size: var(--fs-body); }
 [data-look="neu"] .fld > label, [data-look="neu"] label > .lbl { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); }
+/* Auftrag 55: Felder im Raster stehen auf einer Linie, auch wenn eine Beschriftung zwei Zeilen braucht („Temperatur-Abweichung (°C)“ neben „Atemfrequenz“) */
+[data-look="neu"] .fgrid:not(:has(> .fld > :nth-child(4))) { row-gap: 0; } /* nur Felder mit Beschriftung, Eingabe und höchstens einem Zusatz */
+[data-look="neu"] .fgrid > .fld:not(:has(> :nth-child(4))) { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: var(--sp-1); align-content: start; padding-bottom: var(--sp-3); }
+[data-look="neu"] .fgrid > .fld > label { align-self: end; }
 [data-look="neu"] .check { width: var(--tap); height: var(--tap); border-radius: var(--r-pill); border: 0; background: var(--card-2); }
 
 /* ---------- 6. Hinweis-Banner, Leerzustand, Lade-Platzhalter ---------- */

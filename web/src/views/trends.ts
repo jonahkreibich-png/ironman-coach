@@ -6,6 +6,7 @@ import { esc, fmtDate } from '../util';
 import { D, prognosisFor } from '../data';
 import { on, sparkline, openSheet, fold, ic } from '../kit';
 import { lineChart } from '../charts';
+import { VALUE_FMT, DELTA_FMT } from '../../../shared/meaning';
 import { trendCards, GROUPS, type Period, type TrendCard, type TrendGroup } from '../../../shared/trends';
 import { t, mmss } from '../../../shared/i18n';
 import { nav } from '../nav';
@@ -30,7 +31,7 @@ function computeTrends(d: ReturnType<typeof D>): TrendCard[] {
 }
 const TONE: Record<string, string> = { good: 'var(--good)', warn: 'var(--warn)', info: 'var(--info)' };
 /** Auftrag 54 (4): eine Stelle für die Diagramm-Optionen einer Karte (Vorschau und Detail gleich): Bereich als Fläche, feste Grenzen */
-const chartOpts = (c: TrendCard) => { const ch = c.chart!; return { invert: ch.invert, fmt: ch.fmt && FMT[ch.fmt] ? FMT[ch.fmt] : undefined, label: c.title, min: ch.min, max: ch.max, bands: ch.band ? [{ from: ch.band.lo ?? -1e9, to: ch.band.hi ?? 1e9, color: 'var(--good)', label: ch.band.label }] : undefined }; };
+const chartOpts = (c: TrendCard) => { const ch = c.chart!; return { invert: ch.invert, fmt: ch.fmt && VALUE_FMT[ch.fmt] ? VALUE_FMT[ch.fmt] : undefined, fmtDelta: ch.fmt && DELTA_FMT[ch.fmt] ? DELTA_FMT[ch.fmt] : undefined, label: c.title, min: ch.min, max: ch.max, bands: ch.band ? [{ from: ch.band.lo ?? -1e9, to: ch.band.hi ?? 1e9, color: 'var(--good)', label: ch.band.label }] : undefined }; };
 function card(c: TrendCard): string {
   if (c.locked) return `<div class="tcard locked" data-trend="${esc(c.id)}"><div class="tc-main"><div class="tc-t">${esc(c.title)}</div><div class="tc-s">${esc(c.locked)}</div></div></div>`;
   const preview = c.chart && c.chart.pts.length > 1 ? lineChart(c.chart.pts, c.chart.series, { ...chartOpts(c), h: 115, legend: c.chart.series.length > 1, endLabel: false }) : '';
@@ -61,13 +62,7 @@ export function renderTrends(): string {
   return fold('trends', t('trend.title'), sum, `<div class="stack">${seg}${filters}${groups}</div>`, { aside: esc(t('trend.aside')) });
 }
 
-const FMT: Record<string, (v: number) => string> = {
-  pace: v => mmss(v),
-  pace100: v => mmss(v),
-  pct: v => `${String(Math.round(v * 10) / 10).replace('.', ',')} %`,
-  h: v => `${String(Math.round(v * 10) / 10).replace('.', ',')} h`,
-  time: v => { v = Math.round(v); const h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), s = v % 60; return h ? `${h}:${String(m).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; }
-};
+/* Auftrag 55: Werte- und Änderungs-Format der Diagramme in shared/meaning.ts (VALUE_FMT, DELTA_FMT) */
 function sheet(id: string): string {
   const c = CARDS.find(x => x.id === id); if (!c) return '';
   const ch = c.chart;

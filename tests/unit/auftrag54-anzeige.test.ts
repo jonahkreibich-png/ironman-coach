@@ -17,8 +17,8 @@ describe('Auftrag 54 – Zahlenbereiche ohne Umbruch (A11)', () => {
     const h = '<input value="137-150"><div data-date="2026-12-16" title="7-9">x</div><textarea>7-9 h</textarea><select><option>1-2</option></select><svg><text>10-20</text></svg>';
     expect(nowrapRanges(h)).toBe(h);
   });
-  it('ohne Bereich bleibt das HTML genau gleich (kein Mehraufwand für morph)', () => {
-    const h = '<div class="card"><b>47 min</b> · 9,01 km · 14.12. – 20.12.</div>';
+  it('ohne Bereich und ohne Zahl mit Einheit bleibt das HTML genau gleich (kein Mehraufwand für morph)', () => {
+    const h = '<div class="card"><b>47</b> · Woche 14 · 14.12. – 20.12. · 3 von 7</div>';
     expect(nowrapRanges(h)).toBe(h);
   });
   it('nach einer SVG-Grafik wird wieder eingefasst', () => {
@@ -28,6 +28,11 @@ describe('Auftrag 54 – Zahlenbereiche ohne Umbruch (A11)', () => {
     expect(nowrapRanges('<p>(du brauchst 7-9 h).</p>')).toBe('<p>(du brauchst <span class="nr">7-9 h</span>).</p>');
     expect(nowrapRanges('<p>137–150 bpm, 22–25 km/h, 4:30–4:45 /km</p>')).toBe('<p><span class="nr">137–150 bpm</span>, <span class="nr">22–25 km/h</span>, <span class="nr">4:30–4:45 /km</span></p>');
     expect(nowrapRanges('<p>3-4 mal pro Woche, 2-3 Sätze</p>')).toBe('<p><span class="nr">3-4</span> mal pro Woche, <span class="nr">2-3</span> Sätze</p>');
+  });
+  it('Auftrag 55: auch eine einzelne Zahl bleibt bei ihrer Einheit („normal 67 / ms“ im Coach)', () => {
+    expect(nowrapRanges('<p>deutlich unter normal (normal 67 ms). 47 min · 9,01 km · 18 % · 5 m Kraul</p>')).toBe('<p>deutlich unter normal (normal <span class="nr">67 ms</span>). <span class="nr">47 min</span> · <span class="nr">9,01 km</span> · <span class="nr">18 %</span> · <span class="nr">5 m</span> Kraul</p>');
+    expect(nowrapRanges('<p>3 mal, 2 Sätze, 4 sind</p>')).toBe('<p>3 mal, 2 Sätze, 4 sind</p>');
+    expect(nowrapRanges('<input value="67 ms"><svg><text>40 min</text></svg>')).toBe('<input value="67 ms"><svg><text>40 min</text></svg>');
   });
   it('Zeiten mit Stunden ganz einfassen (Simulation, iPhone: vorher „3:<span>53:53 – 4:56</span>:50“, „3:“ brach allein um)', () => {
     expect(nowrapRanges('<div>3:53:53 – 4:56:50</div>')).toBe('<div><span class="nr">3:53:53 – 4:56:50</span></div>');

@@ -7,7 +7,7 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { TODAY } from './helpers';
-import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker } from './pruefer';
+import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker, brokenRanges, misalignedFields } from './pruefer';
 
 const DEVICES = [['SE', 375, 667], ['15 Pro', 393, 852]] as const;
 const app = async (page: Page) => { await expect(page.locator('#app')).not.toBeEmpty(); };
@@ -34,7 +34,7 @@ for (const [scr, open] of SCREENS) for (const [dev, w, h] of DEVICES) for (const
     await seedAll(page); await useNewLook(page);
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-look', 'neu');
-    const found = [...await designRules(page), ...await covered(page), ...await brokenWords(page), ...await doubleMarker(page)];
+    const found = [...await designRules(page), ...await covered(page), ...await brokenWords(page), ...await doubleMarker(page), ...await misalignedFields(page)];
     expect(found).toEqual([]);
   });
 }
@@ -53,6 +53,22 @@ test('A19 Gegenprobe: der Prüfer findet eine Aufklapp-Zeile mit Browser-Pfeil u
   const found = (await doubleMarker(page)).join('\n');
   expect(found).toMatch(/Zwei Pfeile: probe-a/);
   expect(found).not.toMatch(/probe-b/);
+});
+
+test('A11 Gegenprobe (Auftrag 55): der Prüfer findet eine Zahl, die von ihrer Einheit getrennt ist, aber nicht die zusammengehaltene', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<p style="font:16px monospace;width:10ch;hyphens:none">abcdef 67 ms</p><p style="font:16px monospace;width:10ch;hyphens:none">abcdef <span class="nr">68 ms</span></p>'; document.getElementById('app')!.prepend(d); });
+  const found = (await brokenRanges(page)).join('\n');
+  expect(found).toMatch(/„67 ms“ bricht um/);
+  expect(found).not.toMatch(/68 ms/);
+});
+
+test('A17 Gegenprobe Felder: der Prüfer findet zwei Felder einer Zeile auf verschiedener Höhe', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="fgrid" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div class="fld"><label>Eine sehr lange Beschriftung über zwei Zeilen hinweg</label><input></div><div class="fld"><label>Kurz</label><input></div></div><div class="fgrid" style="display:grid;grid-template-columns:1fr 1fr"><div class="fld"><label>Links</label><input></div><div class="fld"><label>Rechts</label><input></div></div>'; document.getElementById('app')!.prepend(d); });
+  const found = (await misalignedFields(page)).join('\n');
+  expect(found).toMatch(/Felder nicht auf einer Linie: „Eine sehr lange/);
+  expect(found).not.toMatch(/Links/);
 });
 
 test('A17 Gegenprobe: der Prüfer findet Schrift, Abstand, Ecke, Rahmen, Kontrast, Tippfläche und umbrechenden Titel', async ({ page }) => {

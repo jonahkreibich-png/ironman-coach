@@ -404,7 +404,7 @@ describe('Auftrag 55: neue Texte', () => {
       'Eintragen', 'Erledigt', 'Geplant', 'Gemacht', 'Dauer', 'Dauer, ungefähr', 'Strecke', 'Strecke, ungefähr', 'Bereich', 'Bisher', 'B neu',
       'Nur in der Test-Umgebung.', 'Alle Bausteine ansehen', 'Alle Bausteine von „B neu“, hell und dunkel.',
       // Auftrag 55: Gründe der Ampel und Abschnitt anders als geplant
-      'Temperatur erhöht – wirst du krank?', 'nur 6,4 h geschlafen (du brauchst 7-9 h)', 'du fühlst dich sehr müde', 'Aufwärmen 10:30 statt 15 min'];
+      '▲ +1 in 6 Wo.', '▼ −2 in 6 Wo.', 'gleich in 6 Wo.', 'Temperatur erhöht – wirst du krank?', 'nur 6,4 h geschlafen (du brauchst 7-9 h)', 'du fühlst dich sehr müde', 'Aufwärmen 10:30 statt 15 min'];
     for (const x of xs) { expect(textIssues(x), x).toEqual([]); expect(jargonIssues(x), x).toEqual([]); }
     for (const k of ['heute.notOk', 'heute.next', 'sess.details', 'sub.design']) expect(DE[k].length, k).toBeLessThanOrEqual(TITLE_MAX);
     // Erklärzeilen unter einem Titel wiederholen den Titel nicht
