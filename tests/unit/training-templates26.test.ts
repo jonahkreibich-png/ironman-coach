@@ -101,7 +101,7 @@ describe('sport-specific pace editor', () => {
       const { ACTIONS } = await import('../../web/src/kit');
       const template = makeTrainingTemplate({ id: 'swim-editor', name: 'Swim', sport: 'swim', blocks: [{ name: '400 m', distanceM: 400, paceSecPerKm: 1200 }] });
       editTrainingTemplate(template);
-      expect(panel.innerHTML).toContain('Pace (Sekunden/100 m), optional');
+      expect(panel.innerHTML.replace(/<span class="nr">([^<]*)<\/span>/g, '$1')).toContain('Pace (Sekunden/100 m), optional'); // Auftrag 55: Zahl+Einheit in .nr
       expect(panel.innerHTML).toMatch(/id="tpl-0-paceSecPerKm"[^>]*value="120"/);
       expect(panel.innerHTML).not.toContain('Sekunden pro Kilometer');
       let release!: (value: boolean) => void;

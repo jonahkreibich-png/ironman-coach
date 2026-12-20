@@ -76,13 +76,21 @@ export async function narrowText(page: Page): Promise<string[]> {
     const desc = (el: Element) => `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''} „${(el.textContent || '').trim().slice(0, 40)}“`;
     const short = (el: Element) => el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : '') + ':' + Math.round(el.getBoundingClientRect().width);
     const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) { if (!(d as HTMLDetailsElement).open) { const sm = el.closest('summary'); if (!sm || sm.parentElement !== d) return true; } } return false; };
+    /* Auftrag 55: Zahl und Einheit stehen in <span class="nr"> (nowrapRanges). Ein Satz besteht dann aus mehreren Textstücken;
+       gemessen wird das ganze Stück aus Text und .nr-Hüllen, sonst zählt ein kurzes Stück über mehrere Zeilen als „zu schmal“. */
+    const isNr = (x: Node | null) => !!x && x.nodeType === 1 && (x as Element).classList.contains('nr');
+    const inRun = (x: Node | null) => !!x && (x.nodeType === 3 || isNr(x));
     const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-      const par = n.parentElement; const txt = (n.textContent || '').replace(/\s+/g, ' ').trim();
+      const unit: Node = n.parentElement && isNr(n.parentElement) ? n.parentElement : n;
+      if (inRun(unit.previousSibling)) continue;
+      const texts: Node[] = [];
+      for (let x: Node | null = unit; x && inRun(x); x = x.nextSibling) { if (x.nodeType === 3) texts.push(x); else texts.push(...Array.from(x.childNodes).filter(c => c.nodeType === 3)); }
+      const par = unit.parentElement; const txt = texts.map(x => x.textContent || '').join('').replace(/\s+/g, ' ').trim();
       if (!par || txt.replace(/ /g, '').length < 12 || par.closest('svg, [hidden], [aria-hidden="true"]') || hiddenIn(par)) continue;
       const cs = getComputedStyle(par); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-      const rg = document.createRange(); rg.selectNodeContents(n);
-      const rects = Array.from(rg.getClientRects()).filter(b => b.width > 0 && b.height > 0);
+      const rg = document.createRange();
+      const rects = texts.flatMap(x => { rg.selectNodeContents(x); return Array.from(rg.getClientRects()); }).filter(b => b.width > 0 && b.height > 0);
       const lines = new Set(rects.map(b => Math.round(b.top / 4))).size;
       if (lines < 3 || txt.length / lines >= 7) continue;
       const bw = Math.round(Math.max(...rects.map(b => b.right)) - Math.min(...rects.map(b => b.left)));
@@ -99,9 +107,15 @@ export async function squeezedText(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const out: string[] = []; const vis = (el: Element) => { const b = el.getBoundingClientRect(); const c = getComputedStyle(el); return b.width > 0 && b.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
     const root = (Array.from(document.querySelectorAll('#subPanel, #sheetPanel')) as HTMLElement[]).find(p => vis(p) && !p.closest('[hidden]')) || document.querySelector('main')!;
-    const leaf = Array.from(root.querySelectorAll('div, span, p, b')).filter(el => vis(el) && Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.textContent || '').trim().length >= 25) && !el.closest('table, svg, .grid, .fgrid, .cols, button, .pill, .chip, [aria-hidden="true"]'));
+    /* Auftrag 55: Text mit <span class="nr"> (Zahl + Einheit) zählt als ein Stück; gleich breite Spalten eines Rasters (display:grid mit
+       2 oder mehr etwa gleich breiten Spalten, z. B. Prognose heute | Wettkampftag) sind wie .grid/.cols nicht gemeint, ebenso die Prognose-Tabelle .ptable (Kopfzeile, Spalten heute | Wettkampftag). Ein schmales
+       Symbol neben breitem Text ist kein gleiches Raster und wird weiter geprüft. */
+    const isNr = (x: Node) => x.nodeType === 1 && (x as Element).classList.contains('nr');
+    const longRun = (el: Element) => { let run = '', best = 0; for (const n of Array.from(el.childNodes)) { if (n.nodeType === 3 || isNr(n)) run += n.textContent || ''; else run = ''; best = Math.max(best, run.trim().length); } return best; };
+    const inColumns = (el: Element, card: Element) => { for (let p = el.parentElement; p && p !== card; p = p.parentElement) { const c = getComputedStyle(p); if (c.display !== 'grid') continue; const w = c.gridTemplateColumns.trim().split(/\s+/).map(parseFloat).filter(x => x > 0); if (w.length >= 2 && Math.max(...w) / Math.min(...w) < 1.5) return true; } return false; };
+    const leaf = Array.from(root.querySelectorAll('div, span, p, b')).filter(el => vis(el) && !isNr(el) && longRun(el) >= 25 && !el.closest('table, .ptable, svg, .grid, .fgrid, .cols, button, .pill, .chip, [aria-hidden="true"]'));
     for (const el of leaf) {
-      const card = el.closest('[data-kopf], .card, .li, .banner, .session-hero') as HTMLElement | null; if (!card || !vis(card)) continue;
+      const card = el.closest('[data-kopf], .card, .li, .banner, .session-hero') as HTMLElement | null; if (!card || !vis(card) || inColumns(el, card)) continue;
       const rg = document.createRange(); rg.selectNodeContents(el); const rects = Array.from(rg.getClientRects()).filter(b => b.width > 0);
       const lines = new Set(rects.map(b => Math.round(b.top / 6))).size; if (lines < 3) continue;
       const block = (getComputedStyle(el).display === 'inline' ? el.parentElement! : el).getBoundingClientRect(); const cs = getComputedStyle(card);

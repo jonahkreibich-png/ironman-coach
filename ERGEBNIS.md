@@ -45,6 +45,7 @@ Dazu der Anzeige-Prüfer auf allen Seiten (beide Designs) und die Bilder oben vo
 | „7-9 / h“, „67 / ms“ getrennt | A11 | erweitert auf Zahl + Einheit |
 | Tests nahmen die neueste echte Sicherung | T23 | Prüfer im Pflicht-Test |
 | Layout-Prüfer meldete mit „…“ abgeschnittenen, unsichtbaren Text | Fehlalarm | misst nur den sichtbaren Teil |
+| „zu schmal“ in 5 Simulationen (Text in Stücken gemessen) | T24 (neu) | Prüfer misst den ganzen Satz, Gegenprobe |
 
 ## Mutationstest (eingebaute Fehler, die die Tests finden müssen)
 | Bereich | Auftrag 54 | Auftrag 55 |
@@ -58,6 +59,10 @@ Dazu der Anzeige-Prüfer auf allen Seiten (beide Designs) und die Bilder oben vo
 | Felder | 22 von 22 | 22 von 22 |
 | Mitteilungen | 22 von 22 | 22 von 22 |
 | **Gesamt** | **169 von 179 (94 %)** | **170 von 179 (95 %)** |
+
+## Tests
+- Voller Pflichtlauf (20.12., 73 min): Logik 4097 bestanden, Browser 1267 bestanden. Rot waren 1 Logik-Test und 5 Simulationen: beides Folgen der neuen Zahl+Einheit-Klammer (T24), behoben.
+- Danach alle 15 Bildschirm-Prüfungen, die die beiden Prüfer nutzen: 279 bestanden; 4 scheiterten nur unter Last und liefen allein durch. Die neue Gegenprobe ist grün; mit dem alten Prüfer schlägt sie fehl.
 
 # Auftrag 54: eine Quelle je Zahl, Belastung, Cardiofitness, Trends, Langzeit-Simulation, Design-Entwürfe (19.12.)
 

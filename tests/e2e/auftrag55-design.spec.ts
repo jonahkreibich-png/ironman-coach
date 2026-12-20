@@ -6,7 +6,7 @@
    Einheit (große Zahlen vorher, Geplant und Gemacht nebeneinander, jede Zahl einmal). */
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
-import { TODAY } from './helpers';
+import { TODAY, narrowText, squeezedText } from './helpers';
 import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker, brokenRanges, misalignedFields, cutCaptions } from './pruefer';
 
 const DEVICES = [['SE', 375, 667], ['15 Pro', 393, 852]] as const;
@@ -61,6 +61,24 @@ test('A11 Gegenprobe (Auftrag 55): der Prüfer findet eine Zahl, die von ihrer E
   const found = (await brokenRanges(page)).join('\n');
   expect(found).toMatch(/„67 ms“ bricht um/);
   expect(found).not.toMatch(/68 ms/);
+});
+
+test('Gegenprobe (Auftrag 55): schmaler Text mit Zahl und Einheit wird gefunden, ein Satz aus Text und .nr-Hüllen nicht stückweise, gleiche Raster-Spalten nicht', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => {
+    const d = document.createElement('div');
+    d.innerHTML = '<div style="white-space:pre-line;width:300px">So 22.11.: <span class="nr">83 min</span>, <span class="nr">11 km</span>,\nPuls 141\nok\nmüde\nleicht</div>'
+      + '<div style="width:40px">Lauf <span class="nr">10 km</span> locker im Grundbereich</div>'
+      + '<div class="card"><div style="display:grid;grid-template-columns:1fr 1fr"><div>Gleiche Spalte mit <span class="nr">12:41 h</span>, wenn du den Plan durchziehst</div><div>rechts</div></div></div>'
+      + '<div class="card"><div style="display:grid;grid-template-columns:1fr 4fr"><div>Gequetschte Spalte mit <span class="nr">12 km</span> und noch mehr Text</div><div>rechts</div></div></div>';
+    document.querySelector('main')!.prepend(d);
+  });
+  const narrow = (await narrowText(page)).join('\n');
+  expect(narrow).toMatch(/„Lauf 10 km locker/);
+  expect(narrow).not.toMatch(/So 22\.11\./);
+  const squeezed = (await squeezedText(page)).join('\n');
+  expect(squeezed).toMatch(/Gequetschte Spalte/);
+  expect(squeezed).not.toMatch(/Gleiche Spalte/);
 });
 
 test('A17 Gegenprobe Felder: der Prüfer findet zwei Felder einer Zeile auf verschiedener Höhe', async ({ page }) => {
