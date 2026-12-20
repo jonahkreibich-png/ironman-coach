@@ -62,7 +62,7 @@ test('Einheit Laufen: Dauer, Pace, Test-Pace und km-Abschnitt nur mit Ziffern; �
   await typeTime(pace, '530', '5:30', '= 5 min 30 s pro km');
   await expect.poll(async () => (await stored(page)).sessions.lt39.metrics.pace).toBe('5:30');
   await typeTime(pace, '5,3', '5,3');
-  await expect(hintOf(pace).locator('[data-act="tf-pick"]')).toHaveText(['5:30', '5:18 (5,3 min)']);
+  await expect(hintOf(pace).locator('[data-act="tf-pick"]')).toHaveText(['5:30', '5:18 (5 min 18 s)']);
   expect((await stored(page)).sessions.lt39.metrics.pace).toBe('5:30');
   await hintOf(pace).locator('[data-act="tf-pick"]', { hasText: '5:18' }).click();
   await expect.poll(async () => (await stored(page)).sessions.lt39.metrics.pace).toBe('5:18');
@@ -133,7 +133,7 @@ test('Ablauf: Wiederholung (Dauer, Pace, Pause), ganzer Satz und Abschnitt nur m
   await expect.poll(async () => (await stored(page)).sessions.iv39.metrics.intervals[+i!]).toMatchObject({ sec: 242, pace: '4:12', restSec: 90 });
   // unklar „4,1“: Nachfrage, gespeichert bleibt 4:12
   await typeTime(pace, '4,1', '4,1');
-  await expect(hintOf(pace).locator('[data-act="tf-pick"]')).toHaveText(['4:10', '4:06 (4,1 min)']);
+  await expect(hintOf(pace).locator('[data-act="tf-pick"]')).toHaveText(['4:10', '4:06 (4 min 6 s)']);
   expect((await stored(page)).sessions.iv39.metrics.intervals[+i!].pace).toBe('4:12');
   await hintOf(pace).locator('[data-act="tf-pick"]', { hasText: '4:10' }).click();
   await expect.poll(async () => (await stored(page)).sessions.iv39.metrics.intervals[+i!].pace).toBe('4:10');
@@ -176,7 +176,7 @@ test('Schwellen: Laufpace und CSS nur mit Ziffern, Nachfrage bei „4,3“', asy
   await typeTime(tp, '445', '4:45', '= 4 min 45 s pro km');
   await expect.poll(async () => (await stored(page)).profile?.thresholds?.thresholdPaceRunSec).toBe(285);
   await typeTime(tp, '4,3', '4,3');
-  await expect(hintOf(tp).locator('[data-act="tf-pick"]')).toHaveText(['4:30', '4:18 (4,3 min)']);
+  await expect(hintOf(tp).locator('[data-act="tf-pick"]')).toHaveText(['4:30', '4:18 (4 min 18 s)']);
   expect((await stored(page)).profile.thresholds.thresholdPaceRunSec).toBe(285);
   await hintOf(tp).locator('[data-act="tf-pick"]').first().click();
   await expect.poll(async () => (await stored(page)).profile?.thresholds?.thresholdPaceRunSec).toBe(270);

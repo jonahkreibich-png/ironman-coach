@@ -252,12 +252,12 @@ export function tfFill(root: ParentNode | null | undefined): void {
     } catch (e) { /* Anzeige darf nie scheitern */ }
   });
 }
-/* Knopf der Nachfrage: „5:30“ / „5:18 (5,3 min)“ bzw. bei langen Zeiten in Worten („1 h 30 min“ / „1 min 30 s“) */
+/* Knopf der Nachfrage: „5:30“ / „5:18 (5 min 18 s)“ – nie „5,3 min“ (Fehlerart A8, gefunden vom Zufalls-Tester) bzw. bei langen Zeiten in Worten („1 h 30 min“ / „1 min 30 s“) */
 function askLabel(s: number, kind: TimeKind, raw: string): string {
   if (kind === 'min' || kind === 'minShort' || kind === 'hms') return timeWords(s);
   const clock = fmtTimeInput(s, kind);
   const m = /^(\d+)[,.](\d)$/.exec(raw.replace(/\s/g, ''));
-  return m && s === +m[1] * 60 + +m[2] * 6 ? `${clock} (${m[1]},${m[2]} min)` : clock;
+  return m && s === +m[1] * 60 + +m[2] * 6 ? `${clock} (${timeWords(s)})` : clock;
 }
 const TF_LAST = new WeakMap<HTMLElement, string>();
 if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {

@@ -6954,7 +6954,7 @@
    }
   ],
   "gefunden": "2026-12-19",
-  "behoben": false
+  "behoben": true
  },
  {
   "who": "n57-mama",
@@ -7857,7 +7857,7 @@
    }
   ],
   "gefunden": "2026-12-19",
-  "behoben": false
+  "behoben": true
  },
  {
   "who": "n28-tri-long",
@@ -9416,6 +9416,6 @@
    }
   ],
   "gefunden": "2026-12-20",
-  "behoben": false
+  "behoben": true
  }
 ]

@@ -34,7 +34,7 @@ Regel für Texte an einer Stelle: `tests/helpers/anzeige-regeln.ts` (`badText`) 
 | D3 Aufklappen uneinheitlich | Aufklapp-Zeile ohne Pfeil, weil ein eigenes `<details>` statt `more()` gebaut wurde | wie D1 | „Details“ im Scores-Fenster |
 
 | A7 verzerrter Punkt | ein runder Punkt in einer gestreckten Grafik wird zum Oval (A53: Endpunkt der Mini-Linie 7×6 px, weil die ganze Linie in die Breite gezogen wird) | `distorted` in `pruefer.ts`, läuft im Anzeige-Prüfer (alle Bildschirme, altes und neues Design); Gegenprobe mit dem alten Punkt rot | Mini-Linie unter Fortschritt |
-| A8 Minuten mit Komma | „22,5 min“ statt „22:30 min“ (Hauptteil 22,5 min neben „23 min“ an anderer Stelle) | `badText` (A8) in allen Anzeige-Prüfern, `textIssues` in `shared/texttidy.ts`; eine Stelle für Dauer-Text: `duration()` in `shared/i18n.ts` | Ablauf 15.12. (A54) |
+| A8 Minuten mit Komma | „22,5 min“ statt „22:30 min“ (Hauptteil 22,5 min neben „23 min“ an anderer Stelle) | `badText` (A8) in allen Anzeige-Prüfern, `textIssues` in `shared/texttidy.ts`; eine Stelle für Dauer-Text: `duration()` in `shared/i18n.ts` | Ablauf 15.12. (A54); Zufalls-Tester A55: Rückfrage im Zeitfeld „12:30 (12,5 min)“ → „12:30 (12 min 30 s)“ |
 | A9 Angst-Wort | Belastungszahl mit „hohes Verletzungsrisiko“, obwohl sie keine Verletzung vorhersagt | `badText` (A9); `trends.test.ts` prüft alle Trend-Karten | ACWR-Karte (A54) |
 
 ## Ausgelassenes und Rückfragen (Auftrag 53)
