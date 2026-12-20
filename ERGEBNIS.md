@@ -1,3 +1,64 @@
+# Auftrag 55: Design „B neu“ hochwertig (20.12.)
+
+**Stand:** Nur in der Test-App (https://stamio-test.pages.dev, Mehr → oben „Bisher / B neu“). Die echte App bleibt unverändert, bis du „ja“ sagst. Textkorrekturen, die für beide Designs gelten, sind unten markiert (beide).
+
+**Bilder mit deinen echten Daten** (nur auf diesem Rechner, nicht im öffentlichen Repo): `docs/design/a55/vergleich.png` (iPhone 15 Pro, hell und dunkel), `docs/design/a55/se.png` (iPhone SE), `docs/design/a55/design.png` (Baukasten). Alle Bausteine in der Test-App unter `#/design` (Mehr → „Alle Bausteine ansehen“).
+
+## Grundlage
+- Feste Regeln in `docs/design/system.md`: Abstände 4–32, 7 Schriftstufen, Ecken 8/12/16/20/rund, Karten ohne Rahmen, Tippflächen ab 44, Kopf fast deckend.
+- Alles als Variablen in `web/src/ds.css`; Bausteine in `web/src/kit.ts` (Karte, Kennzahl, Ring, Banner, Liste, Blatt, Umschalter, Diagramm).
+
+## Bildschirme
+| Bildschirm | Vorher | Jetzt |
+|---|---|---|
+| Heute | Ring, Wort und Satz gequetscht; mehrere Hinweis-Karten; „Erledi/gt“ | Ring mit Wort in Ampelfarbe, Satz darunter; Hinweise in einem Banner; Titel ohne doppelte Dauer; Kennzahlen auf einer Linie |
+| Einheit | 3 große Zahlen, Titel mit „· 40 min“, zwei Pfeile im Kasten „angepasst“ | Geplant / Gemacht als Tabelle; Datum · Sport eine Zeile; ein Pfeil (beide) |
+| Plan | Wochentitel über 3 Zeilen | „Woche 14“, Block und Ziel klein darunter; „3 von 7“ im Ring |
+| Fortschritt / Trends | „fortgeschritt/en“, „Temperaturab/weichung“, „▲ +1 6 Wo.“, „Gesunken um 446“ | Wörter ganz; „▲ +1 in 6 Wo.“ (beide); „Gesunken um 7 min“ (beide) |
+| Coach | öffnete unter dem Titel; „67 / ms“ getrennt | erste neue Nachricht unter dem Kopf; Zahl und Einheit bleiben zusammen (beide) |
+| Mehr | – | Gruppen wie iOS; Design-Schalter mit Link zum Baukasten |
+| Blätter | Titel zweizeilig, Felder versetzt | Titel eine Zeile (sonst eine Stufe kleiner), Beschriftung über dem Feld, Felder auf einer Linie, Knopf unten fest |
+
+Texte für alle (beide Designs): Ampel-Gründe „…, nur 6,4 h geschlafen“ (vorher „Nur“ mitten im Satz), „Temperatur erhöht – wirst du krank?“, „Hauptteil 40:10 statt 20 min“ (vorher „40,2“), „7-9 h“ bricht nicht mehr vor dem h um.
+
+## Prüfliste je Bildschirm (automatisch, iPhone SE und 15 Pro, hell und dunkel)
+| Prüfung | Heute | Einheit (3 Zustände) | Plan | Fortschritt | Trends | Coach | Mehr | Werte-Blatt | Baukasten |
+|---|---|---|---|---|---|---|---|---|---|
+| Abstände, Schrift, Ecken, Rahmen nach system.md | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+| Kontrast, Tippflächen ab 44 | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+| Titel eine Zeile | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+| nichts unter Kopf oder Leiste | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+| kein Wort mitten getrennt (A18) | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+| ein Pfeil je Aufklapp-Zeile (A19) | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+| Felder auf einer Linie, Beschriftung ganz | ja | ja | ja | ja | ja | ja | ja | ja | ja |
+Dazu der Anzeige-Prüfer auf allen Seiten (beide Designs) und die Bilder oben von Hand durchgesehen (2 Runden: erst Heute und Einheit, dann der Rest).
+
+## Gefundene Fehler (Fehlerart in docs/fehlerarten.md, jeweils mit Prüfer für die ganze Art)
+| Fehler | Fehlerart | Prüfer |
+|---|---|---|
+| Coach öffnete unter dem Titel, Inhalt unter der Leiste | A16 | „verdeckt“ auf allen Bildschirmen |
+| Schrift, Abstände, Ecken, Rahmen uneinheitlich; Felder versetzt; „Bereitsc…“ abgeschnitten | A17 | Design-Prüfer mit neuen Regeln (Felder, Beschriftung) |
+| „Erledi/gt“, „fortgeschritt/en“, „Temperaturab/weichung“ | A18 (neu) | `brokenWords` |
+| zwei Pfeile im Kasten „angepasst“ | A19 (neu) | `doubleMarker` (gemessen) |
+| „Gesunken um 446 in 3 Wochen“ (Sekunden) | A20 (neu) | Unit-Test über alle Diagramm-Formate |
+| „40,2 statt 20 min“, Zeitfeld „12:30 (12,5 min)“ | A8 | Regel erweitert, Zufalls-Tester |
+| „7-9 / h“, „67 / ms“ getrennt | A11 | erweitert auf Zahl + Einheit |
+| Tests nahmen die neueste echte Sicherung | T23 | Prüfer im Pflicht-Test |
+| Layout-Prüfer meldete mit „…“ abgeschnittenen, unsichtbaren Text | Fehlalarm | misst nur den sichtbaren Teil |
+
+## Mutationstest (eingebaute Fehler, die die Tests finden müssen)
+| Bereich | Auftrag 54 | Auftrag 55 |
+|---|---|---|
+| Plan | 20 von 24 | 20 von 24 |
+| Ablauf | 21 von 21 | 20 von 21 → mit neuem Grenz-Test 21 von 21 |
+| Uhr-Zuordnung | 22 von 23 | 22 von 23 |
+| Scores | 17 von 21 | 18 von 21 |
+| Prognose | 23 von 23 | 23 von 23 |
+| Zwei von drei | 22 von 23 | 22 von 23 |
+| Felder | 22 von 22 | 22 von 22 |
+| Mitteilungen | 22 von 22 | 22 von 22 |
+| **Gesamt** | **169 von 179 (94 %)** | **170 von 179 (95 %)** |
+
 # Auftrag 54: eine Quelle je Zahl, Belastung, Cardiofitness, Trends, Langzeit-Simulation, Design-Entwürfe (19.12.)
 
 **Stand:** **3.45.0 ist live** (19.12., 3. Versuch, geprüft, 10 Minuten ohne Startfehler). Vorher gesichert, Start-Test aller echten Nutzer fehlerfrei, Vergleichslauf: 3 Abweichungen bei dir, alle erklärt (Folge von 1a). Deine 2 alten Einheiten und der doppelte Titel bei Nutzer 5 sind danach über den normalen Abgleich repariert (mit Sicherung, Ergebnis nachgelesen). Das neue Design gibt es weiter nur in stamio-test. `entwicklung` ist gepusht; `main` ziehe ich erst nach deinem Wort nach.

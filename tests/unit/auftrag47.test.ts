@@ -45,6 +45,11 @@ describe('Punkt 1: Strecke im Namen, ähnliche Sätze', () => {
     const d = doneSummary(mk('run', 3, 3), st(r600.slice(0, 3)), null, THR, 'run')!;
     expect(d.changes).toEqual([]); expect(d.title).toBe('Lauf 3 × 600 m Schwelle');
   });
+  it('Grenze der Toleranz bei kurzen Wiederholungen: 5 s gleich, 6 s anders (Mutationstest A55)', () => {
+    const rows = (sec: number) => [0, 1, 2].map(i => ({ ti: i, set: 1, full: true, sec }));
+    expect(doneSummary(mk('run', 3, 1), st(rows(65)), null, THR, 'run')!.changes).toEqual([]);
+    expect(doneSummary(mk('run', 3, 1), st(rows(66)), null, THR, 'run')!.changes.join(' ')).toMatch(/statt/);
+  });
   it('nach Zeit gelaufen, Strecke nur gemessen: Name bleibt nach der Zeit', () => {
     const rows = [577, 583, 590].map((m, i) => ({ ti: i, set: 1, full: true, sec: 180, m }));
     const d = doneSummary(mk('run', 3, 3), st(rows), null, THR, 'run')!; expect(d.title).toBe('Lauf-Intervalle 3×3 min'); expect(d.changed).toBe(false);

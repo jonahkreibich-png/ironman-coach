@@ -1,5 +1,12 @@
 # Für Jonah
 
+**Neues Design ansehen (Auftrag 55):**
+1. https://stamio-test.pages.dev öffnen → Mehr → oben „B neu“ wählen.
+2. Heute, eine Einheit, Plan, Fortschritt, Coach und Mehr ansehen (hell und dunkel).
+3. Schreib mir „ja“, dann kommt es in die echte App – oder was dir nicht gefällt.
+
+---
+
 **Nach dem Update auf 3.45.0:**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
 2. Sonst nichts. Das neue Design (Auftrag 55) kommt erst nach deinem „ja“.
