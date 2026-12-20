@@ -100,10 +100,10 @@ export function splitUnit(s: string): { v: string; u: string; ca: boolean } {
 }
 /** große Kennzahl: Zahl (gerundete Schrift), Einheit klein und grau, Beschriftung darunter; size s = Abschnittsgröße (für Wörter) */
 export function metric(m: Metric, size: '' | 's' | 'l' = ''): string {
-  return `<div class="k-metric ${size}" data-metric><div class="k-mv"><b>${esc(m.v)}</b>${m.u ? `<span class="k-unit">${esc(m.u)}</span>` : ''}</div><div class="k-ml">${esc(m.l)}</div>${m.c ? `<div class="k-mc ${m.trend || ''}">${esc(m.c)}</div>` : ''}</div>`;
+  return `<div class="k-metric ${size}" data-metric><div class="k-mv"><b>${esc(m.v)}</b>${m.u ? ` <span class="k-unit">${esc(m.u)}</span>` : ''}</div><div class="k-ml">${esc(m.l)}</div>${m.c ? `<div class="k-mc ${m.trend || ''}">${esc(m.c)}</div>` : ''}</div>`;
 }
 export function metrics(list: Metric[], size: '' | 's' | 'l' = ''): string {
-  return list.length ? `<div class="k-metrics" style="--n:${list.length}">${list.map(m => metric(m, size || (/\d/.test(m.v) ? '' : 's'))).join('')}</div>` : '';
+  return list.length ? `<div class="k-metrics" style="--n:${list.length}">${list.map(m => metric(m, size || (/^[\d.,:]{1,5}$/.test(String(m.v).trim()) ? '' : 's'))).join('')}</div>` : '';
 }
 /** schmales Hinweis-Banner: ein Satz, links ein Farbstreifen (Status), optional ein Knopf */
 export function banner(text: string, o: { kind?: 'info' | 'warn' | 'bad' | 'good'; icon?: string; act?: string; data?: Record<string, string>; label?: string } = {}): string {
@@ -315,6 +315,12 @@ export function openSheet(title: string, render: () => string): void {
   $('#sheetPanel').innerHTML = nowrapRanges(sheetRender()); tfFill($('#sheetPanel'));
   $('#sheet').hidden = false; document.body.style.overflow = 'hidden';
   if (fresh) { $('#sheetPanel').scrollTop = 0; $('#sheet').scrollTop = 0; }  // erst sichtbar, sonst wirkt es nicht
+  fitSheetTitle();
+}
+/** Auftrag 55 („B neu“): Blatt-Titel einzeilig – passt er in 22 nicht, eine Stufe kleiner (17, system.md) */
+function fitSheetTitle(): void {
+  const h = document.querySelector('#sheetPanel .sheet-h h2') as HTMLElement | null; if (!h || document.documentElement.dataset.look !== 'neu') return;
+  h.classList.remove('k-long'); if (h.scrollWidth > h.clientWidth + 1) h.classList.add('k-long');
 }
 /* Auftrag 37: aufgeklappte Bereiche nach dem Neuzeichnen wiederfinden. Vorher über den Text der Überschrift – gleich lautende Bereiche
    („Satz bearbeiten“, „Lage, Hilfsmittel …“) klappten dann alle auf, sobald man in einem etwas änderte. Jetzt über eine feste Kennung
@@ -354,7 +360,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 export function refreshSheet(): void {
   if (pressing) { pendingRefresh = true; return; }
   pendingRefresh = false;
-  if (sheetRender && !$('#sheet').hidden) redrawPanel($('#sheetPanel'), sheetRender());
+  if (sheetRender && !$('#sheet').hidden) { redrawPanel($('#sheetPanel'), sheetRender()); fitSheetTitle(); }
   refreshSub();
 }
 const closeHooks: (() => void)[] = [];

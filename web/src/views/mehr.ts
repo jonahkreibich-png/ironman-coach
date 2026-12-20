@@ -90,7 +90,7 @@ function profileCard(): string {
 }
 
 export function lookSwitch(): string {
-  return `<div class="card look-switch" data-look-switch><div class="spread"><span class="grow"><b>Neues Design ausprobieren</b><br><span class="xs muted">Nur in der Test-Umgebung. Alle Bausteine: <button class="link" data-act="go-sub" data-sub="design">Bausteine</button></span></span></div><div class="seg" role="group" aria-label="Design">${LOOKS.map(([v, l]) => `<button class="${lookOf() === v ? 'on' : ''}" data-act="set-look" data-v="${v}" aria-pressed="${lookOf() === v}">${l}</button>`).join('')}</div></div>`;
+  return `<div class="card look-switch" data-look-switch><div class="spread"><span class="grow"><b>Neues Design ausprobieren</b><br><span class="xs muted">Nur in der Test-Umgebung. <button class="link" data-act="go-sub" data-sub="design">Alle Bausteine ansehen</button></span></span></div><div class="seg" role="group" aria-label="Design">${LOOKS.map(([v, l]) => `<button class="${lookOf() === v ? 'on' : ''}" data-act="set-look" data-v="${v}" aria-pressed="${lookOf() === v}">${l}</button>`).join('')}</div></div>`;
 }
 export function renderMehr(): string {
   const q = norm(QUERY.trim());

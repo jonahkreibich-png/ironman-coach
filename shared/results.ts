@@ -263,9 +263,10 @@ export const omitLabel = (k: string | undefined) => OMIT_WORD[k || ''] || 'ohne 
 const stripNums = (t: string) => String(t || '').replace(/\s*\d+(?:[.,]\d+)?\s*×\s*\d+(?:[.,]\d+)?\s*(?:min|s|m)\b|\s*\(\s*\d{1,3}(?:\.\d{3})*\s*m\s*\)|\s*\d+(?:[.,]\d+)?\s*(?:min|km|m)\b/g, '').replace(/\s+mit\s*$/, '').replace(/\s{2,}/g, ' ').trim();
 const fmtMin = (m0: number) => { const m = Math.round(m0); /* Auftrag 54: erst runden (sonst „1 h 60 min“) */ return m >= 60 && m % 60 ? `${Math.floor(m / 60)} h ${Math.round(m % 60)} min` : m >= 60 ? `${m / 60} h` : `${m} min`; };
 /** Titel dessen, was wirklich gemacht wurde („Rad Zone 2 · 60 min“); ohne Änderung der geplante Titel */
-export function actualTitle(s: any, st: any, act: any = null): string {
+/** o.noDur: ohne „· 40 min“ – für Stellen, die die Dauer gleich darunter zeigen (Auftrag 55, Einheit „Geplant / Gemacht“; jede Zahl nur einmal) */
+export function actualTitle(s: any, st: any, act: any = null, o: { noDur?: boolean } = {}): string {
   const c = changedOf(st); if (!c) return s.title;
-  const min = resultNumber(actualMetrics(st || {}, act).min); const dur = min ? ` · ${Math.round(min)} min` : '';
+  const min = resultNumber(actualMetrics(st || {}, act).min); const dur = min && !o.noDur ? ` · ${Math.round(min)} min` : '';
   const sp = SPORT_NAME[actualSport(s, st)] || 'Training'; const z = changeZone(st, s);
   if (c.kind === 'easy') return `${sp} Zone ${z}${dur}`;
   if (c.kind === 'harder') return `${sp} härter (Zone ${z})${dur}`;

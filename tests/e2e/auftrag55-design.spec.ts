@@ -52,7 +52,10 @@ test('A17 Gegenprobe: der Prüfer findet Schrift, Abstand, Ecke, Rahmen, Kontras
 
 for (const look of ['alt', 'b'] as const) test(`A16 Coach (${look === 'alt' ? 'Bisher' : 'B neu'}): die erste neue Nachricht beginnt beim Öffnen unter dem Kopf`, async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
-  await seedAll(page); if (look === 'b') await useNewLook(page);
+  // 14 Nachrichten (mehr als ein Bildschirm), die letzten 3 ungelesen: der Coach öffnet an der ersten ungelesenen
+  await seedAll(page, d => { const now = Date.now(); d.coachMsgs = Object.fromEntries(Array.from({ length: 14 }, (_, i) => { const id = 'msg-a55-' + i;
+    return [id, { id, at: now - (14 - i) * 3600e3, date: TODAY, kind: i % 3 ? 'info' : 'adjust', from: 'coach', title: 'Hinweis ' + (i + 1), text: 'Kurzer Text zur Woche. Zweiter Satz mit etwas mehr Inhalt, damit die Karte zwei Zeilen hat.', unread: i >= 11 }]; })); });
+  if (look === 'b') await useNewLook(page);
   await page.goto('/?go=heute'); await app(page);
   await page.locator('.tabbar [data-tab="coach"]').click();
   await expect(page.locator('.feed [data-msg]').first()).toBeVisible();
@@ -88,8 +91,9 @@ test('Baukasten #/design: jeder Baustein hell und dunkel', async ({ page }) => {
   // Blatt: Griff, Titel, Beschriftung über dem Feld, Hauptknopf
   await page.locator('[data-ds-panel="light"] [data-act="ds-sheet"]').click();
   await expect(page.locator('#sheetPanel .sheet-grip')).toBeVisible();
-  const lab = await page.locator('#sheetPanel label[for="ds-f1"]').boundingBox(); const inp = await page.locator('#sheetPanel #ds-f1').boundingBox();
-  expect(lab!.y + lab!.height).toBeLessThanOrEqual(inp!.y + 1);
+  // beide im selben Augenblick messen (das Blatt federt noch herein)
+  const [labBottom, inpTop] = await page.evaluate(() => [document.querySelector('#sheetPanel label[for="ds-f1"]')!.getBoundingClientRect().bottom, document.querySelector('#sheetPanel #ds-f1')!.getBoundingClientRect().top]);
+  expect(labBottom).toBeLessThanOrEqual(inpTop + 1);
   // auch über Mehr erreichbar
   await page.goto('/?go=mehr'); await app(page);
   await expect(page.locator('[data-act="go-sub"][data-sub="design"]')).toBeVisible();

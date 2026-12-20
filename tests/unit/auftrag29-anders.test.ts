@@ -26,6 +26,14 @@ describe('Titel zeigt, was wirklich gemacht wurde', () => {
     const os = done(45, { asPlanned: false, changed: { kind: 'otherSport', sport: 'run' } });
     expect(actualTitle(s, os)).toBe('Laufen · 45 min'); expect(actualSport(s, os)).toBe('run');
   });
+  test('Auftrag 55: ohne Dauer, wenn sie gleich darunter steht (noDur)', () => {
+    const o = { noDur: true };
+    expect(actualTitle(s, done(40, { asPlanned: false, changed: { kind: 'shorter' } }), null, o)).toBe('Rad-Intervalle Sweet Spot (Gravelbike) (kürzer)');
+    expect(actualTitle(s, done(60, { asPlanned: false, changed: { kind: 'easy', reason: 'tired' } }), null, o)).toBe('Rad Zone 2');
+    expect(actualTitle(s, done(45, { asPlanned: false, changed: { kind: 'otherSport', sport: 'run' } }), null, o)).toBe('Laufen');
+    // abgebrochen nennt die Minuten weiter: dort ist „nach 25 min“ die Aussage selbst
+    expect(actualTitle(s, done(25, { asPlanned: false, changed: { kind: 'aborted' } }), null, o)).toMatch(/abgebrochen nach 25 min/);
+  });
   test('so wie geplant: unverändert', () => {
     const st = done(75, { asPlanned: true });
     expect(changedOf(st)).toBeNull(); expect(actualTitle(s, st)).toBe(s.title); expect(plannedLine(s, st)).toBe('');

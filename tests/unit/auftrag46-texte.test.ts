@@ -402,7 +402,7 @@ describe('Auftrag 55: neue Texte', () => {
   test('Heute (Etwas nicht okay?, Als Nächstes, Hinweise), Einheit (Details), Design-Schalter: ohne Befund und ohne Fachwort', () => {
     const xs = [DE['heute.notOk'], DE['heute.notOkSick'], DE['heute.notOkPain'], DE['heute.notOkValues'], DE['heute.next'], DE['heute.hintsN'].replace('{n}', '3'), DE['sess.details'], DE['sub.design'],
       'Eintragen', 'Erledigt', 'Geplant', 'Gemacht', 'Dauer', 'Dauer, ungefähr', 'Strecke', 'Strecke, ungefähr', 'Bereich', 'Bisher', 'B neu',
-      'Nur in der Test-Umgebung. Alle Bausteine:', 'Alle Bausteine von „B neu“, hell und dunkel.'];
+      'Nur in der Test-Umgebung.', 'Alle Bausteine ansehen', 'Alle Bausteine von „B neu“, hell und dunkel.'];
     for (const x of xs) { expect(textIssues(x), x).toEqual([]); expect(jargonIssues(x), x).toEqual([]); }
     for (const k of ['heute.notOk', 'heute.next', 'sess.details', 'sub.design']) expect(DE[k].length, k).toBeLessThanOrEqual(TITLE_MAX);
     // Erklärzeilen unter einem Titel wiederholen den Titel nicht

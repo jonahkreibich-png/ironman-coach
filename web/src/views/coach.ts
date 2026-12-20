@@ -275,7 +275,9 @@ export function warmCoach(): void {
 export function scrollCoachOpen() {
   showQuick(true);
   const all = [...document.querySelectorAll('.feed [data-msg]')] as HTMLElement[]; if (!all.length) return;
-  const target = (document.querySelector('.feed [data-unread]') as HTMLElement | null) || all[all.length - 1];
+  // neu = die ungelesenen am Ende des Verlaufs (nach der letzten gelesenen); keine → unten bei der neuesten
+  let i = all.length; while (i > 0 && all[i - 1].hasAttribute('data-unread')) i--;
+  const target = all[Math.min(i, all.length - 1)];
   const head = document.querySelector('.top') as HTMLElement | null; const hb = head ? head.getBoundingClientRect().bottom : 0;
   const max = document.documentElement.scrollHeight - window.innerHeight;
   window.scrollTo(0, Math.max(0, Math.min(max, target.getBoundingClientRect().top + window.scrollY - hb - 12)));

@@ -6598,5 +6598,2824 @@
   ],
   "gefunden": "2026-12-19",
   "behoben": false
+ },
+ {
+  "who": "demo",
+  "seed": 723652395,
+  "found": "Schritt 86 (fill #fd-pace „12,5“): Z4 A8 Minuten mit Komma: „12:30 (12,5 min)“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-12\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"w4-mo-team\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-18\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\32 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-add\"][data-tk=\"custom\"][data-tid=\"custom-draft27-run\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-dashboard-toggle\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "715"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ heute\\ keine\\ Zeit\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ heute\\ keine\\ Zeit\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-12\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"lex\"][data-q=\"ATL\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-adjustments\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-08\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-dashboard-toggle\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-05\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-06\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"lex\"][data-q=\"TSB\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"vorlagen\"][data-q=\"trainingsvorlagen\\ schwimmen\\,\\ radfahren\\,\\ laufen\\ und\\ kraft\\ vorlage\\ vorlagen\\ kraft\\ ubungen\\ einheiten\\ training\"]"
+   },
+   {
+    "a": "select",
+    "sel": "#tpl-filter",
+    "v": "2"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"tpl-new\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"tpl-save\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"strength\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"strength-new\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#strength-0-restSec",
+    "v": "42"
+   },
+   {
+    "a": "scroll",
+    "v": "938"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-06\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-toggle\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\35 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-on\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-go\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-jump\"][data-id=\"msg-a-1791955800000\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ heute\\ keine\\ Zeit\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-opt\"][data-id=\"msg-a-1791955800000\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Tag\\ tauschen\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "abc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Mach\\ die\\ Einheit\\ heute\\ kürzer\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "684"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-opt\"][data-id=\"msg-a-1791955800000\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Wie\\ läuft\\ es\\ mit\\ meinem\\ Ziel\\?\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#hist-q",
+    "v": "abc"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ heute\\ keine\\ Zeit\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-16\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"edit-move\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ed-km",
+    "v": "-0"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-week\"][data-f=\"\\31 \\.1\"][data-w=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-10-15\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "1099"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-km",
+    "v": "0"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-add\"][data-tk=\"custom\"][data-tid=\"custom-draft27-run\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "398"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"sub-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-pace",
+    "v": "12,5"
+   }
+  ],
+  "gefunden": "2026-12-19",
+  "behoben": false
+ },
+ {
+  "who": "n57-mama",
+  "seed": 723969518,
+  "found": "Schritt 222 (tap #app button[data-act=\"go-sub\"][data-sub=\"design\"]): Z4 A2 leere Einheit: „min“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-on\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-12\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-30\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 3\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-01-24\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"g261109w11-so-4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-21\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"lex\"][data-q=\"TSB\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-21\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "scroll",
+    "v": "1189"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-08\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-03\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\31 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"intensity\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": " 7 "
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"strength\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1"
+   },
+   {
+    "a": "scroll",
+    "v": "788"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-02\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-08\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ms-add\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"goal\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "739"
+   },
+   {
+    "a": "scroll",
+    "v": "665"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "999999"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"intensity\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"fitness\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"efficiency\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"goal\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"bike\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-11\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-05\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-adjustments\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-07\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-12-08\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-03\"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "0"
+   },
+   {
+    "a": "scroll",
+    "v": "251"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-so-3\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-07\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": " 7 "
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-06\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-03\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#hist-q",
+    "v": "0"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-send\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-mi-1\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": ""
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-opt\"][data-id=\"msg-a-1794205800000\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Mach\\ die\\ Woche\\ leichter\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": " 7 "
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notes-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": ""
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"CTL\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"zonen\"][data-q=\"zonen\\ und\\ tests\\ schwellen\\,\\ zonen\\,\\ tests\\,\\ ampel\\ puls\\ schwellenpuls\\ pace\\ tempo\\ ftp\\ watt\\ css\\ maxpuls\\ zonen\\ ampel\\ ruhepuls\\ hrv\\ score\\ test\\ training\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-adj\"][data-sport=\"swim\"][data-d=\"-\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-adj\"][data-sport=\"strength\"][data-d=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-adj\"][data-sport=\"bike\"][data-d=\"\\31 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-adj\"][data-sport=\"strength\"][data-d=\"\\31 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#r-hrv",
+    "v": "12,5"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-adj\"][data-sport=\"bike\"][data-d=\"-\\31 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-adj\"][data-sport=\"swim\"][data-d=\"\\31 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#r-hrv",
+    "v": "12,5"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"profil\"][data-q=\"dein\\ profil\\ profil\\ ziele\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-inj",
+    "v": "0"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"werte\"][data-q=\"werte\\ morgenwerte\\,\\ verlaufe\\,\\ belastung\\ morgenwerte\\ ruhepuls\\ hrv\\ schlaf\\ gewicht\\ belastung\\ ctl\\ atl\\ tsb\\ form\\ werte\\ und\\ essen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"SpO2\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"ausruestung\"][data-q=\"ausrustung\\ rader\\,\\ schwimm-hilfsmittel\\,\\ laufschuhe\\ rad\\ rader\\ fahrrad\\ rolle\\ smart\\ trainer\\ wattmesser\\ pull\\ buoy\\ kickbrett\\ flossen\\ paddles\\ schnorchel\\ laufschuhe\\ schuhe\\ training\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"cs-gear\"][data-v=\"paddles\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"cs-bike\"][data-v=\"trainer\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "209"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"stage-discard\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "329"
+   },
+   {
+    "a": "select",
+    "sel": "#cs-pw-gravel",
+    "v": "0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"cs-bike\"][data-v=\"road\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"vorlagen\"][data-q=\"trainingsvorlagen\\ schwimmen\\,\\ radfahren\\,\\ laufen\\ und\\ kraft\\ vorlage\\ vorlagen\\ kraft\\ ubungen\\ einheiten\\ training\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-no\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-tab\"][data-tab=\"coach\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"coachset\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\34 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-remSleep",
+    "v": "1.500"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-10\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-14\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "486"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\34 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "157"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"lex\"][data-q=\"TSB\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\32 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-pace",
+    "v": "0"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-week-2026-11-08\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\31 y\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"sleep\"][data-trend=\"sleep\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"readiness\"][data-trend=\"readiness\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"goal\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "fill",
+    "sel": "#mehr-q",
+    "v": "5:30"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-look\"][data-v=\"b\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"essen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Lachs\\ mit\\ Kartoffeln\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#app input[data-ch=\"food-date\"]",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"snack\"][data-n=\"Banane\\ mit\\ Nüssen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Linsen-Dal\\ mit\\ Reis\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"breakfast\"][data-n=\"Brot\\ mit\\ Rührei\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-edit\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fe-protein",
+    "v": " 7 "
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#fe-carbs",
+    "v": "-3"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "scroll",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "12,5"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "42"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "0"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"essen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Lachs\\ mit\\ Kartoffeln\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"ueber\"][data-q=\"uber\\ stamio\\ \\ version\\ update\\ aktualisieren\\ installieren\\ app\\ fehlerprotokoll\\ uber\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "297"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"design\"]"
+   }
+  ],
+  "gefunden": "2026-12-19",
+  "behoben": false
+ },
+ {
+  "who": "n28-tri-long",
+  "seed": 725863978,
+  "found": "Schritt 381 (tap #app button[data-act=\"go-sub\"][data-sub=\"design\"]): Z4 A2 leere Einheit: „min“",
+  "steps": [
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Gesamt-Form\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"bike\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "1060"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "5:30"
+   },
+   {
+    "a": "scroll",
+    "v": "723"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"goal\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\31 y\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": " 7 "
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\34 w\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": ""
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\31 y\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "80"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"load\"][data-trend=\"load\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"all\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"hrv\"][data-trend=\"hrv\"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"efficiency\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ms-add\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"sleep\"][data-trend=\"sleep\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"recovery\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"all\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"sleep\"][data-trend=\"sleep\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"long\"][data-trend=\"long\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 5\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 8\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 3\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\39 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-24\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 7\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-09-19\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 5\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 9\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ heute\\ keine\\ Zeit\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Mir\\ geht\\ es\\ nicht\\ gut\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-03\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"bike\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"CTL\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "scroll",
+    "v": "944"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"bike\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"strength\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-block\"][data-b=\"food\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-h",
+    "v": "0"
+   },
+   {
+    "a": "select",
+    "sel": "#pf-sex",
+    "v": "2"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-block\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-birth",
+    "v": "42"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-birth",
+    "v": "0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-block\"][data-b=\"skills\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"zonen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-block\"][data-b=\"person\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"beruecksichtigungen\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"goal-new\"]"
+   },
+   {
+    "a": "select",
+    "sel": "#g-out",
+    "v": "3"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#mehr-q",
+    "v": "abc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"design\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ds-sheet\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ds-f2",
+    "v": "999999"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "scroll",
+    "v": "488"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-week-2026-11-08\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notes-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"note-add\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-tab\"][data-tab=\"coach\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"goal\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "999999"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"adherence\"][data-trend=\"adherence\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"efficiency\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\33 m\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"swim\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "-0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ms-add\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Gesamt-Form\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "0"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"efficiency\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1:05:00"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1:05:00"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"goal\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "42"
+   },
+   {
+    "a": "scroll",
+    "v": "3"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ms-add\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\33 m\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "abc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"swim\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"relations\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"recovery\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"relations\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "216"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Score\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#lexicon-search",
+    "v": "0"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1:05:00"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"bike\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Gesamt-Form\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"rhr\"][data-trend=\"rhr\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"recovery\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-13\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-adjustments\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-19\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-19\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 2\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"onboarding\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ob-jump\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ob-next\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": " 7 "
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-open\"][data-sid=\"g261109w1-mo-1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\32 \"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel rect[data-act=\"ab-open\"][data-key=\"rep\\:8\"][data-tk=\"session\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"iv-gear\"][data-g=\"fins\"][data-idx=\"\\38 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"iv-gear\"][data-g=\"paddles\"][data-idx=\"\\38 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"iv-move\"][data-i=\"\\38 \"][data-dir=\"-\\31 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"checkin-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-spo2",
+    "v": "1.500"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-restingHR",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-deepSleep",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "scroll",
+    "v": "528"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\35 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-send\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-mo-1\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "fill",
+    "sel": "#mehr-q",
+    "v": ""
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"g261109w1-mo-1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"g261109w1-mo-1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"essen\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#app input[data-ch=\"food-date\"]",
+    "v": " 7 "
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Lachs\\ mit\\ Kartoffeln\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"post\"][data-n=\"Skyr\\ mit\\ Haferflocken\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"snack\"][data-n=\"Banane\\ mit\\ Nüssen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Lachs\\ mit\\ Kartoffeln\"]"
+   },
+   {
+    "a": "select",
+    "sel": "#food-type",
+    "v": "5"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-later\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-no\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"g261109w1-mo-1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"missed-open\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-03-23\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\33 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "218"
+   },
+   {
+    "a": "scroll",
+    "v": "514"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-rpe\"][data-v=\"\\36 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "scroll",
+    "v": "1128"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\39 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-opt\"][data-id=\"msg-a-1794205800000\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"coachset\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"off\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"checkin-open\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-breathingRate",
+    "v": ""
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\30 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-12\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 3\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 3\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 5\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "52"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "scroll",
+    "v": "852"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-01\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-dashboard-toggle\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\39 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-toggle\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 3\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 3\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "scroll",
+    "v": "1007"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\38 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 8\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 7\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-02-16\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sign-flip\"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-edit\"][data-sid=\"g261109w15-mo-1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 5\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 2\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 3\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-add\"][data-w=\"\\35 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"edit-add-go\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"edit-add-go\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"sleep\"][data-trend=\"sleep\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": ""
+   },
+   {
+    "a": "scroll",
+    "v": "449"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"intensity\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ms-add\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "42"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ Urlaub\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"profil\"][data-q=\"dein\\ profil\\ profil\\ ziele\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "fill",
+    "sel": "#mehr-q",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-look\"][data-v=\"b\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-block\"][data-b=\"test\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"ob-single-apply\"]"
+   },
+   {
+    "a": "select",
+    "sel": "#pf-pal",
+    "v": "0"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-exp",
+    "v": "-0"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"rhr\"][data-trend=\"rhr\"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-open\"][data-id=\"adherence\"][data-trend=\"adherence\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"lex\"][data-q=\"Gesamt-Form\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#lexicon-search",
+    "v": "42"
+   },
+   {
+    "a": "select",
+    "sel": "#lexicon-topic",
+    "v": "3"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-14\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 7\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"checkin-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-go\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-15\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-13\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-add\"][data-tk=\"custom\"][data-tid=\"custom-draft27-run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"iv-add\"][data-tk=\"custom\"][data-tid=\"custom-draft27-run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"iv-count\"][data-d=\"\\31 \"][data-idx=\"\\30 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 3\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 8\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-02-25\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-open\"][data-key=\"sec\\:main\"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#sec-main-strideLen",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#subPanel button[data-act=\"sub-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-cardioRecovery",
+    "v": "12,5"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-adjustments\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 7\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-edit\"][data-sid=\"g261109w25-mi-3\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "1180"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-05-01\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 6\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 9\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-05-12\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"fd-feel\"][data-v=\"\\31 \"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-edit\"][data-sid=\"g261109w27-mi-4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"edit-save\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"edit-session-swap\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\31 y\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"intensity\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"darstellung\"][data-q=\"darstellung\\ \\ hell\\ dunkel\\ farbschema\\ design\\ heute\\ ansicht\\ einstellungen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-theme\"][data-v=\"dark\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-look\"][data-v=\"b\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-theme\"][data-v=\"light\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-theme\"][data-v=\"dark\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-theme\"][data-v=\"light\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-theme\"][data-v=\"dark\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "942"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"design\"]"
+   }
+  ],
+  "gefunden": "2026-12-20",
+  "behoben": false
  }
 ]

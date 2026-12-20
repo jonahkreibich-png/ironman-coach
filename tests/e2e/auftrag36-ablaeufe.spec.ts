@@ -72,7 +72,8 @@ test('Gesamt-Form „Warum?“: zählt die Belastung, Frische und Leistungs-Scor
   const why = page.locator('[data-form-why]');
   await why.locator('summary').click();
   await expect(why).toContainText('Zählt: deine Trainingsbelastung');
-  await expect(why).toContainText('Frische (TSB');
+  await expect(why).toContainText('Frische'); await expect(why).toContainText('zählt nicht mit');
+  await expect(why).not.toContainText('TSB'); // Auftrag 55: kein internes Kürzel
   await expect(why).toContainText('sonst würde Leistung doppelt zählen');
 });
 

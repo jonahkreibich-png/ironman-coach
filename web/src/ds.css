@@ -78,6 +78,10 @@
 [data-look="neu"] .list { padding: 0; overflow: hidden; }
 [data-look="neu"] .li { min-height: var(--tap); padding: var(--sp-3) var(--sp-4); border-top: 0; box-shadow: inset 0 .5px 0 color-mix(in srgb, var(--ink) 10%, transparent); }
 [data-look="neu"] .list > .li:first-child, [data-look="neu"] .list > :first-child .li, [data-look="neu"] .li:first-child { box-shadow: none; }
+/* Tage im Plan sind dieselbe Liste: gleiche Trennlinie, kein Rahmen */
+[data-look="neu"] .cday { border: 0; box-shadow: inset 0 .5px 0 color-mix(in srgb, var(--ink) 10%, transparent); }
+[data-look="neu"] .cday:first-child { box-shadow: none; }
+[data-look="neu"] .cday-add { border: 0; background: var(--card-2); }
 [data-look="neu"] .li .t { font: 400 var(--fs-body)/1.3 var(--f-body); }
 [data-look="neu"] .li .s, [data-look="neu"] .li .v { font-size: var(--fs-sub); color: var(--ink-2); }
 [data-look="neu"] .li .ic, [data-look="neu"] .k-tile { width: 32px; height: 32px; border-radius: var(--r-icon); }
@@ -88,11 +92,12 @@
 [data-look="neu"] .xs { font-size: var(--fs-small); }
 [data-look="neu"] .small { font-size: var(--fs-sub); }
 [data-look="neu"] .muted { color: var(--ink-2); }
-[data-look="neu"] .sheet-h h2 { font: 600 var(--fs-section)/1.2 var(--f-body); text-transform: none; letter-spacing: 0; }
+[data-look="neu"] .sheet-h h2 { font: 600 var(--fs-section)/1.2 var(--f-body); text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-look="neu"] .sheet-h h2.k-long { font-size: var(--fs-card); }
 [data-look="neu"] :is(.li .t, .sheet-h h2, .pr-t, .k-title) { -webkit-hyphens: manual; hyphens: manual; overflow-wrap: normal; word-break: normal; }
 /* Kennzahlen: gerundete Schrift, gleich breite Ziffern, Einheit klein und grau dahinter */
 [data-look="neu"] :is(.hero-num, .big, .ring .rv b, .tc-n, .score .val, .crit .v, .k-mv b, .plan-metric-value) { font-family: var(--f-num); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-[data-look="neu"] :is(.hero-num, .big, .tc-n, .score .val, .plan-metric-value, .k-mv) small, [data-look="neu"] .k-unit { font: 600 var(--fs-sub)/1 var(--f-body); color: var(--ink-2); letter-spacing: 0; margin-left: 2px; }
+[data-look="neu"] :is(.hero-num, .big, .tc-n, .score .val, .plan-metric-value, .k-mv) small, [data-look="neu"] .k-unit { font: 600 var(--fs-sub)/1 var(--f-body); color: var(--ink-2); letter-spacing: 0; }
 [data-look="neu"] .hero-num { font-size: var(--fs-metric-s); line-height: 1.05; }
 [data-look="neu"] .score .val, [data-look="neu"] .tc-n { font-size: var(--fs-metric-s); line-height: 1.05; }
 
@@ -107,8 +112,8 @@
 [data-look="neu"] .chip { min-height: var(--tap); padding: var(--sp-2) var(--sp-4); background: var(--card); color: var(--ink); font: 600 var(--fs-sub)/1.2 var(--f-body); box-shadow: var(--card-shadow); }
 [data-look="neu"] .chip.on { background: var(--ink); color: var(--page); }
 [data-look="neu"] .pill { font: 600 var(--fs-small)/1.2 var(--f-body); padding: var(--sp-1) var(--sp-2); }
-[data-look="neu"] .seg { border-radius: var(--r-pill); background: var(--card-2); border: 0; padding: var(--sp-1); }
-[data-look="neu"] .seg button { border-radius: var(--r-pill); min-height: 36px; font: 600 var(--fs-sub)/1.2 var(--f-body); }
+[data-look="neu"] .seg { border-radius: var(--r-pill); background: var(--card-2); border: 0; padding: 2px; }
+[data-look="neu"] .seg button { border-radius: var(--r-pill); min-height: var(--tap); font: 600 var(--fs-sub)/1.2 var(--f-body); }
 [data-look="neu"] .seg { min-height: var(--tap); }
 [data-look="neu"] .seg button.on, [data-look="neu"] .seg button[aria-pressed="true"], [data-look="neu"] .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 [data-look="neu"] :is(.link, .term) { min-height: var(--tap); }
@@ -118,7 +123,12 @@
 [data-look="neu"] .check { width: var(--tap); height: var(--tap); border-radius: var(--r-pill); border: 0; background: var(--card-2); }
 
 /* ---------- 6. Hinweis-Banner, Leerzustand, Lade-Platzhalter ---------- */
-[data-look="neu"] .banner { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); min-height: var(--tap); font-size: var(--fs-sub); color: var(--ink); }
+[data-look="neu"] .banner { padding: var(--sp-3) var(--sp-4); min-height: var(--tap); font-size: var(--fs-sub); color: var(--ink); }
+/* eine Zeile (Symbol, Satz, Knopf) nur für kurze Hinweise; Banner mit Aufklapper oder mehreren Absätzen bleiben untereinander */
+[data-look="neu"] :is([data-banner], summary.banner) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+[data-look="neu"] :is([data-banner], summary.banner) > svg { flex: 0 0 auto; width: 20px; height: 20px; }
+[data-look="neu"] :is([data-banner], summary.banner) > .grow { flex: 1 1 10em; min-width: 0; }  /* passt der Satz neben dem Knopf nicht in 10em, rutscht der Knopf darunter */
+[data-look="neu"] :is([data-banner], summary.banner) > :is(.btn, .pill, .chev) { flex: 0 0 auto; white-space: nowrap; }
 [data-look="neu"] .banner.warn { box-shadow: inset 4px 0 0 var(--warn), var(--card-shadow); }
 [data-look="neu"] .banner.bad { box-shadow: inset 4px 0 0 var(--bad), var(--card-shadow); }
 [data-look="neu"] .banner.good { box-shadow: inset 4px 0 0 var(--good), var(--card-shadow); }
@@ -139,7 +149,8 @@
 /* ---------- 7. Kennzahl, Ring, Balken, Sport-Kachel ---------- */
 [data-look="neu"] .k-metrics { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: var(--sp-3); }
 [data-look="neu"] .k-metric { min-width: 0; }
-[data-look="neu"] .k-mv { display: flex; align-items: baseline; gap: 2px; white-space: nowrap; }
+/* Zahl und Einheit in einer Zeile (kein flex: sonst liest VoiceOver bzw. der Text-Prüfer „45“ und „min“ getrennt) */
+[data-look="neu"] .k-mv { display: block; white-space: nowrap; }
 [data-look="neu"] .k-mv b { font-size: var(--fs-metric-s); line-height: 1.05; }
 [data-look="neu"] .k-metric.s .k-mv b { font-size: var(--fs-section); }
 [data-look="neu"] .k-metric.l .k-mv b { font-size: var(--fs-metric-l); }
@@ -178,10 +189,10 @@
 
 /* ---------- 10. Heute (B neu) ---------- */
 [data-look="neu"] .k-today { display: flex; flex-direction: column; gap: var(--card-gap); }
-[data-look="neu"] .k-ampel > summary { display: flex; align-items: center; gap: var(--sp-4); list-style: none; cursor: pointer; min-height: var(--tap); }
+[data-look="neu"] .k-ampel > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); list-style: none; cursor: pointer; min-height: var(--tap); }
 [data-look="neu"] .k-ampel > summary::-webkit-details-marker { display: none; }
 [data-look="neu"] .k-ampel .k-word { font: 700 var(--fs-section)/1.2 var(--f-body); }
-[data-look="neu"] .k-ampel .k-line { font-size: var(--fs-sub); color: var(--ink-2); line-height: 1.35; }
+[data-look="neu"] .k-ampel .k-line { flex: 1 1 100%; font-size: var(--fs-sub); color: var(--ink-2); line-height: 1.35; }
 [data-look="neu"] .k-ampel > .body { margin-top: var(--sp-4); }
 [data-look="neu"] .k-ampel .ring .rv span { display: block; }
 [data-look="neu"] .k-sess { display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -243,7 +254,30 @@
 /* ---------- 10f. Mehr: gruppierte Listen wie iOS ---------- */
 [data-look="neu"] [data-view="mehr"] .list .li .ic { background: var(--c, var(--rest)); color: #fff; }
 
+/* ---------- 10g. Bisherige Teile auf die Regeln (Befunde des Design-Prüfers A17) ---------- */
+/* keine Rahmen: Ebene über den Hintergrund; Trennlinien zwischen Listenzeilen bleiben (wie iOS) */
+[data-look="neu"] .plan-dashboard { border: 0; background: var(--card); box-shadow: var(--card-shadow); }
+[data-look="neu"] .plan-metric-value { font-size: var(--fs-section); }
+[data-look="neu"] .wkc { border: 0; background: var(--card-2); border-radius: var(--r-inner); }
+[data-look="neu"] .wkc.now { background: var(--accent-soft); }
+[data-look="neu"] .wkc.on { background: var(--ink); color: var(--bg); }
+[data-look="neu"] .ab-row { border: 0; background: var(--card); border-radius: var(--r-inner); }
+[data-look="neu"] .ab-set .ab-row { background: var(--card-2); }
+/* Schrift nur in den erlaubten Stufen */
+[data-look="neu"] .tc-d, [data-look="neu"] .nr { font-size: var(--fs-small); }
+[data-look="neu"] .src { font-size: var(--fs-small); height: 20px; min-width: 20px; border-radius: var(--r-icon); }
+/* Ecken: Balken oben 8, unten gerade */
+[data-look="neu"] .pm-b { border-radius: var(--r-icon); }
+[data-look="neu"] :is(.vol-bar, .vol-bar i) { border-radius: var(--r-icon) var(--r-icon) 0 0; }
+
+/* Ring: Beschriftung („von 8“, „Bereit“) wie geschrieben, nicht in Großbuchstaben */
+[data-look="neu"] .ring .rv span { text-transform: none; letter-spacing: 0; }
+/* technische Rohdaten (Daten → Konflikt): seitlich scrollen wie ein Code-Block */
+[data-look="neu"] pre { max-width: 100%; overflow-x: auto; }
+
 /* ---------- 11. Baukasten #/design (hell und dunkel nebeneinander) ---------- */
+/* abgeleitete Flächen neu berechnen: oben auf :root ausgerechnet, sonst bleibt die Karte in der dunklen Spalte hell */
+[data-look="neu"] :is(.ds-light, .ds-dark) { --page: var(--bg); --card: var(--surface-solid); --card-2: var(--surface-2-solid); }
 .ds-cols { display: grid; gap: var(--sp-4, 16px); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: var(--sp-4, 16px); }
 .ds-panel { background: var(--bg); color: var(--ink); border-radius: var(--r-sheet, 20px); padding: var(--sp-4, 16px); }
 .ds-panel > .sec:first-of-type { margin-top: var(--sp-3, 12px); }

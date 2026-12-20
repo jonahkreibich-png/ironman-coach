@@ -74,10 +74,10 @@ export function doneOf(s: any, st: any = sessState(s.id)): DoneSummary | null {
   try { return doneSummary(s, st, st.activityId ? STATE.activities?.[st.activityId] : null, ivThr(profile()), s.sport); } catch (_) { return null; }
 }
 /** Historical completed strength uses results; the sheet retains its original prescription. */
-export function sessionTitle(s: any, st: any = sessState(s.id)): string {
+export function sessionTitle(s: any, st: any = sessState(s.id), o: { noDur?: boolean } = {}): string {
   // Auftrag 29: anders gemacht → der Titel zeigt, was wirklich gemacht wurde (eine Quelle: shared/results actualTitle)
   // Auftrag 53: auch das Gemachte mit dem einfachen Wort („zügig“ statt „Sweet Spot“), wie der geplante Titel (Fehlerart W4)
-  if (st?.completed && changedOf(st)) return plainWords(actualTitle(s, st, st.activityId ? STATE.activities?.[st.activityId] : null), 'title');
+  if (st?.completed && changedOf(st)) return plainWords(actualTitle(s, st, st.activityId ? STATE.activities?.[st.activityId] : null, o), 'title');
   const d = doneOf(s, st); if (d && d.changed) return plainWords(d.title, 'title');
   return s.sport === 'strength' && st?.completed ? actualStrength(st, st.activityId ? STATE.activities?.[st.activityId] : null).title : shortTitle(s.title);
 }
@@ -184,7 +184,8 @@ on('fetch-now', async el => {
 /* ---------- Sheet ---------- */
 export function openSession(id: string): boolean {
   const s = SESS_BY_ID[id]; if (!s) return false;
-  openSheet(sessionTitle(s), () => sessionSheet(id));
+  // Auftrag 55: in „B neu“ steht die Dauer gleich darunter in „Geplant / Gemacht“ → nicht noch einmal im Titel
+  openSheet(sessionTitle(s, sessState(s.id), { noDur: newLook() }), () => sessionSheet(id));
   return true;
 }
 /** Auftrag 48: Kopf einer Einheit (Wochentag + Datum, Abzeichen, Geplant / Gemacht, Urteil) – gleich für Plan- und Extra-Einheiten */
@@ -212,7 +213,7 @@ function kopfB(o: Parameters<typeof kopfHtml>[0]): string {
     const plan = new Map<string, Metric>(); for (const f of o.figs) plan.set(f.u === 'bpm' ? t('m.hr') : key(f.l), f);
     const rows = done.map(p => { const sp2 = p.v ? { v: p.v, u: p.u || '' } : splitUnit(p.txt); const pf = plan.get(p.l); plan.delete(p.l); return { l: p.l, plan: pf ? `${pf.v}${pf.u ? ' ' + pf.u : ''}` : '', v: sp2.v, u: sp2.u }; });
     for (const [l, pf] of plan) if (/\d/.test(pf.v)) rows.push({ l, plan: `${pf.v}${pf.u ? ' ' + pf.u : ''}`, v: '', u: '' });
-    mid = `<div class="k-vs" data-vs><span></span><span class="lbl">Geplant</span><span class="lbl">Gemacht</span>${rows.map(r => `<span class="lbl">${esc(r.l)}</span><span class="small muted" data-vs-plan>${esc(r.plan)}</span><span class="k-mv" data-vs-done>${r.v ? `<b>${esc(r.v)}</b>${r.u ? `<span class="k-unit">${esc(r.u)}</span>` : ''}` : ''}</span>`).join('')}</div>`;
+    mid = `<div class="k-vs" data-vs><span></span><span class="lbl">Geplant</span><span class="lbl">Gemacht</span>${rows.map(r => `<span class="lbl">${esc(r.l)}</span><span class="small muted" data-vs-plan>${esc(r.plan)}</span><span class="k-mv" data-vs-done>${r.v ? `<b>${esc(r.v)}</b>${r.u ? ` <span class="k-unit">${esc(r.u)}</span>` : ''}` : ''}</span>`).join('')}</div>`;
   } else if (!o.done && o.figs && o.figs.length) mid = metrics(o.figs);
   else mid = `${o.planTxt ? `<div class="small" data-kopf-plan${o.planWas ? ' data-planned-was' : ''}><span class="muted">Geplant:</span> ${esc(o.planTxt)}</div>` : ''}${o.done ? `<div class="small" data-kopf-done><span class="muted">Gemacht:</span> <b>${esc(o.done)}</b></div>` : ''}`;
   return `<div class="stack sess-kopf k-kopf" data-kopf>${head}${mid}

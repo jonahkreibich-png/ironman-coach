@@ -63,7 +63,8 @@ export const PLACES: Place[] = [
   } },
   { name: 'Einheit anders gemacht', open: async (page: Page) => {  // Fehlerart W4
     await page.goto('/?go=plan'); await app(page); await openPlanSession(page, 'w4-ou');
-    await expect(page.locator('#sheetPanel [data-kopf-plan]')).toBeVisible(); await openAll(page);
+    // Auftrag 55: in „B neu“ steht das Geplante in der Tabelle „Geplant / Gemacht“ (data-vs)
+    await expect(page.locator('#sheetPanel [data-kopf-plan], #sheetPanel [data-vs]').first()).toBeVisible(); await openAll(page);
   } }
 ];
 
@@ -265,6 +266,8 @@ export async function covered(page: Page): Promise<string[]> {
     if (top) { const a = alpha(getComputedStyle(top).backgroundColor); if (a < 0.9) out.push(`Kopf durchsichtig (Deckkraft ${Math.round(a * 100)} %): Text darunter ist lesbar`); }
     const edge = getComputedStyle(document.body, '::after'); const edgeH = barOn && edge.content !== 'none' && edge.position === 'fixed' ? parseFloat(edge.height) || 0 : 0;
     if (barOn && !edgeH) out.push('Leiste ohne Kante: Inhalt steht lesbar neben und unter der Leiste');
+    // erst messen, wenn die Seite ruhig steht (z. B. „Verbindungen“ lädt nach): Höhe 250 ms gleich, höchstens 3 s warten
+    for (let t = 0, h = -1; t < 3000; t += 250) { const n = document.documentElement.scrollHeight; if (n === h) break; h = n; await new Promise(r => setTimeout(r, 250)); }
     window.scrollTo(0, 0); await frame();
     if (top) { const hb = top.getBoundingClientRect().bottom; for (const e of leaves()) { const r = e.getBoundingClientRect(); if (r.top < hb - 1 && r.bottom > 0) out.push(`ganz oben unter dem Kopf: ${name(e)}`); } }
     if (barOn) {
@@ -321,7 +324,13 @@ export async function designRules(page: Page, only?: ('font' | 'space' | 'radius
       if (on('space') && e.matches('.stack, .k-metrics, .k-today, .row, .ds-cols')) for (const g of [cs.rowGap, cs.columnGap]) { const v = parseFloat(g); if (Number.isFinite(v) && !near(v, DS.space)) { out.push(`Lücke ${v} px nicht erlaubt: ${name(e)}`); break; } }
       if (on('radius') && e.tagName.toLowerCase() !== 'svg') { const bg = rgba(cs.backgroundColor); const rad = parseFloat(cs.borderTopLeftRadius) || parseFloat(cs.borderBottomLeftRadius);
         if (bg && bg[3] > 0.02 && r.width > 24 && rad > 0 && !near(rad, DS.radii) && rad < Math.min(r.width, r.height) / 2 - 1 && !/%/.test(cs.borderTopLeftRadius)) out.push(`Ecke ${rad} px nicht erlaubt: ${name(e)}`); }
-      if (on('border') && !e.matches('input, select, textarea') && e.tagName.toLowerCase() !== 'svg') for (const s of ['Top', 'Right', 'Bottom', 'Left']) { const w = parseFloat((cs as any)['border' + s + 'Width']); const c = rgba((cs as any)['border' + s + 'Color']); if (w >= 0.5 && (cs as any)['border' + s + 'Style'] !== 'none' && c && c[3] > 0.05) { out.push(`Rahmen (${s.toLowerCase()} ${w} px): ${name(e)}`); break; } }
+      if (on('border') && !e.matches('input, select, textarea') && e.tagName.toLowerCase() !== 'svg') {
+        const sides = (['Top', 'Right', 'Bottom', 'Left'] as const).filter(s => { const w = parseFloat((cs as any)['border' + s + 'Width']); const c = rgba((cs as any)['border' + s + 'Color']); return w >= 0.5 && (cs as any)['border' + s + 'Style'] !== 'none' && !!c && c[3] > 0.05; });
+        // erlaubt (system.md): feine Trennlinie zwischen Zeilen einer Liste – nur oben oder nur unten, höchstens 1 px, und ein Nachbar gleicher Art
+        const cls = e.classList[0]; const sib = (x: Element | null) => !!x && !!cls && x.classList.contains(cls);
+        const sep = sides.length === 1 && (sides[0] === 'Top' || sides[0] === 'Bottom') && parseFloat((cs as any)['border' + sides[0] + 'Width']) <= 1 && (sib(e.previousElementSibling) || sib(e.nextElementSibling));
+        if (sides.length && !sep) out.push(`Rahmen (${sides[0].toLowerCase()} ${parseFloat((cs as any)['border' + sides[0] + 'Width'])} px): ${name(e)}`);
+      }
       if (on('tap') && e.matches('button, a[href], [data-act], summary, select, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), label.switch') && cs.display !== 'inline' && e.tagName.toLowerCase() !== 'svg' && !e.closest('.chart')) {
         if (r.height < 43.5 || r.width < 43.5) out.push(`Tippfläche ${Math.round(r.width)} × ${Math.round(r.height)} px zu klein: ${name(e)}`);
       }
@@ -337,7 +346,7 @@ export async function designRules(page: Page, only?: ('font' | 'space' | 'radius
 export async function coachAnchor(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const all = [...document.querySelectorAll('.feed [data-msg]')] as HTMLElement[]; if (!all.length) return [];
-    const t = (document.querySelector('.feed [data-unread]') as HTMLElement | null) || all[all.length - 1];
+    let i = all.length; while (i > 0 && all[i - 1].hasAttribute('data-unread')) i--; const t = all[Math.min(i, all.length - 1)];  // wie scrollCoachOpen
     const hb = (document.querySelector('.top') as HTMLElement).getBoundingClientRect().bottom; const r = t.getBoundingClientRect();
     return r.top < hb - 1 ? [`Coach: erste Nachricht beginnt unter dem Kopf (${Math.round(hb - r.top)} px verdeckt)`] : r.top > window.innerHeight ? ['Coach: erste Nachricht nicht im Bild'] : [];
   });
