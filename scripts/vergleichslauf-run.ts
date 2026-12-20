@@ -52,7 +52,7 @@ for (const uid of ids) {
     u['Scores'] = await safe(() => scores.sportScores(inp, chosen.length ? chosen : undefined).map((x: any) => `${x.sport} ${x.score}`).join(', '));
     u['Prognosen'] = await safe(() => {
       const sessions = C.planDays(C.applyAdjustments(L.baseWeeks, L.state.adjustments || {})).flatMap((d: any) => (d.sessions || []).map((x: any) => ({ ...x, date: d.date })));
-      return prog.goalPrognoses(L.goals, L.planMeta, today, scores.estimatesAt(inp, today), { profile: L.profile, history: prog.trendHistory((x: string) => scores.estimatesAt(inp, x), today), ill: (C.illnessAt(L.state.illnessPeriods, today) || {}).start || null, correction: prog.correctionFromGoals(L.goals), vo2max: prog.watchVo2max(L.state, L.profile, today), planFor: (g: any) => prog.planFactsOf(sessions, (x: any) => !!((L.state.sessions || {})[x.id] || {}).completed, L.state.customWorkouts || {}, g, today, C.isTestOrRace) })
+      return prog.goalPrognoses(L.goals, L.planMeta, today, scores.estimatesAt(inp, today), { profile: L.profile, history: prog.trendHistory((x: string) => scores.estimatesAt(inp, x), today), ill: (C.illnessAt(L.state.illnessPeriods, today) || {}).start || null, correction: prog.correctionFromGoals(L.goals), planFor: (g: any) => prog.planFactsOf(sessions, (x: any) => !!((L.state.sessions || {})[x.id] || {}).completed, L.state.customWorkouts || {}, g, today, C.isTestOrRace) })
         .map((x: any) => `${x.goal.name} ${prog.fmtDuration((x.p.race ? x.p.race.total : x.p.total).best)}`).join(', ');
     });
     u['Stufen (Profil)'] = JSON.stringify(((s: any) => ({ crawl: s.swimCrawlM ?? null, pull: s.swimPullM ?? null, mode: s.swimCrawl ?? null }))((L.profile && L.profile.skills) || {}));

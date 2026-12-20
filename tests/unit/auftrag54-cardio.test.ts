@@ -2,7 +2,6 @@
    Prognose nur mit Werten bis 4 Wochen, Trend-Karten nur für Nutzer mit solchen Werten. */
 import { describe, it, expect } from 'vitest';
 import { vo2Bounds, vo2Class, cardioPoints, lastVo2, recoveryText, cardioOrigin } from '../../shared/cardio';
-import { watchVo2max } from '../../shared/prognosis';
 import { trendCards } from '../../shared/trends';
 import { defaultProfile } from '../../shared/profile';
 import { textIssues } from '../../shared/texttidy';
@@ -53,11 +52,11 @@ describe('eine Stelle für die Werte', () => {
     expect(p[3]).toMatchObject({ vo2max: 55.6, from: 'session' });
     expect(cardioOrigin(p[1])).toBe('Aus Apple Health (Kurzbefehl)'); expect(cardioOrigin(p[3])).toBe('Bei deinen Einheiten eingetragen');
   });
-  it('Prognose: Wert bei einer Einheit zählt, älter als 4 Wochen nicht mehr (13.10. im Dezember)', () => {
-    expect(watchVo2max(state, {}, '2026-12-18', weeks)).toMatchObject({ v: 55.6, date: '2026-12-17' });
-    expect(watchVo2max({ trend: [{ date: '2026-10-13', vo2max: 57 }] }, {}, '2026-12-18')).toBeNull();
+  it('Wert bei einer Einheit zählt, älter als 4 Wochen ist alt (13.10. im Dezember)', () => {
+    expect(lastVo2(state, weeks, '2026-12-18')).toMatchObject({ v: 55.6, date: '2026-12-17', fresh: true });
+    expect(lastVo2({ trend: [{ date: '2026-10-13', vo2max: 57 }] }, [], '2026-12-18')).toMatchObject({ fresh: false });
     expect(lastVo2({ trend: [{ date: '2026-10-13', vo2max: 57 }] }, [], '2026-12-18')).toMatchObject({ fresh: false, ageDays: 66 });
-    expect(watchVo2max({ trend: [{ date: '2026-11-20', vo2max: 57 }] }, {}, '2026-12-18')).toMatchObject({ v: 57 });
+    expect(lastVo2({ trend: [{ date: '2026-11-20', vo2max: 57 }] }, [], '2026-12-18')).toMatchObject({ v: 57, fresh: true });
   });
 });
 
@@ -74,9 +73,9 @@ describe('Trend-Karten', () => {
     expect(r.value).toBe('43'); expect(r.chart!.band).toMatchObject({ lo: 13 });
     for (const x of [f, r]) { expect(textIssues(x.text, { title: x.title, sex: 'm' })).toEqual([]); expect(badText(x.text + '\n' + (x.originMore || ''))).toEqual([]); }
   });
-  it('alter Wert: Karte zeigt ihn mit Datum und sagt, dass er für die Prognose zu alt ist', () => {
+  it('alter Wert: Karte zeigt ihn mit Datum und sagt, dass er älter als 4 Wochen ist (Auftrag 56: kein Bezug zur Prognose)', () => {
     const c = run({ trend: [{ date: '2026-10-13', vo2max: 57 }], sessions: {}, customWorkouts: {} }, { birthYear: 2008, sex: 'm' });
     const f = c.find(x => x.id === 'cardiofit')!;
-    expect(f.text).toMatch(/Letzter Wert vom 13\.10\. – für die Prognose zu alt\./); expect(f.tone).toBe('info');
+    expect(f.text).toMatch(/Letzter Wert vom 13\.10\., älter als 4 Wochen\./); expect(f.tone).toBe('info');
   });
 });

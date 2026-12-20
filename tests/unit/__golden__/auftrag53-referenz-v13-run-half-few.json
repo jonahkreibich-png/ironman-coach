@@ -232,6 +232,18 @@
  },
  "prog": {
   "ok": true,
+  "sources": {
+   "thrSec": 343,
+   "basis": "hard",
+   "date": "2026-11-15",
+   "ageDays": 1,
+   "hardN": 5,
+   "extrapolated": false,
+   "uncertain": false,
+   "reason": null,
+   "text": "Schwelle 5:43/km, geschätzt aus deinem Tempolauf vom 15.11. und 4 weiteren harten Läufen.",
+   "test": "Ein 30-min-Test macht die Prognose genauer."
+  },
   "missing": [
    "Ein 30-min-Lauftest macht die Lauf-Prognose genauer."
   ],
@@ -353,6 +365,13 @@
    }
   ],
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller.",
+  "gains": [
+   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller.",
+   "Längere lockere Läufe (langer Lauf Schritt für Schritt bis 100 min): etwa 4 min schneller."
+  ],
+  "basis": [
+   "Laufen: Schwelle 5:43/km, geschätzt aus deinem Tempolauf vom 15.11. und 4 weiteren harten Läufen."
+  ],
   "assumptions": [
    "Laufen 21,1 km: Riegel-Exponent 1,10 (längster Lauf 66 min)."
   ],

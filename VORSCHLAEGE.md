@@ -1,3 +1,14 @@
+# Neue Vorschläge (Auftrag 56, 20.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| BE | **Schwimm-Prognose um etwa 1,5 % schneller rechnen** | Im Abgleich mit unabhängigen Werten liegt Schwimmen immer 1–2 % langsamer als die Mitte der Referenz (noch im Bereich, beim 1,5-km-Schwimmziel genau am Rand). Erst nach weiteren echten Wettkampfzeiten ändern. | klein | später |
+| BF | **Lagen auch im Ablauf (Intervalle) je Bahn zeigen** | Die Uhr kennt die Lage jeder Bahn; im Ablauf stehen bisher nur Zeiten und Züge. | mittel | ja |
+| BG | **Trend „Züge pro Bahn“ je Lage** (wie die Pace) | Heute nur für Kraul bzw. gesamt. | klein | ja |
+| BH | **Rücken und Delfin in der Schwimm-Prognose** | Prognose rechnet mit Kraul oder Brust; für Lagen-Wettkämpfe fehlt das. | mittel | nein, erst bei Bedarf |
+
+**Stand frühere Vorschläge:** AY–BD offen (nicht eingebaut).
+
 # Neue Vorschläge (Auftrag 54, 19.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |

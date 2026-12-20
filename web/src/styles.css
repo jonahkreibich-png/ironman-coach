@@ -26,6 +26,7 @@
    Medien bleiben in ihrem Kasten, nur Tabellen und Chip-Leisten scrollen in ihrem eigenen Kasten. Keine festen Pixelbreiten. */
 body { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
 img, svg, video, canvas { max-width: 100%; }
+svg.i { flex: none; } /* Auftrag 56 (A22): Symbole nie zusammendrücken */
 .btn, .chip, .pill, .seg button, .link { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .btn, .seg button { text-align: center; }
 .row { flex-wrap: wrap; }
@@ -129,6 +130,11 @@ button.li:active, a.li:active { background: var(--surface-2); }
 
 /* Formulare */
 .fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: var(--s3); }
+/* Auftrag 55/56 (A17 Felder): Beschriftung, Eingabe und Zusatz je Zeile auf einer Linie (Unterraster), auch wenn eine Beschriftung umbricht –
+   in beiden Designs (in „Bisher“ standen z. B. „Schwellenpuls Rad (geschätzt)“ und „FTP (Watt)“ versetzt) */
+.fgrid:not(:has(> .fld > :nth-child(4))) { row-gap: 0; }
+.fgrid > .fld:not(:has(> :nth-child(4))) { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: var(--s1); align-content: start; padding-bottom: var(--s3); }
+.fgrid > .fld > label { align-self: end; }
 .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .fld.wide { grid-column: 1 / -1; }
 /* Auftrag 51: Feld mit ±-Knopf (iPhone-Zahlentastatur hat kein Minus) */
@@ -195,6 +201,8 @@ details.more > .body { margin-top: var(--s2); display: flex; flex-direction: col
 .crit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
 .crit { background: var(--surface-2); border-radius: 12px; padding: var(--s2) var(--s3); min-width: 0; border: 0; text-align: left; color: inherit; }
 .crit .k { font-size: min(0.6471rem, 22px); font-weight: 600; color: var(--ink-2); display: flex; align-items: center; gap: 4px; }
+/* Auftrag 56: Wort ganz, die Quelle (HE, Uhr) rutscht bei schmalen Kacheln in die nächste Zeile statt das Wort zu trennen */
+.crit .k { flex-wrap: wrap; row-gap: 2px; } .crit .k .kl { white-space: nowrap; }
 .crit .k i { width: 7px; height: 7px; border-radius: 50%; background: var(--rest); }
 .crit.ok .k i { background: var(--good); } .crit.warn .k i { background: var(--warn); } .crit.bad .k i { background: var(--bad); }
 .crit .v { font: 700 var(--t-lg)/1.15 var(--f-display); font-variant-numeric: tabular-nums; }
@@ -836,7 +844,7 @@ body.no-plan .tab-lens { display: none; }
 .profile-card .li { min-height: 76px; }
 .avatar { border-radius: 50%; object-fit: cover; flex-shrink: 0; display: inline-grid; place-items: center; }
 .avatar.ph { background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent)); color: var(--accent-ink); font-weight: 700; letter-spacing: .02em; }
-.avatar.ph svg { width: 55%; height: 55%; }
+.avatar.ph svg { width: 24px; height: 24px; }  /* Auftrag 56: Symbole immer 20–24 px (A21), auch im großen Profilbild-Platzhalter */
 .mgroup { margin-bottom: var(--s4); }
 .mgroup .li .v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [hidden] { display: none !important; }
@@ -936,3 +944,28 @@ input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, 
 .nr { display: inline-block; max-width: 100%; white-space: inherit; } /* Auftrag 55: wie die Umgebung – in einer Zelle ohne Umbruch („0,0 °C“) bricht auch die Hülle nicht */
 /* Auftrag 54 (Simulation, iPhone): in Feldern, die mit „…“ kürzen, wird der Bereich wie der übrige Text gekürzt (sonst brach er in 52 px um) */
 :is(.top-title, .tab span, .ring .rv span, .crit .n, .pm-st, .fold-sum, .mgroup .li .v, .pr.pr-off .pr-t) .nr { display: inline; white-space: nowrap; }
+
+/* Auftrag 56 (2): Detail-Blatt eines Verlaufs (Trends, Scores) – beide Designs */
+.ts-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.ts-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ts-stat b { font-size: var(--t-md, 1rem); font-weight: 700; line-height: 1.2; }
+.ts-chart .chart { margin: 0 -2px; }
+.ts-chart .readout { min-height: 20px; font-size: var(--t-sm); color: var(--ink); }
+.ts-chips .chip .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
+.ts-marks .mk-dot, .mk-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--ink-2); }
+.mk-dot.mk-test { background: var(--accent); } .mk-dot.mk-race { background: var(--good); } .mk-dot.mk-ill { background: var(--bad); }
+.chart .mk { cursor: pointer; }
+.ts-helps { margin: 4px 0 0; padding-left: 18px; }
+.ts-meaning p { margin: 0; }
+/* Auftrag 56 (4): Prognose einheitlich – Zeit · Bereich, Ziel, kleiner Verlauf, Basis, Sicherheit, Was bringt am meisten */
+.pg-head { display: flex; flex-direction: column; gap: 2px; }
+.pg-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.pg-main .big { line-height: 1.1; }
+.pg-hist { align-items: center; gap: var(--s3); }
+.pg-hist .spark-w { flex: 0 0 96px; width: 96px; }
+.pg-hist .spark { height: 28px; }
+.pg-basis > div { margin-top: 2px; }
+.pg-gains ul { margin: 4px 0 0; padding-left: 18px; }
+/* Auftrag 56 (5): Schwimmen je Lage – ein Block je Lage unter „Weitere Werte“ */
+.stroke-blk { border-top: 1px solid var(--line); padding-top: var(--s2); }
+.stroke-blk > .lbl { margin-bottom: 2px; }

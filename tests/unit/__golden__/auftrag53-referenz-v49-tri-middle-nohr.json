@@ -358,19 +358,32 @@
  },
  "prog": {
   "ok": true,
+  "sources": {
+   "thrSec": 330,
+   "basis": "easy",
+   "date": null,
+   "ageDays": null,
+   "hardN": 0,
+   "extrapolated": true,
+   "uncertain": true,
+   "reason": "Laufen: kein Test und keine harten Läufe, nur hochgerechnet",
+   "text": "Schwelle 5:30/km, aus lockeren Läufen hochgerechnet (nicht gemessen).",
+   "test": "Ein 30-min-Test macht die Prognose genauer."
+  },
   "missing": [
    "Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer.",
    "Ein 30-min-Lauftest macht die Lauf-Prognose genauer."
   ],
   "confidence": "mittel",
   "confReasons": [
+   "Laufen: kein Test und keine harten Läufe, nur hochgerechnet",
    "Wettkampf in 37 Wochen: bis dahin kann sich viel ändern"
   ],
   "total": {
    "label": "Mitteldistanz",
    "best": 23602.3768,
-   "low": 22075.5434,
-   "high": 25909.2019
+   "low": 21884.1266,
+   "high": 26196.3272
   },
   "parts": [
    {
@@ -392,8 +405,8 @@
     "label": "Laufen",
     "sport": "run",
     "best": 7975.7029,
-    "low": 7449.3065,
-    "high": 8765.2975,
+    "low": 7257.8897,
+    "high": 9052.4228,
     "note": "Abschlag nach dem Rad 9 %"
    },
    {
@@ -409,8 +422,8 @@
    "total": {
     "label": "Mitteldistanz",
     "best": 23149.4658,
-    "low": 21581.1732,
-    "high": 25516.8222
+    "low": 21404.4665,
+    "high": 25781.8823
    },
    "parts": [
     {
@@ -432,8 +445,8 @@
      "label": "Laufen",
      "sport": "run",
      "best": 7623.2588,
-     "low": 7095.962,
-     "high": 8414.204,
+     "low": 6919.2552,
+     "high": 8679.2642,
      "note": "Abschlag nach dem Rad 7 %"
     },
     {
@@ -500,32 +513,41 @@
     "label": "5 km",
     "sport": "run",
     "best": 1580.3862,
-    "low": 1476.0807,
-    "high": 1736.8445
+    "low": 1438.1515,
+    "high": 1793.7384
    },
    {
     "label": "10 km",
     "sport": "run",
     "best": 3281.7694,
-    "low": 3065.1726,
-    "high": 3606.6646
+    "low": 2986.4102,
+    "high": 3724.8083
    },
    {
     "label": "Halbmarathon",
     "sport": "run",
     "best": 7311.5242,
-    "low": 6828.9636,
-    "high": 8035.3651
+    "low": 6653.487,
+    "high": 8298.58
    },
    {
     "label": "Marathon",
     "sport": "run",
     "best": 16364.3715,
-    "low": 15284.323,
-    "high": 17984.4443
+    "low": 14891.5781,
+    "high": 18573.5617
    }
   ],
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller.",
+  "gains": [
+   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller.",
+   "Mehr Koppeltraining (kurzer Lauf direkt nach der Ausfahrt): etwa 3 min schneller."
+  ],
+  "basis": [
+   "Schwimmen: Brust 2:50/100 m, von dir eingetragen.",
+   "Rad: Schwellen-Tempo 28,0 km/h, aus 18 Ausfahrten der letzten 6 Wochen.",
+   "Laufen: Schwelle 5:30/km, aus lockeren Läufen hochgerechnet (nicht gemessen)."
+  ],
   "assumptions": [
    "Rad ohne Watt: Schwellen-Tempo 28,0 km/h (Rennrad, flach), im Rennen 78 % der Schwellen-Leistung auf dem Zeitfahrrad, flach gerechnet.",
    "Schwimmen: Brust mit 3:00/100 m im Freiwasser (ohne Wenden, mit Orientieren).",

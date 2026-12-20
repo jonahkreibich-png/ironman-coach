@@ -20,7 +20,7 @@ import { paceCtx } from '../plangen';
 import { GOALS, mainGoal, type Goal, type GoalType } from '../goals';
 import { isMinor } from '../profile';
 import { sportAllowed } from '../sports';
-import { activeInjury, type Op } from './ops';
+import { activeInjury, hasUndo, undoPreview, type Op } from './ops';
 import { explainDay, explainWanted, limitIn } from './explain';
 import { parseSwimSkill, swimSkillUpdate } from '../swimskill';
 import { reviewAnswer } from './review';
@@ -28,7 +28,7 @@ import { decide, type Decision, type Offer } from './decide';
 
 export interface Opt { label: string; say: string; go?: string }
 export interface Pending { kind: 'confirm' | 'move-day' | 'which' | 'scope' | 'period' | 'pain' | 'pain-where' | 'rule-scope' | 'goal-date' | 'what'; at: number; ops?: Op[]; data?: any; options?: Opt[] }
-export interface DialogState { pending?: Pending | null; focus?: { sid: string; date: string } | null }
+export interface DialogState { pending?: Pending | null; focus?: { sid: string; date: string } | null; /** Auftrag 56: Zeitpunkt der letzten Rücknahme */ retracted?: number | null; /** Auftrag 56: unpassende Antworten auf die offene Frage hintereinander */ miss?: number }
 export interface Reply { intent: string; text: string; options?: Opt[]; apply?: Op[]; pending?: Pending | null; suggestions?: string[]; /** Auftrag 32: Angebot der Tagesentscheidung (gilt bis Ja/Nein) */ offer?: Offer | null; decision?: { kind: string; verdict: string } }
 type Extra = { scores?: any[]; prognosis?: any; form?: any };
 type Sx = { s: any; date: string };
@@ -37,7 +37,7 @@ type AdjOp = Extract<Op, { op: 'adjust' }>;
 const YES = ['ja', 'jo', 'jep', 'jup', 'jaa', 'yes', 'ok', 'okay', 'oki', 'okey', 'passt', 'gerne', 'gern', 'klar', 'genau', 'einverstanden', 'super', 'perfekt', 'top', 'stimmt', 'richtig', 'uebernehmen', 'uebernimm', 'mach', 'machs', 'machen', 'bitte', 'gut', 'sicher', 'logo', 'yep'];
 const NO = ['nein', 'nee', 'ne', 'no', 'noe', 'nicht', 'abbrechen', 'stopp', 'stop', 'vergiss', 'falsch', 'lieber nicht', 'doch nicht', 'lass es', 'lass mal'];
 const isYes = (t: string[]) => t.length <= 6 && t.some(x => YES.includes(x)) && !t.some(x => ['nein', 'nee', 'noe', 'nicht'].includes(x));
-const isNo = (t: string[]) => t.length <= 6 && (has(t, ['nein', 'nee', 'noe', 'abbrechen', 'vergiss', 'stopp']) || /\b(lieber nicht|doch nicht|lass es|lass mal|ne)\b/.test(t.join(' ')));
+const isNo = (t: string[]) => t.length <= 6 && (has(t, ['nein', 'nee', 'noe', 'abbrechen', 'vergiss', 'stopp']) || /\b(lieber nicht|doch nicht|lass es|lass mal|ne|no|nope|nah)\b/.test(t.join(' ')));
 const DOWL = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 const dowOf = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay();
 const gid = (ctx: EngineCtx) => 'chat-' + ctx.now + '-' + Math.random().toString(36).slice(2, 6);
@@ -154,7 +154,7 @@ function weekRest(ctx: EngineCtx): Sx[] {
 
 /* ---------- Vorschau und Antworten ---------- */
 function propose(intent: string, text: string, ops: Op[], options?: Opt[]): Reply {
-  return { intent, text, pending: { kind: 'confirm', at: Date.now(), ops }, options: options || YES_OPTS() };
+  return { intent, text, pending: { kind: 'confirm', at: Date.now(), ops, data: { intent } }, options: options || YES_OPTS() };
 }
 const apply = (intent: string, ops: Op[], text: string): Reply => ({ intent, text, apply: ops, pending: null });
 const linesOf = (ops: Op[]) => ops.flatMap(o => o.op === 'adjust' ? o.adj.map((a: any) => a.what) : []);
@@ -213,8 +213,19 @@ export function converse(ctx: EngineCtx, dialog: DialogState, input: string, ext
     const wa = weatherAnswer(input, ctx.weather, ctx.today, sp);
     if (wa) reply = ['heat', 'rain', 'unknown', 'clarify', 'fallback'].includes(String(reply.intent)) ? { ...reply, text: wa + ' Möchtest du etwas ändern, schreib „mach sie kürzer“ oder „verschiebe auf morgen“.', pending: null, options: [] } : { ...reply, text: wa + '\n' + reply.text };
   }
+  // Auftrag 56 (6): passt die Antwort nicht zur offenen Frage, nicht dieselbe Frage wiederholen: einmal sagen, beim zweiten Mal Frage beenden
+  const open = dialog.pending && Date.now() - dialog.pending.at < 60 * 60 * 1000 ? dialog.pending : null;
+  const lastCoach = (Object.values(ctx.state.coachMsgs || {}) as any[]).filter(m => m && !m.deleted && m.from !== 'user').sort((a, b) => b.at - a.at)[0];
+  // (ein wiederholter Vorschlag – „aber ich will heute was machen“ – ist keine unpassende Antwort; das regelt noRepeat)
+  const again = open && open.kind !== 'confirm' && reply.pending && reply.pending.kind === open.kind && lastCoach && normTxt(lastCoach.text) === normTxt(reply.text);
+  if (open && (again || reply.intent === 'unknown' || reply.intent === 'empty')) {
+    next.miss = (dialog.miss || 0) + 1;
+    reply = next.miss >= 2 ? { intent: 'cancelled', text: 'Ich lasse die Frage offen – dein Plan bleibt wie er war. Schreib mir einfach, wenn du etwas ändern willst.', pending: null, options: quickOptions(ctx, {}).slice(0, 4) }
+      : { intent: 'mismatch', text: 'Das passt nicht zu meiner Frage. Tipp auf eine Antwort, schreib es anders oder „abbrechen“.', pending: { ...open, at: Date.now() }, options: open.options || [] };
+  } else next.miss = 0;
   reply = noRepeat(ctx, reply, input);
-  next.pending = reply.pending === undefined ? null : reply.pending;
+  next.pending = reply.pending ? { ...reply.pending, options: reply.pending.options || reply.options } : null;
+  if (!next.pending) next.miss = 0;
   return { reply, dialog: next };
 }
 /* Auftrag 32: Tageserklärung im Chat kurz und übersichtlich: Schritte, Summe, wie hart und die Tageswerte bleiben; Übungsbeschreibungen,
@@ -228,7 +239,8 @@ const normTxt = (s: any) => String(s || '').replace(/\s+/g, ' ').trim().toLowerC
 function noRepeat(ctx: EngineCtx, reply: Reply, input: string): Reply {
   // dieselbe Frage noch einmal (z. B. später am Tag) bekommt wieder die volle Antwort
   const lastQ = (Object.values(ctx.state.coachMsgs || {}) as any[]).filter(m => m && !m.deleted && m.date === ctx.today && m.from === 'user').sort((a, b) => b.at - a.at)[0];
-  if (lastQ && normTxt(lastQ.text) === normTxt(input)) return reply;
+  // Auftrag 56: nicht bei „nicht verstanden“ – sonst käme bei wiederholtem Unklaren immer derselbe Satz
+  if (lastQ && normTxt(lastQ.text) === normTxt(input) && !['unknown', 'clarify', 'empty', 'help', 'mismatch'].includes(reply.intent)) return reply;
   const prev = (Object.values(ctx.state.coachMsgs || {}) as any[]).filter(m => m && !m.deleted && m.date === ctx.today && m.from !== 'user' && (m.kind === 'answer' || m.kind === 'warning') && (m.chat || m.intent || m.decision || m.from === 'ai')).sort((a, b) => b.at - a.at)[0];
   if (!prev || normTxt(prev.text) !== normTxt(reply.text)) return reply;
   if (['unknown', 'clarify', 'empty', 'help'].includes(reply.intent)) return { ...reply, text: 'Damit kann ich leider nichts anfangen. Ich bin für dein Training da – frag mich zum Beispiel, was heute ansteht, ob du heute noch trainieren sollst oder wie dein letztes Training war.' };
@@ -259,6 +271,9 @@ function step(ctx: EngineCtx, d: DialogState, raw: string, extra: Extra): Reply 
     return { intent: 'safety', text: h.text };
   }
   if (!toks.length) return { intent: 'empty', text: 'Schreib mir einfach, was los ist, oder tipp auf einen der Knöpfe.', options: quickOptions(ctx, d) };
+  // Auftrag 56 (6): „war ein Versehen“, „ich hab doch keine Schmerzen“, „abbrechen“ … beendet jeden Ablauf (vor der offenen Rückfrage)
+  const rt = retraction(ctx, d, raw);
+  if (rt) return rt;
   // Auftrag 15: Wunsch nach einer Sportart, die die Person nicht gewählt hat → nicht einplanen, sagen, wo man sie dazunimmt
   const notMine = notChosenRequest(ctx, raw);
   if (notMine) return { intent: 'sport-not-chosen', text: notMine };
@@ -310,6 +325,60 @@ function decisionReply(d: DialogState, dec: Decision): Reply {
   return keep ? { ...base, pending: { ...keep, at: Date.now() }, options: DECIDE_OPTS } : { ...base, pending: null };
 }
 
+/* ---------- Auftrag 56 (6): Rücknahme und Abbruch ----------
+   Jonah (19.12.): „Schmerzen“ aus Versehen angetippt, danach „ich hab doch keine schmerzen“ und „mir geht’s gut“ – der Coach fragte
+   weiter, wo es weh tut. Jetzt beendet jede Form von Rücknahme den Ablauf. Was schon eingetragen war, nimmt der Coach nach einer kurzen
+   Vorschau zurück (Plan-Änderungen nur mit Zustimmung). */
+export const RETRACT_DONE = 'Okay, alles zurückgenommen. Dein Plan bleibt wie er war.';
+const VERSEHEN: Opt = { label: 'War ein Versehen', say: 'War ein Versehen' };
+const HEALTH_FLOW = ['sick', 'pain', 'injury', 'unwell', 'health'];
+const RETRACT_MS = 6 * 60 * 60 * 1000;
+const MISTAKE_TOK = new Set(['ausversehen', 'versehntlich', 'versentlich', 'verseen', 'fersehen', 'vasehen', 'versehenlich', 'verseehen', 'versegen', 'versejen', 'aversehen']);
+export type RetractKind = 'mistake' | 'deny' | 'cancel';
+/** Rücknahme erkennen: Versehen (immer), Verneinen von Krank/Schmerz, Abbruch. Tippfehler, Umgangssprache und Englisch inklusive. */
+export function retractKind(raw: string): RetractKind | null {
+  const j = norm(raw); const t = j.split(' ').filter(Boolean);
+  if (!t.length) return null;
+  if (t.some(x => /^verseh/.test(x) || MISTAKE_TOK.has(x)) || /\b(falsch\w* (knopf|button|taste|gedrueckt|geklickt|getippt|angetippt|erwischt)|verdrueck\w*|verklickt|vertippt|by mistake|mistake|wrong button|misclick\w*|upps?|oops|hoppla)\b/.test(j)) return 'mistake';
+  if (t.length > 9) return null;
+  const neg = /\b(nicht|kein|keine) (so |sehr |besonders )?(gut|fit|toll)\b|schlecht|mies|\bnot (good|fine|ok)\b/.test(j);
+  const again = /\b(mehr|wieder|no longer|anymore)\b/.test(j);
+  if (!again && !neg && (/\b(kein|keine|keinen|nicht|ohne|nix|no)\b( \w+){0,2} (schmerz\w*|weh|verletz\w*|beschwerden|krank|pain|sick|injured|hurt\w*)\b/.test(j)
+    || /\b(bin|ich bin|bin doch|im|i m|i am) (doch )?(gesund|fit|ok|okay|fine|healthy)\b/.test(j)
+    || /\bmir geht ?s?( es)? (gut|super|bestens|prima|top)\b|\bgeht ?s?( es)? mir (gut|super|bestens|prima)\b|\balles (gut|ok|okay|fit|in ordnung|bestens|jut|chillig|fine|klar)\b|\bpasst (schon|scho|alles)\b|\bnix\b|\bgar nichts\b|^nichts$|\ball good\b|\bno pain\b|\bnot (sick|hurt|injured)\b/.test(j))) return 'deny';
+  if (/\b(abbrechen|abbruch|abrechen|abbrech\w*|abbrehen|stopp?|vergiss\w*|vergis|vergess(en)? (es|das)|doch nicht|lass (es|das|mal)|rueckgaengig|zuruecknehmen|nimm (das |es |alles )?zurueck|storno|stornier\w*|cancel|never ?mind|nvm|forget (it|that)|undo)\b/.test(j)) return 'cancel';
+  return null;
+}
+/** Die Coach-Aktion, die eine Rücknahme meint: die letzte mit Rückgängig (höchstens 6 h alt). „Ich bin gesund“ nimmt nur Krank- und
+    Schmerz-Einträge zurück (nie „Wieder gesund“), „abbrechen“ nur die allerletzte Coach-Nachricht. */
+export function retractTarget(state: any, now: number, raw: string): any | null {
+  const k = retractKind(raw); if (!k) return null;
+  const msgs = (Object.values(state.coachMsgs || {}) as any[]).filter(m => m && !m.deleted && m.from !== 'user' && now - (m.at || 0) < RETRACT_MS && now - (m.at || 0) > -60000).sort((a, b) => b.at - a.at);
+  const m = msgs.find(x => hasUndo(x.undo) && !x.undone);
+  if (!m) return null;
+  if (k === 'deny') return HEALTH_FLOW.includes(String(m.intent)) && ((m.undo.illness || []).length || m.undo.trendNote || (m.undo.rules || []).length || (m.undo.adj || []).length) ? m : null;
+  if (k === 'cancel') return msgs[0] === m ? m : null;
+  return m;
+}
+function retraction(ctx: EngineCtx, d: DialogState, raw: string): Reply | null {
+  const k = retractKind(raw); if (!k) return null;
+  const p = d.pending && Date.now() - d.pending.at < 60 * 60 * 1000 ? d.pending : null;
+  const healthP = !!p && (p.kind === 'pain' || p.kind === 'pain-where' || (p.kind === 'confirm' && HEALTH_FLOW.includes(String((p.data || {}).intent))));
+  if (p && p.data && p.data.intent === 'retract') return k === 'cancel' ? { intent: 'cancelled', text: 'Okay, dann bleibt alles eingetragen.', pending: null } : null;
+  // offener Ablauf: beenden (eingetragen ist noch nichts)
+  if (p && (healthP || k !== 'deny')) { d.retracted = Date.now(); return { intent: healthP ? 'retract' : 'cancelled', text: healthP ? RETRACT_DONE : 'Okay, abgebrochen. Dein Plan bleibt wie er war.', pending: null }; }
+  // schon eingetragen: Vorschau, dann zurücknehmen
+  const m = retractTarget(ctx.state, Date.now(), raw);
+  if (m) {
+    const pv = undoPreview(m.undo, ctx.state);
+    return { intent: 'retract-ask', text: `Okay. Zurücknehmen würde ich: ${pv.length ? joinDe(pv) : 'die letzte Änderung'}. Danach ist dein Plan wie vorher.`,
+      pending: { kind: 'confirm', at: Date.now(), ops: [{ op: 'undo-msg', id: m.id }], data: { intent: 'retract' } }, options: [{ label: 'Ja, zurücknehmen', say: 'ja' }, { label: 'Nein, so lassen', say: 'nein' }] };
+  }
+  if (k === 'mistake') { d.retracted = Date.now(); return { intent: 'retract', text: 'Kein Problem – es ist nichts eingetragen. Dein Plan bleibt wie er war.', pending: null }; }
+  if (k === 'deny' && d.retracted && Date.now() - d.retracted < 60 * 60 * 1000) return { intent: 'retract', text: 'Gut zu hören! Dann bleibt alles, wie es ist.', pending: null };
+  return null;
+}
+
 /* ---------- Rückfragen auflösen ---------- */
 function resolve(ctx: EngineCtx, d: DialogState, p: Pending, toks: string[], raw: string): Reply | null {
   // eine neue, vollständige Bitte geht vor der alten Rückfrage (Antworten auf Rückfragen sind kurz, außer Daten und Stärke)
@@ -322,9 +391,11 @@ function resolve(ctx: EngineCtx, d: DialogState, p: Pending, toks: string[], raw
   const day = dayIn(toks, ctx.today) || (toks.length <= 3 ? daysOf(ctx, toks).any[0] || null : null);
   if (p.kind === 'confirm') {
     if (p.data && p.data.move && day && day !== p.data.move.date) return moveTo(ctx, d, p.data.move as Sx, day, true);
+    if (p.data && p.data.intent === 'retract' && (isYes(toks) || has(toks, ['zuruecknehmen', 'ja bitte']))) { d.retracted = Date.now(); return apply('retract', p.ops || [], RETRACT_DONE); }
+    if (p.data && p.data.intent === 'retract' && isNo(toks)) return { intent: 'cancelled', text: 'Okay, dann bleibt alles eingetragen.', pending: null };
     if (isYes(toks) || has(toks, ['uebernehmen', 'ja bitte'])) return apply(p.data?.intent || 'apply', p.ops || [], doneText(p.ops || [], p.data?.done));
     if (isNo(toks) && p.data && p.data.intent === 'decide') return { intent: 'decide-decline', text: 'Alles klar, dann heute ohne Extra-Einheit. Ein ruhiger Abend schadet nicht – morgen geht es normal weiter.', pending: null, decision: { kind: 'decline', verdict: 'info' } };
-    if (isNo(toks)) return { intent: 'cancelled', text: 'Okay, ich lasse alles, wie es ist.', pending: null, options: quickOptions(ctx, d) };
+    if (isNo(toks)) return { intent: 'cancelled', text: 'Okay, ich lasse alles, wie es ist.', pending: null, options: quickOptions(ctx, {}) };
     if (p.data && p.data.move && has(toks, ['anderer tag', 'anderen tag', 'anders'])) return askDay(ctx, d, p.data.move as Sx);
     return null;
   }
@@ -341,6 +412,9 @@ function resolve(ctx: EngineCtx, d: DialogState, p: Pending, toks: string[], raw
     const sport = sportIn(toks);
     const pick = byNum || list.find(x => day && x.date === day && (!sport || x.s.sport === sport)) || (sport ? list.find(x => x.s.sport === sport) : null) || list.find(x => norm(x.s.title).split(' ').some(w => w.length > 3 && toks.includes(w)));
     if (pick) { d.focus = { sid: pick.s.id, date: pick.date }; return runVerb(ctx, d, p.data.verb, [pick], p.data, toks); }
+    // Auftrag 56 (echter Verlauf 27.10.): nur eine Einheit zur Auswahl – „ja“ meint sie; ein Datum beim Verschieben ist das Ziel
+    if (list.length === 1 && isYes(toks)) { d.focus = { sid: list[0].s.id, date: list[0].date }; return runVerb(ctx, d, p.data.verb, [list[0]], p.data, toks); }
+    if (list.length === 1 && p.data.verb === 'move' && day && day !== list[0].date) { d.focus = { sid: list[0].s.id, date: list[0].date }; return moveTo(ctx, d, list[0], day, true); }
     if (isNo(toks)) return { intent: 'cancelled', text: 'Okay, dann lasse ich alles, wie es ist.', pending: null };
     return null;
   }
@@ -417,7 +491,13 @@ function action(ctx: EngineCtx, d: DialogState, toks: string[], raw: string): Re
     if (!injNow) return { intent: 'healthy', text: 'Schön! Es sind keine Beschwerden eingetragen, der Plan läuft normal weiter.' };
     return propose('healthy', `Schön! Soll ich die Beschwerden (${injNow.part}) beenden? Dann gilt der Plan wieder normal, ältere Schmerz-Notizen zählen nicht mehr. Steig die ersten Tage locker ein.`, [{ op: 'injury-end' }], YES_OPTS('Ja, Beschwerden beenden'));
   }
+  // Auftrag 56 (6): „mir geht's gut“, „keine Schmerzen“, „bin fit“ ohne offenen Ablauf: nichts nachfragen
+  if (retractKind(raw) === 'deny' && !illNow) {
+    if (injNow && /schmerz|weh|beschwerden|verletz/.test(j)) return propose('healthy', `Schön! Soll ich die Beschwerden (${injNow.part}) beenden? Dann gilt der Plan wieder normal. Steig die ersten Tage locker ein.`, [{ op: 'injury-end' }], YES_OPTS('Ja, Beschwerden beenden'));
+    return { intent: 'healthy', text: 'Schön zu hören! Dein Plan läuft normal weiter.' };
+  }
   // Gesund / krank
+  if (retractKind(raw) === 'deny' && illNow && !has(toks, ['gesund'])) toks = [...toks, 'gesund'];
   if (has(toks, ['wieder gesund', 'wieder fit', 'symptomfrei', 'nicht mehr krank', 'bin gesund', 'geht wieder', 'gesund'])) {
     if (!illNow) return { intent: 'healthy', text: 'Schön! Du bist nicht als krank eingetragen, der Plan läuft normal weiter.' };
     return propose('healthy', 'Schön! Soll ich die Krankheitsphase mit gestern beenden? Dann beginnt heute der Wiedereinstieg: die ersten Tage nur locker.', [{ op: 'illness-end', date: C.addDays(ctx.today, -1) }], YES_OPTS('Ja, Krankheit beenden'));
@@ -434,15 +514,15 @@ function action(ctx: EngineCtx, d: DialogState, toks: string[], raw: string): Re
       const e = live(dayOf(ctx, ctx.today), ctx).filter((s: any) => !s.fixed && !s.race && ['run', 'bike', 'swim'].includes(s.sport) && !((ctx.state.sessions || {})[s.id] || {}).completed)
         .map((s: any) => ({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { title: 'Locker und kurz statt: ' + s.title, zone: 'Zone 1-2', plannedMinutes: Math.min(30, s.plannedMinutes || 30), plannedKm: null, hard: false, long: false, description: 'Hals-Regel: Schnupfen ohne Fieber, deshalb nur locker und kurz (höchstens 30 min, Zone 1-2). Fühlst du dich schlechter, lieber ganz Pause.' }, what: `${s.title} → locker und kurz`, reason: 'Schnupfen ohne Fieber (über dem Hals)' }));
       return { intent: 'unwell', text: 'Gute Besserung! Hals-Regel: Nur Schnupfen ohne Fieber („über dem Hals“) – dann geht heute höchstens locker und kurz (bis 30 min), nichts Hartes. Hast du Husten, Gliederschmerzen oder Fieber („unter dem Hals“), bitte kein Training: dann trage ich eine Krankheitsphase ein.',
-        pending: { kind: 'confirm', at: Date.now(), ops: e.length ? [{ op: 'adjust', adj: e }] : [], data: { done: 'heute nur locker und kurz' } },
+        pending: { kind: 'confirm', at: Date.now(), ops: e.length ? [{ op: 'adjust', adj: e }] : [], data: { intent: 'unwell', done: 'heute nur locker und kurz' } },
         options: [...(e.length ? [{ label: 'Heute locker und kurz', say: 'ja' }] : []), { label: 'Husten oder Fieber', say: 'Ich bin krank mit Fieber' }, { label: 'Heute ganz frei', say: 'heute frei' }] };
     }
     if (mild) {
       const e = easyToday(ctx);
-      return { intent: 'unwell', text: `Das tut mir leid. Wenn du dich nur etwas schlapp fühlst, reicht heute locker oder Pause. Bist du richtig krank (Fieber, Halsweh, Gliederschmerzen), trage ich eine Krankheitsphase ein.`, pending: { kind: 'confirm', at: Date.now(), ops: e.length ? [{ op: 'adjust', adj: e }] : [], data: { done: 'heute nur locker' } },
+      return { intent: 'unwell', text: `Das tut mir leid. Wenn du dich nur etwas schlapp fühlst, reicht heute locker oder Pause. Bist du richtig krank (Fieber, Halsweh, Gliederschmerzen), trage ich eine Krankheitsphase ein.`, pending: { kind: 'confirm', at: Date.now(), ops: e.length ? [{ op: 'adjust', adj: e }] : [], data: { intent: 'unwell', done: 'heute nur locker' } },
         options: [...(e.length ? [{ label: 'Heute nur locker', say: 'ja' }] : []), { label: 'Ich bin richtig krank', say: 'Ich bin krank' }, { label: 'Heute ganz frei', say: 'heute frei' }] };
     }
-    return propose('sick', 'Das tut mir leid. Soll ich ab heute eine Krankheitsphase eintragen? Dann pausiert der Plan, und danach steigen wir in Stufen wieder ein. Hals-Regel: Bei Fieber, Husten oder Gliederschmerzen kein Training; nur Schnupfen ohne Fieber erlaubt höchstens locker und kurz.', [{ op: 'illness-start', date: ctx.today }], [{ label: 'Ja, Krankheit eintragen', say: 'ja' }, { label: 'Nur heute locker', say: 'heute nur locker' }, { label: 'Nein', say: 'nein' }]);
+    return propose('sick', 'Das tut mir leid. Soll ich ab heute eine Krankheitsphase eintragen? Dann pausiert der Plan, und danach steigen wir in Stufen wieder ein. Hals-Regel: Bei Fieber, Husten oder Gliederschmerzen kein Training; nur Schnupfen ohne Fieber erlaubt höchstens locker und kurz.', [{ op: 'illness-start', date: ctx.today }], [{ label: 'Ja, Krankheit eintragen', say: 'ja' }, { label: 'Nur heute locker', say: 'heute nur locker' }, VERSEHEN]);
   }
   // Während einer Krankheitsphase: Fragen nach Training beantwortet der Coach zur Krankheit, statt den Plan zu ändern
   if (illNow && /^(kann|darf|soll|koennte|duerfte|sollte) ich\b|\b(wieder|schon) (trainieren|laufen|schwimmen|radfahren|rad fahren|fahren|sport)\b/.test(j) && !verbOf(toks.filter(x => x !== 'locker' && x !== 'lockerer'))) {
@@ -454,7 +534,7 @@ function action(ctx: EngineCtx, d: DialogState, toks: string[], raw: string): Re
   const body = bodyIn(toks);
   if (painMention(toks)) {
     if (!body) return { intent: 'pain', text: 'Danke, dass du es sagst. Wo tut es weh?', pending: { kind: 'pain-where', at: Date.now() },
-      options: PAIN_WHERE.map(x => ({ label: x, say: x })) };
+      options: [...PAIN_WHERE.map(x => ({ label: x, say: x })), VERSEHEN] };
     return painStrength(body);
   }
   // Urlaub, Prüfungen, Reise: Zeitraum
@@ -562,7 +642,7 @@ function noSession(ctx: EngineCtx, toks: string[], date: string | null, verb: Ve
   const next = upcoming(ctx, 8).filter(x => !sport || x.s.sport === sport).slice(0, 3);
   const where = date ? `Am ${fmtD(date)}` : 'In den nächsten Tagen';
   if (!next.length) return { intent: 'no-session', text: `${where} finde ich keine passende Einheit${sport ? ' dieser Sportart' : ''}. Was soll ich tun?`, options: quickOptions(ctx, {}) };
-  return { intent: 'which', text: `${where} steht ${sport ? 'keine solche Einheit' : 'nichts'} an, das ich ändern kann. Meinst du eine davon?`, pending: { kind: 'which', at: Date.now(), data: { verb, list: next, raw: toks.join(' ') } }, options: next.map((x, i) => ({ label: label(x), say: String(i + 1) })) };
+  return { intent: 'which', text: `${where} steht ${sport ? 'keine solche Einheit an, die' : 'nichts an, das'} ich ändern kann. Meinst du eine davon?`, pending: { kind: 'which', at: Date.now(), data: { verb, list: next, raw: toks.join(' ') } }, options: next.map((x, i) => ({ label: label(x), say: String(i + 1) })) };
 }
 function dayOptions(ctx: EngineCtx, x: Sx): Opt[] {
   const rules = rulesFor(ctx);
@@ -651,7 +731,7 @@ function weekLittle(ctx: EngineCtx): Reply {
 const PAIN_WHERE = ['Knie', 'Achillessehne', 'Wade', 'Schienbein', 'Fuß', 'Hüfte', 'Rücken', 'Schulter', 'Woanders'];
 function painStrength(b: string): Reply {
   return { intent: 'pain', text: `Wie stark sind die Schmerzen (${b})? 0 = keine, 10 = sehr stark.`, pending: { kind: 'pain', at: Date.now(), data: { body: b } },
-    options: [{ label: 'Leicht (1-3)', say: 'leicht' }, { label: 'Mittel (4-6)', say: 'mittel' }, { label: 'Stark (7-10)', say: 'stark' }] };
+    options: [{ label: 'Leicht (1-3)', say: 'leicht' }, { label: 'Mittel (4-6)', say: 'mittel' }, { label: 'Stark (7-10)', say: 'stark' }, VERSEHEN] };
 }
 function painOps(ctx: EngineCtx, body: string, lvl: number): Reply {
   const pr = parseRules(`${body}: Schmerzen`, ctx.today).rules.filter(r => r.kind === 'body');

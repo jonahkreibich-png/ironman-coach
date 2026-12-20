@@ -77,7 +77,8 @@ test('Gesamt-Form „Warum?“: zählt die Belastung, Frische und Leistungs-Scor
   await expect(why).toContainText('sonst würde Leistung doppelt zählen');
 });
 
-test('Prognose: Schwelle hochgerechnet und VO2max der Uhr weit auseinander → ehrlicher Hinweis und Lauftest-Vorschlag', async ({ page }) => {
+/* Auftrag 56 (3): die VO2max der Uhr wird nicht mehr mit der Schwelle verglichen – die Basis nennt, woraus die Schwelle stammt */
+test('Prognose: Schwelle nur hochgerechnet (VO2max der Uhr weit weg) → Basis „hochgerechnet“, keine VO2max, Lauftest-Vorschlag', async ({ page }) => {
   await seed(page, { extra: (d: any) => {
     d.profile = { ...(d.profile || {}), sports: [...new Set([...((d.profile || {}).sports || []), 'run'])], thresholds: { ...((d.profile || {}).thresholds || {}), thresholdPaceRunSec: 339, source: 'Trend aus deinen Einheiten (04.11.)', estimated: [], vo2max: 57.5 } };
     d.trend = [...(d.trend || []), { date: YESTERDAY, vo2max: 57.5 }];
@@ -85,8 +86,8 @@ test('Prognose: Schwelle hochgerechnet und VO2max der Uhr weit auseinander → e
   } });
   await open(page, '/?go=fortschritt');
   const src = page.locator('[data-sources]').first();
-  // die Demo-Tageswerte haben eigene VO2max-Werte (neuester gewinnt); die Schwelle kommt aus den Läufen
-  await expect(src).toContainText(/Deine Uhr schätzt VO2max 5\d,\d – das passt zu einer Schwelle von etwa 3:\d\d\/km/);
-  await expect(src).toContainText('aus lockeren Läufen hochgerechnet');
-  await expect(page.locator('[data-missing]').first()).toContainText('30-min-Lauftest');
+  await expect(src).toContainText(/^Laufen: Schwelle \d:\d\d\/km/);
+  await expect(src).not.toContainText('VO2max');
+  await expect(page.locator('[data-prognosis]').first()).not.toContainText('VO2max');
+  await expect(page.locator('[data-missing]').first()).toContainText('30-min-Test');
 });

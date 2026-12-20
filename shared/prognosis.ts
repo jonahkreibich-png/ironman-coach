@@ -1,5 +1,4 @@
 import { localDate } from './tz';
-import { lastVo2 } from './cardio';
 /* Ziel-Prognose (Auftrag 12): immer eine Prognose, als Bereich mit wahrscheinlichstem Wert, zweimal:
    „Wenn du heute starten würdest“ und „Erwartet am [Renntag]“ (persönlicher Fortschritt der letzten 8-12 Wochen und geplantes Training,
    vorsichtig abgeflacht). Ohne Test breiterer Bereich und Hinweis, welcher Test sie genauer macht.
@@ -62,8 +61,10 @@ export interface Prognosis {
   assumptions?: string[];
   /** fürs Pacing */
   bike?: { watts: number | null; kmh: number; intensity: number } | null;
-  /** Auftrag 36: Abgleich Schwelle gegen VO2max der Uhr (nur mit Hinweis) */
+  /** Auftrag 56 (3): Grundlage der Lauf-Schwelle (Test, harte Läufe, hochgerechnet) – Basis-Zeile und Sicherheit */
   sources?: SourceCheck;
+  /** Auftrag 56 (4): Basis je Sportart („Rad: FTP 220 W, aus 8 Ausfahrten der letzten 6 Wochen.“) und die zwei größten Hebel */
+  basis?: string[]; gains?: string[];
 }
 export interface PlanFacts {
   /** längster geplanter Lauf / längste geplante Fahrt bis zum Rennen (min) */
@@ -81,50 +82,51 @@ export interface ProgOpts {
   correction?: Partial<Record<'swim' | 'bike' | 'run', number>> | null;
   /** Auftrag 24: gerade krank (Pause läuft), Beginn der Krankheit */
   ill?: string | boolean | null;
-  /** Auftrag 36: VO2max der Uhr (für den Abgleich mit der Schwelle) */
-  vo2max?: Vo2Source | null;
 }
-/* ---------- Auftrag 36: Werte aus verschiedenen Quellen abgleichen ----------
-   Beispiel (Nutzer 1): Schwellen-Pace 5:39/km aus lockeren Läufen hochgerechnet (≈ VDOT 35), VO2max der Uhr 57,5 (≈ Schwelle 3:55/km).
-   Uhr-VO2max und VDOT liegen bei Freizeitsportlern meist innerhalb von etwa 10 % (Uhren schätzen eher etwas höher). Weichen sie mehr als
-   15 % ab, ist die Lauf-Prognose unsicher: ehrlich sagen, Bereich breiter, einen passenden Test vorschlagen (der Coach baut ihn in den
-   Plan, wenn es passt). Ist die Schwelle nur hochgerechnet (Trend aus lockeren Läufen), sagt die App das auch ohne VO2max. */
-export interface Vo2Source { v: number; date: string | null; from: string }
-export interface SourceCheck { thrSec: number; vdotThr: number; vo2: Vo2Source | null; vo2ThrSec: number | null; diffPct: number | null; extrapolated: boolean; uncertain: boolean; text: string | null; test: string | null }
+/* ---------- Auftrag 56 (3): Grundlage der Lauf-Schwelle ----------
+   Bis Auftrag 55 wurde die VO2max der Uhr mit VDOT gleichgesetzt (Nutzer 1: 55,6 → „Schwelle 3:52/km“) und die Lauf-Prognose bei mehr als
+   15 % Abstand „unsicher“ genannt. Fachlich falsch: Die Uhr misst die Sauerstoffaufnahme, nicht die Laufleistung; bei Freizeitläufern
+   liegt VDOT wegen der Laufökonomie oft deutlich darunter. Jetzt zählt nur, woraus die Schwelle wirklich kommt:
+   Test bzw. Wettkampf (und wie alt), harte Läufe mit Tempo und Puls in den letzten 6 Wochen, sonst nur lockere Läufe (hochgerechnet)
+   oder die Angaben aus dem Fragebogen. Die VO2max steht für sich unter Trends („Cardiofitness“). */
+export type RunBasisKind = 'test' | 'hard' | 'easy' | 'profile';
+export interface SourceCheck { thrSec: number; basis: RunBasisKind; date: string | null; ageDays: number | null; hardN: number; extrapolated: boolean; uncertain: boolean; reason: string | null; text: string; test: string | null }
 /** Schwellen-Geschwindigkeit (m/s), die zu einem VDOT passt (Umkehrung von vdotFromThreshold) */
 export function thrSpeedForVdot(v: number): number {
   let lo = 1.5, hi = 7;
   for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (vdotFromThreshold(mid) < v) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
 }
-/** VO2max der Uhr: neuester Wert aus den Tageswerten (120 Tage), sonst aus dem Profil */
-/** Auftrag 54 (3): VO2max der Uhr aus Tageswerten und aus den bei Einheiten eingetragenen Werten (eine Stelle: cardioPoints);
- *  älter als 4 Wochen zählt nicht mehr (vorher 120 Tage – ein Wert vom 13.10. lief im Dezember noch in die Prognose) */
-export function watchVo2max(state: any, profile: any, today: string, weeks: any[] = []): Vo2Source | null {
-  const ok = (x: any) => { const n = Number(String(x ?? '').replace(',', '.')); return x != null && x !== '' && Number.isFinite(n) && n >= 20 && n <= 95 ? n : null; };
-  const t = lastVo2(state, weeks, today);
-  if (t && t.fresh && ok(t.v) != null) return { v: t.v, date: t.date, from: 'Uhr' };
-  const th = (profile && profile.thresholds) || {};
-  if (ok(th.vo2max) != null) return { v: ok(th.vo2max)!, date: null, from: 'Profil' };
-  return null;
-}
-export function runSourceCheck(prof: Partial<Profile>, est: Pick<Estimates, 'runThrSpeed'>, vo2: Vo2Source | null): SourceCheck | null {
+/** Test bzw. Wettkampf gilt bis 180 Tage; danach wie „kein Test“ */
+export const RUN_TEST_MAX_DAYS = 180;
+const KIND_WORD: Record<string, string> = { effort: 'Tempolauf', laps: 'Intervall-Lauf', test: 'Lauftest' };
+const dmShort = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+export function runSourceCheck(prof: Partial<Profile>, est: Partial<Pick<Estimates, 'runThrSpeed' | 'runBasis' | 'nRun'>>, today: string): SourceCheck | null {
   const th: any = prof.thresholds || {};
   const speed = est.runThrSpeed || (th.thresholdPaceRunSec > 0 ? 1000 / th.thresholdPaceRunSec : null);
   if (!speed) return null;
-  const thrSec = Math.round(1000 / speed), vdotThr = vdotFromThreshold(speed);
-  const src = String(th.source || '');
-  const tested = /^(Lauftest|Wettkampf|Test|Rennen)/i.test(src) && !(th.estimated || []).includes('thresholdPaceRunSec');
-  const extrapolated = !tested;
-  const vo2ThrSec = vo2 ? Math.round(1000 / thrSpeedForVdot(vo2.v)) : null;
-  const diffPct = vo2 ? Math.round((vo2.v / vdotThr - 1) * 100) : null;
-  const far = diffPct != null && Math.abs(diffPct) > 15;
-  const how = (th.estimated || []).includes('thresholdPaceRunSec') ? 'geschätzt aus dem Profil' : /^Trend/i.test(src) ? 'aus lockeren Läufen hochgerechnet' : src ? 'aus „' + src + '“' : 'ohne Test';
-  const test = 'Ein 30-min-Lauftest (15 min einlaufen, dann 30 min so schnell, wie du es gleichmäßig halten kannst) klärt das.';
-  let text: string | null = null;
-  if (far) text = 'Deine Uhr schätzt VO2max ' + String(vo2!.v).replace('.', ',') + ' – das passt zu einer Schwelle von etwa ' + mmss(vo2ThrSec!) + '/km. Gerechnet wird mit ' + mmss(thrSec) + '/km (' + how + '). Beides liegt weit auseinander, die Lauf-Prognose ist darum unsicher.';
-  else if (extrapolated && /^Trend/i.test(src)) text = 'Die Schwelle ' + mmss(thrSec) + '/km ist ' + how + ', nicht gemessen.';
-  return { thrSec, vdotThr: Math.round(vdotThr * 10) / 10, vo2, vo2ThrSec, diffPct, extrapolated, uncertain: far, text, test: text ? test : null };
+  const thrSec = Math.round(1000 / speed);
+  const rb = est.runBasis || null;
+  const estimated = (th.estimated || []).includes('thresholdPaceRunSec');
+  // Test aus dem Profil (Herkunft je Wert, Auftrag 35) oder als Test erkannte Einheit – der neuere zählt
+  const og = (th.origin || {}).thresholdPaceRunSec;
+  const profTest = !estimated && og && og.at && /test|wettkampf|rennen|race|lauf/i.test(String(og.src || '')) && !/^Trend/i.test(String(og.src || '')) ? { date: String(og.at), title: String(og.src) } : null;
+  const srcTest = !estimated && !profTest && /^(Lauftest|Wettkampf|Test|Rennen)/i.test(String(th.source || '')) ? { date: null as string | null, title: String(th.source) } : null;
+  const t = [profTest, rb && rb.testLast].filter(Boolean).sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)))[0] as { date: string; title: string } | undefined;
+  const testAge = t && t.date ? daysBetween(t.date, today) : null;
+  const hardN = rb ? rb.hardN : 0;
+  let basis: RunBasisKind, date: string | null = null, text: string;
+  if (t && testAge != null && testAge <= RUN_TEST_MAX_DAYS) { basis = 'test'; date = t.date; text = `Schwelle ${mmss(thrSec)}/km aus deinem ${/wettkampf|rennen|race/i.test(t.title) ? 'Wettkampf' : 'Lauftest'} vom ${dmShort(t.date)}${testAge > 90 ? ` (vor ${Math.round(testAge / 30)} Monaten)` : ''}.`; }
+  else if (srcTest && !rb) { basis = 'test'; text = `Schwelle ${mmss(thrSec)}/km aus „${srcTest.title}“.`; }
+  else if (rb && rb.hardLast) { basis = 'hard'; date = rb.hardLast.date; text = `Schwelle ${mmss(thrSec)}/km, geschätzt aus deinem ${KIND_WORD[rb.hardLast.kind] || 'harten Lauf'} vom ${dmShort(rb.hardLast.date)}${hardN > 1 ? ` und ${hardN - 1} weiteren harten ${hardN > 2 ? 'Läufen' : 'Lauf'}` : ''}.`; }
+  // „hochgerechnet“ nur, wenn die Grundlage bekannt ist (Schätzung aus den Einheiten) oder die Schwelle aus einem Trend stammt
+  else if ((est.runBasis !== undefined && (est.nRun || 0) > 0 && est.runThrSpeed) || /^Trend/i.test(String(th.source || ''))) { basis = 'easy'; text = `Schwelle ${mmss(thrSec)}/km, aus lockeren Läufen hochgerechnet (nicht gemessen).`; }
+  else { basis = 'profile'; text = `Schwelle ${mmss(thrSec)}/km, aus deinen Angaben geschätzt.`; }
+  text = text.replace(/\.\.$/, '.'); // Datum „15.12.“ am Satzende: kein zweiter Punkt
+  const testOld = t && testAge != null && testAge > RUN_TEST_MAX_DAYS;
+  const reason = basis === 'easy' ? 'Laufen: kein Test und keine harten Läufe, nur hochgerechnet' : basis === 'hard' && hardN < 2 ? 'Laufen: kein Test, nur ein harter Lauf' : testOld ? `Laufen: letzter Test vor ${Math.round(testAge! / 30)} Monaten` : null;
+  const test = basis === 'test' && (testAge ?? 0) <= 90 ? null : 'Ein 30-min-Test macht die Prognose genauer.';
+  return { thrSec, basis, date, ageDays: basis === 'test' ? testAge : date ? daysBetween(date, today) : null, hardN, extrapolated: basis === 'easy' || basis === 'profile', uncertain: basis === 'easy', reason, text, test };
 }
 
 const TRANSITIONS: Partial<Record<GoalType, [number, number]>> = {
@@ -453,7 +455,7 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
   const sideNow: Side = { thrSpeed, ftp: est.ftp, bikeKmh, bikeKind, css, breast, canCrawl, contM: est.swimContM ?? sk.swimCrawlM ?? 0, longRun: est.runLongMin ?? sk.runContinuousMin ?? null, runDec: est.runDec ?? null, longRide: est.bikeLongMin ?? sk.bikeLongestMin ?? null, bricks: plan.bricksDone || 0 };
 
   // Sicherheit je Disziplin: Datenmenge, Schätzung statt Messung, Aktualität, Uhr oder Hand, Streuung
-  const reasons: string[] = []; const missing: string[] = [];
+  const reasons: string[] = []; const missing: string[] = []; const guessedAny: string[] = [];
   const spreadOf = (sport: 'run' | 'bike' | 'swim'): number => {
     const n = sport === 'run' ? est.nRun : sport === 'bike' ? est.nBike : est.nSwim;
     const latest = sport === 'run' ? est.runLatest : sport === 'bike' ? est.bikeLatest : est.swimLatest;
@@ -463,7 +465,7 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
     let s = 0.025;
     if (n < 3) s += 0.04; else if (n < 8) s += 0.02;
     const guessed = estd.includes(key) && (sport !== 'bike' || !est.ftp);
-    if (guessed) s += 0.05;
+    if (guessed) { s += 0.05; guessedAny.push(sport); }
     if (sport === 'swim' && !canCrawl) s += 0.03;
     if (latest && daysBetween(latest, today) > 28) s += 0.02;
     s += 0.015 * (man ?? 1);
@@ -477,11 +479,18 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
   const spreads: Record<string, number> = {};
   (['swim', 'bike', 'run'] as const).forEach(s => { if (need.has(s)) spreads[s] = spreadOf(s); });
   // Auftrag 36: Schwelle gegen VO2max der Uhr – weit auseinander: ehrlich sagen, Bereich breiter, Test vorschlagen
-  const srcCheck = need.has('run') ? runSourceCheck(prof, est, opts.vo2max || null) : null;
-  if (srcCheck && srcCheck.uncertain) { spreads.run = (spreads.run || 0.06) + 0.06; reasons.unshift('Laufen: Schwelle und VO2max der Uhr passen nicht zusammen'); }
-  if (srcCheck && srcCheck.test) missing.unshift(srcCheck.test);
+  // Auftrag 56 (3): Sicherheit der Lauf-Prognose nach der Grundlage (Test und sein Alter, harte Läufe), nicht nach der VO2max der Uhr
+  const srcCheck = need.has('run') ? runSourceCheck(prof, est, today) : null;
+  if (srcCheck && need.has('run')) {
+    const add = srcCheck.basis === 'easy' ? 0.03 : srcCheck.basis === 'hard' && srcCheck.hardN < 2 ? 0.01 : srcCheck.reason ? 0.01 : 0;
+    if (add) spreads.run = (spreads.run || 0.06) + add;
+    if (srcCheck.reason) reasons.unshift(srcCheck.reason);
+    if (srcCheck.test && !missing.some(m => /Lauftest|Lauf-Prognose/.test(m))) missing.unshift(srcCheck.test);
+  }
   const avgSpread = Object.values(spreads).reduce((a, x) => a + x, 0) / Math.max(1, Object.values(spreads).length);
-  const confidence: Prognosis['confidence'] = avgSpread <= 0.05 ? 'hoch' : avgSpread <= 0.09 ? 'mittel' : 'niedrig';
+  let confidence: Prognosis['confidence'] = avgSpread <= 0.05 ? 'hoch' : avgSpread <= 0.09 ? 'mittel' : 'niedrig';
+  // Auftrag 56 (4): Durchschnitt über die Sportarten verdeckte eine nur geschätzte Sportart („hoch“ trotz „hochgerechnet“) – höchstens „mittel“
+  if (confidence === 'hoch' && ((srcCheck && srcCheck.extrapolated) || guessedAny.length)) confidence = 'mittel';
 
   const nowM = model(g, sideNow, prof, spreads, opts.correction);
 
@@ -571,18 +580,38 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
   if (need.has('swim')) {
     const raceM = legs.filter(l => l.sport === 'swim').reduce((a, l) => a + l.km * 1000, 0);
     if (canCrawl && (sideNow.contM || 0) < raceM) tests.push({ what: `länger am Stück kraulen (Technik-Einheiten, Ziel ${Math.min(raceM, Math.max(100, (sideNow.contM || 25) * 2))} m am Stück)`, s: tryWith({ contM: Math.min(raceM, Math.max(100, (sideNow.contM || 25) * 2)) }) });
-    else if (canCrawl && sideNow.css) tests.push({ what: '5 % schnelleres Schwimmen (CSS-Intervalle, z. B. 8×100 m, und Technik)', s: tryWith({ css: sideNow.css / 1.05 }) });
-    else tests.push({ what: 'Kraulen lernen (der Plan baut es in Stufen auf)', s: tryWith({ canCrawl: true, css: breast - 10, contM: 100 }) });
+    // Auftrag 56 (4): auch wenn „länger am Stück“ ansteht – schneller schwimmen ist ein eigener Hebel (sonst blieb „Was bringt am meisten“ leer)
+    if (canCrawl && sideNow.css) tests.push({ what: '5 % schnelleres Schwimmen (CSS-Intervalle, z. B. 8×100 m, und Technik)', s: tryWith({ css: sideNow.css / 1.05 }) });
+    else if (!canCrawl) tests.push({ what: 'Kraulen lernen (der Plan baut es in Stufen auf)', s: tryWith({ canCrawl: true, css: breast - 10, contM: 100 }) });
   }
   if (need.has('bike') && need.has('run') && GOALS[type].group === 'tri' && sideNow.bricks < 8) tests.push({ what: 'mehr Koppeltraining (kurzer Lauf direkt nach der Ausfahrt)', s: tryWith({ bricks: 8 }) });
   tests.sort((a, b) => b.s - a.s);
   const best = tests[0];
-  const improve = best && best.s > 20 ? `Am meisten bringt dir ${best.what}: etwa ${best.s >= 90 ? Math.round(best.s / 60) + ' min' : Math.round(best.s) + ' s'} schneller.` : '';
+  const saved = (s: number) => s >= 90 ? Math.round(s / 60) + ' min' : Math.round(s) + ' s';
+  const improve = best && best.s > 20 ? `Am meisten bringt dir ${best.what}: etwa ${saved(best.s)} schneller.` : '';
+  // Auftrag 56 (4): die zwei größten Hebel als eigene Punkte („Was bringt am meisten“)
+  const gains = tests.filter(x => x.s > 20).slice(0, 2).map(x => `${x.what[0].toUpperCase()}${x.what.slice(1)}: etwa ${saved(x.s)} schneller.`);
+  // Auftrag 56 (4): Basis-Zeile je Sportart – woraus die Werte stammen (Test mit Datum, Einheiten, geschätzt)
+  const dm = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
+  const from = (key: string, n: number, word: string, testWord: RegExp): string => {
+    if (n >= 3) return `aus ${n} ${word} der letzten 6 Wochen`;
+    const o = (th.origin || {})[key];
+    if (o && o.src && testWord.test(String(o.src)) && !/^Trend/i.test(String(o.src))) return `aus deinem ${/wettkampf|rennen/i.test(o.src) ? 'Wettkampf' : String(o.src).replace(/^(\S+).*$/, '$1')}${o.at ? ` vom ${dm(String(o.at))}` : ''}`;
+    if (estd.includes(key)) return 'aus deinen Angaben geschätzt';
+    if (o && o.src) return String(o.src).replace(/\s*\(\d{2}\.\d{2}\.\)$/, '') + (o.at ? ` (${dm(String(o.at))})` : '');
+    return n ? `aus ${n === 1 ? 'einer Einheit' : `${n} ${word}`} der letzten 6 Wochen` : 'von dir eingetragen';
+  };
+  const basis: string[] = [];
+  if (need.has('swim')) basis.push(canCrawl && css ? `Schwimmen: Kraul ${mmss(css)}/100 m, ${est.swimCss ? from('cssSec', est.nSwim, 'Schwimmeinheiten', /test|check/i) : from(th.crawl25Sec ? 'crawl25Sec' : 'cssSec', 0, 'Schwimmeinheiten', /test|check/i)}.`
+    : `Schwimmen: Brust ${mmss(breast)}/100 m, ${from('breast100Sec', 0, 'Schwimmeinheiten', /test|check/i)}.`);
+  if (need.has('bike')) basis.push(est.ftp ? `Rad: FTP ${Math.round(est.ftp)} W, ${from('ftp', est.nBike, 'Ausfahrten', /test/i)}.`
+    : `Rad: Schwellen-Tempo ${de(sideNow.bikeKind === 'gravel' ? bikeKmh * GRAVEL_F : bikeKmh)} km/h${sideNow.bikeKind === 'gravel' ? ' auf dem Gravelbike' : ''}, ${est.bikeThrKmh ? from('thresholdSpeedBikeKmh', est.nBike, 'Ausfahrten', /test/i) : from('thresholdSpeedBikeKmh', 0, 'Ausfahrten', /test/i)}.`);
+  if (need.has('run')) basis.push(`Laufen: ${srcCheck ? srcCheck.text : `Schwelle ${mmss(1000 / thrSpeed)}/km, ${from('thresholdPaceRunSec', est.nRun, 'Läufen', /test|lauf/i)}.`}`);
 
   // Laufziele: andere Distanzen mit demselben Ausdauer-Modell
   const runDistances = RUN_DIST.map(d => runPred(d, thrSpeed, sideNow.longRun, sideNow.runDec, spreads.run || 0.06, opts.correction));
   if (W > 0 && g.date) reasons.push(`Wettkampf in ${Math.round(W)} Wochen: bis dahin kann sich viel ändern`);
-  return { ok: true, sources: srcCheck && srcCheck.text ? srcCheck : undefined, missing: [...new Set(missing)], confidence, confReasons: reasons, total: nowM.total, parts: nowM.parts, race, runDistances: need.has('run') ? runDistances : undefined, improve, assumptions: nowM.assumptions, bike: nowM.bike };
+  return { ok: true, sources: srcCheck || undefined, missing: [...new Set(missing)], confidence, confReasons: reasons, total: nowM.total, parts: nowM.parts, race, runDistances: need.has('run') ? runDistances : undefined, improve, gains, basis, assumptions: nowM.assumptions, bike: nowM.bike };
 }
 
 /* Persönlicher Korrekturfaktor: Ist-Zeit / Prognose je Disziplin, gleitend über die Rennen (je Rennen halbes Gewicht), 0,85-1,15 */

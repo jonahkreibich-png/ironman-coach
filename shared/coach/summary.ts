@@ -4,7 +4,8 @@
 import * as C from '../core';
 import { readinessContextLine } from '../readiness';
 import { doneItems, valsOf } from './review';
-import { changeText } from '../results';
+import { changeText, actualMetrics } from '../results';
+import { strokeFacts } from '../strokes';
 import { valueStories } from './analysis';
 import { STORY_METRICS, dm } from '../valuestory';
 import { personalResponse } from '../response';
@@ -67,7 +68,7 @@ export function buildContext(ctx: EngineCtx, opts: { days?: number; question?: s
   }));
   doneItems(ctx, from, today).forEach(d => {
     const v = valsOf(d);
-    L.push(json({ date: d.date, id: d.key, sport: d.sport, ...(d.change && d.changedFrom ? { gemacht: d.title, andersAlsGeplant: changeText(d.changedFrom, d.st, d.act), geplantWar: d.changedFrom.title } : {}), IST: { ...(d.sport === 'strength' ? { title: d.title, area: v.area, areaSource: v.areaSource, exercises: v.exercises } : {}), min: v.min, km: v.km, meters: v.meters, longestCrawlM: v.longest, longestPullM: v.longestPull, pace100Sec: v.pace100, hr: v.hr, paceSecKm: v.pace, power: v.power, rpe: v.rpe, feel: v.feel, technique: v.technique || null, deviation: v.deviation || null }, notes: v.notes ? v.notes.slice(0, 120) : null, missing: 'unbekannt = nicht nachgewiesen; niemals durch SOLL ersetzen' }));
+    L.push(json({ date: d.date, id: d.key, sport: d.sport, ...(d.change && d.changedFrom ? { gemacht: d.title, andersAlsGeplant: changeText(d.changedFrom, d.st, d.act), geplantWar: d.changedFrom.title } : {}), IST: { ...(d.sport === 'strength' ? { title: d.title, area: v.area, areaSource: v.areaSource, exercises: v.exercises } : {}), min: v.min, km: v.km, meters: v.meters, longestCrawlM: v.longest, longestPullM: v.longestPull, pace100Sec: v.pace100, hr: v.hr, paceSecKm: v.pace, power: v.power, rpe: v.rpe, feel: v.feel, technique: v.technique || null, deviation: v.deviation || null, ...(d.sport === 'swim' ? (() => { const x = strokeFacts(actualMetrics(d.st || {}, d.act) || {}, d.act); return x ? { lagen: x } : {}; })() : {}) }, notes: v.notes ? v.notes.slice(0, 120) : null, missing: 'unbekannt = nicht nachgewiesen; niemals durch SOLL ersetzen' }));
   });
   // Auftrag 30: Bestwert (bester Einzelwert), Tageswert (letzte Einheit) und Trend (mehrere Einheiten) getrennt – nie erster gegen letzter Wert
   try {

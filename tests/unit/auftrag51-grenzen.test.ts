@@ -3,7 +3,8 @@
 import { describe, it, expect } from 'vitest';
 import { readTimeInput, checkField, crossCheck, parseNum, sessionInputSpec } from '../../shared/validate';
 import { tripleRead, tripleConflict, tripleSet, IV_T, SEC_T } from '../../shared/triple';
-import { swimRaceAdd, wetsuitF, watchVo2max, runSourceCheck, planFactsOf, prognosis, thrSpeedForVdot } from '../../shared/prognosis';
+import { lastVo2 } from '../../shared/cardio';
+import { swimRaceAdd, wetsuitF, runSourceCheck, planFactsOf, prognosis, thrSpeedForVdot } from '../../shared/prognosis';
 import { repIst, doneSummary, buildAblauf, ivRowsFor, fillAsPlanned } from '../../shared/ablauf';
 import * as W from '../../shared/workouts';
 import { longRunTempoOk, longQWeeks, deficitOrder, phasePlan } from '../../shared/plangen';
@@ -121,11 +122,11 @@ describe('Prognose: Zuschläge an den Grenzen', () => {
     expect(wetsuitF(109)).toBe(0.96); expect(wetsuitF(110)).toBe(0.94); expect(wetsuitF(null)).toBe(0.94); expect(wetsuitF(0)).toBe(0.94);
   });
   // Auftrag 53 (Mutationstest)
-  it('VO2max der Uhr: nur 20–95 gilt, Komma geht', () => {
-    const at = (v: any) => watchVo2max({ trend: [{ date: '2026-12-01', vo2max: v }] }, {}, '2026-12-15');
-    expect(at(20)!.v).toBe(20); expect(at(95)!.v).toBe(95); expect(at('52,5')!.v).toBe(52.5);
-    expect(at(19.9)).toBeNull(); expect(at(95.1)).toBeNull(); expect(at('')).toBeNull();
-    expect(watchVo2max({ trend: [] }, { thresholds: { vo2max: 48 } }, '2026-12-15')).toMatchObject({ v: 48, from: 'Profil' });
+  it('VO2max der Uhr: nur 10–95 gilt, Komma geht (Auftrag 56: eine Stelle, cardioPoints)', () => {
+    const at = (v: any) => lastVo2({ trend: [{ date: '2026-12-01', vo2max: v }] }, [], '2026-12-15');
+    expect(at(10)!.v).toBe(10); expect(at(95)!.v).toBe(95); expect(at('52,5')!.v).toBe(52.5);
+    expect(at(9.9)).toBeNull(); expect(at(95.1)).toBeNull(); expect(at('')).toBeNull();
+    expect(lastVo2({ trend: [] }, [], '2026-12-15')).toBeNull();
   });
   it('Lauf-Quelle: ohne Schwelle (0 oder leer) keine Prüfung', () => {
     expect(runSourceCheck({ thresholds: { thresholdPaceRunSec: 0 } } as any, { runThrSpeed: null } as any, null)).toBeNull();
@@ -260,11 +261,14 @@ describe('Auftrag 54: Grenzen, die der Mutationstest fand', () => {
     expect(prognosis(G, e(3), P).confReasons).toEqual([]);
   });
   it('Prognose: Streuung genau 5 % ist noch „hoch“', () => {
-    const e = (cv: number): any => ({ runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runSpread: cv });
+    const e = (cv: number): any => ({ runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runSpread: cv,
+      // Auftrag 56 (E5): Grundlage aus harten Läufen – sonst ist die Schwelle nur geschätzt und die Sicherheit höchstens „mittel“
+      runBasis: { hardN: 3, hardLast: { date: '2026-11-10', title: 'Tempolauf', kind: 'effort' }, testLast: null } });
     const P: any = { today: '2026-11-16', profile: { sports: ['run'] } };
     const G: any = { id: 'g', type: 'run_10k', name: '10 km', date: null, priority: 'A' };
     expect(prognosis(G, e(0.025), P).confidence).toBe('hoch');    // 2,5 % Grund + 2,5 % Streuung = 5 %
     expect(prognosis(G, e(0.0251), P).confidence).toBe('mittel');
+    expect(prognosis(G, { ...e(0.025), runBasis: undefined }, P).confidence).toBe('mittel'); // nur geschätzte Schwelle: nie „hoch“ (E5)
   });
   it('Prognose: ab 40 km langer Lauf bis 150 min', () => {
     const e: any = { runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runLongMin: 40, runDec: 9 };

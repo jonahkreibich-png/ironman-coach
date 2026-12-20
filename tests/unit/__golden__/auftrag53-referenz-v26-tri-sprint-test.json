@@ -339,6 +339,18 @@
  },
  "prog": {
   "ok": true,
+  "sources": {
+   "thrSec": 337,
+   "basis": "hard",
+   "date": "2026-10-29",
+   "ageDays": 18,
+   "hardN": 3,
+   "extrapolated": false,
+   "uncertain": false,
+   "reason": null,
+   "text": "Schwelle 5:37/km, geschätzt aus deinem Tempolauf vom 29.10. und 2 weiteren harten Läufen.",
+   "test": "Ein 30-min-Test macht die Prognose genauer."
+  },
   "missing": [
    "Der Kraul-Check (25 m auf Zeit, Strecke am Stück) macht die Schwimm-Prognose genauer.",
    "Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer.",
@@ -505,6 +517,15 @@
    }
   ],
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 84 s schneller.",
+  "gains": [
+   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 84 s schneller.",
+   "Länger am Stück kraulen (Technik-Einheiten, Ziel 100 m am Stück): etwa 67 s schneller."
+  ],
+  "basis": [
+   "Schwimmen: Kraul 2:09/100 m, aus 17 Schwimmeinheiten der letzten 6 Wochen.",
+   "Rad: Schwellen-Tempo 28,8 km/h, aus 16 Ausfahrten der letzten 6 Wochen.",
+   "Laufen: Schwelle 5:37/km, geschätzt aus deinem Tempolauf vom 29.10. und 2 weiteren harten Läufen."
+  ],
   "assumptions": [
    "Rad ohne Watt: Schwellen-Tempo 28,8 km/h (Rennrad, flach), im Rennen 91 % der Schwellen-Leistung auf dem Rennrad (Unterlenker/Aufsatz), flach gerechnet.",
    "Schwimmen: etwa 20 % Kraul, Rest Brust mit 2:51/100 m im Freiwasser (ohne Wenden, mit Orientieren).",

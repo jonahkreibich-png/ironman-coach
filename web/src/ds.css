@@ -18,6 +18,7 @@
   --fs-body: min(1rem, 34px);         /* 17 Text */
   --fs-sub: min(0.8824rem, 30px);     /* 15 Nebentext, grau */
   --fs-small: min(0.7647rem, 26px);   /* 13 Klein, grau */
+  --fs-metric-xs: min(1.6471rem, 56px); /* 28 Kennzahl, wenn 3 nebeneinander stehen (Auftrag 56) */
   --fs-metric-s: min(2.3529rem, 80px);  /* 40 große Kennzahl */
   --fs-metric-m: min(2.8235rem, 96px);  /* 48 */
   --fs-metric-l: min(3.7647rem, 128px); /* 64 */
@@ -125,9 +126,7 @@
 [data-look="neu"] .inp, [data-look="neu"] input.inp, [data-look="neu"] select.inp, [data-look="neu"] textarea.inp { border-radius: var(--r-inner); border: 0; background: var(--card-2); min-height: var(--tap); font-size: var(--fs-body); }
 [data-look="neu"] .fld > label, [data-look="neu"] label > .lbl { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); }
 /* Auftrag 55: Felder im Raster stehen auf einer Linie, auch wenn eine Beschriftung zwei Zeilen braucht („Temperatur-Abweichung (°C)“ neben „Atemfrequenz“) */
-[data-look="neu"] .fgrid:not(:has(> .fld > :nth-child(4))) { row-gap: 0; } /* nur Felder mit Beschriftung, Eingabe und höchstens einem Zusatz */
-[data-look="neu"] .fgrid > .fld:not(:has(> :nth-child(4))) { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: var(--sp-1); align-content: start; padding-bottom: var(--sp-3); }
-[data-look="neu"] .fgrid > .fld > label { align-self: end; }
+/* Felder einer Zeile auf einer Linie: jetzt für beide Designs in styles.css (Auftrag 56) */
 [data-look="neu"] .check { width: var(--tap); height: var(--tap); border-radius: var(--r-pill); border: 0; background: var(--card-2); }
 
 /* ---------- 6. Hinweis-Banner, Leerzustand, Lade-Platzhalter ---------- */
@@ -155,7 +154,9 @@
 [data-look="neu"] #app[data-app-state="loading"]:empty::before { content: ""; display: block; height: 220px; margin-top: var(--sp-6); border-radius: var(--r-card); background: var(--card); }
 
 /* ---------- 7. Kennzahl, Ring, Balken, Sport-Kachel ---------- */
-[data-look="neu"] .k-metrics { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: var(--sp-3); }
+/* Auftrag 56: Spalten so breit wie ihr Inhalt, Rest als Abstand – drei Kennzahlen (auch „142–147 bpm“) passen nebeneinander aufs iPhone SE.
+   Bei 3 Kennzahlen ist die Zahl 28 px, bei 1–2 Kennzahlen 40 px (system.md). */
+[data-look="neu"] .k-metrics { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, auto)); justify-content: space-between; gap: var(--sp-3); }
 [data-look="neu"] .k-metrics { align-items: end; }
 [data-look="neu"] .k-metric { min-width: 0; }
 /* Zahl und Einheit in einer Zeile (kein flex: sonst liest VoiceOver bzw. der Text-Prüfer „45“ und „min“ getrennt) */
@@ -164,6 +165,7 @@
 [data-look="neu"] .k-mv > b, [data-look="neu"] .k-mv > .k-unit { white-space: nowrap; }
 [data-look="neu"] .k-mv b { font-size: var(--fs-metric-s); line-height: 1.05; }
 [data-look="neu"] .k-metric.s .k-mv b { font-size: var(--fs-section); }
+[data-look="neu"] .k-metrics.n3 .k-metric:not(.l) .k-mv b { font-size: var(--fs-metric-xs); }
 [data-look="neu"] .k-metric.l .k-mv b { font-size: var(--fs-metric-l); }
 [data-look="neu"] .k-ml { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); margin-top: var(--sp-1); }
 [data-look="neu"] .k-mc { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); margin-top: 2px; }
@@ -228,7 +230,7 @@
 /* ---------- 10b. Einheit (B neu) ---------- */
 [data-look="neu"] .k-kopf .k-sess-h .k-tile { width: 40px; height: 40px; border-radius: var(--r-inner); }
 [data-look="neu"] .k-vs { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.3fr); align-items: baseline; column-gap: var(--sp-4); row-gap: var(--sp-2); background: var(--card-2); border-radius: var(--r-inner); padding: var(--sp-3) var(--sp-4); }
-[data-look="neu"] .k-vs .k-mv b { font-size: var(--fs-section); }
+[data-look="neu"] .k-vs .k-mv b { font-size: var(--fs-metric-xs); }
 [data-look="neu"] .sess-page .wo-diagram-wrap { color: var(--sport, var(--accent)); }
 [data-look="neu"] .sess-page .wo-diagram rect { rx: 3px; }
 [data-look="neu"] .sess-actions { gap: var(--sp-3); }
@@ -306,4 +308,8 @@
 /* Auftrag 55 (A18): lange Wörter nicht mitten im Wort trennen – Stufe unter dem Score in voller Breite, Wertspalte der Trendkarte nur so breit wie nötig */
 [data-look="neu"] .score .lvl { max-width: none; overflow-wrap: normal; }
 [data-look="neu"] .tcard .tc-val { min-width: 0; }
+/* Auftrag 56: lange Einheit („m/min pro Schlag“) rutscht unter die Zahl – vorher ragte „1,10 m/min pro Schlag“ (nowrap, 128 px breit) nach
+   links über den Erklärtext der Karte (A5) */
+[data-look="neu"] .tc-n { white-space: normal; }
+[data-look="neu"] .tc-n small { white-space: nowrap; }
 [data-look="neu"] .tc-t { overflow-wrap: normal; word-break: normal; min-width: 0; }

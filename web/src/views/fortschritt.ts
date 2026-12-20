@@ -6,7 +6,11 @@ import { trendChart } from '../charts';
 import { STATE, PLAN, saveState, currentWeekIdx, HAS_PLAN, profile, goals } from '../store';
 import { esc, fmtDate, todayStr } from '../util';
 import { t, num } from '../../../shared/i18n';
-import { D, progMove, invalidate } from '../data';
+import { D, progMove, progHistory, invalidate, scoreHistoryFor } from '../data';
+import { progView, hmShort } from '../../../shared/progview';
+import { openDetail, type DetailSrc } from './trendsheet';
+import { chartMarks, helpsFor, periodFrom, type SheetPeriod } from '../../../shared/trendsheet';
+import { addDays } from '../../../shared/core';
 import { on, ic, sparkline, bar, openSheet, closeSheet, armed, more, sportLabel, termLink, fold, ring } from '../kit';
 import { SPORT_COLOR, sportIcon } from '../icons';
 import { fmtDuration, type Prognosis, type Prediction, type Growth } from '../../../shared/prognosis';
@@ -133,19 +137,32 @@ export function progCard(goal: Goal, p: Prognosis, compact: boolean, placeholder
       <div class="hint">${esc(t('prog.courseHint'))}</div></div>`);
   const runGoal = goal.type.startsWith('run');
   const others = p.runDistances && runGoal && !compact ? more(t('prog.otherDistances'), `<div class="ptable ${race && race.runDistances ? 'three' : ''}">${race && race.runDistances ? `<div class="prow head xs muted"><span></span><span>${esc(t('prog.today'))}</span><span>${esc(fmtDate(race.date))}</span></div>` : ''}${p.runDistances.map((x, i) => { const r = race && race.runDistances && race.runDistances[i]; return `<div class="prow"><span class="muted">${esc(x.label)}</span><b class="num">${fmtDuration(x.best)}</b>${r ? `<b class="num">${fmtDuration(r.best)}</b>` : ''}</div>`; }).join('')}</div>`) : '';
-  return `<div class="stack" data-prognosis="${esc(goal.id)}">${compact ? `<div class="lbl">${esc(goal.name)}</div>` : ''}
+  /* Auftrag 56 (4): für alle Zieltypen gleich – oben nur Zeit · Bereich, Ziel mit Abstand, kleiner Verlauf, Basis, Sicherheit mit Grund,
+     „Was bringt am meisten“ (1–2); alles andere (heute/Renntag je Disziplin, Wunschzeit je Disziplin, Tests, Warum, Pacing) unter „Details“. */
+  const v = progView(goal, p)!;
+  const hist = compact ? [] : progHistory(goal);
+  const histHtml = hist.length >= 3 && new Set(hist.map(x => Math.round(x.best / 60))).size > 1
+    ? `<div class="pg-hist row" data-pg-hist>${sparkline(hist.map(x => -x.best), 'var(--accent)')}<span class="xs muted nw">${esc(t('prog.hist', { a: hmShort(hist[0].best), b: hmShort(hist[hist.length - 1].best), w: Math.round((Date.parse(hist[hist.length - 1].date) - Date.parse(hist[0].date)) / 604800000) }))}</span></div>` : '';
+  const head = `<div class="pg-head" data-pg-head><div class="xs muted" data-pg-when>${esc(v.when)}</div>
+    <div class="pg-main"><b class="big num" data-pg-main>${esc(v.main)}</b> <span class="muted num nw" data-pg-range>· ${esc(v.range)}</span></div>
+    ${v.goalLine ? `<div class="small" data-pg-goal>${esc(v.goalLine)}</div>` : ''}</div>`;
+  const basis = v.basis.length ? `<div class="small pg-basis" data-pg-basis><span class="muted">${esc(t('prog.basisHead'))}</span>${v.basis.map(b => `<div${/^Laufen:/.test(b) && p.sources ? ' data-sources' : ''}>${esc(b)}</div>`).join('')}</div>` : '';
+  const conf = `<div class="small" data-conf>${esc(t('prog.confLine', { c: v.conf, w: v.confWhy }))}</div>`;
+  const gains = v.gains.length ? `<div class="pg-gains" data-pg-gains><div class="lbl">${esc(t('prog.gainsTitle'))}</div><ul class="small">${v.gains.map((g, i) => `<li${i ? '' : ' data-gain-top'}>${esc(g)}</li>`).join('')}</ul></div>` : '';
+  const table = `<div class="prog2"><div><div class="xs muted">${esc(t('prog.ifToday'))}</div><div class="big num" data-range>${fmtDuration(p.total.best)}</div><div class="xs muted">${rng(p.total)}</div></div>${raceHead}</div>
+    <div class="ptable ${race ? 'three' : ''}">${race ? `<div class="prow head xs muted"><span></span><span>${esc(t('prog.today'))}</span><span>${esc(fmtDate(race.date))}</span></div>` : ''}${parts}</div>`;
+  if (compact) return `<div class="stack" data-prognosis="${esc(goal.id)}"><div class="lbl">${esc(goal.name)}</div>${head}${conf}${table}</div>`;
+  return `<div class="stack" data-prognosis="${esc(goal.id)}">
     ${placeholder ? `<div class="banner info small" data-placeholder>${esc(t('prog.placeholderHint'))}</div>` : ''}
-    <div class="prog2"><div><div class="xs muted">${esc(t('prog.ifToday'))}</div><div class="big num" data-range>${fmtDuration(p.total.best)}</div><div class="xs muted">${rng(p.total)}</div></div>${raceHead}</div>
-    <div class="ptable ${race ? 'three' : ''}">${race ? `<div class="prow head xs muted"><span></span><span>${esc(t('prog.today'))}</span><span>${esc(fmtDate(race.date))}</span></div>` : ''}${parts}</div>
-    <div class="xs muted" data-conf>${esc(confTxt)}</div>
-    ${compact ? '' : moveLine(goal)}
-    ${wishHtml}
-    ${p.improve && !(wc && wc.verdict !== 'realistisch') ? `<div class="banner info">${esc(p.improve)}</div>` : ''}
-    ${p.sources && p.sources.text ? `<div class="banner ${p.sources.uncertain ? 'warn' : 'info'} small" data-sources>${esc(p.sources.text)}</div>` : ''}
-    ${(p.missing || []).length ? `<div class="small" data-missing>${(p.missing || []).map(m => esc(m)).join('<br>')}</div>` : ''}
-    ${why}
-    ${compact ? '' : more(t('race.pacing'), `<div class="list">${pace.map(x => `<div class="li"><span class="grow small"><b>${esc(x.leg)} · ${esc(x.part)}</b><br>${esc(x.target)}<br><span class="muted">${esc(x.hint)}</span></span></div>`).join('')}</div>`)}
-    ${others}</div>`;
+    ${head}${histHtml}${basis}${conf}${gains}
+    <div data-pg-details>${more(t('act.details'), `<div class="stack">${table}
+      <div class="xs muted" data-conf-detail>${esc(confTxt)}</div>
+      ${moveLine(goal)}
+      ${wishHtml}
+      ${(p.missing || []).length ? `<div class="small" data-missing>${(p.missing || []).map(m => esc(m)).join('<br>')}</div>` : ''}
+      ${why}
+      ${more(t('race.pacing'), `<div class="list">${pace.map(x => `<div class="li"><span class="grow small"><b>${esc(x.leg)} · ${esc(x.part)}</b><br>${esc(x.target)}<br><span class="muted">${esc(x.hint)}</span></span></div>`).join('')}</div>`)}
+      ${others}</div>`)}</div></div>`;
 }
 
 /* Balken mit eigener Position je Marke: Füllung = aktueller Wert, Striche = Für dein Ziel nötig / Etappenziel / Wunschzeit */
@@ -167,24 +184,40 @@ export function sheetParts(parts: any[]): { top: any[]; rest: any[] } {
   const topIdx = new Set(order.slice(0, SHEET_BARS).map(x => x.i));
   return { top: parts.filter((_, i) => topIdx.has(i)), rest: parts.filter((_, i) => !topIdx.has(i)) };
 }
-function scoreSheet(sport: string): string {
-  const s: any = D().scores.find(x => x.sport === sport); if (!s) return '';
+/* Auftrag 56 (2): Score-Blatt = dasselbe Detail-Blatt wie die Trends (Zeitraum, Kennzahlen, Finger ziehen, Markierungen, Was hilft),
+   darunter die Teilwerte und Details wie bisher. Verlauf je Zeitraum mit derselben Rechnung wie der Score heute (scoreHistoryFor). */
+const STEP: Record<SheetPeriod, number> = { '4w': 7, '3m': 7, '1y': 21, all: 30 };
+const SH_MEMO = new Map<string, any>();
+function scoreDates(today: string, p: SheetPeriod, first: string | null): string[] {
+  const from = periodFrom(today, p, first); const days = Math.round((Date.parse(today) - Date.parse(from)) / 86400000);
+  const back = p === 'all' ? days : days * 2; const out: string[] = [];
+  for (let k = 0; k <= back; k += STEP[p]) out.push(addDays(today, -k));
+  return out.reverse();
+}
+function scoreDetail(sport: string, p: SheetPeriod): DetailSrc | null {
+  const d = D(); const s: any = d.scores.find((x: any) => x.sport === sport); if (!s) return null;
   const col = SPORT_COLOR[sport];
+  const first = [...(d.activities || []).filter((a: any) => a && a.sport === sport).map((a: any) => a.date)].sort()[0] || null;
+  const key = sport + '|' + p; let hist = SH_MEMO.get(key);
+  if (!hist || hist.d !== d) { hist = { d, pts: scoreHistoryFor(sport, scoreDates(d.today, p, first)) }; SH_MEMO.set(key, hist); }
+  const pts = (hist.pts.length ? hist.pts : s.trend).map((x: any) => ({ date: x.date, v: x.score }));
   const { top, rest } = sheetParts(s.parts || []);
-  const gain = s.gains.find((g: any) => g.delta) || s.gains[0];
-  const moreGains = s.gains.filter((g: any) => g !== gain);
+  const gains = (s.gains || []).map((g: any) => g.text).filter(Boolean);
   const ul = (xs: string[]) => `<ul class="small" style="margin:6px 0 0;padding-left:18px">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  return `<div class="stack" data-score-sheet><div class="spread"><span class="hero-num" style="color:${col}">${s.score}</span><span class="small muted" style="text-align:right" data-level>${esc(s.measured == null ? 'Schätzwert' : s.level)}<br><span data-range>${esc(s.rangeText)}</span></span></div>
-    ${newLook() ? trendChart(s.trend.map((x: any) => ({ date: x.date, v: x.score })), { name: sportLabel(s.sport) + '-Score', color: col, minSpan: 20, floor: 0, better: 'up' }) : sparkline(s.trend.map((x: any) => x.score), col)}
-    <div class="card flat tight" data-bars>${top.map(p => partRow(p, col)).join('')}</div>
-    ${gain ? `<div class="small" data-gain-top><b>${esc(t('prog.gains'))}:</b> ${esc(gain.text)}</div>` : ''}
+  const extra = `<div class="card flat tight" data-bars>${top.map(p2 => partRow(p2, col)).join('')}</div>
     <div data-score-details>${more(t('act.details'), `<div class="stack">
       <div class="card flat tight"><div class="lbl">${esc(t('prog.why'))}</div>${ul(s.why)}
         <div class="small" style="margin-top:6px" data-conf>${esc(s.confText)}</div><div class="small muted" data-basis>${esc(t('prog.basis', { b: s.basis }))}</div></div>
-      ${moreGains.length ? `<div class="card flat tight" data-gains><div class="lbl">${esc(t('prog.gainsMore'))}</div>${ul(moreGains.map((g: any) => g.text))}</div>` : ''}
-      ${rest.length ? `<div class="card flat tight" data-parts-rest>${rest.map(p => partRow(p, col)).join('')}</div>` : ''}
+      ${gains.length > 2 ? `<div class="card flat tight" data-gains><div class="lbl">${esc(t('prog.gainsMore'))}</div>${ul(gains.slice(2))}</div>` : ''}
+      ${rest.length ? `<div class="card flat tight" data-parts-rest>${rest.map(p2 => partRow(p2, col)).join('')}</div>` : ''}
       <div class="hint">${esc(t('prog.scoreHint'))}</div></div>`)}</div>
-    ${s.counted.length ? more(t('prog.counted'), `<div class="list">${s.counted.map((c: any) => `<div class="li"><span class="grow small"><b>${esc(fmtDate(c.date))}</b> ${esc(c.title)}<br><span class="muted">${esc(c.value)}${c.manual ? ' · ' + esc(t('prog.byHand')) : ''}</span></span></div>`).join('')}</div>`) : ''}</div>`;
+    ${s.counted.length ? more(t('prog.counted'), `<div class="list">${s.counted.map((c: any) => `<div class="li"><span class="grow small"><b>${esc(fmtDate(c.date))}</b> ${esc(c.title)}<br><span class="muted">${esc(c.value)}${c.manual ? ' · ' + esc(t('prog.byHand')) : ''}</span></span></div>`).join('')}</div>`) : ''}`;
+  return { id: 'score-' + sport, title: sportLabel(sport) + '-Score', tone: 'info', color: col, value: String(s.score), unit: 'von 100',
+    side: `<span class="small muted" style="text-align:right" data-level>${esc(s.measured == null ? 'Schätzwert' : s.level)}<br><span data-range>${esc(s.rangeText)}</span></span>`, attr: 'data-score-sheet',
+    text: s.measured == null ? 'Geschätzt aus deinem Profil – ein Test macht den Score genau.' : '', helps: gains.length ? gains.slice(0, 2) : helpsFor('score'),
+    pts, series: [{ key: 'v', name: sportLabel(sport) + '-Score', color: col }], minSpan: 20, floor: 0,
+    marks: chartMarks({ weeks: PLAN.weeks || [], state: STATE, activities: (d.activities || []).filter((a: any) => a && a.sport === sport), illness: STATE.illnessPeriods || [], goals: d.goals }, '0000-01-01', d.today),
+    today: d.today, first, extra };
 }
 
 /* „Plan auf Wunschzeit ausrichten“ (Auftrag 23): nur auf Knopfdruck, mit Vorschau. Verschiebt die Schwerpunkte nach dem Rückstand zur
@@ -209,7 +242,7 @@ on('wish-align-ok', el => {
   invalidate(); closeSheet(); nav.rerender();
   toast(r.ok ? t(onA ? 'prog.alignDone' : 'prog.unalignDone') : r.msg);
 });
-on('score-open', el => { const sp = el.dataset.sport!; openSheet(sportLabel(sp), () => scoreSheet(sp)); });
+on('score-open', el => { const sp = el.dataset.sport!; openDetail(sportLabel(sp), p => scoreDetail(sp, p), '3m'); });
 on('ms-add', () => {
   const inp = document.getElementById('ms-text') as HTMLInputElement; const text = inp.value.trim();
   if (!text) { toast(t('prog.msEmpty')); inp.focus(); return; }

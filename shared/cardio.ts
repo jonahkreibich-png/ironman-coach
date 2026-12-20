@@ -57,7 +57,7 @@ export function cardioOrigin(p: CardioPoint): string {
   const s = p.src || '';
   return s === 'shortcut' || s === 'healthkit' ? 'Aus Apple Health (Kurzbefehl)' : s === 'intervals' ? 'Von intervals.icu übernommen' : s === 'manual' || !s ? 'Von dir eingetragen' : 'Von deiner Uhr übernommen';
 }
-/** Höchstes Alter eines VO2max-Werts für die Prognose (Auftrag 54: älter als etwa 4 Wochen zählt nicht) */
+/** Höchstes Alter eines aktuellen VO2max-Werts (Auftrag 54; seit Auftrag 56 nur noch für die Cardiofitness-Karte, nicht für die Prognose) */
 export const VO2_MAX_AGE_DAYS = 28;
 /** letzter VO2max-Wert mit Alter in Tagen */
 export function lastVo2(state: any, weeks: any[], today: string): { v: number; date: string; ageDays: number; fresh: boolean } | null {

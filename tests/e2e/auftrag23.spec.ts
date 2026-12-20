@@ -30,7 +30,10 @@ test('Prognose je Ziel: nach Datum, Platzhalter mit Hinweis, weites Ziel als ger
   const im = page.locator('details[data-fold="prog-g-im"]');
   await expect(im.locator('[data-race]')).toHaveText(/^ca\. \d+(:\d\d)?–\d+(:\d\d)? h$/);
   await expect(im).toContainText('wenn du den Plan durchziehst');
-  await expect(im.locator('[data-conf]')).toContainText('am Wettkampftag: niedrig');
+  await expect(im.locator('[data-conf]')).toContainText('Sicherheit: gering – Wettkampf in über einem Jahr');
+  await expect(im.locator('[data-pg-range]')).toHaveText(/^· ca\. \d+(:\d\d)?–\d+(:\d\d)? h$/);
+  await expect(im.locator('[data-conf-detail]')).toContainText('am Wettkampftag: niedrig');
+  await im.locator('[data-pg-details] > details > summary').click();
   await expect(im.locator('[data-updated]')).toContainText('Zuletzt aktualisiert');
   // Warum? nennt die Entwicklung je Sportart
   await im.locator('summary', { hasText: 'Warum diese Prognose?' }).click();
@@ -38,6 +41,8 @@ test('Prognose je Ziel: nach Datum, Platzhalter mit Hinweis, weites Ziel als ger
   await expect(im.locator('[data-prog-why] li').first()).toContainText(/Schwimmen|Rad|Laufen/);
   // Halbmarathon: Wunschzeit 1:30 je Disziplin und Einordnung; Laufziel zeigt andere Distanzen heute und am Renntag
   const hm = page.locator('details[data-fold="prog-g-hm"]');
+  await expect(hm.locator('[data-pg-goal]')).toHaveText(/^Ziel 1:30 · (noch \d+ (min|s)|\d+ (min|s) Luft|fast genau getroffen)$/);
+  await hm.locator('[data-pg-details] > details > summary').click();
   await expect(hm.locator('[data-wish] [data-verdict]')).toHaveText(/realistisch|ambitioniert|sehr unwahrscheinlich/);
   await expect(hm.locator('[data-wish-row="run"]')).toContainText('nötig, Prognose');
   await hm.locator('summary', { hasText: 'Andere Distanzen' }).click();

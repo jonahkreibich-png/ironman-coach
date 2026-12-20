@@ -21,7 +21,9 @@ export type Op =
   | { op: 'replan'; reason: string }
   | { op: 'swim-skill'; skills: Record<string, any> }
   /** Auftrag 18: Notiz in die Tageswerte (z. B. „Knie 5/10“), die tägliche Anpassung liest sie (Schmerz ab 4/10: Laufen ersetzen) */
-  | { op: 'trend-note'; text: string };
+  | { op: 'trend-note'; text: string }
+  /** Auftrag 56 (6): „War ein Versehen“ – eine frühere Coach-Aktion (Nachricht mit Rückgängig) ganz zurücknehmen */
+  | { op: 'undo-msg'; id: string };
 /* illnessEnd: früher ein Objekt, seit Auftrag 27 eine Liste (alle offenen Phasen werden beendet); alte Nachrichten mit Objekt bleiben rückgängig machbar */
 export interface Undo { skills?: any; adj: string[]; illness: string[]; illnessEnd?: { id: string; prev: string | null } | { id: string; prev: string | null }[]; illnessRemoved?: any[]; trendNote?: { date: string; prev: string | null; created: boolean }; injury?: { rules: Rule[]; notes: string[]; prevCleared: string | null }; rules: string[]; note?: string; goal?: { id: string; prev: Goal | null }; freq?: { sport: string; prev: any } }
 export interface OpStore { state: any; profile: Profile; goals: Record<string, Goal>; saveProfile(p: Profile): void }
@@ -115,9 +117,39 @@ export function applyOps(store: OpStore, ops: Op[], now: number, today: string):
       tp.illness = [tp.illness, o.text].filter(Boolean).join('; ');
       summary.push('Notiz: ' + o.text);
     }
+    if (o.op === 'undo-msg') {
+      const m = (st.coachMsgs || {})[o.id];
+      if (m && hasUndo(m.undo) && !m.undone) {
+        undoOps(store, m.undo); st.coachMsgs[o.id] = { ...m, undone: true };
+        if ((m.undo.adj || []).length) adjChanged = true;
+        if ((m.undo.rules || []).length || m.undo.goal || (m.undo.injury && m.undo.injury.rules.length)) replan = 'Änderung rückgängig gemacht';
+        summary.push('zurückgenommen');
+      }
+    }
     if (o.op === 'replan') replan = o.reason;
   });
   return { undo, summary, replan, adjChanged };
+}
+/** Auftrag 56 (6): Hat die Aktion überhaupt etwas geändert? (sonst kein „Rückgängig“) */
+export function hasUndo(u: Undo | null | undefined): boolean {
+  if (!u) return false;
+  return !!((u.adj || []).length || (u.illness || []).length || (u.rules || []).length || u.illnessEnd || (u.illnessRemoved || []).length || u.trendNote || u.injury || u.note || u.goal || u.freq || u.skills);
+}
+/** Auftrag 56 (6): Was eine Rücknahme ändert – in einfachen Worten, für die Vorschau vor „Zurücknehmen“ */
+export function undoPreview(u: Undo, state: any): string[] {
+  const out: string[] = []; const dm = (d: string) => String(d || '').split('-').reverse().slice(0, 2).join('.') + '.';
+  for (const id of u.illness || []) { const p = (state.illnessPeriods || []).find((x: any) => x && x.id === id); out.push(p ? `Krankheitsphase ab ${dm(p.start)} wird gelöscht` : 'Krankheitsphase wird gelöscht'); }
+  if (u.illnessEnd || (u.illnessRemoved || []).length) out.push('Krankheitsphase gilt wieder');
+  if (u.trendNote) { const tp = (state.trend || []).find((x: any) => x && x.date === u.trendNote!.date); const n = tp && tp.illness ? String(tp.illness).split('; ').pop() : ''; out.push(n ? `Notiz „${n}“ wird gelöscht` : 'Notiz wird gelöscht'); }
+  if ((u.rules || []).length) out.push(u.rules.length === 1 ? 'die neue Schon-Regel fällt weg' : `${u.rules.length} neue Regeln fallen weg`);
+  if (u.injury) out.push('Beschwerden gelten wieder');
+  const adj = (u.adj || []).map(id => (state.adjustments || {})[id]).filter((a: any) => a && !a.undone);
+  if (adj.length) out.push(adj.length === 1 && adj[0].what ? `„${adj[0].what}“ wird zurückgesetzt` : `${adj.length} Änderungen an Einheiten werden zurückgesetzt`);
+  if (u.goal) out.push(u.goal.prev ? 'Ziel wie vorher' : 'neues Ziel wird gelöscht');
+  if (u.freq) out.push('Häufigkeit wie vorher');
+  if (u.skills) out.push('Schwimm-Angabe wie vorher');
+  if (u.note && !(u.rules || []).length) out.push('Notiz wird gelöscht');
+  return out;
 }
 /* Rückgängig: alles genau so zurück, wie es vorher war */
 export function undoOps(store: OpStore, u: Undo): void {

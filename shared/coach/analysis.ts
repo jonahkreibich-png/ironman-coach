@@ -18,7 +18,8 @@ import { actualMetrics, evidenceSignature, changeText } from '../results';
 import { change, fitnessLine, formWord, ratioPct } from '../meaning';
 import { valueStory, storyText, shownNewBest, STORY_METRICS, type Pt, type Story } from '../valuestory';
 import { valsOf } from './review';
-import { runSourceCheck, watchVo2max } from '../prognosis';
+import { runSourceCheck } from '../prognosis';
+import { estimatesFor } from '../refresh';
 import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type Trigger = 'morning' | 'activity' | 'weekly' | 'view';
@@ -271,13 +272,18 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
   // nur, wer läuft (Auftrag 15: Mama ohne Laufen bekam „Deine Laufzonen sind geschätzt“)
   if (!testPlanned && !ill && (prof.sports || []).includes('run') && (est.includes('lthrRun') || est.includes('thresholdPaceRunSec'))) add({ id: 'test-needed', kind: 'trend', tone: 'info', score: 40, title: 'Deine Laufzonen sind geschätzt', why: 'Schwellenpuls und Schwellen-Pace kommen noch aus einer Schätzung, nicht aus einem Test.', tip: ((prof.skills || {}).runContinuousMin ?? 99) < 30 || !(prof.sports || []).includes('run') ? 'Für den Anfang reicht das. Sobald du 30 min am Stück laufen kannst, macht ein Lauftest die Zonen genau.' : 'Ein 30-min-Lauftest macht alle Zonen genau. Schreib „Plan einen Lauftest ein“.' });
 
-  // Auftrag 36: Schwelle und VO2max der Uhr weit auseinander (oder Schwelle nur hochgerechnet) und kein Test geplant →
+  // Auftrag 56 (3): Schwelle nur aus lockeren Läufen hochgerechnet (kein Test, keine harten Läufe) und kein Test geplant →
+  // (bis Auftrag 55: auch „VO2max der Uhr passt nicht zur Schwelle“ – fachlich falsch, die Uhr misst nicht die Laufleistung)
   // ehrlich sagen und einen Lauftest anbieten, der eine passende Laufeinheit der nächsten 3 Wochen ersetzt (nicht Erholungs-/Rennwoche)
   // nur ein geplanter Lauftest zählt (ein Schwimm-Test in 3 Wochen klärt die Lauf-Schwelle nicht)
   const runTestPlanned = C.planDays(weeks).some((d: any) => d.date >= today && d.date <= C.addDays(today, 28) && d.sessions.some((s: any) => s.sport === 'run' && /test/i.test(s.title || '') && !s.cancelled));
-  const srcCk = !runTestPlanned && !ill && (prof.sports || []).includes('run') ? runSourceCheck(prof, { runThrSpeed: null }, watchVo2max(st, prof, today, weeks)) : null;
-  if (srcCk && srcCk.uncertain && ((prof.skills || {}).runContinuousMin ?? 99) >= 45) {
-    add({ id: 'test-sources', kind: 'trend', tone: 'info', score: 45, title: 'Lauf-Schwelle unsicher', why: srcCk.text!, tip: srcCk.test! });
+  const srcCk = !runTestPlanned && !ill && (prof.sports || []).includes('run') ? runSourceCheck(prof, { runThrSpeed: null, nRun: 0, ...(estimatesFor(st, weeks, prof, (ctx.goals || [])[0] || null, today) || {}) }, today) : null;
+  // nichts doppelt: sind die Zonen ohnehin als geschätzt gemeldet („test-needed“), keine zweite Karte; ohne Wettkampfziel bietet der
+  // 8-Wochen-Rhythmus (Vorschlag 7, unten) den Lauftest an
+  const zonesEst = est.includes('lthrRun') || est.includes('thresholdPaceRunSec');
+  const raceSoon = (ctx.goals || []).some((g: any) => g && g.date && g.date >= today && g.type !== 'fitness' && g.priority !== 'C');
+  if (srcCk && srcCk.uncertain && raceSoon && ((prof.skills || {}).runContinuousMin ?? 99) >= 45) {
+    if (!zonesEst) add({ id: 'test-sources', kind: 'trend', tone: 'info', score: 45, title: 'Lauf-Schwelle nur hochgerechnet', why: srcCk.text, tip: srcCk.test || '' });
     const wk = (d: string) => weeks.find((w: any) => w.days.some((x: any) => x.date === d));
     // Auftrag 39: nicht in die 2 Wochen nach einem Wettkampf
     const raceDays = C.planDays(weeks).filter((d: any) => d.sessions.some((s: any) => s && s.race && !s.cancelled)).map((d: any) => d.date);
@@ -287,7 +293,7 @@ export function analyze(ctx: EngineCtx, trigger: Trigger = 'view'): Analysis {
       .sort((a: any, b: any) => (C.isHard(b.s) ? 1 : 0) - (C.isHard(a.s) ? 1 : 0) || a.d.date.localeCompare(b.d.date))[0];
     if (cand) {
       const b = W.build(W.runTest({ ...((cand.s.spec && cand.s.spec.ctx) || {}), runThrSec: srcCk.thrSec, lthrRun: prof.thresholds.lthrRun || null }));
-      const a = { id: `test-src-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} → ${b.title}`, reason: 'Schwelle und VO2max der Uhr passen nicht zusammen', date: today };
+      const a = { id: `test-src-${cand.s.id}`, type: 'modify', sessionId: cand.s.id, set: { title: b.title, description: b.description, spec: b.spec, plannedMinutes: b.plannedMinutes, ...(b.zone ? { zone: b.zone } : {}), hard: true }, what: `${cand.s.title} → ${b.title}`, reason: 'Schwelle nur aus lockeren Läufen hochgerechnet, nicht gemessen', date: today };
       proposals.push({ id: 'test-sources', title: `Vorschlag: Lauftest am ${+cand.d.date.slice(8, 10)}.${+cand.d.date.slice(5, 7)}.`, text: `${srcCk.text} Ich würde „${cand.s.title}“ durch einen 30-min-Lauftest ersetzen. Danach rechnen Zonen, Plan und Prognose mit dem gemessenen Wert.`, changes: [{ kind: 'adjust', key: a.id, data: a }] });
     }
   }

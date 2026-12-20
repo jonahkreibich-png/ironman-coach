@@ -14,5 +14,5 @@
     "resolveJsonModule": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["web/src", "shared", "tests", "server/src"]
+  "include": ["web/src", "shared", "tests", "server/src", "scripts/release-datacheck.ts", "scripts/release-check-cli.ts", "scripts/vergleichslauf-run.ts", "scripts/coach-pruefung.ts", "scripts/trainingsregeln.ts", "scripts/reparatur-summen.ts"]
 }

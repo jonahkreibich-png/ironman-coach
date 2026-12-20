@@ -7,6 +7,7 @@ import { esc } from '../util';
 import { t, duration } from '../../../shared/i18n';
 import { on, onChange, onInput, CHANGE, srcBadge, more, refreshSheet, timeField, readTime, tfRead, tfInvalid, tfAsking, tfData, tfHint, durHint, secToMmss, termLink, ic, numAttrs, withSign } from '../kit';
 import { SPORT_FIELDS, FEEL, zoneVerdict, loadOn, testValueDoubts, type FieldDef } from '../../../shared/fields';
+import { STROKES, strokesPresent, crawlIsTotal, type StrokeKey } from '../../../shared/strokes';
 import { setSessionMetricManual, resetSessionMetrics } from '../../../shared/activity/merge';
 import { nav } from '../nav';
 import { toast } from '../toast';
@@ -83,7 +84,7 @@ function oneField(tg: Target, f: FieldDef, st: any): string {
   const stored = (st.metricsSrc || {})[f.key] === 'sections'; // beim Speichern mit den geplanten Teilen gerechnet
   const fromAb = !!(sums && (stored ? m[f.key] != null : sums[f.key] != null));
   const shown = fromAb && !stored ? sums![f.key] : m[f.key];
-  return `<div class="fld" ${fromAb ? 'data-sum-field' : ''}><label for="${id}">${lab}</label>${withSign(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${fromAb ? 'readonly aria-readonly="true"' : ''} ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, shown))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`, lim)}${fromAb ? '<div class="xs muted" data-sum-hint>Summe der Abschnitte</div>' : dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
+  return `<div class="fld" ${fromAb ? 'data-sum-field' : ''}><label for="${id}">${lab}</label>${withSign(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${fromAb ? 'readonly aria-readonly="true"' : ''} ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur && !fromAb /* A56: Summe ist schreibgeschützt – kein Tipp-Hinweis, sonst 4 Teile und das Feld fällt aus dem Raster */ ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, shown))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`, lim)}${fromAb ? '<div class="xs muted" data-sum-hint>Summe der Abschnitte</div>' : dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
 }
 function splitsHtml(tg: Target, list: any[]): string {
   return `<div class="fld wide" data-splits><span class="lab">${esc(t('fd.splits'))}</span>${list.length ? `<div class="splits">${list.map((s: any, i: number) => `<div class="split-row"><b class="xs">${s.km} km</b>
@@ -194,9 +195,24 @@ export function totalsBlock(tg: Target, after = ''): string {
   const sum = [m.min ? duration(+String(m.min).replace(',', '.')) : '', tg.sport === 'swim' && m.meters ? `${m.meters} m` : m.km ? `${String(m.km).replace('.', ',')} km` : '', m.hr ? `Ø Puls ${m.hr}` : ''].filter(Boolean).join(' · ');
   const body = `<div class="stack">${hasOrig ? `<button class="link" data-act="fd-reset" ${attrs(tg)}>${esc(t('common.resetOriginal'))}</button>` : ''}
     <div class="fgrid">${main.map(f => oneField(tg, f, st)).join('')}</div>
-    ${extra.length || ld ? more(t('fd.more'), `<div class="fgrid">${extra.map(f => oneField(tg, f, st)).join('')}</div>${ld ? `<div class="row" style="gap:6px;flex-wrap:wrap" data-auto><span class="pill" data-load>${termLink('CTL', 'Fitness')} ${ld.ctl} · ${termLink('ATL', 'Müdigkeit')} ${ld.atl} · ${termLink('TSB', 'Form')} ${ld.tsb > 0 ? '+' : ''}${ld.tsb}</span></div>` : ''}`, extra.some(f => { const v = (st.metrics || {})[f.key]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); })) : ''}${after}</div>`;
+    ${extra.length || ld ? more(t('fd.more'), `<div class="fgrid">${extra.filter(f => !f.stroke).map(f => oneField(tg, f, st)).join('')}</div>${strokeBlocks(tg, st, extra)}${ld ? `<div class="row" style="gap:6px;flex-wrap:wrap" data-auto><span class="pill" data-load>${termLink('CTL', 'Fitness')} ${ld.ctl} · ${termLink('ATL', 'Müdigkeit')} ${ld.atl} · ${termLink('TSB', 'Form')} ${ld.tsb > 0 ? '+' : ''}${ld.tsb}</span></div>` : ''}`, extra.some(f => { const v = (st.metrics || {})[f.key]; return v != null && v !== '' && !(Array.isArray(v) && !v.length); })) : ''}${after}</div>`;
   return `<details class="card flat tight totals" data-fields="${tg.sport}" data-key="totals-${esc(tg.id)}" ${watch ? '' : 'open'}><summary class="spread"><span class="lbl">Gesamtwerte ${srcs.map(x => srcBadge(x)).join(' ')}</span><span class="small muted num" data-totals-sum>${esc(sum)}</span><span class="chev">${ic('down')}</span></summary>${body}</details>`;
 }
+/* Auftrag 56 (5): Schwimmen je Lage – ein Block je vorhandener Lage (Wert eingetragen, von der Uhr oder Kraul-Anteil), „+ Lage“ für weitere.
+   Alte Einheiten ohne Lagen-Angabe: der Kraul-Block heißt „Kraul / gesamt“ (die Werte galten für die ganze Einheit). */
+const ADDED = new Map<string, Set<StrokeKey>>();
+function strokeBlocks(tg: Target, st: any, extra: FieldDef[]): string {
+  const defs = extra.filter(f => f.stroke); if (!defs.length) return '';
+  const added = ADDED.get(tg.id) || new Set<StrokeKey>();
+  const shown = strokesPresent(st.metrics || {}, st.metricsAuto || {}); added.forEach(k => { if (!shown.includes(k)) shown.push(k); });
+  const order = STROKES.map(x => x[0]).filter(k => shown.includes(k));
+  const total = crawlIsTotal(st.metrics || {}, st.metricsAuto || {}) && !added.size;
+  const blocks = order.map(k => `<div class="stroke-blk" data-stroke="${k}"><div class="lbl">${esc(k === 'crawl' && total ? t('fd.crawlTotal') : STROKES.find(x => x[0] === k)![1])}</div>${k === 'crawl' ? `<div class="xs muted">${esc(t('fd.crawlPaceTop'))}</div>` : ''}<div class="fgrid">${defs.filter(f => f.stroke === k).map(f => oneField(tg, f, st)).join('')}</div></div>`).join('');
+  const rest = STROKES.filter(x => !order.includes(x[0]));
+  return `<div class="stack" data-strokes>${blocks}${rest.length ? `<div class="row" style="gap:6px;flex-wrap:wrap" data-stroke-add>${rest.map(([k, name]) => `<button class="chip" data-act="stroke-add" data-s="${k}" ${attrs(tg)}>+ ${esc(name)}</button>`).join('')}</div>` : ''}</div>`;
+}
+on('stroke-add', el => { const tg = tgOf(el); const set = ADDED.get(tg.id) || new Set<StrokeKey>(); set.add(el.dataset.s as StrokeKey); ADDED.set(tg.id, set); redraw();
+  setTimeout(() => { const b = document.querySelector(`[data-stroke="${el.dataset.s}"] input`) as HTMLInputElement | null; if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); } }, 50); });
 /** Gefühl und Notiz: RPE, Gefühl, (alte) Abweichung, Notiz */
 export function feelBlock(tg: Target): string {
   const st = rec(tg) || {};

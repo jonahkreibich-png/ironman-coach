@@ -26,6 +26,7 @@ import { mainPart, type MainPart } from '../sections';
 import { doneSummary, doneSentence, type DoneSummary } from '../ablauf';
 import { shortTitle } from '../texttidy';
 import { duration } from '../i18n';
+import { STROKES, strokePaces, type StrokeKey } from '../strokes';
 
 export interface ReviewOpt { label: string; say: string; go?: string }
 export interface Review { intent: 'review'; text: string; options: ReviewOpt[]; good: string[]; better: string[]; next: string[]; missing: string[]; items: number }
@@ -311,7 +312,10 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     if (target && v.longest != null && v.longest < target) better.push(`Geplant: ${target} m Kraul am Stück. Geschafft: ${v.longest} m. Das ${target}-m-Ziel ist noch nicht erreicht; die nächste Stufe kommt erst, wenn es in 2 Einheiten klappt. Bis dahin Stücke, die du sauber schaffst.`);
     else if (target && v.longest != null && v.longest >= target) good.unshift(`Geplant ${target} m Kraul am Stück, geschafft ${v.longest} m.`);
     if (target && v.longest == null) missing.push(`längste Strecke Kraul am Stück (geplant waren ${target} m, das zählt nicht als Ergebnis)`);
-    if (v.spl) good.push(`${de(v.spl)} Züge pro Bahn${v.dps ? ` (${de(v.dps, 2)} m pro Zug)` : ''}.`);
+    // Auftrag 56 (5): Pace je Lage, wenn mehrere Lagen geschwommen wurden; Züge pro Bahn gehören dann zum Kraul
+    const sp = strokePaces(actualMetrics(d.st || {}, d.act) || {}, d.act); const sk = STROKES.filter(x => sp[x[0]] != null);
+    if (sk.length >= 2) good.push(`Pace je Lage: ${sk.map(([k, n]) => `${n} ${mmss(sp[k as StrokeKey]!)}`).join(', ')} pro 100 m.`);
+    if (v.spl) good.push(`${sk.length >= 2 ? 'Kraul: ' : ''}${de(v.spl)} Züge pro Bahn${v.dps ? ` (${de(v.dps, 2)} m pro Zug)` : ''}.`);
     if (v.longest && !(target && v.longest >= target)) {
       // Bestmarke nur gegen frühere echte Werte (Einheiten davor), nicht gegen das Profil oder den Plan
       // Auftrag 30: Tageswert gegen Bestwert (mit Datum), nicht „wie zuletzt“; ein schwächerer Tag ist kein Rückschritt

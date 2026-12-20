@@ -14,7 +14,7 @@ import { ACTIONS, CHANGE, INPUT, on, ic, closeSheet, sheetOpen, subOpen, closeSu
 import { undoBegin, undoEnd, undoToast, undoCount, clearUndo, updateUndoSlots, type UTg, type UToken } from './undo';
 import { icFill } from './icons';
 import { CHARTS, chartTap } from './charts';
-import { applyLook, lookFromUrl, newLook, LOOK_ALLOWED } from './look';
+import { applyLook, lookFromUrl, newLook, LOOK_ALLOWED, setLookPreview } from './look';
 import { renderDesign } from './views/design';
 import { effStatus } from './domain';
 import { D, invalidate } from './data';
@@ -178,6 +178,7 @@ function render() {
   document.body.classList.toggle('no-plan', !HAS_PLAN);
   // Auftrag 26: gleiche Ansicht nur angleichen (kein Flackern, Bilder und offene Bereiche bleiben), neue Ansicht neu aufbauen
   const viewId = UI.sub && (UI.tab === 'mehr' || !HAS_PLAN) ? UI.sub : UI.tab;
+  setLookPreview(LOOK_ALLOWED && viewId === 'design');
   // Auftrag 28: ein Fehler in einer Ansicht zeigt nur dort „konnte nicht geladen werden“ – Tab-Leiste, andere Tabs und Mehr bleiben bedienbar
   const html = nowrapRanges(safeBlock(viewId || 'start', () => {
     if (!HAS_PLAN) return UI.sub && NO_PLAN_SUBS.has(UI.sub) ? SUBS[UI.sub]() : pendingInvite() ? inviteHtml() : introStep() ? introHtml() : renderWelcome();
@@ -344,6 +345,11 @@ async function withUndo(el: HTMLElement, name: string, run: () => any, pending?:
 export const SELECTABLE = 'input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, .selectable';
 document.addEventListener('contextmenu', e => { const t = e.target as HTMLElement | null; if (!t || !t.closest || !t.closest(SELECTABLE)) e.preventDefault(); });
 document.addEventListener('dragstart', e => { const t = e.target as HTMLElement | null; if (t && (t.tagName === 'IMG' || t.tagName === 'A' || (t.closest && t.closest('svg')))) e.preventDefault(); });
+/* Auftrag 56 (2): Finger über das Diagramm ziehen zeigt Linie mit Datum und Wert (wie Apple Health) */
+let SCRUB = false;
+document.addEventListener('pointerdown', e => { const t = e.target as HTMLElement | null; if (t && t.closest && t.closest('[data-chart-scrub]')) { SCRUB = true; chartTap(e); } });
+document.addEventListener('pointermove', e => { const t = e.target as HTMLElement | null; if (SCRUB || (e.pointerType === 'mouse' && t && t.closest && t.closest('[data-chart-scrub]'))) { const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null; if (el && el.closest && el.closest('[data-chart-scrub]')) chartTap({ target: el, clientX: e.clientX, clientY: e.clientY }); } });
+for (const ev of ['pointerup', 'pointercancel']) document.addEventListener(ev, () => { SCRUB = false; });
 document.addEventListener('click', async e => {
   if (chartTap(e)) return;
   const el = (e.target as HTMLElement).closest('[data-act]') as HTMLElement | null;

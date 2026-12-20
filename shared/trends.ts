@@ -8,9 +8,10 @@ import { zoneSeconds, type Activity } from './activity/analyze';
 import { sleepNeed, type Profile } from './profile';
 import { wattsTrusted, withMain } from './scores';
 import { change, ratioWord } from './meaning';
-import { cardioPoints, cardioOrigin, vo2Class, recoveryText, VO2_MAX_AGE_DAYS } from './cardio';
+import { cardioPoints, cardioOrigin, vo2Class, recoveryText, lastVo2 } from './cardio';
 import { ageOf } from './profile';
 import { thresholdHistory, LOWER_IS_BETTER_THR } from './fields';
+import { STROKES, strokePaces, type StrokeKey } from './strokes';
 
 export type Period = '4w' | '3m' | '1y';
 export const PERIOD_DAYS: Record<Period, number> = { '4w': 28, '3m': 91, '1y': 365 };
@@ -42,6 +43,8 @@ export interface TrendCard {
 }
 export interface TrendInput {
   today: string; period: Period;
+  /** Auftrag 56 (2): Länge des Zeitraums in Tagen statt des festen Werts (Detail-Blatt „Alles“) */
+  days?: number;
   activities: Activity[];
   trend: any[]; illness: any[];
   profile: Profile;
@@ -210,14 +213,14 @@ function cardioFitCard(I: TrendInput, from: string): TrendCard[] {
   const all = cardioPoints(I.state, I.weeks, I.today).filter(p => p.vo2max != null);
   if (!all.length) return [];
   const last = all.at(-1)!, inP = all.filter(p => p.date >= from);
-  const age = daysApart(last.date, I.today), stale = age > VO2_MAX_AGE_DAYS;
+  const stale = !lastVo2(I.state, I.weeks, I.today)!.fresh;
   const cls = vo2Class(last.vo2max, ageOf(I.profile, I.today), (I.profile as any).sex);
   const fl = inP.length >= 2 && inP[0].vo2max !== last.vo2max ? { first: inP[0].vo2max!, last: last.vo2max! } : null;
-  const text = [cls ? cls.text : 'Wie gut Herz und Kreislauf Sauerstoff zu den Muskeln bringen. Höher ist besser.', stale ? `Letzter Wert vom ${dShort(last.date)} – für die Prognose zu alt.` : ''].filter(Boolean).join(' ');
+  const text = [cls ? cls.text : 'Wie gut Herz und Kreislauf Sauerstoff zu den Muskeln bringen. Höher ist besser.', stale ? `Letzter Wert vom ${dShort(last.date)}, älter als 4 Wochen.` : ''].filter(Boolean).join(' ');
   const b = cls && !cls.hint ? cls.bounds : null;
   return [{ id: 'cardiofit', group: 'fitness', title: 'Cardiofitness', value: de(last.vo2max!, 1), unit: 'VO2max', delta: fl ? `${fl.last >= fl.first ? '▲' : '▼'} ${change(fl.first, fl.last, '', 1)}` : stale ? `vom ${dShort(last.date)}` : undefined,
     text, tone: stale ? 'info' : cls ? (cls.level === 'low' ? 'warn' : cls.level === 'below' ? 'info' : 'good') : 'info',
-    origin: cardioOrigin(last), originMore: 'Cardiofitness (VO2max): wie viel Sauerstoff dein Körper bei voller Anstrengung aufnehmen kann, in ml je kg und Minute. Die Uhr schätzt den Wert aus Puls und Tempo; Einstufung nach Alter und Geschlecht (FRIEND-Studie, wie Apple Health).', spark: inP.map(p => p.vo2max!),
+    origin: cardioOrigin(last), originMore: 'Cardiofitness (VO2max): wie viel Sauerstoff dein Körper bei voller Anstrengung aufnehmen kann, in ml je kg und Minute. Die Uhr schätzt den Wert aus Puls und Tempo; Einstufung nach Alter und Geschlecht (FRIEND-Studie, wie Apple Health). Über dein Lauftempo sagt er nur wenig – dafür zählen Tests und harte Läufe.', spark: inP.map(p => p.vo2max!),
     chart: { pts: inP.map(p => ({ date: p.date, v: p.vo2max })), series: [{ key: 'v', name: 'Cardiofitness (VO2max)', color: 'var(--accent)' }], fmt: 'num', ...(b ? { band: { lo: b.p50, hi: null, label: 'über dem Durchschnitt' } } : {}) } }];
 }
 function cardioRecCard(I: TrendInput, from: string): TrendCard[] {
@@ -376,6 +379,36 @@ function intensityCard(I: TrendInput, from: string): TrendCard {
 }
 
 /* ---------- Schwimmen ---------- */
+const STROKE_COL: Record<StrokeKey, string> = { crawl: 'var(--swim)', breast: 'var(--warn)', back: 'var(--good)', fly: 'var(--bad)', im: 'var(--ink-2)' };
+/** Auftrag 56 (5): eine Linie je Lage im Pace-Verlauf (eingetragene Werte vor Uhr, jede Einheit einmal). Nur wenn mindestens
+ *  zwei Lagen je zwei Werte haben – sonst bleibt die eine Linie. */
+export function strokeSeries(I: TrendInput, from: string): { pts: Pt[]; series: TrendSeries[] } | null {
+  const by: Record<string, Partial<Record<StrokeKey, number[]>>> = {}; const used = new Set<string>();
+  const add = (date: string, p: Partial<Record<StrokeKey, number>>) => { for (const k of Object.keys(p) as StrokeKey[]) { const d = by[date] = by[date] || {}; (d[k] = d[k] || []).push(p[k]!); } };
+  const acts = new Map(I.activities.map(a => [a.id, a]));
+  const sess = (I.state && I.state.sessions) || {};
+  for (const d of C.planDays(I.weeks || [])) {
+    if (d.date < from || d.date > I.today) continue;
+    for (const s of d.sessions || []) {
+      if (!s || s.sport !== 'swim') continue; const st = sess[s.id]; if (!st || !st.completed) continue;
+      const act = st.activityId ? acts.get(st.activityId) : undefined; if (act) used.add(act.id);
+      add(d.date, strokePaces(st.metrics || {}, act));
+    }
+  }
+  Object.entries(effectiveCustomBuckets(I.state || {}) || {}).forEach(([date, l]: [string, any]) => { if (date < from || date > I.today) return; (l || []).forEach((c: any) => {
+    if (!c || c.sport !== 'swim' || c.completed === false) return; const act = c.activityId ? acts.get(c.activityId) : undefined; if (act) used.add(act.id); add(date, strokePaces(c.metrics || {}, act)); }); });
+  for (const a of swims(I, from)) if (!used.has(a.id) && !(a as any).sessionId) add(a.date, strokePaces({}, a));
+  const dates = Object.keys(by).sort();
+  const keys = STROKES.map(x => x[0]).filter(k => dates.filter(dt => by[dt][k]).length >= 2);
+  if (keys.length < 2) return null;
+  const pts: Pt[] = dates.map(dt => ({ date: dt, ...Object.fromEntries(keys.map(k => { const v = by[dt][k]; return [k, v && v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null]; })) }));
+  return { pts, series: keys.map(k => ({ key: k, name: STROKES.find(x => x[0] === k)![1], color: STROKE_COL[k] })) };
+}
+function strokeLines(I: TrendInput, from: string, card: TrendCard | undefined) {
+  if (!card || !card.chart) return; const s = strokeSeries(I, from); if (!s) return;
+  card.chart = { ...card.chart, pts: s.pts, series: s.series };
+  card.rows = s.series.map(x => { const v = [...s.pts].reverse().find(p => p[x.key] != null); return { label: x.name, value: `${mmss(v![x.key] as number)}/100 m` }; });
+}
 function swimCards(I: TrendInput, from: string): TrendCard[] {
   const s = sorted(swims(I, from).filter(a => a.swim));
   const out: TrendCard[] = [];
@@ -391,11 +424,12 @@ function swimCards(I: TrendInput, from: string): TrendCard[] {
       chart: { pts: pts.map(p => ({ date: p.date, v: Math.round(p.v * 100) / 100 })), series: [{ key: 'v', name: title, color: 'var(--swim)' }], invert: lowerBetter, fmt: chartFmt } });
   };
   mk('swimpace', 'Pace pro 100 m', a => a.swim!.pace100, '/100 m', true, v => mmss(v), 'Du schwimmst schneller pro 100 m.', 'Etwas langsamer pro 100 m, z. B. mehr Technik oder Müdigkeit.', 3, 'pace100');
+  strokeLines(I, from, out.find(c => c.id === 'swimpace'));
   mk('dps', 'Meter pro Zug', a => a.swim!.metersPerStroke, 'm', false, v => de(v, 2), 'Mehr Meter pro Zug: dein Zug wird länger und effizienter.', 'Weniger Meter pro Zug: auf langes Gleiten achten.');
   mk('spl', 'Züge pro Bahn', a => a.swim!.strokesPerLength, '', true, v => de(v, 1), 'Weniger Züge pro Bahn: bessere Wasserlage und mehr Vortrieb.', 'Mehr Züge pro Bahn: ruhiger und länger ziehen.');
   // Same corrected, completed evidence as coach and progression; each activity counts once.
   const proofState = { ...I.state, activities: { ...Object.fromEntries(I.activities.map(a => [a.id, a])), ...(I.state.activities || {}) } };
-  const proofs = C.swimProofs(proofState, I.weeks, I.today, PERIOD_DAYS[I.period]).filter(p => p.date >= from);
+  const proofs = C.swimProofs(proofState, I.weeks, I.today, I.days || PERIOD_DAYS[I.period]).filter(p => p.date >= from);
   for (const [id, key, title] of [['crawl', 'crawl', 'Längste Strecke Kraul am Stück'], ['pull', 'pull', 'Längste Strecke mit Pull Buoy am Stück']] as const) {
     const all = proofs.filter(p => p[key] != null).map(p => ({date:p.date,v:p[key] as number}));
     if (!all.length) { out.push(lock(id,'swim',title,1,0,'Schwimmeinheit mit diesem Wert')); continue; }
@@ -525,7 +559,7 @@ function weightCard(I: TrendInput, from: string, minor: boolean): TrendCard {
 export function trendCards(I: TrendInput): TrendCard[] {
   // Auftrag 34: Watt ohne Messgerät (einfache Rolle, Rad ohne Wattmesser) sind geschätzt: nie für Watt-Trends, Effizienz und Bestwerte
   I = { ...I, activities: (I.activities || []).map(a => a && a.sport === 'bike' && a.avgPower && I.profile && !wattsTrusted(a, I.profile) ? { ...a, avgPower: null, np: null } as Activity : a) };
-  const from = C.addDays(I.today, -PERIOD_DAYS[I.period] + 1);
+  const from = C.addDays(I.today, -(I.days || PERIOD_DAYS[I.period]) + 1);
   const minor = (() => { const y = (I.profile as any).birthYear; return y ? +I.today.slice(0, 4) - y < 18 : false; })();
   const safe = (f: () => TrendCard | TrendCard[]): TrendCard[] => { try { const r = f(); return Array.isArray(r) ? r : [r]; } catch (e) { return []; } };
   const sports = (I.profile.sports || []) as string[];
@@ -538,7 +572,7 @@ export function trendCards(I: TrendInput): TrendCard[] {
     ...safe(() => sleepCard(I, from)),
       ...safe(() => temperatureCard(I, from)),
     ...safe(() => breathCard(I, from)),
-    ...safe(() => readinessCard(I, from, PERIOD_DAYS[I.period])),
+    ...safe(() => readinessCard(I, from, I.days || PERIOD_DAYS[I.period])),
     ...safe(() => cardioRecCard(I, from)),
     ...safe(() => loadCard(I, from)),
       ...safe(() => loadRatioCard(I, from)),

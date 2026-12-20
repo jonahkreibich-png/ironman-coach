@@ -1,4 +1,5 @@
-import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
+import { mmss as mmssI } from './i18n';
+import { STROKES, STROKE_PARTS, strokeKey, strokeLimit } from './strokes'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 /* Auftrag 22: Eingaben prüfen – eine Stelle für App, Import und den täglichen Daten-Check.
    - Jedes Feld hat sinnvolle Grenzen und Einheiten (Puls 30-230, Pace mm:ss, Komma oder Punkt).
      Außerhalb: freundlich ablehnen (App) bzw. nicht übernehmen (Import).
@@ -18,6 +19,13 @@ const LIMITS: Record<string, Record<string, [number, number]>> = {
 };
 /** Pace-Grenzen in Sekunden: Laufen je km, Schwimmen je 100 m */
 const PACE: Record<string, [number, number]> = { pace: [140, 1200], testPace: [140, 1200], pace100: [45, 600], paceBreast: [45, 600], crawl25: [10, 150] };
+/* Auftrag 56 (5): Felder je Lage (Grenzen je Lage aus shared/strokes.ts; bestehende Felder unverändert) */
+const STROKE_LABEL: Record<string, string> = {};
+for (const [s, name] of STROKES) for (const p of STROKE_PARTS) {
+  const k = strokeKey(s, p.part); if (LIMITS.swim[k] || PACE[k]) continue;
+  const lim = strokeLimit(k)!; if (p.kind === 'pace') PACE[k] = lim; else LIMITS.swim[k] = lim;
+  STROKE_LABEL[k] = `${p.label} ${name}`;
+}
 /** schnellstes realistisches Ø-Tempo (km/h) je Sportart und Einheit */
 const MAX_KMH: Record<string, number> = { run: 25, bike: 70, football: 25 };
 const MAX_SWIM_MS = 100 / 50; // 50 s pro 100 m
@@ -166,7 +174,7 @@ export function checkField(sport: VSport, key: string, raw: any, o: { short?: bo
     if (r.err) return { ok: false, msg: 'Bitte als Minuten:Sekunden eingeben, z. B. 5:30 – oder nur Ziffern: 530.' };
     if (r.sec == null) return { ok: true, value: '' };
     const [lo, hi] = ts.lim;
-    if (r.out) return { ok: false, msg: `${LABEL[key] || 'Pace'} ${mmss(r.sec)} ist unrealistisch (möglich: ${mmss(lo)} bis ${mmss(hi)}).` };
+    if (r.out) return { ok: false, msg: `${LABEL[key] || STROKE_LABEL[key] || 'Pace'} ${mmss(r.sec)} ist unrealistisch (möglich: ${mmss(lo)} bis ${mmss(hi)}).` };
     return { ok: true, value: mmss(r.sec) };
   }
   const spec0 = sessionInputSpec(sport, key);
@@ -276,12 +284,13 @@ const SESSION_UNITS: Record<string, Partial<InputSpec>> = {
   // Schrittlänge: Eingabe und Anzeige in cm (102 cm), gespeichert wie von der Uhr in m (1.02); „1,02“ und „1,02 m“ werden erkannt
   strideLen: { unit: 'cm', units: { m: 100 }, bare: { below: 3.01, factor: 100, unit: 'm' }, store: 0.01 }
 };
+for (const [s] of STROKES) { SESSION_UNITS[strokeKey(s, 'M')] = { unit: 'm', units: { km: 1000 } }; SESSION_UNITS[strokeKey(s, 'Dps')] = { unit: 'm' }; SESSION_UNITS[strokeKey(s, 'Hr')] = { unit: 'bpm', units: { '/min': 1 } }; }
 const FIELD_LABEL: Record<string, string> = { t30m: 'T30-Meter', testHr: 'Test-Puls', testPower: 'Test-Watt', testSpeed: 'Test-Tempo', decoupling: 'Puls-Anstieg (Entkopplung)', efficiency: 'Aerobe Effizienz', vo2max: 'VO2max', cardioRecovery: 'Cardio-Erholung', vertRatio: 'Vertikales Verhältnis', strideLen: 'Schrittlänge', gct: 'Bodenkontaktzeit', carbs: 'Kohlenhydrate', fluid: 'Trinken', sprints: 'Sprints', rpe: 'RPE', hr: 'Ø Puls', maxHr: 'max. Puls' };
 /** Prüf-Regeln eines Felds einer Einheit (null = Feld ohne Zahlenprüfung) */
 export function sessionInputSpec(sport: VSport, key: string): InputSpec | null {
   const lim = (LIMITS[sport] || {})[key] || LIMITS['*'][key];
   if (!lim) return null;
-  return { label: FIELD_LABEL[key] || LABEL[key] || 'Wert', min: lim[0], max: lim[1], ...(SESSION_UNITS[key] || {}) };
+  return { label: FIELD_LABEL[key] || LABEL[key] || STROKE_LABEL[key] || 'Wert', min: lim[0], max: lim[1], ...(SESSION_UNITS[key] || {}) };
 }
 /** Anzeige eines gespeicherten Werts im Eingabefeld (deutsches Komma, Schrittlänge in cm) */
 export function inputDisplay(sport: VSport, key: string, stored: any): string {

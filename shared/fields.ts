@@ -11,10 +11,11 @@ import { vdot, timeForVdot } from './vdot';
 import { testGuide, testKeyOf } from './testguide';
 import { OFF_BIKE_BASE, TRI_BIKE_IF, OPEN_WATER_F, wetsuitF, swimRaceAdd } from './prognosis';
 import { wattsTrusted } from './scores';
-import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
+import { mmss as mmssI } from './i18n';
+import { STROKES, STROKE_PARTS, strokeKey, type StrokeKey } from './strokes'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
 export type FieldKind = 'num' | 'pace' | 'text' | 'select' | 'splits' | 'exercises';
-export interface FieldDef { key: string; label: string; unit?: string; kind: FieldKind; options?: [string, string][]; ph?: string; more?: boolean; /** nur bei Tests */ test?: boolean }
+export interface FieldDef { key: string; label: string; unit?: string; kind: FieldKind; options?: [string, string][]; ph?: string; more?: boolean; /** nur bei Tests */ test?: boolean; /** Auftrag 56 (5): Block der Lage unter „Weitere Werte“ */ stroke?: StrokeKey }
 export interface Split { km: number; pace: string; hr: number | null }
 export interface ExerciseDone { name: string; sets: number | null; reps: string; kg: number | null }
 
@@ -50,17 +51,18 @@ export const SPORT_FIELDS: Record<string, FieldDef[]> = {
   ],
   swim: [
     { key: 'meters', label: 'Distanz', unit: 'm', kind: 'num' }, { key: 'pace100', label: 'Ø Pace Kraul', unit: '/100 m', kind: 'pace', ph: '2:30' },
-    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' }, { key: 'spl', label: 'Züge pro Bahn', kind: 'num' },
-    { key: 'rate', label: 'Züge pro Minute', kind: 'num' }, { key: 'dps', label: 'Meter pro Zug', unit: 'm', kind: 'num' },
+    { key: 'min', label: 'Dauer', unit: 'min', kind: 'num' },
     { key: 'longestCrawl', label: 'längste Strecke Kraul am Stück', unit: 'm', kind: 'num' }, { key: 'longestPull', label: 'längste Strecke mit Pull Buoy am Stück', unit: 'm', kind: 'num' }, { key: 'crawlShare', label: 'Anteil Kraul (Rest Brust)', unit: '%', kind: 'num' },
     { key: 'technique', label: 'Technik-Schwerpunkt oder -Problem', kind: 'text', ph: 'z. B. Atmung, Beine sinken ab' },
     { key: 'hr', label: 'Ø Puls', unit: 'bpm', kind: 'num', more: true }, { key: 'maxHr', label: 'max. Puls', unit: 'bpm', kind: 'num', more: true },
-    { key: 'paceBreast', label: 'Ø Pace Brust', unit: '/100 m', kind: 'pace', ph: '2:45', more: true }, { key: 'swolf', label: 'SWOLF', kind: 'num', more: true },
+
     { key: 'poolLen', label: 'Beckenlänge', kind: 'select', more: true, options: [['', '–'], ['25', '25 m'], ['50', '50 m']] },
     { key: 'aids', label: 'benutzte Hilfsmittel', kind: 'text', more: true, ph: 'z. B. Pull Buoy, Kickbrett' },
     { key: 'crawl25', label: 'Test: Ø Zeit für eine 25-m-Bahn Kraul', kind: 'pace', ph: '0:35', test: true }, { key: 'breast200', label: 'Test: Zeit für die ganzen 200 m Brust', unit: 'min', kind: 'pace', ph: '4:30', test: true },
     { key: 'css400', label: 'Test: Zeit für die ganzen 400 m Kraul', unit: 'min', kind: 'pace', ph: '8:30', test: true }, { key: 'css200', label: 'Test: Zeit für die ganzen 200 m Kraul', unit: 'min', kind: 'pace', ph: '4:05', test: true },
-    { key: 't30m', label: 'Test T30: Meter in 30 min', unit: 'm', kind: 'num', ph: '1500', test: true }
+    { key: 't30m', label: 'Test T30: Meter in 30 min', unit: 'm', kind: 'num', ph: '1500', test: true },
+    // Auftrag 56 (5): je Lage ein Block (Kraul: die bisherigen Felder Züge pro Bahn, Züge pro Minute, Meter pro Zug, SWOLF; Brust-Pace wie bisher)
+    ...STROKES.flatMap(([sk]) => STROKE_PARTS.filter(p => !(sk === 'crawl' && p.part === 'P100')).map(p => ({ key: strokeKey(sk, p.part), label: p.label, unit: p.unit, kind: p.kind, more: true, stroke: sk, ...(p.kind === 'pace' ? { ph: '2:45' } : {}) } as FieldDef)))
   ],
   strength: [
     { key: 'area', label: 'Bereich', kind: 'select', options: [['', '–'], ['upper', 'Oberkörper'], ['lower', 'Unterkörper'], ['core', 'Rumpf'], ['full', 'Ganzkörper']] },

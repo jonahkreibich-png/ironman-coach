@@ -10,10 +10,12 @@ import { rulesOf, hardViolations } from '../../shared/constraints';
 import { parseFor } from '../../shared/ruleparse';
 import * as C from '../../shared/core';
 
+const ONB = new Map<string, any>();
 export const CHAT_TODAY = '2026-10-21'; // Mittwoch in Woche 1 der Test-Pläne
 export function world(id: string, today = CHAT_TODAY) {
   const p = PERSONAS.find(x => x.id === id)!;
-  const r = applyOnboarding(p.answers, PERSONA_TODAY);
+  // Auftrag 56: Einstieg je Person nur einmal rechnen (Dialog-Prüfer mit Hunderten Gesprächen), jede Welt bekommt eine eigene Kopie
+  const r = structuredClone(ONB.get(id) || (ONB.set(id, applyOnboarding(p.answers, PERSONA_TODAY)), ONB.get(id)));
   const W = {
     today, profile: r.profile, goals: Object.fromEntries(r.goals.map(g => [g.id, g])) as Record<string, any>, plan: r.gen!.plan,
     state: { sessions: {}, trend: [], illnessPeriods: [], adjustments: {}, coachMsgs: {}, settings: {}, activities: {}, customWorkouts: {} } as any,

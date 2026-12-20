@@ -44,8 +44,8 @@ test('heute und Wettkampftag verschieden (274 Tage), „Warum?“ nennt die Herk
   await open(page, '/?go=fortschritt');
   const card = page.locator('[data-prognosis="g-oly"]');
   await expect(card).toHaveCount(1);
+  await page.evaluate(() => document.querySelectorAll('[data-prognosis] details').forEach(d => (d as HTMLDetailsElement).open = true));
   const today = await card.locator('[data-range]').innerText(), race = await card.locator('[data-race]').innerText();
   expect(race).not.toBe(today);
-  await page.evaluate(() => document.querySelectorAll('[data-prognosis] details').forEach(d => (d as HTMLDetailsElement).open = true));
   await expect(card.locator('[data-prog-why]')).toContainText(/Hochrechnung aus typischer Entwicklung|aus deinem Trend der letzten \d+ Wochen/);
 });

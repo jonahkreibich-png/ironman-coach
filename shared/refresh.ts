@@ -99,15 +99,22 @@ export function refreshAdjustments(weeks: any[], adjustments: any, profile: any,
   return out;
 }
 
+/** aufgezeichnete Einheiten (mit Namen aus dem Plan) und alte Einträge */
+const recordedActs = (state: any, weeks: any[], profile: any): any[] => [...namedFromPlan(state, weeks, C.recordedActivities(state)), ...legacyActivities(state, weeks, profile)];
+/** Schätzungen aus den aufgezeichneten Einheiten (eine Stelle für Trend-Schwellen und den Coach, Auftrag 56); null ohne Einheiten */
+export function estimatesFor(state: any, weeks: any[], profile: any, goal: any, today: string, acts: any[] = recordedActs(state, weeks, profile)): any {
+  if (!acts.length) return null;
+  try { return estimatesAt({ today, activities: acts, trend: state.trend || [], illness: state.illnessPeriods || [], profile, goal }, today); } catch (e) { return null; }
+}
+
 /* Klarer Trend aus den Uhrdaten: geschätzte Schwelle aus mindestens 4 Einheiten weicht deutlich ab (schneller ab 3 %, langsamer ab 5 %,
    höchstens 10 %). Höchstens alle 3 Wochen. Liefert die neuen Werte und einen Text mit vorher/nachher. */
 export function trendThresholds(state: any, weeks: any[], profile: any, goal: any, today: string): { thresholds: Record<string, any>; settings: Record<string, any>; text: string } | null {
   const th = profile.thresholds || {};
   if (th.trendAt && th.trendAt > C.addDays(today, -21)) return null;
-  const acts = [...namedFromPlan(state, weeks, C.recordedActivities(state)), ...legacyActivities(state, weeks, profile)] as any[];
-  if (!acts.length) return null;
-  let est: any;
-  try { est = estimatesAt({ today, activities: acts, trend: state.trend || [], illness: state.illnessPeriods || [], profile, goal }, today); } catch (e) { return null; }
+  const acts = recordedActs(state, weeks, profile);
+  const est: any = estimatesFor(state, weeks, profile, goal, today, acts);
+  if (!est) return null;
   const ok = (cur: number, nu: number, lowerIsBetter: boolean) => { const d = lowerIsBetter ? (cur - nu) / cur : (nu - cur) / cur; return (d >= 0.03 && d <= 0.10) || (d <= -0.05 && d >= -0.10); };
   const t: Record<string, any> = {}, s: Record<string, any> = {}; const parts: string[] = [];
   // Auftrag 47: Zahl, Bedeutung und Vergleich

@@ -533,8 +533,18 @@ function runRaw(c: Ctx): Raw {
   ];
   const latest = runs.map(a => a.date).sort().pop() || null;
   const fromData = v20 ? !!(flt && flt.usable) : thr.length > 1 || imp.length || !!flt;
-  return { evidence, parts, n: runs.length, counted, latest, manualShare: runs.length ? 1 - runs.reduce((x, a) => x + qualityOf(a), 0) / runs.length : 1, levelSource: fromData ? 'Einheiten' : est ? 'Schätzung aus dem Profil' : t.thresholdPaceRunSec > 0 ? t.source || 'Profil' : 'Schätzung aus dem Profil', extra: { thrSpeed, eff, dec, longest, impMed },
+  return { evidence, parts, n: runs.length, counted, latest, manualShare: runs.length ? 1 - runs.reduce((x, a) => x + qualityOf(a), 0) / runs.length : 1, levelSource: fromData ? 'Einheiten' : est ? 'Schätzung aus dem Profil' : t.thresholdPaceRunSec > 0 ? t.source || 'Profil' : 'Schätzung aus dem Profil', extra: { thrSpeed, eff, dec, longest, impMed, basis: runBasisOf(obs, end) },
     filter: flt, sub: pts, mainKey: 'thr', priorSd: est ? 0.1 : 0.05, ignored: ign, prior };
+}
+
+/** Auftrag 56 (3): Grundlage der Lauf-Schwelle für Prognose und Coach – letzter Test bzw. Wettkampf (ganze Geschichte) und harte Läufe
+ *  mit Tempo und Puls (Tempolauf, Intervallrunden) in den letzten 6 Wochen. Lockere Läufe zählen hier nicht (nur hochgerechnet). */
+export interface RunBasis { hardN: number; hardLast: { date: string; title: string; kind: 'effort' | 'laps' | 'test' } | null; testLast: { date: string; title: string } | null }
+function runBasisOf(obs: FObs[], end: string): RunBasis {
+  const hard = obs.filter(o => (o.kind === 'test' || o.kind === 'effort' || o.kind === 'laps') && o.date <= end && !o.ill).sort((x, y) => x.date.localeCompare(y.date));
+  const recent = hard.filter(o => o.date > addDays(end, -WINDOW));
+  const last = recent.at(-1) || null, test = hard.filter(o => o.kind === 'test').at(-1) || null;
+  return { hardN: recent.length, hardLast: last ? { date: last.date, title: last.title, kind: last.kind as 'effort' | 'laps' | 'test' } : null, testLast: test ? { date: test.date, title: test.title } : null };
 }
 
 /* ---------- Rad ---------- */
@@ -1092,6 +1102,10 @@ function confTextOf(sport: ScoreSport, s: ReturnType<typeof scoreAt>): string {
   return `Sicherheit ${lvl}: ${bits.join('; ')}.`;
 }
 
+/** Auftrag 56 (2): Score an beliebigen Tagen (Detail-Blatt: 4 Wochen bis alles) – dieselbe Rechnung wie heute */
+export function scoreHistory(sport: ScoreSport, inp: ScoreInput, dates: string[]): { date: string; score: number }[] {
+  return dates.map(d => ({ date: d, score: d === inp.today ? scoreAt(sport, inp, inp.today).score : scoreAt(sport, inp, d).score }));
+}
 export function sportScores(inp: ScoreInput, sports: ScoreSport[] = ['swim', 'bike', 'run', 'strength']): SportScore[] {
   return sports.map(sport => {
     const now = scoreAt(sport, inp, inp.today);
@@ -1238,6 +1252,8 @@ export interface Estimates {
   runSpread?: number | null; bikeSpread?: number | null;
   /** Schwelle Rad als Rennrad-Äquivalent (km/h), Hauptrad */
   bikeMainKind?: 'road' | 'gravel';
+  /** Auftrag 56 (3): Grundlage der Lauf-Schwelle (Test, harte Läufe) */
+  runBasis?: RunBasis | null;
 }
 export function estimatesAt(inp: ScoreInput, end: string): Estimates {
   const r = runRaw(ctxFor('run', inp, end)), b = bikeRaw(ctxFor('bike', inp, end)), s = swimRaw(ctxFor('swim', inp, end));
@@ -1248,6 +1264,6 @@ export function estimatesAt(inp: ScoreInput, end: string): Estimates {
     runThrSpeed: r.extra.thrSpeed, runEff: r.extra.eff, bikeThrKmh: b.extra.thrKmh, ftp: b.extra.ftp, swimCss: s.extra.css, nRun: r.n, nBike: b.n, nSwim: s.n,
     runLongMin: r.extra.longest, runDec: r.extra.dec, bikeLongMin: b.extra.longest, bikeDec: b.extra.dec, swimContM: s.extra.cont, swimCanCrawl: s.extra.canCrawl,
     runManual: r.manualShare, bikeManual: b.manualShare, swimManual: s.manualShare, runLatest: r.latest, bikeLatest: b.latest, swimLatest: s.latest,
-    runSpread: cv(runSp), bikeSpread: cv(bikeSp), bikeMainKind: b.extra.mainKind
+    runSpread: cv(runSp), bikeSpread: cv(bikeSp), bikeMainKind: b.extra.mainKind, runBasis: r.extra.basis || null
   };
 }

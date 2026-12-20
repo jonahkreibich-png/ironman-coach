@@ -132,6 +132,10 @@ test('Gegenprobe: der Prüfer findet die alten Texte', () => {
   expect(textIssues('150 m mit Pull Buoy am Stück (eigener Nachweis, kein Kraulnachweis ohne Hilfsmittel).').length).toBeGreaterThan(0);
   expect(textIssues('Heute: Lockerer Lauf 40 min. Puls für Lockerer Lauf 40 min: 138-151 bpm.', { title: 'Lockerer Lauf 40 min', card: true }).length).toBeGreaterThanOrEqual(2);
   expect(textIssues('häufig bei Ausdauersport, Frauen und im Winter', { sex: 'm' })).toEqual(['Hinweis für Frauen bei Männern']);
+  // Auftrag 56: falscher Bezug (echter Coach-Text vom 25.10.)
+  expect(textIssues('In den nächsten Tagen steht keine solche Einheit an, das ich ändern kann.')).toHaveLength(1);
+  expect(textIssues('In den nächsten Tagen steht keine solche Einheit an, die ich ändern kann.')).toEqual([]);
+  expect(textIssues('Heute steht nichts an, das ich ändern kann.')).toEqual([]);
   expect(textIssues('Am Di 100 m Kraul am Stück – so gut wie dein Bestwert (27.10.). Über die letzten Einheiten geht es nach oben.', { title: 'Kraul am Stück wird länger' })).toHaveLength(1);
 });
 
@@ -424,5 +428,48 @@ describe('Auftrag 55: Titel ohne doppelte Dauer (withoutDur)', () => {
     expect(withoutDur('40 min', 40)).toBe('40 min');                                   // nichts übrig: bleibt
     expect(withoutDur('Schwimmen Technik', 40)).toBe('Schwimmen Technik');
     expect(withoutDur('Lockere Ausfahrt 40 min', null)).toBe('Lockere Ausfahrt 40 min');
+  });
+});
+
+describe('Auftrag 56: neue Texte', () => {
+  test('Coach-Rücknahme, Abbruch, unpassende Antwort, Lauf-Schwelle mit Grundlage', async () => {
+    const { RETRACT_DONE } = await import('../../shared/coach/dialog');
+    const { fresh, say } = await import('../helpers/dialog56');
+    const { runSourceCheck } = await import('../../shared/prognosis');
+    const texts: string[] = [RETRACT_DONE, 'Okay, abgebrochen. Dein Plan bleibt wie er war.', 'Okay, dann bleibt alles eingetragen.', 'Kein Problem – es ist nichts eingetragen. Dein Plan bleibt wie er war.',
+      'Gut zu hören! Dann bleibt alles, wie es ist.', 'Schön zu hören! Dein Plan läuft normal weiter.', 'Das passt nicht zu meiner Frage. Tipp auf eine Antwort, schreib es anders oder „abbrechen“.',
+      'Ich lasse die Frage offen – dein Plan bleibt wie er war. Schreib mir einfach, wenn du etwas ändern willst.', DE['chat.mistake']];
+    // echte Antworten aus den Abläufen (Vorschau der Rücknahme mit Krankheitsphase und Schmerz-Notiz)
+    const W = fresh(); say(W, 'Ich bin krank'); say(W, 'ja'); texts.push(say(W, 'war ein versehen').text);
+    const W2 = fresh(); say(W2, 'Mein Knie tut weh'); say(W2, 'mittel'); say(W2, 'ja'); texts.push(say(W2, 'ich hab doch keine schmerzen').text);
+    for (const basis of [{ testLast: { date: '2026-11-20', title: 'Lauftest' }, hardN: 2, hardLast: null }, { testLast: null, hardN: 3, hardLast: { date: '2026-12-15', title: 'Tempolauf', kind: 'effort' } }, { testLast: null, hardN: 1, hardLast: { date: '2026-12-15', title: 'Intervalle', kind: 'laps' } }, { testLast: null, hardN: 0, hardLast: null }]) {
+      const c = runSourceCheck({ sports: ['run'], thresholds: {} } as any, { runThrSpeed: 1000 / 324, nRun: 6, runBasis: basis as any }, '2026-12-20');
+      if (c) texts.push(c.text, c.test || '', c.reason || '');
+    }
+    for (const t of texts.filter(Boolean)) expect(textIssues(t), t).toEqual([]);
+  });
+  test('Trend-Blatt: „Was hilft“, Markierungen, Änderung, Leer-Hinweise', async () => {
+    const { HELPS, chartMarks, sheetStats } = await import('../../shared/trendsheet');
+    const texts: string[] = Object.values(HELPS).flat();
+    for (const k of ['trend.helps', 'trend.values', 'trend.sheetEmpty', 'trend.sheetFew']) texts.push(String((DE as any)[k]).replace('{n}', '12'));
+    for (const m of chartMarks({ activities: [{ date: '2026-10-01' }, { date: '2026-11-01' }], illness: [{ start: '2026-11-05', end: '2026-11-09' }] }, '2026-09-01', '2026-12-20')) texts.push(m.label);
+    const pts = Array.from({ length: 56 }, (_, i) => ({ date: new Date(Date.UTC(2026, 9, 25 + i)).toISOString().slice(0, 10), v: i < 28 ? 52 : 49 }));
+    for (const p of ['4w', '3m', '1y'] as const) { const s = sheetStats(pts, 'v', '2026-12-19', p, { unit: 'bpm' }); if (s.changeT) texts.push(s.changeT); }
+    expect(texts.length).toBeGreaterThan(40);
+    for (const t of texts.filter(Boolean)) expect(textIssues(t), t).toEqual([]);
+  });
+  test('Schwimmen je Lage: Blöcke, Hinweis, Coach-Bewertung', async () => {
+    const { STROKES, STROKE_PARTS } = await import('../../shared/strokes');
+    const texts: string[] = [DE['fd.crawlTotal'], DE['fd.crawlPaceTop'], ...STROKES.map(([, n]) => `+ ${n}`), ...STROKES.flatMap(([, n]) => STROKE_PARTS.map(p => `${n}: ${p.label}`))];
+    const A = world('einsteiger-sprint', '2026-10-21'); const D = '2026-10-20';
+    A.state.customWorkouts[D] = [{ id: 'custom-' + D + '-s', sport: 'swim', title: 'Extra', completed: true, source: 'manual',
+      metrics: { min: '40', meters: '1200', crawlM: '800', pace100: '2:05', spl: '17', dps: '1,47', paceBreast: '2:40', breastM: '400', breastSpl: '9' }, metricsSrc: {} }];
+    const d = doneItems(A.ctx() as any, D, D).find((x: any) => x.sport === 'swim')!;
+    const { reviewItem } = await import('../../shared/coach/review');
+    const R = reviewItem(A.ctx() as any, d);
+    expect(R.good.join(' ')).toContain('Pace je Lage: Kraul 2:05, Brust 2:40 pro 100 m.');
+    expect(R.good.join(' ')).toContain('Kraul: 17 Züge pro Bahn');
+    texts.push(...R.good, ...R.better); // Gesamttext hat Überschriften („👍 Gut:“), geprüft werden die Punkte wie bei den anderen Bewertungen
+    for (const t of texts.filter(Boolean)) expect(textIssues(t), t).toEqual([]);
   });
 });

@@ -10,6 +10,8 @@ import { VALUE_FMT, DELTA_FMT } from '../../../shared/meaning';
 import { trendCards, GROUPS, type Period, type TrendCard, type TrendGroup } from '../../../shared/trends';
 import { t, mmss } from '../../../shared/i18n';
 import { nav } from '../nav';
+import { openDetail, type DetailSrc } from './trendsheet';
+import { chartMarks, helpsFor, periodDays, type SheetPeriod } from '../../../shared/trendsheet';
 
 const KEY = 'trendPeriod';
 let PERIOD: Period = (() => { try { const v = localStorage.getItem(KEY); return v === '3m' || v === '1y' ? v : '4w'; } catch (e) { return '4w'; } })();
@@ -23,11 +25,11 @@ export function currentTrends(): TrendCard[] {
   if (MEMO && MEMO.d === d && MEMO.p === PERIOD) return MEMO.cards;
   const cards = computeTrends(d); MEMO = { d, p: PERIOD, cards }; return cards;
 }
-function computeTrends(d: ReturnType<typeof D>): TrendCard[] {
+function computeTrends(d: ReturnType<typeof D>, period: Period = PERIOD, days?: number): TrendCard[] {
   const state = { ...STATE, profile: d.profile, settings: { ...STATE.settings, readiness: d.fallback } };
   // Auftrag 54 (4): Prognose an früheren Tagen – dieselbe Rechnung wie im Fortschritt (prognosisFor)
   const progAt = (g: any, date: string) => { const p = prognosisFor(g, date); const r = p && p.ok ? (p.race ? p.race.total : p.total) : null; return r ? { low: r.low, high: r.high, best: r.best } : null; };
-  return trendCards({ today: d.today, period: PERIOD, activities: d.activities, trend: STATE.trend || [], illness: STATE.illnessPeriods || [], profile: d.profile, state, weeks: BASE_WEEKS.length ? PLAN.weeks : [], goals: d.goals, progAt });
+  return trendCards({ today: d.today, period, days, activities: d.activities, trend: STATE.trend || [], illness: STATE.illnessPeriods || [], profile: d.profile, state, weeks: BASE_WEEKS.length ? PLAN.weeks : [], goals: d.goals, progAt });
 }
 const TONE: Record<string, string> = { good: 'var(--good)', warn: 'var(--warn)', info: 'var(--info)' };
 /** Auftrag 54 (4): eine Stelle für die Diagramm-Optionen einer Karte (Vorschau und Detail gleich): Bereich als Fläche, feste Grenzen */
@@ -62,18 +64,30 @@ export function renderTrends(): string {
   return fold('trends', t('trend.title'), sum, `<div class="stack">${seg}${filters}${groups}</div>`, { aside: esc(t('trend.aside')) });
 }
 
-/* Auftrag 55: Werte- und Änderungs-Format der Diagramme in shared/meaning.ts (VALUE_FMT, DELTA_FMT) */
-function sheet(id: string): string {
-  const c = CARDS.find(x => x.id === id); if (!c) return '';
-  const ch = c.chart;
-  return `<div class="stack" data-trend-sheet="${esc(c.id)}"><div class="spread"><span class="hero-num" style="color:${TONE[c.tone]}">${esc(c.value || '–')}<small class="xs muted"> ${esc(c.unit || '')}</small></span>${c.delta ? `<span class="small muted" style="text-align:right">${esc(c.delta)}</span>` : ''}</div>
-    <div class="banner ${c.tone === 'warn' ? 'warn' : c.tone === 'good' ? 'good' : 'info'}">${esc(c.text)}</div>
-    ${c.rows ? `<div class="list">${c.rows.map(r => `<div class="li"><span class="grow small">${esc(r.label)}${r.date ? `<br><span class="muted xs">${esc(fmtDate(r.date))}</span>` : ''}</span><span class="v small num">${esc(r.value)}${r.badge === 'neu' ? ` <span class="pill good">${esc(t('trend.new'))}</span>` : r.badge === 'best' ? ' ★' : ''}</span></div>`).join('')}</div>` : ''}
-    ${ch && ch.pts.length > 1 ? lineChart(ch.pts, ch.series, { ...chartOpts(c), legend: ch.series.length > 1, lines: ch.lines }) : ''}
-    ${c.origin ? `<div class="small muted" data-origin-more><b>${esc(c.origin)}.</b> ${esc(c.originMore || '')}</div>` : ''}
-    <div class="hint">${esc(t('trend.period', { p: t('trend.p.' + PERIOD) }))}</div></div>`;
+/* Auftrag 56 (2): Detail-Blatt je Zeitraum. Die Karte im gewählten Zeitraum liefert Zahl und Satz, der Verlauf kommt aus dem nächst
+   längeren Zeitraum (für den Vergleich mit davor); je Datenstand und Zeitraum einmal gerechnet. */
+const WIDER: Record<SheetPeriod, SheetPeriod> = { '4w': '3m', '3m': '1y', '1y': 'all', all: 'all' };
+let PC: { d: any; m: Map<string, TrendCard[]> } = { d: null, m: new Map() };
+function firstDate(d: ReturnType<typeof D>): string | null {
+  const ds = [...(d.activities || []).map((a: any) => a && a.date), ...(STATE.trend || []).map((p: any) => p && p.date)].filter(Boolean).sort();
+  return ds[0] || null;
 }
+function cardsAt(p: SheetPeriod): TrendCard[] {
+  const d = D(); if (PC.d !== d) PC = { d, m: new Map() };
+  if (!PC.m.has(p)) PC.m.set(p, p === 'all' ? computeTrends(d, '1y', periodDays(d.today, 'all', firstDate(d))) : computeTrends(d, p));
+  return PC.m.get(p)!;
+}
+function detailOf(id: string, p: SheetPeriod): DetailSrc | null {
+  const c = cardsAt(p).find(x => x.id === id) || CARDS.find(x => x.id === id); if (!c) return null;
+  const w = cardsAt(WIDER[p]).find(x => x.id === id);
+  const ch = (w && w.chart) || c.chart;
+  const d = D(); const first = firstDate(d);
+  return { id, title: c.title, tone: c.tone, value: c.value, unit: c.unit, text: c.text, helps: helpsFor(id), origin: c.origin, originMore: c.originMore,
+    pts: ch ? ch.pts : [], series: ch ? ch.series : [], fmt: ch && ch.fmt, invert: ch && ch.invert, min: ch && ch.min, max: ch && ch.max, band: ch && ch.band, lines: ch && ch.lines, rows: c.rows,
+    marks: chartMarks({ weeks: BASE_WEEKS.length ? PLAN.weeks : [], state: STATE, activities: d.activities, illness: STATE.illnessPeriods || [], goals: d.goals }, '0000-01-01', d.today), today: d.today, first };
+}
+/* Auftrag 56 (2): das frühere kleine Blatt (Zahl, Satz, Diagramm) ist im Detail-Blatt aufgegangen (views/trendsheet.ts) */
 on('trend-period', el => { PERIOD = el.dataset.p as Period; try { localStorage.setItem(KEY, PERIOD); } catch (e) { /* privat */ } nav.rerender(); });
 on('trend-group', el => { const g = el.dataset.group as TrendGroup | 'all'; if (g === 'all' || GROUPS.includes(g)) { GROUP = g; nav.rerender(); } });
-on('trend-open', el => { const id = el.dataset.id!; const c = CARDS.find(x => x.id === id); openSheet(c ? c.title : '', () => sheet(id)); });
+on('trend-open', el => { const id = el.dataset.id!; const c = CARDS.find(x => x.id === id); openDetail(c ? c.title : '', p => detailOf(id, p), PERIOD); });
 export type { TrendGroup };

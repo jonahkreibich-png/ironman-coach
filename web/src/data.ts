@@ -8,8 +8,8 @@ import { STATE, PLAN, BASE_WEEKS, DAYS, SESS, findDay, profile, goals, saveSoon,
 import { todayStr, ymd } from './util';
 import { sleepNeed, isMinor, ageOf, type Profile } from '../../shared/profile';
 import { mainGoal, goalSports, type Goal } from '../../shared/goals';
-import { sportScores, formScore, legacyActivities, namedFromPlan, estimatesAt, rescoreNotes, SCORE_MODEL, type SportSport } from './data-types';
-import { prognosis, correctionFromGoals, planFactsOf, goalPrognoses, goalMismatches, lastMove, trendHistory, watchVo2max, type Move, type Prognosis, type PlanFacts, type GoalProg } from '../../shared/prognosis';
+import { sportScores, formScore, legacyActivities, namedFromPlan, estimatesAt, rescoreNotes, SCORE_MODEL, scoreHistory, type SportSport } from './data-types';
+import { prognosis, correctionFromGoals, planFactsOf, goalPrognoses, goalMismatches, lastMove, trendHistory, type Move, type Prognosis, type PlanFacts, type GoalProg } from '../../shared/prognosis';
 import { raceModeGoal, recentRace } from '../../shared/race';
 import type { EngineCtx } from '../../shared/coach/engine';
 import type { Activity } from '../../shared/activity/analyze';
@@ -33,6 +33,11 @@ export interface Derived {
 let cache: Derived | null = null;
 let cacheVer = -1;
 let lastInp: any = null;
+/** Auftrag 56 (2): Score einer Sportart an mehreren Tagen (Detail-Blatt mit Zeitraum) – dieselbe Rechnung wie der Score heute */
+export function scoreHistoryFor(sport: string, dates: string[]): { date: string; score: number }[] {
+  D(); if (!lastInp) return [];
+  try { return scoreHistory(sport as any, lastInp, dates); } catch (e) { return []; }
+}
 /* Prognose für ein Ziel am Renntag (beim Eintragen des Ergebnisses), ohne Korrektur aus diesem Rennen */
 export function prognosisFor(goal: Goal, date: string): Prognosis | null {
   D(); if (!lastInp) return null;
@@ -57,6 +62,25 @@ onStateReplaced(invalidate);
 export function goalPrognosis(goal: Goal): Prognosis | null {
   const d = D(); if (!lastInp || !goal.date || goal.type === 'fitness') return null;
   try { return prognosis(goal, estimatesAt(lastInp, d.today), { profile: d.profile, today: d.today, ill: d.ill ? d.ill.start : null, history: trendHistory(x => estimatesAt(lastInp, x), d.today), plan: planFacts(goal, d.today), correction: correctionFromGoals(d.goals) }); } catch (e) { return null; }
+}
+/* Auftrag 56 (4): kleiner Verlauf der Prognose (am Wettkampftag erwartet) über die letzten 12 Wochen – dieselbe Rechnung wie heute,
+   je Stichtag mit den Werten bis dahin. Je Datenstand gemerkt. */
+const histCache = new Map<string, { date: string; best: number }[]>();
+export function progHistory(goal: Goal): { date: string; best: number }[] {
+  const d = D(); if (!lastInp || goal.type === 'fitness') return [];
+  const key = [goal.id, goal.date, goal.type, d.today, dataVersion()].join('|');
+  if (histCache.has(key)) return histCache.get(key)!;
+  const out: { date: string; best: number }[] = [];
+  try {
+    const inp = lastInp; const E = new Map<string, any>(); const est = (x: string) => { if (!E.has(x)) E.set(x, estimatesAt(inp, x)); return E.get(x); };
+    for (const k of [84, 56, 42, 28, 14, 7, 0]) {
+      const x = C.addDays(d.today, -k); if (goal.date && x > goal.date) continue;
+      const p = prognosis(goal, est(x), { profile: d.profile, today: x, history: trendHistory(est, x), plan: planFacts(goal, x), correction: correctionFromGoals(d.goals.filter(g => g.date && g.date <= x)) });
+      const t = p.ok ? (p.race ? p.race.total : p.total) : null; if (t && Number.isFinite(t.best)) out.push({ date: x, best: t.best });
+    }
+  } catch (e) { /* ohne Verlauf */ }
+  if (histCache.size > 30) histCache.clear();
+  histCache.set(key, out); return out;
 }
 /* Auftrag 23: Was hat die Prognose eines Ziels zuletzt bewegt (Einheit, Test oder Wettkampf)? Erst beim Anzeigen gerechnet, je Datenstand gemerkt. */
 const moveCache = new Map<string, Move | null>();
@@ -166,11 +190,9 @@ function compute(): Derived {
   try {
     // Auftrag 24: Trend aus mehreren Ständen (12, 8, 5 Wochen zurück), nur wo es damals eigene Daten gab; krank = Pause läuft
     const est = estimatesAt(inp, today), history = trendHistory(x => estimatesAt(inp, x), today), correction = correctionFromGoals(gl);
-    // Auftrag 36: VO2max der Uhr für den Abgleich mit der Schwelle
-    const vo2max = watchVo2max(STATE, prof, today, PLAN.weeks || []);
-    progs = goalPrognoses(gl, PLAN.meta || {}, today, est, { profile: prof, history, correction, ill: ill ? ill.start : null, vo2max, planFor: g => planFacts(g, today) });
+    progs = goalPrognoses(gl, PLAN.meta || {}, today, est, { profile: prof, history, correction, ill: ill ? ill.start : null, planFor: g => planFacts(g, today) });
     const own = goal && progs.find(x => x.goal.id === goal.id);
-    prog = own ? own.p : goal ? prognosis(goal, est, { profile: prof, today, history, plan: planFacts(goal, today), correction, ill: ill ? ill.start : null, vo2max }) : null;
+    prog = own ? own.p : goal ? prognosis(goal, est, { profile: prof, today, history, plan: planFacts(goal, today), correction, ill: ill ? ill.start : null }) : null;
   } catch (e) { prog = null; }
   const state = { ...STATE, profile: prof, settings: { ...STATE.settings, readiness: fallback } };
   return {

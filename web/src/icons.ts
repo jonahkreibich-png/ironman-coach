@@ -51,7 +51,9 @@ const UI: Record<string, string> = {
   board: '<path d="M7 3.5h10a2 2 0 0 1 2 2V17a6.5 6.5 0 0 1-14 0V5.5a2 2 0 0 1 2-2z"/><path d="M9.5 7h5"/>', buoy: '<path d="M8 4h8a3 3 0 0 1 0 6h-1v4h1a3 3 0 0 1 0 6H8a3 3 0 0 1 0-6h1v-4H8a3 3 0 0 1 0-6z"/>',
   fins: '<path d="M9 3h6l3 14-3 4H9l-3-4z"/><path d="M12 7v10"/>', paddles: '<rect x="6" y="3" width="12" height="18" rx="4"/><path d="M10 8h4M10 12h4"/>', snorkel: '<path d="M15 3v12a5 5 0 0 1-10 0"/><path d="M13 3h4"/>'
 };
-const svg = (paths: string, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+/* Auftrag 56 (A21/A22): Grundgröße 20 px als Attribut – ein Symbol ohne eigene CSS-Regel wird nicht mehr so breit wie sein Platz (127 px im Coach);
+   Klasse „i“: Symbole werden in Flex-Zeilen nie gequetscht (9×18 px im Knopf „Erledigt“). CSS-Regeln mit eigener Größe gelten weiter. */
+const svg = (paths: string, w = 2) => `<svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
 export function sportIcon(sport: string): string { return svg(SPORT_PATHS[sport] || SPORT_PATHS.other, 1.8); }
 export function ic(name: string): string { return svg(UI[name] || UI.info); }
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const H = vi.hoisted(() => ({ state: {} as any, saved: null as any, converse: vi.fn() }));
+const H = vi.hoisted(() => ({ state: {} as any, saved: null as any, converse: vi.fn(), retract: vi.fn(() => null as any) }));
 vi.mock('../../web/src/store', () => ({ notifyStateChanged: () => {}, onStateReplaced: () => {}, canPersist: () => true, refreshStoredState: () => true, STATE: H.state, UI: {}, PLAN_KEY: 'plan', LS_KEY: 'state', onSave: (f: any) => H.saved = f, saveState: () => H.saved?.(), profile: () => H.state.profile, saveProfile: vi.fn(), mergeIntoDefaults: () => ({}), rebuildPlanIndex: vi.fn(), wipeLocalData: vi.fn(), hasLocalData: () => false }));
 vi.mock('../../web/src/config', () => ({ STORAGE: { syncAuth: 'auth', syncMeta: 'meta', owner: 'owner' }, API_BASE: 'https://synthetic.invalid', APP_VERSION: 'test', APP_RELEASE: 'test', APP_ENV: 'test' }));
 vi.mock('../../web/src/util', () => ({ esc: (s: any) => s, fmtDate: (s: any) => s, ymd: () => '2026-10-24', todayStr: () => '2026-10-24', dowShort: () => 'Sa', addDays: (s: any) => s }));
@@ -8,7 +8,7 @@ vi.mock('../../web/src/nav', () => ({ nav: { rerender: vi.fn(), refresh: vi.fn()
 vi.mock('../../web/src/toast', () => ({ toast: vi.fn() }));
 vi.mock('../../web/src/kit', () => ({ on: vi.fn(), onChange: vi.fn(), ic: () => '', openSheet: vi.fn(), refreshSheet: vi.fn(), empty: () => '', pill: () => '' }));
 vi.mock('../../web/src/data', () => ({ D: () => ({ engine: { state: H.state }, scores: [], prognosis: null }), invalidate: vi.fn(), coachText: (m: any) => (m && m.text) || '' }));
-vi.mock('../../shared/coach/dialog', () => ({ converse: H.converse, quickOptions: () => [] }));
+vi.mock('../../shared/coach/dialog', () => ({ converse: H.converse, quickOptions: () => [], retractTarget: (...a: any[]) => (H.retract as any)(...a) }));
 vi.mock('../../web/src/views/freeai', () => ({ freeOffer: () => false, freeConsentHtml: () => '' }));
 vi.mock('../../web/src/views/planedit', () => ({ propose: vi.fn() }));
 vi.mock('../../web/src/replan', () => ({ replanFuture: vi.fn() }));
@@ -100,6 +100,16 @@ describe('Coach wartet auf bestaetigte aktuelle Daten', () => {
     expect(network.mock.calls.some(([url]) => String(url).includes('/chat'))).toBe(false);
     expect(H.converse).toHaveBeenCalledOnce(); expect(H.converse.mock.calls[0][0].state.trend[0].fatigue).toBe(10);
     expect(Object.values(H.state.coachMsgs).some((m: any) => m.from === 'coach' && m.text === 'Lokale Regelantwort')).toBe(true);
+  });
+  /* Auftrag 56 (6): „war ein Versehen“ nach einer Coach-Aktion nimmt die App selbst zurück – auch bei aktivem KI-Coach */
+  test('Rücknahme einer Coach-Aktion antwortet lokal, ohne KI-Anfrage', async () => {
+    const sync = await import('../../web/src/sync'); await sync.loadAiState();
+    const { ask } = await import('../../web/src/views/coach');
+    H.retract.mockImplementation(((_s: any, _n: number, text: string) => /versehen/i.test(text) ? { id: 'msg-h-1' } : null) as any);
+    await ask('War ein Versehen');
+    expect(network.mock.calls.some(([url]) => String(url).includes('/chat'))).toBe(false);
+    expect(H.converse).toHaveBeenCalledOnce();
+    H.retract.mockReset(); H.retract.mockReturnValue(null);
   });
 });
 

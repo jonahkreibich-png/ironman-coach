@@ -21,7 +21,7 @@ Systemschrift (SF Pro auf dem iPhone).
 | Text | 17 | normal | Fließtext, Listenzeilen |
 | Neben | 15 | normal, grau | zweite Zeile, Erklärung |
 | Klein | 13 | halbfett, grau | Beschriftung, Datum |
-| Kennzahl | 40 / 48 / 64 | halbfett, gerundet, gleich breite Ziffern | große Zahlen |
+| Kennzahl | 28 / 40 / 48 / 64 | halbfett, gerundet, gleich breite Ziffern | große Zahlen; 28 nur wenn 3 nebeneinander stehen und in „Geplant / Gemacht“ |
 
 - Einheit klein und grau hinter der Zahl („45 min“: 45 groß, min klein).
 - Höchstens etwa 2 Zeilen je Aussage.

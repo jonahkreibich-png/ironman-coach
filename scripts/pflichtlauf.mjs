@@ -119,7 +119,9 @@ console.log(`Pflichtlauf ${FAST ? 'schnell' : 'voll'}: ${CORES} Kerne, ${Math.ro
 const step1 = await Promise.all([
   run('typpruefung', NODE, [bin('typescript/bin/tsc'), '--noEmit', '-p', 'tsconfig.json']),
   run('logik', NODE, [bin('vitest/vitest.mjs'), 'run'], { VITEST_WORKERS, ...(process.env.STAMIO_LONG === '1' ? { LT_LONG: '1', FUZZ_N: '5000' } : {}) }),
-  run('build', NODE, [bin('vite/bin/vite.js'), 'build'])
+  run('build', NODE, [bin('vite/bin/vite.js'), 'build']),
+  // Auftrag 56 (R1): Bericht nennt nur vorhandene Dateien, jedes „ja“ mit Beleg
+  run('bericht', NODE, [path.join(ROOT, 'scripts', 'bericht-pruefen.mjs')])
 ]);
 const summary = { art: FAST ? 'schnell' : 'voll', kerne: CORES, teile: `${SHARDS} Chromium + ${WK_SHARDS} WebKit`, schritte: {}, logik: null, browser: { passed: 0, failed: 0, skipped: 0, flaky: [] } };
 for (const r of step1) summary.schritte[r.name] = r.s;

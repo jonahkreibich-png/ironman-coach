@@ -2,7 +2,8 @@
    Freiwasser und Neopren – über viele Niveaus, Alter, Geschlechter und Ziele (5 km bis Ironman). Abweichungen sind erklärt (ERGEBNIS.md).
    Dazu: Abgleich Schwelle gegen VO2max der Uhr (Unsicherheit ehrlich, Test vorschlagen) und logische Bewegung bei Training, Pause, Krankheit. */
 import { describe, expect, test } from 'vitest';
-import { vdot, timeForVdot, riegel, prognosis, speedAt, raceSetup, runSourceCheck, thrSpeedForVdot, watchVo2max } from '../../shared/prognosis';
+import { vdot, timeForVdot, riegel, prognosis, speedAt, raceSetup, runSourceCheck, thrSpeedForVdot } from '../../shared/prognosis';
+import { lastVo2 } from '../../shared/cardio';
 import { vdotFromThreshold } from '../../shared/vdot';
 import type { Estimates } from '../../shared/scores';
 
@@ -73,28 +74,56 @@ describe('Viele Niveaus, Alter, Geschlechter, Ziele: plausibel und richtig geord
   });
 });
 
-describe('Quellen abgleichen (Schwelle gegen VO2max der Uhr)', () => {
-  test('Nutzer-1-Fall: 5:39/km (hochgerechnet) gegen VO2max 57,5 → unsicher, Text mit beiden Werten, Test vorgeschlagen, Bereich breiter', () => {
+/* Auftrag 56 (3): ersetzt „Quellen abgleichen (Schwelle gegen VO2max der Uhr)“ – die Uhr-VO2max ist keine Laufleistung (Laufökonomie),
+   sie entscheidet nicht mehr über „unsicher“. Sicherheit und Basis-Zeile kommen aus Test (und seinem Alter) und harten Läufen. */
+describe('Grundlage der Lauf-Schwelle (Auftrag 56, statt VO2max-Abgleich)', () => {
+  const hard = (date: string, n = 1, kind: 'effort' | 'laps' | 'test' = 'effort') => ({ hardN: n, hardLast: { date, title: 'Tempolauf', kind }, testLast: null });
+  test('Nutzer-1-Fall: 5:39/km nur aus lockeren Läufen, VO2max 57,5 → keine VO2max im Text, „hochgerechnet“, Test vorgeschlagen, Bereich breiter als mit Test', () => {
     const prof: any = { sports: ['run'], thresholds: { thresholdPaceRunSec: 339, source: 'Trend aus deinen Einheiten (04.11.)', vo2max: 57.5, estimated: [] } };
-    const ck = runSourceCheck(prof, { runThrSpeed: null }, { v: 57.5, date: '2026-11-10', from: 'Uhr' })!;
-    expect(Math.round(ck.vdotThr)).toBe(35);
-    expect(ck.uncertain).toBe(true); expect(ck.diffPct!).toBeGreaterThan(50);
-    expect(ck.text).toContain('5:39/km'); expect(ck.text).toMatch(/VO2max 57,5 – das passt zu einer Schwelle von etwa 3:[45]\d\/km/);
-    expect(ck.test).toMatch(/30-min-Lauftest/);
-    const a = prognosis(G('run_10k'), est({ runThrSpeed: 1000 / 339 }), { today: TODAY, profile: prof });
-    const b = prognosis(G('run_10k'), est({ runThrSpeed: 1000 / 339 }), { today: TODAY, profile: prof, vo2max: { v: 57.5, date: '2026-11-10', from: 'Uhr' } });
-    expect((b.total!.high - b.total!.low)).toBeGreaterThan((a.total!.high - a.total!.low) * 1.5);
-    expect(b.missing![0]).toMatch(/30-min-Lauftest/); expect(b.sources!.uncertain).toBe(true);
+    const ck = runSourceCheck(prof, { runThrSpeed: 1000 / 339, nRun: 12, runBasis: { hardN: 0, hardLast: null, testLast: null } }, TODAY)!;
+    expect(ck.basis).toBe('easy'); expect(ck.uncertain).toBe(true);
+    expect(ck.text).toBe('Schwelle 5:39/km, aus lockeren Läufen hochgerechnet (nicht gemessen).');
+    expect(ck.text + ck.reason + ck.test).not.toMatch(/VO2max|3:5\d\/km/);
+    expect(ck.test).toBe('Ein 30-min-Test macht die Prognose genauer.');
+    const easy = prognosis(G('run_10k'), est({ runThrSpeed: 1000 / 339, runBasis: { hardN: 0, hardLast: null, testLast: null } }), { today: TODAY, profile: prof });
+    const tested = prognosis(G('run_10k'), est({ runThrSpeed: 1000 / 339, runBasis: { hardN: 2, hardLast: null, testLast: { date: '2026-11-01', title: 'Lauftest 30 min' } } }), { today: TODAY, profile: prof });
+    expect((easy.total!.high - easy.total!.low)).toBeGreaterThan(tested.total!.high - tested.total!.low);
+    expect(easy.confReasons!.join(' ')).toMatch(/nur hochgerechnet/); expect(easy.confReasons!.join(' ')).not.toMatch(/VO2max/);
+    expect(easy.sources!.basis).toBe('easy');
   });
-  test('passende Werte (Lauftest, VO2max ±10 %): kein Hinweis', () => {
-    const prof: any = { sports: ['run'], thresholds: { thresholdPaceRunSec: 255, source: 'Lauftest 01.11.', estimated: [] } };
-    const ck = runSourceCheck(prof, { runThrSpeed: null }, { v: 53, date: TODAY, from: 'Uhr' })!;
-    expect(ck.uncertain).toBe(false); expect(ck.text).toBeNull();
+  test('Tempolauf vom 15.12. ohne Test: „geschätzt aus deinem Tempolauf vom 15.12.“ + 30-min-Test (Jonahs Wortlaut)', () => {
+    const prof: any = { sports: ['run'], thresholds: { thresholdPaceRunSec: 324, estimated: [] } };
+    const ck = runSourceCheck(prof, { runThrSpeed: 1000 / 324, nRun: 8, runBasis: hard('2026-12-15') }, '2026-12-20')!;
+    expect(ck.basis).toBe('hard');
+    expect(ck.text + ' ' + ck.test).toBe('Schwelle 5:24/km, geschätzt aus deinem Tempolauf vom 15.12. Ein 30-min-Test macht die Prognose genauer.');
+    expect(ck.uncertain).toBe(false); expect(ck.reason).toMatch(/nur ein harter Lauf/);
+    const three = runSourceCheck(prof, { runThrSpeed: 1000 / 324, nRun: 8, runBasis: hard('2026-12-15', 3, 'laps') }, '2026-12-20')!;
+    expect(three.text).toBe('Schwelle 5:24/km, geschätzt aus deinem Intervall-Lauf vom 15.12. und 2 weiteren harten Läufen.'); expect(three.reason).toBeNull();
   });
-  test('VO2max der Uhr: neuester Tageswert der letzten 120 Tage, sonst Profil', () => {
-    expect(watchVo2max({ trend: [{ date: '2026-11-01', vo2max: 56.8 }, { date: '2026-11-10', vo2max: null }, { date: '2026-11-05', vo2max: '57,5' }] }, {}, TODAY)).toMatchObject({ v: 57.5, date: '2026-11-05' });
-    expect(watchVo2max({ trend: [{ date: '2026-01-01', vo2max: 50 }] }, { thresholds: { vo2max: 52 } }, TODAY)).toMatchObject({ v: 52, from: 'Profil' });
-    expect(watchVo2max({}, {}, TODAY)).toBeNull();
+  test('Lauftest vom 01.11. (Herkunft im Profil): Basis Test, kein Hinweis, kein Test-Vorschlag; VO2max weit weg ändert nichts', () => {
+    const prof: any = { sports: ['run'], thresholds: { thresholdPaceRunSec: 255, source: 'Lauftest 01.11.', estimated: [], vo2max: 70, origin: { thresholdPaceRunSec: { src: 'Lauftest', at: '2026-11-01' } } } };
+    const ck = runSourceCheck(prof, { runThrSpeed: null, nRun: 5, runBasis: { hardN: 0, hardLast: null, testLast: null } }, TODAY)!;
+    expect(ck.basis).toBe('test'); expect(ck.text).toBe('Schwelle 4:15/km aus deinem Lauftest vom 01.11.');
+    expect(ck.uncertain).toBe(false); expect(ck.reason).toBeNull(); expect(ck.test).toBeNull(); expect(ck.ageDays).toBe(15);
+  });
+  test('Test älter als 180 Tage zählt nicht mehr als Test; 91–180 Tage: Test mit Alter und Vorschlag', () => {
+    const prof = (at: string): any => ({ sports: ['run'], thresholds: { thresholdPaceRunSec: 300, estimated: [], origin: { thresholdPaceRunSec: { src: 'Lauftest', at } } } });
+    const old = runSourceCheck(prof('2026-04-01'), { runThrSpeed: 1000 / 300, nRun: 10, runBasis: { hardN: 0, hardLast: null, testLast: null } }, TODAY)!;
+    expect(old.basis).toBe('easy'); expect(old.reason).toMatch(/kein Test/);
+    const mid = runSourceCheck(prof('2026-07-01'), { runThrSpeed: 1000 / 300, nRun: 10, runBasis: { hardN: 0, hardLast: null, testLast: null } }, TODAY)!;
+    expect(mid.basis).toBe('test'); expect(mid.text).toMatch(/vom 01\.07\. \(vor 5 Monaten\)/); expect(mid.test).toMatch(/30-min-Test/);
+  });
+  test('kein Wort „VO2max“ in Basis, Grund und Vorschlag – für alle Grundlagen', () => {
+    const prof: any = { sports: ['run'], thresholds: { thresholdPaceRunSec: 330, estimated: ['thresholdPaceRunSec'], vo2max: 60 } };
+    for (const rb of [null, { hardN: 0, hardLast: null, testLast: null }, hard('2026-11-10'), { hardN: 1, hardLast: null, testLast: { date: '2026-11-02', title: 'Wettkampf 10 km' } }]) {
+      const ck = runSourceCheck(prof, { runThrSpeed: 1000 / 330, nRun: rb ? 6 : 0, runBasis: rb as any }, TODAY)!;
+      expect([ck.text, ck.reason, ck.test].join(' ')).not.toMatch(/VO2|Sauerstoff/);
+    }
+  });
+  test('VO2max der Uhr (nur noch für die Cardiofitness-Karte): neuester Tageswert, älter als 4 Wochen = alt, ohne Wert nichts', () => {
+    expect(lastVo2({ trend: [{ date: '2026-11-01', vo2max: 56.8 }, { date: '2026-11-10', vo2max: null }, { date: '2026-11-05', vo2max: '57,5' }] }, [], TODAY)).toMatchObject({ v: 57.5, date: '2026-11-05', fresh: true });
+    expect(lastVo2({ trend: [{ date: '2026-01-01', vo2max: 50 }] }, [], TODAY)).toMatchObject({ v: 50, fresh: false });
+    expect(lastVo2({}, [], TODAY)).toBeNull();
   });
 });
 

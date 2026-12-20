@@ -3,6 +3,7 @@
 import type { RawActivity, ActSport } from './types';
 import { GENERIC_LTHR } from '../profile';
 import { appTz } from '../tz';
+import { strokeStatsOf, type StrokeKey, type StrokeStat } from '../strokes';
 import { isAutoLaps, lapKinds, streamStructure, paceTrend, statsOf, type Pattern } from './structure';
 import { minuteSeries, type MinuteSeries } from '../sections';
 import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
@@ -30,6 +31,8 @@ export interface SwimOut {
   crawlPace100?: number | null; breastPace100?: number | null; swolf?: number | null;
   /** Auftrag 36: von Hand eingetragene Wiederholungen mit Lage/Hilfsmittel (SwimIvFacts aus shared/intervals) */
   iv?: any; gear?: string[];
+  /** Auftrag 56 (5): Werte je Lage (mindestens 2 Bahnen) */
+  strokes?: Partial<Record<StrokeKey, StrokeStat>>;
 }
 export interface Activity {
   id: string;
@@ -358,7 +361,9 @@ export function swimStats(raw: RawActivity): SwimOut {
     metersPerStroke: spl && pool ? r2(pool / spl) : null,
     pace100: meters && swimSec ? Math.round(swimSec / (meters / 100)) : (raw.totals.distanceM && raw.totals.movingSec ? Math.round(raw.totals.movingSec / (raw.totals.distanceM / 100)) : null),
     byStroke, longestContinuousM: best || null, longestCrawlM: crawlBest || null,
-    strokeRate: cad.length ? Math.round(avg(cad)!) : null
+    strokeRate: cad.length ? Math.round(avg(cad)!) : null,
+    // Auftrag 56 (5): Werte je Lage aus den Bahnen; Puls je Bahn aus der Runde, in der sie liegt
+    strokes: strokeStatsOf(raw.lengths.map(l => ({ ...l, hr: ((raw.laps || []).find(x => l.start >= x.start && l.start < x.start + Math.max(x.sec, x.elapsed || 0)) || { avgHr: null }).avgHr })), pool)
   };
 }
 

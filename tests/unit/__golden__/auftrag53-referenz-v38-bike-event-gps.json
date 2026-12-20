@@ -350,6 +350,13 @@
    ]
   },
   "improve": "Am meisten bringt dir längere Ausfahrten (lange Ausfahrt bis 255 min): etwa 7 min schneller.",
+  "gains": [
+   "Längere Ausfahrten (lange Ausfahrt bis 255 min): etwa 7 min schneller.",
+   "Eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min): etwa 5 min schneller."
+  ],
+  "basis": [
+   "Rad: Schwellen-Tempo 23,3 km/h auf dem Gravelbike, aus 15 Ausfahrten der letzten 6 Wochen."
+  ],
   "assumptions": [
    "Rad ohne Watt: Schwellen-Tempo 23,3 km/h (Gravel, flach), im Rennen 61 % der Schwellen-Leistung auf dem Trekkingrad, flach gerechnet."
   ],

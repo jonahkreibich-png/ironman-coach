@@ -103,7 +103,8 @@ export function metric(m: Metric, size: '' | 's' | 'l' = ''): string {
   return `<div class="k-metric ${size}" data-metric><div class="k-mv"><b>${esc(m.v)}</b>${m.u ? ` <span class="k-unit">${esc(m.u)}</span>` : ''}</div><div class="k-ml">${esc(m.l)}</div>${m.c ? `<div class="k-mc ${m.trend || ''}">${esc(m.c)}</div>` : ''}</div>`;
 }
 export function metrics(list: Metric[], size: '' | 's' | 'l' = ''): string {
-  return list.length ? `<div class="k-metrics" style="--n:${list.length}">${list.map(m => metric(m, size || (/^[\d.,:]{1,5}$/.test(String(m.v).trim()) ? '' : 's'))).join('')}</div>` : '';
+  // Auftrag 56: klein (Abschnittsgröße) nur Wörter ohne Zahl („locker“); jede Zahl – auch „142–147“ und „Zone 2“ – groß (A23)
+  return list.length ? `<div class="k-metrics n${list.length}" style="--n:${list.length}">${list.map(m => metric(m, size || (/\d/.test(String(m.v)) ? '' : 's'))).join('')}</div>` : '';
 }
 /** schmales Hinweis-Banner: ein Satz, links ein Farbstreifen (Status), optional ein Knopf */
 export function banner(text: string, o: { kind?: 'info' | 'warn' | 'bad' | 'good'; icon?: string; act?: string; data?: Record<string, string>; label?: string } = {}): string {

@@ -7,6 +7,7 @@
 import type { Activity, Source } from './analyze';
 import { splitsFromLaps } from '../fields';
 import { crawlOf } from '../results';
+import { strokeMetrics } from '../strokes';
 import { cleanImported } from '../validate';
 import { mmss as mmssI } from '../i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
@@ -178,6 +179,8 @@ function metricsFromActivity0(a: Activity): Record<string, any> {
     if (a.swim && a.swim.breastPace100) m.paceBreast = mmss(a.swim.breastPace100);
     if (a.swim && a.swim.swolf) m.swolf = String(a.swim.swolf);
     if (a.swim && a.swim.poolLengthM) m.poolLen = String(a.swim.poolLengthM);
+    // Auftrag 56 (5): Werte je Lage (bei mehreren Lagen gehören Züge, Meter pro Zug, SWOLF im Kraul-Block nur zum Kraul)
+    if (a.swim && a.swim.strokes) Object.assign(m, strokeMetrics(a.swim.strokes));
   } else {
     if (a.km != null) m.km = String(a.km);
     if (a.sport === 'run' && a.paceSecKm) m.pace = mmss(a.paceSecKm);

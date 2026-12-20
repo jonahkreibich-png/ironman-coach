@@ -365,6 +365,18 @@
  },
  "prog": {
   "ok": true,
+  "sources": {
+   "thrSec": 433,
+   "basis": "hard",
+   "date": "2026-11-12",
+   "ageDays": 4,
+   "hardN": 3,
+   "extrapolated": false,
+   "uncertain": false,
+   "reason": null,
+   "text": "Schwelle 7:13/km, geschätzt aus deinem Tempolauf vom 12.11. und 2 weiteren harten Läufen.",
+   "test": "Ein 30-min-Test macht die Prognose genauer."
+  },
   "missing": [
    "Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer.",
    "Ein 30-min-Lauftest macht die Lauf-Prognose genauer."
@@ -533,6 +545,15 @@
    }
   ],
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 4 min schneller.",
+  "gains": [
+   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 4 min schneller.",
+   "Eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min): etwa 2 min schneller."
+  ],
+  "basis": [
+   "Schwimmen: Brust 2:50/100 m, von dir eingetragen.",
+   "Rad: Schwellen-Tempo 20,2 km/h auf dem Gravelbike, aus 13 Ausfahrten der letzten 6 Wochen.",
+   "Laufen: Schwelle 7:13/km, geschätzt aus deinem Tempolauf vom 12.11. und 2 weiteren harten Läufen."
+  ],
   "assumptions": [
    "Rad ohne Watt: Schwellen-Tempo 20,2 km/h (Gravel, flach), im Rennen 82 % der Schwellen-Leistung auf dem Gravelbike, flach gerechnet.",
    "Schwimmen: Brust mit 3:00/100 m im Freiwasser (ohne Wenden, mit Orientieren).",

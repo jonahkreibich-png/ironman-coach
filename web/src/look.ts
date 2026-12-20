@@ -13,7 +13,11 @@ export const LOOKS: [Look, string][] = [['alt', 'Bisher'], ['b', 'B neu']];
 export const LOOK_ALLOWED: boolean = APP_ENV !== 'production';
 const norm = (v: any): Look => (v === 'neu' || v === 'a' || v === 'b' || v === 'c' ? 'b' : 'alt');
 /** gewähltes Design (in der echten App immer „Bisher“) */
-export function lookOf(): Look { return LOOK_ALLOWED ? norm(UI.look) : 'alt'; }
+export function lookOf(): Look { return LOOK_ALLOWED ? (preview ? 'b' : norm(UI.look)) : 'alt'; }
+/* Auftrag 56: Der Baukasten (#/design) zeigt die Bausteine von „B neu“ – auch wenn „Bisher“ gewählt ist. Vorher fehlten dort alle
+   Regeln aus ds.css (Symbol 295 px groß, Sport-Kacheln unsichtbar, Kennzahlen klein untereinander, Lade-Platzhalter leer). */
+let preview = false;
+export function setLookPreview(on: boolean): void { if (preview === on) return; preview = on; applyLook(); }
 export function newLook(): boolean { return lookOf() !== 'alt'; }
 export function variant(): 'b' | null { const l = lookOf(); return l === 'alt' ? null : l; }
 export function applyLook(): void {

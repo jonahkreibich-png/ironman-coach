@@ -1,5 +1,6 @@
 import {effectiveCustomBuckets} from './custom-state26';
 import { manualIntervals, rowsToLaps, swimIvFacts, cleanIvRows, type SwimIvFacts } from './intervals';
+import { strokeMetrics } from './strokes';
 import { statsOf } from './activity/structure';
 import { checkField } from './validate';
 import { ablaufSums, measuredTotal } from './sections';
@@ -42,6 +43,8 @@ export function actualMetrics(st: any = {}, a: any = null): Record<string, any> 
     area: a.strength?.area ?? a.area, exercises: a.strength?.exercises ?? a.exercises,
     ascent: a.ascentM, temp: a.tempC, np: a.np, paceBreast: time(sw.breastPace100), swolf: sw.swolf
   } : {};
+  // Auftrag 56 (5): Uhr mit Werten je Lage füllt die Lagen-Blöcke; bei mehreren Lagen gehören Pace, Züge und SWOLF im Kraul-Block nur zum Kraul
+  if (a && sw.strokes) Object.assign(m, strokeMetrics(sw.strokes));
   const sport = (a && a.sport) || st?.sport;
   for (const [k, v] of Object.entries(st?.metrics || {})) {
     const src = st.metricsSrc?.[k];

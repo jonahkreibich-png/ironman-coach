@@ -15,8 +15,8 @@ import { weatherFor } from '../weather';
 import { on, onChange, ic, openSheet, refreshSheet, empty, pill } from '../kit';
 import { type ChatAction } from '../../../shared/coach/intents';
 import { sameCount } from '../../../shared/coach/texts';
-import { converse, quickOptions, type Opt } from '../../../shared/coach/dialog';
-import { applyOps, undoOps, type Op } from '../../../shared/coach/ops';
+import { converse, quickOptions, retractTarget, type Opt } from '../../../shared/coach/dialog';
+import { applyOps, undoOps, hasUndo, type Op } from '../../../shared/coach/ops';
 import { arrangeFeed, searchMsgs, isOpen } from '../../../shared/coach/feed';
 import { nav } from '../nav';
 import { toast } from '../toast';
@@ -299,7 +299,8 @@ export function runOps(ops: Op[]): { undo: any; summary: string[] } {
 export function healthAction(ops: Op[], text: string): void {
   const r = runOps(ops);
   const now = Date.now(); const id = `msg-h-${now}`;
-  STATE.coachMsgs[id] = { id, at: now, date: todayStr(), kind: 'answer', from: 'coach', intent: 'health', text, undo: r.undo };
+  // Auftrag 56 (6): gleich darunter „War ein Versehen“ – nimmt nach kurzer Vorschau alles zurück
+  STATE.coachMsgs[id] = { id, at: now, date: todayStr(), kind: 'answer', from: 'coach', intent: 'health', text, undo: r.undo, ...(hasUndo(r.undo) ? { options: [{ label: t('chat.mistake'), say: t('chat.mistake') }] } : {}) };
   saveState(); invalidate(); nav.rerender();
   toast(text, { label: t('chat.undo'), run: () => undoMsg(id) });
 }
@@ -324,7 +325,8 @@ export async function ask(text: string, el?: HTMLButtonElement, o: { local?: boo
     const userMsg = { id: `msg-u-${now}`, at: now, date: todayStr(), kind: 'user', from: 'user', text };
     // Auftrag 46 (Vorschlag O): Wetter kennt nur die App (Vorhersage im Browser), die KI auf dem Server nicht
     const weatherQ = WEATHER_Q.test(text);
-    if (!o.local && !weatherQ && aiState().chatActive && !(STATE.chatDialog && STATE.chatDialog.pending)) {
+    // Auftrag 56 (6): Rücknahme einer Coach-Aktion („war ein Versehen“, „ich bin doch gesund“) übernimmt immer die App selbst
+    if (!o.local && !weatherQ && aiState().chatActive && !(STATE.chatDialog && STATE.chatDialog.pending) && !retractTarget(STATE, now, text)) {
       if (el) el.disabled = true;
       // Frage sofort zeigen, Antwort als Strom (Auftrag 12); ohne Strom die bisherige Anfrage
       try {
@@ -351,7 +353,7 @@ export async function ask(text: string, el?: HTMLButtonElement, o: { local?: boo
       // Auftrag 32: Angebot der Tagesentscheidung bleibt an der Nachricht (gilt bis Ja/Nein; Folgefragen beziehen sich darauf)
       ...(reply.offer ? { offer: reply.offer } : {}), ...(reply.decision ? { decision: reply.decision } : {}) };
     if ((reply as any).go) msg.options = [{ label: t('chat.open'), say: '', go: (reply as any).go }, ...msg.options];
-    if (reply.apply && reply.apply.length) { const r = runOps(reply.apply); msg.undo = r.undo; }
+    if (reply.apply && reply.apply.length) { const r = runOps(reply.apply); if (hasUndo(r.undo)) msg.undo = r.undo; }
     typeMsg(msg.id, coachText(msg));
     addMsgs([userMsg, msg]);
   } finally { busy = false; }

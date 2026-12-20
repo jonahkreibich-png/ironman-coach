@@ -126,8 +126,15 @@ test('Prognose: heute und am Renntag, je Disziplin, Pacing-Plan', async ({ page 
   await seed(page);
   await open(page, '/?go=fortschritt');
   const card = page.locator('[data-prognosis]');
+  // Auftrag 56 (4): oben Zeit · Bereich, Basis je Sportart, Sicherheit mit Grund; heute/Renntag je Disziplin unter „Details“
+  await expect(card.locator('[data-pg-when]')).toContainText('Erwartet am');
+  await expect(card.locator('[data-pg-main]')).toHaveText(/^\d+:\d\d$/);
+  await expect(card.locator('[data-pg-range]')).toHaveText(/^· \d+:\d\d–\d+:\d\d$/);
+  for (const s of ['Schwimmen:', 'Rad:', 'Laufen:']) await expect(card.locator('[data-pg-basis]')).toContainText(s);
+  await expect(card.locator('[data-conf]')).toContainText(/^Sicherheit: (hoch|mittel|gering) – \S/);
+  await expect(card.locator('[data-range]')).toBeHidden();
+  await card.locator('[data-pg-details] > details > summary').click();
   await expect(card).toContainText('Wenn du heute starten würdest');
-  await expect(card).toContainText('Erwartet am');
   await expect(card.locator('[data-race]')).toBeVisible();
   for (const d of ['Schwimmen', 'Rad', 'Laufen', 'Wechsel']) await expect(card.locator('.prow', { hasText: d }).first()).toBeVisible();
   await card.locator('summary', { hasText: 'Pacing-Plan' }).click();

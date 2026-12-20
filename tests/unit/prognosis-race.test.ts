@@ -10,8 +10,8 @@ describe('Prognose', () => {
     expect(t).toBeGreaterThan(41); expect(t).toBeLessThan(42);
   });
   test('Laufziel: alle Distanzen als Bereich', () => {
-    const p = prognosis({ id: 'g', type: 'run_10k', name: '10 km', date: '2027-01-01', priority: 'A' }, { runThrSpeed: 1000 / 270, runEff: 1.1, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 10, nBike: 0, nSwim: 0 });
-    expect(p.ok).toBe(true); expect(p.confidence).toBe('hoch');
+    const p = prognosis({ id: 'g', type: 'run_10k', name: '10 km', date: '2027-01-01', priority: 'A' }, { runThrSpeed: 1000 / 270, runEff: 1.1, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 10, nBike: 0, nSwim: 0, runBasis: { hardN: 3, hardLast: { date: '2026-11-10', title: 'Tempolauf', kind: 'effort' }, testLast: null } } as any);
+    expect(p.ok).toBe(true); expect(p.confidence).toBe('hoch'); // Auftrag 56 (E5): mit harten Läufen als Grundlage
     expect(p.runDistances!.map(d => d.label)).toEqual(['5 km', '10 km', 'Halbmarathon', 'Marathon']);
     const tenK = p.total!;
     expect(tenK.low).toBeLessThan(tenK.best); expect(tenK.high).toBeGreaterThan(tenK.best);

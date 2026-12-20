@@ -32,7 +32,7 @@ export function lineChart(pts, series, o) {
   if (pts.length < 2 || !vals.length) return `<div class="empty">${o.empty || 'Noch nicht genug Datenpunkte für einen Verlauf.'}</div>`;
   (o.lines || []).forEach(l => vals.push(l.v));
   const id = 'c' + (++chartSeq);
-  const W = chartWidth(), H = o.h || 170, T = 12, B = 24; let R = o.endLabel === false ? 10 : 40;
+  const W = o.w || chartWidth(), H = o.h || 170, T = 12, B = 24; let R = o.endLabel === false ? 10 : 40;
   let lo = o.min != null ? o.min : Math.min(...vals), hi = o.max != null ? o.max : Math.max(...vals);
   // Auftrag 29: ein einzelner großer Wert (z. B. 19.999 m) bekam Achsen in 0,5er-Schritten (19997,5 …), die links herausragten
   if (lo === hi) { const pad = Math.max(1, Math.abs(lo) * 0.05); lo -= pad; hi += pad; }
@@ -71,7 +71,7 @@ export function lineChart(pts, series, o) {
     if (b.label && Math.abs(c - a) >= 12) s += `<text class="band-l" x="${L + 4}" y="${Math.min(a, c) + 11}" style="fill:${b.color}">${esc(b.label)}</text>`;
   });
   for (let t = Math.ceil(lo / tick) * tick; t <= hi + 1e-9; t += tick) {
-    s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line);stroke-width:1${NEW ? ';opacity:.6' : ''}"/>`;
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" style="stroke:var(--line);stroke-width:${o.fine ? '.6' : '1'}${NEW || o.fine ? ';opacity:.6' : ''}"/>`;
     s += `<text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${esc(fmt(t))}</text>`;
   }
   (o.lines || []).forEach(l => {
@@ -90,7 +90,8 @@ export function lineChart(pts, series, o) {
       const base = o.invert ? T : H - B;
       s += `<polygon points="${c[0][0].toFixed(1)},${base} ${poly} ${c[c.length - 1][0].toFixed(1)},${base}" style="fill:${ser.color};opacity:.12"/>`;
     }
-    if (c.length > 1 && NEW && !ser.dashed) s += `<path d="${smoothPath(c)}" style="fill:none;stroke:${ser.color};stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round"/>`;
+    if (c.length > 1 && (NEW || o.smooth) && !ser.dashed) s += `<path d="${smoothPath(c)}" style="fill:none;stroke:${ser.color};stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round"/>`;
+    else if (c.length > 1 && ser.dashed && o.smooth) s += `<path d="${smoothPath(c)}" style="fill:none;stroke:${ser.color};stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:5 4"/>`;
     else if (c.length > 1) s += `<polyline points="${poly}" style="fill:none;stroke:${ser.color};stroke-width:${ser.dashed ? 1.6 : 2.4};stroke-linejoin:round;stroke-linecap:round${ser.dashed ? ';stroke-dasharray:5 4' : ''}"/>`;
     });
     if (!ser.dashed) {
@@ -107,15 +108,21 @@ export function lineChart(pts, series, o) {
     s += `<text x="${xd(d)}" y="${H - 6}" text-anchor="${anchor}">${fmtDate(addDays(pts[0].date, d))}</text>`;
   });
   s += `<line class="cursor" x1="0" x2="0" y1="${T}" y2="${H - B}" style="stroke:var(--ink-2);stroke-width:1;opacity:0"/>`;
-  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" style="fill:transparent" data-chart-hit="${id}"/>`;
+  s += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" style="fill:transparent" data-chart-hit="${id}"${o.scrub ? ' data-chart-scrub' : ''}/>`;
+  // Auftrag 56 (2): Markierungen (Test, Wettkampf, krank, Pause) klein am unteren Rand, antippbar
+  const MK = { test: 'var(--accent)', race: 'var(--good)', ill: 'var(--bad)', pause: 'var(--ink-3, var(--ink-2))' };
+  const marks = (o.marks || []).filter(m => m && m.date >= pts[0].date && m.date <= pts[n - 1].date);
+  marks.forEach((m, k) => { const mx = xd(daysBetween(pts[0].date, m.date)); const my = H - B - 7; s += `<g class="mk mk-${m.kind}" data-chart-mark="${id}:${k}"><circle cx="${mx.toFixed(1)}" cy="${my}" r="12" style="fill:transparent"/><circle cx="${mx.toFixed(1)}" cy="${my}" r="${m.kind === 'pause' ? 3 : 4}" style="fill:${MK[m.kind] || 'var(--ink-2)'};stroke:var(--surface);stroke-width:1.5"/></g>`; });
   s += '</svg>';
-  CHARTS[id] = { pts, series, fmt, x, W, L, R, n, span, di };
+  CHARTS[id] = { pts, series, fmt, x, W, L, R, n, span, di, marks };
   const legend = o.legend ? `<div class="legend">${series.map(se => `<span><i class="${se.dashed ? 'dash' : ''}" style="--c:${se.color}"></i>${esc(se.name)}</span>`).join('')}${(o.legendExtra || '')}</div>` : '';
   const mean = NEW && o.meaning !== false ? meaningLine(pts, series[0], o) : '';
   return `<div class="chart" data-chart="${id}">${mean ? `<div class="meaning" data-chart-meaning>${esc(mean)}</div>` : ''}${legend}${s}<div class="readout" id="ro-${id}" aria-live="polite"></div></div>`;
 }
 export function chartTap(e) {
-  const hit = e.target.closest('[data-chart-hit]'); if (!hit) return false;
+  const mk = e.target && e.target.closest ? e.target.closest('[data-chart-mark]') : null;
+  if (mk) { const [cid, k] = mk.getAttribute('data-chart-mark').split(':'); const C = CHARTS[cid]; const m = C && C.marks && C.marks[+k]; const ro = document.getElementById('ro-' + cid); if (m && ro) ro.innerHTML = `<b>${dowShort(m.date)} ${fmtDate(m.date)}</b> · ${esc(m.label)}`; return true; }
+  const hit = e.target && e.target.closest ? e.target.closest('[data-chart-hit]') : null; if (!hit) return false;
   const id = hit.getAttribute('data-chart-hit'); const C = CHARTS[id]; if (!C) return true;
   const svg = hit.ownerSVGElement; const r = svg.getBoundingClientRect();
   const px = (e.clientX - r.left) / r.width * C.W;

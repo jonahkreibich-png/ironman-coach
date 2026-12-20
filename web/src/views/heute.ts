@@ -72,7 +72,7 @@ function critTiles(): string {
   const order = ['Krankheit', 'HFV', 'Ruhepuls', 'Schlaf', 'Gefühl', 'Belastung', 'Temp.'];
   list.sort((a, b) => order.indexOf(a.k) - order.indexOf(b.k));
   const stWord: Record<string, string> = { ok: 'heute.c.green', warn: 'heute.c.yellow', bad: 'heute.c.red', none: 'heute.c.none' };
-  return `<div class="crit-grid">${list.map(c => `<button class="crit ${c.st}" data-act="checkin-open" aria-label="${esc(t(CRIT_LABEL[c.k] || c.k) + ': ' + c.v + ', ' + t(stWord[c.st] || 'heute.c.none'))}"><div class="k"><i></i>${esc(t(CRIT_LABEL[c.k] || c.k))} ${CRIT_FIELD[c.k] ? srcBadge((p._src || {})[CRIT_FIELD[c.k]]) : ''}</div><div class="v">${esc(c.v)}</div><div class="n">${esc(c.t || '')}</div></button>`).join('')}</div>`;
+  return `<div class="crit-grid">${list.map(c => `<button class="crit ${c.st}" data-act="checkin-open" aria-label="${esc(t(CRIT_LABEL[c.k] || c.k) + ': ' + c.v + ', ' + t(stWord[c.st] || 'heute.c.none'))}"><div class="k"><i></i><span class="kl">${esc(t(CRIT_LABEL[c.k] || c.k))}</span> ${CRIT_FIELD[c.k] ? srcBadge((p._src || {})[CRIT_FIELD[c.k]]) : ''}</div><div class="v">${esc(c.v)}</div><div class="n">${esc(c.t || '')}</div></button>`).join('')}</div>`;
 }
 
 function historyBars(): string {

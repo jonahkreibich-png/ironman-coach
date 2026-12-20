@@ -25,8 +25,12 @@ import { CHANGE_KINDS, omitOptions, actualMetrics } from '../../shared/results';
 import { plannedIntervals, stampRows, ivGroups, ivDiffNotes, type IvRow } from '../../shared/intervals';
 import { convertKinds, convertSession } from '../../shared/convert';
 import { lastStrengthExercises } from '../../shared/strength';
-import { sportScores, legacyActivities, namedFromPlan, estimatesAt } from '../../shared/scores';
-import { goalPrognoses, planFactsOf, correctionFromGoals, trendHistory, watchVo2max } from '../../shared/prognosis';
+import { sportScores, legacyActivities, namedFromPlan, estimatesAt, scoreHistory } from '../../shared/scores';
+import { periodFrom, sheetStats, chartMarks } from '../../shared/trendsheet';
+import { progIssues } from '../../shared/progview';
+import { strokeStatsOf, strokeMetrics, strokesPresent, strokeOfKey, strokePaces, strokeFacts } from '../../shared/strokes';
+import { checkField } from '../../shared/validate';
+import { goalPrognoses, planFactsOf, correctionFromGoals, trendHistory } from '../../shared/prognosis';
 import { mainGoal } from '../../shared/goals';
 import { checkTrainingRules } from '../../shared/trainingrules';
 
@@ -58,6 +62,7 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
   const pickOf = <T>(l: T[]): T => l[Math.floor(random() * l.length)];
   const out: SimResult = { id: user.id, days: 0, actions: {}, failures: [], dcNight: {}, dcAfter: {}, coachFixed: 0, ms: {}, firstDc: {} };
   const act = (k: string) => { out.actions[k] = (out.actions[k] || 0) + 1; };
+  const mixedSwim: Record<string, { crawl: number; breast: number }> = {};
   const fail = (ok: boolean, text: string) => { if (!ok && out.failures.length < 40) out.failures.push(text); };
   const time = async <T>(k: string, fn: () => T | Promise<T>): Promise<T | null> => { const t0 = Date.now(); try { return await fn(); } catch (e) { fail(false, `${k}: ${(e as Error).message}`.slice(0, 220)); return null; } finally { out.ms[k] = (out.ms[k] || 0) + Date.now() - t0; } };
   const init = applyOnboarding(copy(user.answers), SIM36_START);
@@ -207,6 +212,15 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         const id = `act-${s.id}`; const km = Number(st.metrics.km || 0) || (s.sport === 'swim' ? Number(st.metrics.meters) / 1000 : 0);
         state.activities[id] = { id, sport: s.sport, date, startMs: Date.parse(date + 'T17:00:00Z'), source: 'file', sources: ['file'], name: s.title, min, km, avgHr: hr, maxHr: hr + 12, speedKmh: km && min ? Math.round(km / (min / 60) * 10) / 10 : null, paceSecKm: s.sport === 'run' && km ? Math.round(min * 60 / km) : null, laps: [], splits: [], ...(s.sport === 'swim' ? { swim: { poolLengthM: 25, lengths: 0, activeLengths: 0, strokesPerLength: 18, metersPerStroke: 1.1, pace100: km ? Math.round(min * 60 / (km * 10)) : null, byStroke: { freestyle: km * 1000 }, longestContinuousM: null, strokeRate: null } } : {}), sessionId: s.id };
         st.activityId = id; act('Uhr');
+        // Auftrag 56 (5): manche Uhr-Schwimmeinheiten mit zwei Lagen (ohne Zufallszahl, damit der übrige Ablauf gleich bleibt)
+        if (s.sport === 'swim' && (date.charCodeAt(9) + s.id.length) % 3 === 0) {
+          const crawlP = 100 + (date.charCodeAt(8) % 5) * 9 + (date.charCodeAt(9) % 7), breastP = crawlP + 28;
+          const len = (stroke: string, sec: number, n: number, i: number) => ({ active: true, start: i * 60, sec, strokes: n, stroke });
+          const lens = [...Array.from({ length: 8 }, (_, i) => len('freestyle', crawlP / 4, 16, i)), ...Array.from({ length: 4 }, (_, i) => len('breaststroke', breastP / 4, 9, 8 + i))];
+          state.activities[id].swim.strokes = strokeStatsOf(lens, 25);
+          const sm = strokeMetrics(state.activities[id].swim.strokes); for (const [k, v] of Object.entries(sm)) { st.metrics[k] = v; st.metricsSrc[k] = 'file'; }
+          mixedSwim[s.id] = { crawl: crawlP, breast: breastP }; act('Uhr mit Lagen');
+        }
       }
       state.sessions[s.id] = st; done.push(s.id); lastBy[s.sport] = date; act(s.race ? 'Wettkampf' : /test|Kraul-Check/i.test(s.title || '') ? 'Test' : 'erledigt');
     }
@@ -219,6 +233,17 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         for (const id of done) {
           const d = items.find(x => x.key === id); if (!d) { fail(!!(state.sessions[id] || {}).changed, `${date}: ${id} fehlt in den erledigten Einheiten`); continue; }
           const rv = reviewItem(ctx(date), d); fail(!!rv.text && !/undefined|NaN|\[object/.test(rv.text), `${date}: Bewertung kaputt (${d.title})`);
+          // Auftrag 56 (5): Lagen gegen die Wahrheit – Blöcke (Eingabe-Prüfung), Pace je Lage, Coach-Bewertung und Coach-Kontext
+          const mx = mixedSwim[id];
+          if (mx) {
+            const m0 = actualMetrics(state.sessions[id] || {}, d.act);
+            fail(strokesPresent(m0).join() === 'crawl,breast', `${date}: Lagen-Blöcke ${strokesPresent(m0).join()} statt Kraul und Brust (${d.title})`);
+            for (const k of Object.keys(m0).filter(k => strokeOfKey(k))) fail(checkField('swim', k, m0[k]).ok, `${date}: Lagen-Feld ${k}=${m0[k]} fällt durch die Eingabe-Prüfung`);
+            const sp = strokePaces(m0, d.act); fail(sp.crawl === mx.crawl && sp.breast === mx.breast, `${date}: Pace je Lage ${JSON.stringify(sp)} statt ${JSON.stringify(mx)}`);
+            const mm = (x: number) => `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`;
+            fail(rv.good.some(g => g.includes(`Kraul ${mm(mx.crawl)}`) && g.includes(`Brust ${mm(mx.breast)}`)), `${date}: Bewertung nennt die Pace je Lage nicht (${rv.good.join(' | ').slice(0, 160)})`);
+            const fx = strokeFacts(m0, d.act); fail(!!fx && fx.Kraul.pace100 === mm(mx.crawl) && fx.Brust.zuegeProBahn === 9, `${date}: Coach-Kontext ohne Werte je Lage`);
+          }
           const rows: IvRow[] = ((state.sessions[id] || {}).metrics || {}).intervals || [];
           const tg = d.planned ? plannedIntervals(d.planned, profile.thresholds || {}) : [];
           if (rows.some(x => (x.gear || []).includes('buoy') && x.ti != null && tg[x.ti] && !(tg[x.ti].gear || []).includes('buoy'))) {
@@ -274,12 +299,29 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         if (x.measured != null) prevScores[x.sport] = x.score; else delete prevScores[x.sport];
         if (x.sport === 'strength' && acts.some(a => a.sport === 'strength' && a.exercises && a.exercises.length && a.date > C.addDays(date, -28))) fail(x.parts.length > 1, `${date}: Kraft-Score trotz Übungen nur Regelmäßigkeit`);
       }
+      // Auftrag 56: Detail-Blatt (alle 4 Wochen) – Verlauf endet beim Score von heute, Kennzahlen stimmig, jeder erledigte Test markiert
+      if (k % 28 === 27) for (const x of sc.slice(0, 2)) {
+        const from = periodFrom(date, '3m');
+        const dates: string[] = []; for (let q = 182; q >= 0; q -= 7) dates.push(C.addDays(date, -q));
+        const hist = scoreHistory(x.sport as any, inp, dates);
+        fail(hist[hist.length - 1].score === x.score, `${date}: Blatt-Verlauf ${x.sport} endet bei ${hist[hist.length - 1].score}, Score ist ${x.score}`);
+        const st = sheetStats(hist, 'score', date, '3m');
+        fail([st.cur, st.avg, st.min, st.max].every(v => v != null && Number.isFinite(v)) && st.min! <= st.avg! && st.avg! <= st.max! && st.cur === x.score, `${date}: Blatt-Kennzahlen ${x.sport} unstimmig (${st.curT}/${st.avgT}/${st.minT}/${st.maxT})`);
+        const marks = chartMarks({ weeks: eff, state, activities: acts, illness: state.illnessPeriods, goals }, from, date);
+        for (const [id, dd] of Object.entries(doneDate)) {
+          const s0 = (days.find((q: any) => q.date === dd)?.sessions.find((q: any) => q.id === id)) as any;
+          if (s0 && dd >= from && dd <= date && C.isTestOrRace(s0) && !s0.cancelled) fail(marks.some(m => m.date === dd && (m.kind === 'test' || m.kind === 'race')), `${date}: Test/Wettkampf ${dd} (${s0.title}) fehlt als Markierung`);
+        }
+        for (const m of marks.filter(m => m.kind === 'pause')) fail(!acts.some(a => a.date === m.date), `${date}: Pause-Markierung ${m.date} an einem Trainingstag`);
+      }
       if (k % 28 === 27 || !Object.keys(prevProg).length) {
         const sessions = C.planDays(C.applyAdjustments(plan.weeks, state.adjustments)).flatMap((d: any) => (d.sessions || []).map((x: any) => ({ ...x, date: d.date })));
-        const list = goalPrognoses(goals, plan.meta || {}, date, estimatesAt(inp, date), { profile, history: trendHistory(x => estimatesAt(inp, x), date), ill: ill ? date : null, correction: correctionFromGoals(goals), vo2max: watchVo2max(state, profile, date), planFor: gg => planFactsOf(sessions, (x: any) => !!(state.sessions[x.id] || {}).completed, state.customWorkouts, gg, date, C.isTestOrRace) });
+        const list = goalPrognoses(goals, plan.meta || {}, date, estimatesAt(inp, date), { profile, history: trendHistory(x => estimatesAt(inp, x), date), ill: ill ? date : null, correction: correctionFromGoals(goals), planFor: gg => planFactsOf(sessions, (x: any) => !!(state.sessions[x.id] || {}).completed, state.customWorkouts, gg, date, C.isTestOrRace) });
         for (const x of list) {
           const t = x.p.race ? x.p.race.total : x.p.total!;
           fail(Number.isFinite(t.best) && t.best > 0 && t.low <= t.best && t.high >= t.best, `${date}: Prognose ${x.goal.name} ungültig`);
+          // Auftrag 56 (4): einheitliche Anzeige – Format, Basis je Sportart, keine Widersprüche, Texte
+          { const pi = progIssues(x.goal, x.p); fail(!pi.length, `${date}: Prognose ${x.goal.name}: ${pi.slice(0, 2).join("; ")}`); }
           const pv = prevProg[x.goal.id];
           if (pv && !x.p.race === !prevProg['race:' + x.goal.id] && !thrChanged) fail(Math.abs(t.best / pv - 1) <= (k < 56 ? 0.2 : 0.12), `${date}: Prognose ${x.goal.name} springt ${Math.round(pv / 60)} → ${Math.round(t.best / 60)} min in 4 Wochen`);
           prevProg[x.goal.id] = t.best; prevProg['race:' + x.goal.id] = x.p.race ? 1 : 0;

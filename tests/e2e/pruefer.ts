@@ -242,6 +242,87 @@ export async function overlaps(page: Page): Promise<string[]> {
     return [...new Set(out)].slice(0, 10);
   });
 }
+/** Auftrag 56 (Fehlerart A5, erweitert): Text überdeckt Text. `overlaps` sah nur Knöpfe, Felder und Überschriften; zwei Textstücke
+    (Wert über Beschriftung, Titel unter einem Abzeichen) fielen durch. Gemessen werden die Zeilen-Rechtecke der Texte selbst
+    (nicht die Kästen), damit Einrückung und Zeilenhöhe keinen Fehlalarm geben. */
+export async function textOverlaps(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!(d as HTMLDetailsElement).open && !(el.closest('summary') && el.closest('summary')!.parentElement === d)) return true; return false; };
+    const fixedUp = (el: Element) => { for (let p: Element | null = el; p && p !== root; p = p.parentElement) { const pos = getComputedStyle(p).position; if (pos === 'fixed' || pos === 'sticky') return true; } return false; };
+    // sichtbarer Teil: an jedem abschneidenden Kasten (overflow, „…“) gekappt – auch am eigenen Kasten des Texts; ganz außerhalb = unsichtbar
+    const visible = (el: Element, b: DOMRect): DOMRect | null => { let l = b.left, t = b.top, r = b.right, bo = b.bottom; for (let p: Element | null = el; p && p !== root; p = p.parentElement) { const s = getComputedStyle(p); if (s.overflowX !== 'visible' || s.overflowY !== 'visible') { const q = p.getBoundingClientRect(); l = Math.max(l, q.left); t = Math.max(t, q.top); r = Math.min(r, q.right); bo = Math.min(bo, q.bottom); } } return r - l > 1 && bo - t > 1 ? new DOMRect(l, t, r - l, bo - t) : null; };
+    type T = { el: Element; r: DOMRect; t: string };
+    const items: T[] = [];
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n && items.length < 1500; n = tw.nextNode()) {
+      const el = n.parentElement; const t = (n.textContent || '').trim(); if (!el || !t) continue;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity < 0.05 || el.closest('[hidden], [aria-hidden="true"], svg, .sr-only') || hiddenIn(el) || fixedUp(el)) continue;
+      const rg = document.createRange(); rg.selectNodeContents(n);
+      // Schriftbild statt Zeilenkasten: oben und unten je 18 % der Zeilenhöhe sind Luft (Ober- und Unterlänge), sonst gelten eng
+      // gesetzte große Zahlen über ihrer Beschriftung als Überdeckung, obwohl sich nichts berührt
+      for (const b0 of Array.from(rg.getClientRects())) { if (b0.width <= 1 || b0.height <= 1) continue; const k = b0.height * 0.18; const b = visible(el, new DOMRect(b0.left, b0.top + k, b0.width, b0.height - 2 * k)); if (b) items.push({ el, r: b, t }); }
+    }
+    const out: string[] = [];
+    for (let i = 0; i < items.length; i++) for (let j = i + 1; j < items.length; j++) {
+      const a = items[i], b = items[j]; if (a.el === b.el) continue;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w <= 2 || h <= 1) continue;
+      out.push(`Text „${a.t.slice(0, 24)}“ überdeckt „${b.t.slice(0, 24)}“ (${Math.round(w)}×${Math.round(h)} px, bei y=${Math.round(a.r.top + scrollY)})`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
+/** Auftrag 56 (Fehlerarten A21–A23): Bausteine. A21 Symbol größer als erlaubt (Symbole 20–24 px, höchstens 24; Bilder nicht breiter als
+    ihr Kasten), A22 Baustein leer bzw. unsichtbar (Höhe oder Breite ≈ 0, obwohl er Inhalt hat bzw. ein Platzhalter-Balken ist),
+    A23 Kennzahl kleiner als die Regel (Zahl 28–64 px, Einheit kleiner, Beschriftung darunter, bis 3 Kennzahlen nebeneinander).
+    Gilt für jeden sichtbaren Bildschirm, offene Fenster und den Baukasten. */
+export async function blockRules(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const hiddenIn = (el: Element) => { for (let d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!(d as HTMLDetailsElement).open && !(el.closest('summary') && el.closest('summary')!.parentElement === d)) return true; return false; };
+    const shown = (el: Element) => { if (el.closest('[hidden]') || hiddenIn(el)) return false; for (let p: Element | null = el; p && p !== root; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === 'none' || c.visibility === 'hidden') return false; } return true; };
+    const name = (el: Element | null) => el ? `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''}${(el.textContent || '').trim() ? ` „${(el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 30)}“` : ''}` : '';
+    const out: string[] = [];
+    // A21: Symbole (Zeichnungen im 24er-Raster) und Bilder
+    for (const s of Array.from(root.querySelectorAll('svg'))) {
+      if (!shown(s) || s.parentElement!.closest('svg')) continue;
+      const r = s.getBoundingClientRect(); const vb = (s.getAttribute('viewBox') || '').trim();
+      const icon = /^0 0 (2[0-4]|1[6-9]) (2[0-4]|1[6-9])$/.test(vb);
+      if (icon && (r.width > 24.5 || r.height > 24.5)) out.push(`A21 Symbol ${Math.round(r.width)}×${Math.round(r.height)} px (erlaubt 20–24) in ${name(s.parentElement)}`);
+      if (icon && r.width > 0 && r.height > 0 && (r.width < 10 || r.height < 10)) out.push(`A22 Symbol nur ${Math.round(r.width)}×${Math.round(r.height)} px in ${name(s.parentElement)}`);
+    }
+    for (const im of Array.from(root.querySelectorAll('img'))) {
+      if (!shown(im)) continue; const r = im.getBoundingClientRect(); const p = im.parentElement!.getBoundingClientRect();
+      if (r.width > p.width + 1) out.push(`A21 Bild ${Math.round(r.width)} px breiter als sein Kasten (${Math.round(p.width)} px)`);
+    }
+    // A22: Bausteine mit Inhalt (oder Platzhalter-Balken) dürfen nicht auf ≈ 0 zusammenfallen
+    const BLOCKS = '.k-tile, .k-metric, .k-metrics, .k-skel, .k-skel > i, .banner, .card, .ring, .chip, .btn, .li, .bar, .k-empty, .k-sess, .tcard, .score';
+    for (const el of Array.from(root.querySelectorAll(BLOCKS))) {
+      if (!shown(el)) continue; const r = el.getBoundingClientRect();
+      const content = !!(el.textContent || '').trim() || !!el.querySelector('svg, img') || el.matches('.k-skel > i, .bar');
+      if (content && (r.height < 4 || r.width < 4)) out.push(`A22 ${name(el)} unsichtbar (${Math.round(r.width)}×${Math.round(r.height)} px)`);
+    }
+    // A23: Kennzahlen
+    for (const m of Array.from(root.querySelectorAll('.k-metric'))) {
+      if (!shown(m)) continue;
+      const b = m.querySelector('.k-mv b') as HTMLElement | null, u = m.querySelector('.k-unit') as HTMLElement | null, l = m.querySelector('.k-ml') as HTMLElement | null; if (!b) continue;
+      const fs = parseFloat(getComputedStyle(b).fontSize); const num = /\d/.test(b.textContent || '');
+      if (num && fs < 27.5) out.push(`A23 Kennzahl „${(b.textContent || '').trim()}“ nur ${Math.round(fs)} px (Regel: Zahl 28–64 px)`);
+      if (u && parseFloat(getComputedStyle(u).fontSize) >= fs) out.push(`A23 Einheit „${(u.textContent || '').trim()}“ nicht kleiner als die Zahl`);
+      if (l && l.getBoundingClientRect().top < b.getBoundingClientRect().bottom - 2) out.push(`A23 Beschriftung „${(l.textContent || '').trim()}“ nicht unter der Zahl`);
+    }
+    for (const row of Array.from(root.querySelectorAll('.k-metrics'))) {
+      if (!shown(row)) continue; const ms = Array.from(row.children).filter(c => c.matches('.k-metric') && shown(c)); if (ms.length < 2 || ms.length > 3) continue;
+      // untereinander = zwei Kennzahlen teilen sich waagerecht Platz (eine steht unter der anderen)
+      const R = ms.map(c => c.getBoundingClientRect());
+      if (R.some((r, i) => R.some((q, j) => j > i && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 4))) out.push(`A23 ${ms.length} Kennzahlen untereinander statt nebeneinander (${name(row)})`);
+    }
+    return [...new Set(out)].slice(0, 12);
+  });
+}
 /** Auftrag 55 (Fehlerart A16): verdeckt von Kopf oder Leiste. Ein Element, das ganz oben gescrollt unter dem festen Kopf liegt oder ganz
     unten gescrollt unter der Leiste bzw. ihrer Kante (body::after), ist nie ganz lesbar. Dazu: Der Kopf deckt (Text darunter nicht lesbar,
     Deckkraft mindestens 90 %), die Kante unten ist da, und beim Coach beginnt die erste ungelesene bzw. neueste Nachricht unter dem Kopf.
@@ -255,6 +336,11 @@ export async function covered(page: Page): Promise<string[]> {
       const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);
       if (r.width < 2 || r.height < 2 || cs.visibility === 'hidden' || +cs.opacity < 0.05 || e.closest('[hidden], [aria-hidden="true"], svg')) return false;
       for (let d = e.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) if (!(d as HTMLDetailsElement).open && !(e.closest('summary') && e.closest('summary')!.parentElement === d)) return false;
+      // Auftrag 56: abgeschnitten (z. B. Vorschau nach 3 Zeilen, overflow hidden) ist nicht sichtbar – sonst Fehlalarm „105 min unter der Leiste“
+      for (let p = e.parentElement; p && p.id !== 'app'; p = p.parentElement) {
+        const ps = getComputedStyle(p); if (ps.overflowX === 'visible' && ps.overflowY === 'visible') continue;
+        const pr = p.getBoundingClientRect(); if (r.top >= pr.bottom - 1 || r.bottom <= pr.top + 1 || r.left >= pr.right - 1 || r.right <= pr.left + 1) return false;
+      }
       return true;
     };
     const leaves = () => (Array.from(document.querySelectorAll('#app button, #app a, #app input, #app select, #app textarea, #app h1, #app h2, #app h3, #app p, #app span, #app b, #app li, #app .pill, #app .chip')) as HTMLElement[])
@@ -282,7 +368,7 @@ export async function covered(page: Page): Promise<string[]> {
 /** Auftrag 55 (A16): Coach – nach dem Öffnen beginnt die erste ungelesene (sonst die neueste) Nachricht unter dem Kopf */
 /** Auftrag 55 (Fehlerart A17): Regeln des Design-Systems „B neu“ (docs/design/system.md) auf dem sichtbaren Bildschirm –
     nur erlaubte Schriftgrößen, Abstände und Ecken, keine Rahmen, Kontrast (Text 4,5:1, große Zahlen 3:1), Tippflächen 44 × 44, Titel einzeilig. */
-export const DS = { fonts: [11, 13, 15, 17, 22, 34, 40, 48, 64], space: [0, 4, 8, 12, 16, 24, 32, 48], radii: [0, 8, 12, 16, 20] };
+export const DS = { fonts: [11, 13, 15, 17, 22, 28, 34, 40, 48, 64], space: [0, 4, 8, 12, 16, 24, 32, 48], radii: [0, 8, 12, 16, 20] };
 export async function designRules(page: Page, only?: ('font' | 'space' | 'radius' | 'border' | 'contrast' | 'tap' | 'title')[]): Promise<string[]> {
   return page.evaluate(({ DS, only }) => {
     const on = (k: string) => !only || (only as string[]).includes(k);

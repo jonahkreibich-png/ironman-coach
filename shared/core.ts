@@ -1170,7 +1170,7 @@ function swimStrokePaces(state, weeks, date) {
     lookPull(s, st || {}, act);
     const m = actualMetrics(st || {}, act); const sw = (act && act.swim) || {};
     const share = toNum(m.crawlShare); const p = sec(m.pace100), b = sec(m.paceBreast);
-    if (ok(sw.crawlPace100)) crawl.push(sw.crawlPace100); else if (ok(p) && (share == null || share >= 70)) crawl.push(p); else if (ok(p) && share != null && share > 20) mixed.push({ p, s: share / 100 });
+    if (ok(sw.crawlPace100)) crawl.push(sw.crawlPace100); else if (ok(p) && (share == null || share >= 70 || toNum(m.crawlM) > 0)) crawl.push(p); /* Auftrag 56 (5): mit Kraul-Metern ist pace100 die Kraul-Pace des Kraul-Blocks */ else if (ok(p) && share != null && share > 20) mixed.push({ p, s: share / 100 });
     if (ok(b)) breast.push(b); else if (ok(p) && share != null && share <= 20) breast.push(p);
   };
   planDays(weeks).filter(d => d.date <= date && d.date > from).forEach(d => d.sessions.filter(s => s.sport === 'swim').forEach(s => {

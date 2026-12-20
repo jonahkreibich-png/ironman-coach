@@ -12,6 +12,7 @@ import { inputDisplay } from '../../shared/validate';
 import { valueFacts } from '../../shared/coach/claims';
 import { doneItems, valsOf, ivEvalOf } from '../../shared/coach/review';
 import { actualMetrics } from '../../shared/results';
+import { STROKES, STROKE_PARTS, strokeKey } from '../../shared/strokes';
 
 /* je Feld: Eingabe wie ein Mensch, erwartete Anzeige nach dem Neuladen, erwarteter gespeicherter Wert, dann eine Änderung */
 const VALUES: Record<string, [string, string, string, string?, string?]> = {
@@ -26,6 +27,12 @@ const VALUES: Record<string, [string, string, string, string?, string?]> = {
 };
 /* Auftrag 39: Pace in EINEM Feld, Ziffern ohne Doppelpunkt: [Eingabe, Anzeige, gespeichert] */
 const PACE: Record<string, [string, string, string]> = { pace: ['601', '6:01', '6:01'], pace100: ['2,27', '2:27', '2:27'], paceBreast: ['2.55', '2:55', '2:55'] };
+/* Auftrag 56 (5): Felder je Lage – je Teil ein Testwert, der für jede Lage plausibel ist (bestehende Kraul-/Brust-Felder behalten ihre Werte) */
+const STROKE_VALUE: Record<string, [string, string, string]> = { M: ['400 m', '400', '400'], Dps: ['1,4 m', '1,4', '1.4'], Spl: ['17', '17', '17'], Rate: ['31', '31', '31'], Swolf: ['48', '48', '48'], Hr: ['141 bpm', '141', '141'] };
+for (const [sk] of STROKES) for (const p of STROKE_PARTS) {
+  const k = strokeKey(sk, p.part); if (VALUES[k] || PACE[k]) continue;
+  if (p.kind === 'pace') PACE[k] = ['3,05', '3:05', '3:05']; else VALUES[k] = STROKE_VALUE[p.part];
+}
 const TEXT: Record<string, string> = { shoe: 'Pegasus 40', technique: 'Atmung, Beine sinken ab', aids: 'Pull Buoy' };
 const SPORTS = ['run', 'bike', 'swim', 'strength', 'football'] as const;
 
@@ -42,6 +49,11 @@ async function openSession(page: Page, sp: string) {
   await expect(sheet(page).locator(`[data-fields="${sp}"]`)).toBeVisible();
   // „Weitere Werte“ aufklappen
   await page.evaluate(() => document.querySelectorAll('#sheetPanel [data-fields] details').forEach(d => { (d as HTMLDetailsElement).open = true; }));
+  // Auftrag 56 (5): Schwimmen – weitere Lagen über „+ Lage“ dazunehmen (wie ein Mensch), danach wieder aufklappen
+  for (let i = 0; i < 6 && await sheet(page).locator('[data-act="stroke-add"]').count(); i++) {
+    await sheet(page).locator('[data-act="stroke-add"]').first().click();
+    await page.evaluate(() => document.querySelectorAll('#sheetPanel [data-fields] details').forEach(d => { (d as HTMLDetailsElement).open = true; }));
+  }
 }
 async function typeField(page: Page, key: string, raw: string) {
   const el = sheet(page).locator(`#fd-${key}`);

@@ -432,4 +432,6 @@ export function trainingChoice(ctx: EngineCtx, text: string): ChatReply | null {
 }
 
 /** Gemeinsame bestehende Schmerzerkennung fuer Dialog und Sportwahl. */
-export function painMention(toks:string[]):boolean {const body=bodyIn(toks);return !!((body && has(toks, ['schmerz', 'schmerzen', 'weh', 'zwickt', 'zieht', 'tut', 'verletzt', 'probleme', 'beschwerden', 'entzuendet', 'umgeknickt', 'gezerrt', 'zerrung'])) || has(toks, ['verletzt', 'verletzung', 'umgeknickt', 'zerrung', 'gezerrt', 'schmerzen', 'schmerz']));}
+/* Auftrag 56 (6): verneint („ich hab doch keine Schmerzen“, „tut nicht weh“, „no pain“) ist keine Schmerz-Meldung */
+export const painDenied = (toks: string[]): boolean => /\b(kein|keine|keinen|nicht|ohne|nix|no)\b( \w+){0,2} (schmerz\w*|weh|verletz\w*|beschwerden|pain|hurt\w*)\b/.test(toks.join(' '));
+export function painMention(toks:string[]):boolean {if(painDenied(toks))return false;const body=bodyIn(toks);return !!((body && has(toks, ['schmerz', 'schmerzen', 'weh', 'zwickt', 'zieht', 'tut', 'verletzt', 'probleme', 'beschwerden', 'entzuendet', 'umgeknickt', 'gezerrt', 'zerrung'])) || has(toks, ['verletzt', 'verletzung', 'umgeknickt', 'zerrung', 'gezerrt', 'schmerzen', 'schmerz']));}
