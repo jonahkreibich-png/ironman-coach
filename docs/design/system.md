@@ -111,3 +111,4 @@ Systemschrift (SF Pro auf dem iPhone).
 - Kein Wort bricht mitten im Wort um (Knöpfe, Titel, Kennzahlen nie; Fließtext nur mit Trennstrich).
 - Jede Aufklapp-Zeile hat genau einen Pfeil.
 - Felder nebeneinander stehen auf einer Linie, auch bei zweizeiliger Beschriftung.
+- Beschriftungen im Ring und unter Kennzahlen stehen ganz da (kein „…“).

@@ -13,7 +13,7 @@ function panel(theme: 'light' | 'dark'): string {
   return `<div class="ds-panel ds-${theme}" data-ds-panel="${theme}"><div class="lbl">${theme === 'light' ? 'Hell' : 'Dunkel'}</div>
     ${part('Karte', `<div class="card"><div class="k-title">Lockerer Lauf</div><div class="small muted">Eine Aussage je Karte, Details erst beim Antippen.</div></div>`)}
     ${part('Kennzahl', `<div class="card">${metrics([{ v: '45', u: 'min', l: 'Dauer' }, { v: '8,2', u: 'km', l: 'Strecke' }, { v: '130–145', u: 'bpm', l: 'Puls' }])}</div>`)}
-    ${part('Ring', `<div class="card row" style="gap:var(--sp-4)">${ring(78, 0, 'Bereitschaft', false, { big: true })}${ring(54, 1, 'Bereitschaft', true)}</div>`)}
+    ${part('Ring', `<div class="card row" style="gap:var(--sp-4)">${ring(78, 0, 'Bereitschaft', false, { big: true, sub: 'von 100' })}${ring(54, 1, 'Bereitschaft', true)}</div>`)}
     ${part('Balken', `<div class="card stack">${bar(70, SPORT_COLOR.run)}${bar(40, SPORT_COLOR.bike)}${bar(90, SPORT_COLOR.swim)}</div>`)}
     ${part('Mini-Diagramm', `<div class="card">${sparkline(pts.map(p => p.v), 'var(--good)')}</div>`)}
     ${part('Großes Diagramm', `<div class="card">${trendChart(pts, { name: 'Fitness', color: 'var(--accent)', better: 'up', minSpan: 20 })}</div>`)}

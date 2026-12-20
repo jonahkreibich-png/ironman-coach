@@ -460,6 +460,19 @@ export async function misalignedFields(page: Page): Promise<string[]> {
     return [...new Set(out)].slice(0, 10);
   });
 }
+/** Auftrag 55 (Fehlerart A17, Regel „Beschriftung ganz“): Beschriftung im Ring und unter Kennzahlen wird nicht mit „…“ abgeschnitten („78 Bereitsc…“). */
+export async function cutCaptions(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = [];
+    for (const el of Array.from(root.querySelectorAll('.ring .rv span, .k-ml')) as HTMLElement[]) {
+      if (!el.getClientRects().length || el.closest('[hidden]')) continue;
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`Beschriftung abgeschnitten: „${(el.textContent || '').trim()}“`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
 /** Auftrag 54 (Fehlerart A11): ein Zahlenbereich („137–150 bpm“, „7-9 h“, „22–25 km/h“) bricht am Strich in zwei Zeilen um.
     Sucht in jedem sichtbaren Text des offenen Bildschirms (bzw. Fensters) alle Bereiche Zahl–Zahl und prüft, ob sie auf einer Zeile stehen. */
 export async function brokenRanges(page: Page): Promise<string[]> {

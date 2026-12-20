@@ -7,7 +7,7 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { TODAY } from './helpers';
-import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker, brokenRanges, misalignedFields } from './pruefer';
+import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker, brokenRanges, misalignedFields, cutCaptions } from './pruefer';
 
 const DEVICES = [['SE', 375, 667], ['15 Pro', 393, 852]] as const;
 const app = async (page: Page) => { await expect(page.locator('#app')).not.toBeEmpty(); };
@@ -34,7 +34,7 @@ for (const [scr, open] of SCREENS) for (const [dev, w, h] of DEVICES) for (const
     await seedAll(page); await useNewLook(page);
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-look', 'neu');
-    const found = [...await designRules(page), ...await covered(page), ...await brokenWords(page), ...await doubleMarker(page), ...await misalignedFields(page)];
+    const found = [...await designRules(page), ...await covered(page), ...await brokenWords(page), ...await doubleMarker(page), ...await misalignedFields(page), ...await cutCaptions(page)];
     expect(found).toEqual([]);
   });
 }
@@ -69,6 +69,14 @@ test('A17 Gegenprobe Felder: der Prüfer findet zwei Felder einer Zeile auf vers
   const found = (await misalignedFields(page)).join('\n');
   expect(found).toMatch(/Felder nicht auf einer Linie: „Eine sehr lange/);
   expect(found).not.toMatch(/Links/);
+});
+
+test('A17 Gegenprobe Beschriftung: der Prüfer findet ein abgeschnittenes Ring-Etikett', async ({ page }) => {
+  await seedAll(page); await useNewLook(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="ring"><div class="rv"><div><b>78</b><span style="display:block;max-width:40px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Bereitschaft</span></div></div></div><div class="ring"><div class="rv"><div><b>7</b><span>von 9</span></div></div></div>'; document.getElementById('app')!.prepend(d); });
+  const found = (await cutCaptions(page)).join('\n');
+  expect(found).toMatch(/abgeschnitten: „Bereitschaft“/);
+  expect(found).not.toMatch(/von 9/);
 });
 
 test('A17 Gegenprobe: der Prüfer findet Schrift, Abstand, Ecke, Rahmen, Kontrast, Tippfläche und umbrechenden Titel', async ({ page }) => {
