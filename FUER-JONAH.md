@@ -1,5 +1,14 @@
 # Für Jonah
 
+**Auftrag 56 ansehen (Test-App):**
+1. https://stamio-test.pages.dev öffnen.
+2. Fortschritt → einen Trend oder Score antippen: neues Blatt mit großem Diagramm (mit dem Finger über die Kurve fahren).
+3. Fortschritt → Prognose: oben nur Zeit, Ziel, Basis, Sicherheit; der Rest unter „Details“.
+4. Eine Schwimmeinheit öffnen → „Weitere Werte“: Blöcke je Lage, weitere über „+ Lage“.
+5. Schreib mir „ja“ (dann kommt es in die echte App) oder was dir nicht gefällt. Das Design „B neu“ bleibt in der Test-App, bis du zustimmst.
+
+---
+
 **Neues Design ansehen (Auftrag 55):**
 1. https://stamio-test.pages.dev öffnen → Mehr → oben „B neu“ wählen.
 2. Heute, eine Einheit, Plan, Fortschritt, Coach und Mehr ansehen (hell und dunkel).

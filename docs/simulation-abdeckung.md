@@ -21,7 +21,7 @@ Läuft im großen Test (`scripts/grosser-test.mjs`, `tests/sim/sim36-*.test.ts`)
 | Mitteilungen | jeden Tag wie der Server (höchstens 3) | Text-Prüfer, kein gleicher Text in 7 Tagen, nichts Ausgelassenes |
 | Scores, Prognose | jeden Tag | gültig, keine Sprünge ohne Grund; alle 4 Wochen Prognose-Prüfer `progIssues` (A56: Format, Basis je Sportart, keine Widersprüche, Texte) |
 | Detail-Blatt (A56) | alle 4 Wochen: Score-Verlauf 6 Monate (`scoreHistory`), Kennzahlen 3 M, Markierungen mit dem angepassten Plan | Verlauf endet beim Score von heute, min ≤ Ø ≤ max, „aktuell“ = Score; jeder erledigte Test/Wettkampf ist markiert, keine Pause an einem Trainingstag |
-| Schwimmen je Lage (A56) | Uhr-Schwimmeinheiten mit Kraul und Brust (etwa jede dritte, ohne Zufallszahl) | Lagen-Blöcke = Kraul und Brust, jedes Lagen-Feld besteht die Eingabe-Prüfung, Pace je Lage = Wahrheit, Coach-Bewertung nennt beide, Coach-Kontext hat Werte je Lage (`sim36.ts`) |
+| Schwimmen je Lage (A56) | Uhr-Schwimmeinheiten mit Kraul und Brust (etwa jede dritte, ohne Zufallszahl) | Lagen-Blöcke = Kraul und Brust, jedes Lagen-Feld besteht die Eingabe-Prüfung, Pace je Lage = Wahrheit, Coach-Bewertung nennt beide, Coach-Kontext hat Werte je Lage (`sim36.ts`); Schutz: wer oft mit Uhr schwimmt, muss Lagen-Einheiten haben. Lauf 20.12.: S36-v27 4 von 10 Uhr-Schwimmeinheiten mit zwei Lagen, 0 Befunde |
 | Anzeige | alle 8 Wochen + letzter Tag: Heute, Plan, Einheit, Fortschritt (mit Trends), Coach in WebKit | Überlauf, Quetschen, Überdecken, Zahlenbereich umgebrochen (A11), BAD_TEXT, Fachwörter und unklare Kennzahlen (W10) |
 
 ## Noch nicht abgedeckt (eigene Tests vorhanden)

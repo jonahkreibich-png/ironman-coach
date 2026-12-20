@@ -141,8 +141,8 @@ function inWindow(a: Activity, end: string, days: number) { return a.date <= end
 const isManual = (a: Activity) => a.source === 'manual' || (a.sources || []).every(s => s === 'manual');
 const titleOf = (a: Activity) => a.name || ({ run: 'Lauf', bike: 'Radfahrt', swim: 'Schwimmen', strength: 'Kraft' } as any)[a.sport] || 'Einheit';
 
-interface Est { v: number; w: number; date: string }
-function wmedian(list: Est[]): number | null {
+export interface Est { v: number; w: number; date: string }
+export function wmedian(list: Est[]): number | null {
   const s = list.filter(x => Number.isFinite(x.v) && Number.isFinite(x.w) && x.w > 0).sort((a, b) => a.v - b.v);
   if (!s.length) return null;
   const tot = s.reduce((a, x) => a + x.w, 0);
@@ -943,7 +943,7 @@ export function rescoreNotes(inp: ScoreInput, scores: SportScore[]): { sport: Sc
 
 /* ---------- Marken: Für dein Ziel nötig, Nächstes Etappenziel, Wunschzeit ---------- */
 const STEPS_CONT = [25, 50, 100, 200, 300, 400, 600, 800, 1000, 1500, 2000, 3000, 3800, 5000];
-function nextFor(sport: ScoreSport, p: ScorePart, rate: number): number | null {
+export function nextFor(sport: ScoreSport, p: ScorePart, rate: number): number | null {
   if (p.raw == null) return null;
   if (p.key === 'cont') return STEPS_CONT.find(x => x > p.raw!) || Math.round(p.raw * 1.2);
   if (p.key === 'long') return Math.round((p.raw + (sport === 'bike' ? 30 : 15)) / 5) * 5;

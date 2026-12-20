@@ -1,7 +1,8 @@
 /* Auftrag 51, Test-Prüfer (Mutationstests, Fehlerart M1): Grenzwerte, die die Mutationstests als ungeprüft gefunden haben.
    Je Regel genau der Wert auf der Grenze und knapp daneben – damit ein vertauschtes < / <=, + / - oder && / || auffällt. */
 import { describe, it, expect } from 'vitest';
-import { readTimeInput, checkField, crossCheck, parseNum, sessionInputSpec } from '../../shared/validate';
+import { readTimeInput, checkField, crossCheck, parseNum, sessionInputSpec, parseInput as parseInputA56 } from '../../shared/validate';
+import { wmedian, nextFor } from '../../shared/scores';
 import { tripleRead, tripleConflict, tripleSet, IV_T, SEC_T } from '../../shared/triple';
 import { lastVo2 } from '../../shared/cardio';
 import { swimRaceAdd, wetsuitF, runSourceCheck, planFactsOf, prognosis, thrSpeedForVdot } from '../../shared/prognosis';
@@ -302,5 +303,53 @@ describe('Auftrag 54: Grenzen, die der Mutationstest fand', () => {
     const f = fillAsPlanned(easy, own, null, THR, 'run');
     expect(f.metricsSrc.sections).toBe('manual');
     expect(f.metrics.sections.map((r: any) => r.part)).toEqual(['warm', 'main', 'cool']);
+  });
+});
+
+/* Auftrag 56: Stellen, die der Mutationstest (scratch/mutation-2026-12-20…) nicht fand – je ein Grenz-Test */
+describe('Auftrag 56: Grenzen, die der Mutationstest fand', () => {
+  it('Scores: gewichteter Median nimmt bei genau der Hälfte den unteren Wert', () => {
+    expect(wmedian([{ v: 2, w: 1, date: '' }, { v: 1, w: 1, date: '' }])).toBe(1);
+    expect(wmedian([{ v: 1, w: 1, date: '' }, { v: 2, w: 3, date: '' }])).toBe(2);
+  });
+  it('Scores: nächste Marke „am Stück“ – nach 3800 m kommen 5000 m, danach +20 %', () => {
+    expect(nextFor('swim', { key: 'cont', raw: 3800 } as any, 0)).toBe(5000);
+    expect(nextFor('swim', { key: 'cont', raw: 4999 } as any, 0)).toBe(5000);
+    expect(nextFor('swim', { key: 'cont', raw: 5000 } as any, 0)).toBe(6000);
+  });
+  it('Prognose: ab genau 3 Jahren Erfahrung fährt man auf dem Rad etwas härter', () => {
+    const e: any = { runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: 30, ftp: null, swimCss: 110, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, swimCanCrawl: true, swimContM: 1500, bikeLongMin: 120, runLongMin: 90 };
+    const G: any = { id: 'g', type: 'tri_olympic', name: 'O', date: null, priority: 'A' };
+    const bike = (y: number) => prognosis(G, e, { today: '2026-11-16', profile: { sports: ['swim', 'bike', 'run'], experienceYears: y, skills: { swimCrawl: 'yes', swimCrawlM: 1500 } } as any }).parts!.find(p => p.label === 'Rad')!.best;
+    expect(bike(3)).toBeLessThan(bike(2.9));
+    expect(bike(3)).toBe(bike(5));
+  });
+  it('Prognose: ohne Koppeleinheiten steht „0 Koppeleinheiten“ (nicht 1)', () => {
+    const e: any = { runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: 30, ftp: null, swimCss: 110, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, swimCanCrawl: true, swimContM: 1500, bikeLongMin: 120, runLongMin: 90 };
+    const G: any = { id: 'g', type: 'tri_sprint', name: 'S', date: '2026-11-30', priority: 'A' };
+    const p = prognosis(G, e, { today: '2026-11-16', profile: { sports: ['swim', 'bike', 'run'], skills: { swimCrawl: 'yes', swimCrawlM: 1500 } } as any, plan: { longRunPlanned: null, longRidePlanned: null, bricksDone: 0, bricksPlanned: 0 } });
+    const txt = [...(p.assumptions || []), ...((p.race as any)?.assumptions || [])].join(' ');
+    expect(txt).toMatch(/\(0 Koppeleinheiten/);
+  });
+  it('Prognose: Plan-Fakten zählen abgesagte Einheiten, Ruhetage und Wettkämpfe nicht', () => {
+    const S = (o: any) => ({ id: Math.random().toString(36), sport: 'run', title: 'Lauf', plannedMinutes: 60, ...o });
+    const f = planFactsOf([
+      S({ date: '2026-12-01', title: 'Langer Lauf', plannedMinutes: 150, cancelled: true }),
+      S({ date: '2026-12-02', sport: 'rest', title: 'Koppel-Ruhetag' }),
+      S({ date: '2026-12-03', sport: 'bike', title: 'Koppel-Rennen', race: true }),
+      S({ date: '2026-12-04', title: 'Langer Lauf', plannedMinutes: 90 })
+    ], () => false, {}, { id: 'g', type: 'tri_olympic', name: 'O', date: '2027-03-01', priority: 'A' } as any, '2026-11-16', () => false);
+    expect(f.longRunPlanned).toBe(90);
+    expect(f.bricksPlanned).toBe(0);
+  });
+  it('Felder: bestehende Kraul-Felder behalten ihre Grenzen (gespeicherte Werte bleiben gültig)', () => {
+    expect(checkField('swim', 'dps', '4,5').ok).toBe(true);     // alte Grenze 0,3–5 m (Kraul-Block neu wäre 0,4–4)
+    expect(checkField('swim', 'paceBreast', '0:50').ok).toBe(true); // alte Grenze ab 0:45 (Brust neu wäre ab 0:55)
+    expect(checkField('swim', 'rate', '7').ok).toBe(true);      // alte Grenze ab 5
+    expect(checkField('swim', 'breastDps', '4,5').ok).toBe(false); // neues Feld: Grenze je Lage
+  });
+  it('Felder: „100:30“ ist keine Stunden-Angabe (höchstens zwei Ziffern vor dem Doppelpunkt)', () => {
+    const r = parseInputA56({ label: 'Schlaf', unit: 'h', min: 0, max: 16, hm: 'h' }, '100:30');
+    expect(r.ok).toBe(false); expect(r.msg).toMatch(/bitte in h/);
   });
 });

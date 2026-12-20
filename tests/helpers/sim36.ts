@@ -212,6 +212,7 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         const id = `act-${s.id}`; const km = Number(st.metrics.km || 0) || (s.sport === 'swim' ? Number(st.metrics.meters) / 1000 : 0);
         state.activities[id] = { id, sport: s.sport, date, startMs: Date.parse(date + 'T17:00:00Z'), source: 'file', sources: ['file'], name: s.title, min, km, avgHr: hr, maxHr: hr + 12, speedKmh: km && min ? Math.round(km / (min / 60) * 10) / 10 : null, paceSecKm: s.sport === 'run' && km ? Math.round(min * 60 / km) : null, laps: [], splits: [], ...(s.sport === 'swim' ? { swim: { poolLengthM: 25, lengths: 0, activeLengths: 0, strokesPerLength: 18, metersPerStroke: 1.1, pace100: km ? Math.round(min * 60 / (km * 10)) : null, byStroke: { freestyle: km * 1000 }, longestContinuousM: null, strokeRate: null } } : {}), sessionId: s.id };
         st.activityId = id; act('Uhr');
+        if (s.sport === 'swim') act('Uhr Schwimmen');
         // Auftrag 56 (5): manche Uhr-Schwimmeinheiten mit zwei Lagen (ohne Zufallszahl, damit der übrige Ablauf gleich bleibt)
         if (s.sport === 'swim' && (date.charCodeAt(9) + s.id.length) % 3 === 0) {
           const crawlP = 100 + (date.charCodeAt(8) % 5) * 9 + (date.charCodeAt(9) % 7), breastP = crawlP + 28;
@@ -335,5 +336,7 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
   const last = C.addDays(SIM36_START, totalDays - 1);
   const r = dataCheck({ state, baseWeeks: plan.weeks, profile, goals, today: last });
   for (const f of r.findings) if (!f.fixed && (f.group === 'rules' || f.group === 'values')) out.dcAfter[f.key] = (out.dcAfter[f.key] || 0) + 1;
+  // Auftrag 56 (5): Abdeckung – wer mit Uhr oft schwimmt, hatte auch Einheiten mit zwei Lagen (sonst prüft die Simulation die Lagen nicht)
+  fail((out.actions['Uhr Schwimmen'] || 0) < 12 || (out.actions['Uhr mit Lagen'] || 0) > 0, `Lagen nie geprüft: ${out.actions['Uhr Schwimmen']} Uhr-Schwimmeinheiten ohne zwei Lagen`);
   return out;
 }
