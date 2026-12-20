@@ -22,11 +22,16 @@ describe('Auftrag 54 – Zahlenbereiche ohne Umbruch (A11)', () => {
     expect(nowrapRanges(h)).toBe(h);
   });
   it('nach einer SVG-Grafik wird wieder eingefasst', () => {
-    expect(nowrapRanges('<svg><path d="M0 0"/><text>1-2</text></svg><span>7-9 h</span>')).toContain('<span class="nr">7-9</span>');
+    expect(nowrapRanges('<svg><path d="M0 0"/><text>1-2</text></svg><span>7-9 h</span>')).toContain('<span class="nr">7-9 h</span>');
+  });
+  it('Auftrag 55: die Einheit direkt dahinter bleibt am Bereich („7-9 / h“ brach vor dem h um), Wörter nicht', () => {
+    expect(nowrapRanges('<p>(du brauchst 7-9 h).</p>')).toBe('<p>(du brauchst <span class="nr">7-9 h</span>).</p>');
+    expect(nowrapRanges('<p>137–150 bpm, 22–25 km/h, 4:30–4:45 /km</p>')).toBe('<p><span class="nr">137–150 bpm</span>, <span class="nr">22–25 km/h</span>, <span class="nr">4:30–4:45 /km</span></p>');
+    expect(nowrapRanges('<p>3-4 mal pro Woche, 2-3 Sätze</p>')).toBe('<p><span class="nr">3-4</span> mal pro Woche, <span class="nr">2-3</span> Sätze</p>');
   });
   it('Zeiten mit Stunden ganz einfassen (Simulation, iPhone: vorher „3:<span>53:53 – 4:56</span>:50“, „3:“ brach allein um)', () => {
     expect(nowrapRanges('<div>3:53:53 – 4:56:50</div>')).toBe('<div><span class="nr">3:53:53 – 4:56:50</span></div>');
-    expect(nowrapRanges('<i>1.234–1.500 m</i>')).toBe('<i><span class="nr">1.234–1.500</span> m</i>');
+    expect(nowrapRanges('<i>1.234–1.500 m</i>')).toBe('<i><span class="nr">1.234–1.500 m</span></i>');
   });
 });
 

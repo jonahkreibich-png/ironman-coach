@@ -90,7 +90,7 @@ function readinessFor(trend, illness, date, fallback) {
   const ret = !ill && returnStageActive(illness, date);
 
   // Krankheit
-  if (ill) { add({ k: 'Krankheit', v: 'krank', t: 'seit ' + dm(ill.start), st: 'bad' }); why('bad', 'Du bist krank eingetragen', 5); score -= 80; }
+  if (ill) { add({ k: 'Krankheit', v: 'krank', t: 'seit ' + dm(ill.start), st: 'bad' }); why('bad', 'du bist krank eingetragen', 5); score -= 80; }
   else if (ret) { add({ k: 'Krankheit', v: 'Wiedereinstieg', t: 'nach Krankheit nur locker', st: 'warn' }); why('warn', 'Wiedereinstieg nach Krankheit', 3); score -= 15; }
 
   const q = p && !stale ? p : null;   // nur Werte von heute zählen
@@ -154,7 +154,7 @@ function readinessFor(trend, illness, date, fallback) {
       const st = v >= 0.5 ? 'bad' : v >= 0.3 ? 'warn' : 'ok';
       add({ k: 'Temp.', v: sign(v, 1) + ' °C', t: 'Grenze +0,3', st });
       score -= Math.max(0, v) * 40;
-      why(st, st === 'bad' ? 'Temperatur erhöht. Wirst du krank?' : 'Temperatur leicht erhöht', st === 'bad' ? 4 : 2);
+      why(st, st === 'bad' ? 'Temperatur erhöht – wirst du krank?' : 'Temperatur leicht erhöht', st === 'bad' ? 4 : 2);
     }
     // Schlaf: Bedarf aus dem Profil (Jugendliche brauchen mehr)
     const NEED = (fallback.sleepNeed && fallback.sleepNeed.length === 2) ? fallback.sleepNeed : DEFAULT_SLEEP_NEED;
@@ -168,8 +168,8 @@ function readinessFor(trend, illness, date, fallback) {
       add({ k: 'Schlaf', v: h != null ? fmt(h, 1) + ' h' : fmt(sq, 0) + '/10', t: (h != null && sq != null ? 'Qualität ' + fmt(sq, 0) + ' · ' : '') + 'Bedarf ' + needTxt, st });
       if (h != null && h < NEED[0]) score -= (NEED[0] - h) * 8;
       if (sq != null && sq < 7) score -= (7 - sq) * 3;
-      if (short || veryShort) why(st, `Nur ${fmt(h, 1)} h geschlafen (du brauchst ${needTxt})`, veryShort ? 3 : 2);
-      else if (poor) why('warn', 'Schlecht geschlafen', 1);
+      if (short || veryShort) why(st, `nur ${fmt(h, 1)} h geschlafen (du brauchst ${needTxt})`, veryShort ? 3 : 2);
+      else if (poor) why('warn', 'schlecht geschlafen', 1);
     }
     // Gefühl und Muskelkater (Morgen-Eingabe oder intervals.icu): Gefühl 1 sehr frisch … 5 sehr müde, Muskelkater 0 keiner … 3 stark
     const feel = num(q.feel), sore = num(q.soreness);
@@ -182,7 +182,7 @@ function readinessFor(trend, illness, date, fallback) {
       add({ k: 'Gefühl', v: parts[0] || '–', t: parts.slice(1).join(' · ') || 'dein Gefühl am Morgen', st });
       if (feel != null && feel >= 4) score -= feel >= 5 ? 22 : 12;
       if (sore != null && sore >= 2) score -= sore >= 3 ? 20 : 10;
-      if (st === 'warn') why('warn', [feel != null && feel >= 4 ? (feel >= 5 ? 'Du fühlst dich sehr müde' : 'Du fühlst dich müde') : '', sore != null && sore >= 2 ? (sore >= 3 ? 'starker Muskelkater' : 'Muskelkater') : ''].filter(Boolean).join(', '), 2);
+      if (st === 'warn') why('warn', [feel != null && feel >= 4 ? (feel >= 5 ? 'du fühlst dich sehr müde' : 'du fühlst dich müde') : '', sore != null && sore >= 2 ? (sore >= 3 ? 'starker Muskelkater' : 'Muskelkater') : ''].filter(Boolean).join(', '), 2);
     }
   }
 
@@ -209,7 +209,7 @@ function readinessFor(trend, illness, date, fallback) {
   // Für „unsicher“: wie es nach den letzten (alten) Werten aussah
   let staleLevel = null;
   if (level === 3 && p && stale) { const old = readinessFor(trend, illness, p.date, fallback); staleLevel = old.level; }
-  return { level, score: level === 3 ? null : score, reasons: reasons.slice(0, 3).map(r => r.why), crits, personal, point: q || p, stale: !q && !!p, uncertain, staleLevel, have };
+  return { level, score: level === 3 ? null : score, reasons: reasons.slice(0, 3).map((r, i) => i ? r.why : r.why.charAt(0).toUpperCase() + r.why.slice(1)), /* Auftrag 55: Gründe stehen klein (außer Nomen), nur der erste beginnt groß – „…, nur 6,4 h geschlafen“ */ crits, personal, point: q || p, stale: !q && !!p, uncertain, staleLevel, have };
 }
 
 /* Wort, Satz und Farbe zur Bereitschaft: überall dieselben (Heute, Morgen-Nachricht, Coach). */

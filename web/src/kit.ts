@@ -319,7 +319,7 @@ export function openSheet(title: string, render: () => string): void {
 }
 /** Auftrag 55 („B neu“): Blatt-Titel einzeilig – passt er in 22 nicht, eine Stufe kleiner (17, system.md) */
 function fitSheetTitle(): void {
-  const h = document.querySelector('#sheetPanel .sheet-h h2') as HTMLElement | null; if (!h || document.documentElement.dataset.look !== 'neu') return;
+  const h = document.querySelector('#sheetPanel .sheet-h h2') as HTMLElement | null; if (!h || document.documentElement?.dataset?.look !== 'neu') return;
   h.classList.remove('k-long'); if (h.scrollWidth > h.clientWidth + 1) h.classList.add('k-long');
 }
 /* Auftrag 37: aufgeklappte Bereiche nach dem Neuzeichnen wiederfinden. Vorher über den Text der Überschrift – gleich lautende Bereiche

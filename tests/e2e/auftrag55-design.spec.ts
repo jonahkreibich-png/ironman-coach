@@ -7,7 +7,7 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { TODAY } from './helpers';
-import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll } from './pruefer';
+import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker } from './pruefer';
 
 const DEVICES = [['SE', 375, 667], ['15 Pro', 393, 852]] as const;
 const app = async (page: Page) => { await expect(page.locator('#app')).not.toBeEmpty(); };
@@ -16,6 +16,8 @@ const SCREENS: [string, (page: Page) => Promise<void>][] = [
   ['Plan', async p => { await p.goto('/?go=plan'); await app(p); }],
   ['Einheit', async p => { await p.goto('/?go=heute'); await app(p); await p.locator('[data-act="sess-open"]').first().click(); await expect(p.locator('#sheetPanel [data-kopf]')).toBeVisible(); }],
   ['Einheit gemacht', async p => { await p.goto('/?go=heute'); await app(p); await p.locator('[data-act="sess-open"][data-sid="w4-ou"]').first().click(); await expect(p.locator('#sheetPanel [data-kopf]')).toBeVisible(); }],
+  // ausgefallen: zwei Knöpfe nebeneinander („Erledigt“ / „Doch nicht ausgefallen“) – dort brach „Erledigt“ mitten im Wort (A18)
+  ['Einheit ausgefallen', async p => { await p.goto('/?go=heute'); await app(p); await p.locator('[data-act="sess-open"][data-sid="f-run"]').first().click(); await p.locator('#sheetPanel [data-act="sess-skip"]').click(); await expect(p.locator('#sheetPanel [data-act="sess-skip"]')).toHaveAttribute('aria-pressed', 'true'); }],
   ['Fortschritt', async p => { await p.goto('/?go=fortschritt'); await app(p); }],
   ['Trends', async p => { await p.goto('/?go=fortschritt'); await app(p); await openAll(p); await p.locator('details[data-fold="trends"]').scrollIntoViewIfNeeded(); }],
   ['Coach', async p => { await p.goto('/?go=coach'); await app(p); }],
@@ -32,10 +34,26 @@ for (const [scr, open] of SCREENS) for (const [dev, w, h] of DEVICES) for (const
     await seedAll(page); await useNewLook(page);
     await open(page);
     await expect(page.locator('html')).toHaveAttribute('data-look', 'neu');
-    const found = [...await designRules(page), ...await covered(page)];
+    const found = [...await designRules(page), ...await covered(page), ...await brokenWords(page), ...await doubleMarker(page)];
     expect(found).toEqual([]);
   });
 }
+
+test('A18 Gegenprobe: der Prüfer findet ein mitten im Wort getrenntes Wort, aber keine Silbentrennung mit Strich', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<button class="btn" style="display:block;width:40px;padding:0;overflow-wrap:anywhere;white-space:normal">Erledigt</button><p lang="de" style="width:90px;hyphens:auto;-webkit-hyphens:auto">Trainingsdashboard</p>'; document.getElementById('app')!.prepend(d); });
+  const found = (await brokenWords(page)).join('\n');
+  expect(found).toMatch(/Wort getrennt: „Erledigt“/);
+  expect(found).not.toMatch(/Trainingsdashboard/);
+});
+
+test('A19 Gegenprobe: der Prüfer findet eine Aufklapp-Zeile mit Browser-Pfeil und eigenem Pfeil, aber nicht die ohne Browser-Pfeil', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<details class="probe-a"><summary>Mit zwei Pfeilen<span class="chev">v</span></summary><p>x</p></details><details class="more probe-b"><summary>Nur eigener Pfeil<span class="chev">v</span></summary><p>x</p></details>'; document.getElementById('app')!.prepend(d); });
+  const found = (await doubleMarker(page)).join('\n');
+  expect(found).toMatch(/Zwei Pfeile: probe-a/);
+  expect(found).not.toMatch(/probe-b/);
+});
 
 test('A17 Gegenprobe: der Prüfer findet Schrift, Abstand, Ecke, Rahmen, Kontrast, Tippfläche und umbrechenden Titel', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });

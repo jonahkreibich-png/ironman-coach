@@ -387,6 +387,57 @@ export async function jargon(page: Page, place = ''): Promise<string[]> {
 export async function useNewLook(page: Page, v: 'b' = 'b') {
   await page.addInitScript((L) => { try { const u = JSON.parse(localStorage.getItem('ec_ui') || '{}'); u.look = L; localStorage.setItem('ec_ui', JSON.stringify(u)); } catch (e) { /* privat */ } }, v);
 }
+/** Auftrag 55 (Fehlerart A18): ein Wort bricht mitten im Wort um, ohne Trennstrich („Erledi / gt“ im Knopf).
+    Prüft jedes Wort ab 4 Buchstaben im offenen Bildschirm (bzw. Fenster): steht es auf mehr als einer Zeile, ist das ein Fund.
+    In Knöpfen, Chips, Beschriftungen, Kennzahlen und Titeln ist jede Trennung ein Fund; im Fließtext ist die Silbentrennung des Browsers
+    (hyphens: auto, mit Strich) erlaubt. */
+export async function brokenWords(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = []; const re = /[A-Za-zÄÖÜäöüß]{4,}/g;
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const txt = n.textContent || ''; const el = n.parentElement; if (!el || el.closest('svg, [hidden], [aria-hidden="true"], input, textarea, pre')) continue;
+      const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const ui = !!el.closest('button, .btn, .chip, .pill, .seg, .lbl, .k-ml, .k-mv, .k-title, .k-word, h1, h2, h3, summary, .tab, label');
+      if (!ui && (cs.hyphens === 'auto' || (cs as any).webkitHyphens === 'auto')) continue;
+      for (const m of txt.matchAll(re)) {
+        const rg = document.createRange(); rg.setStart(n, m.index!); rg.setEnd(n, m.index! + m[0].length);
+        const tops = new Set(Array.from(rg.getClientRects()).filter(b => b.width > 0).map(b => Math.round(b.top / 4)));
+        if (tops.size > 1) out.push(`Wort getrennt: „${m[0]}“ in ${el.tagName.toLowerCase()}${el.className ? '.' + String(el.className).trim().split(/\s+/).join('.') : ''}`);
+      }
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
+/** Auftrag 55 (Fehlerart A19): eine Aufklapp-Zeile zeigt zwei Pfeile – den des Browsers („▶“) und den eigenen (.chev).
+    Prüft jede sichtbare Aufklapp-Zeile im offenen Bildschirm (bzw. Fenster) mit eigenem Pfeil: der Browser-Pfeil muss aus sein
+    Gemessen, nicht aus dem Stil gelesen (WebKit meldet den Stil von ::-webkit-details-marker nicht): der Browser-Pfeil steht vor dem
+    ersten Inhalt der Zeile – beginnt der erste Inhalt mehr als 6 px hinter dem Innenrand, ist er da. */
+export async function doubleMarker(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
+    const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
+    const out: string[] = [];
+    const firstLeft = (s: HTMLElement): number | null => {
+      for (const n of Array.from(s.childNodes)) {
+        if (n.nodeType === 3 && !(n.textContent || '').trim()) continue;
+        const r = n.nodeType === 3 ? (() => { const rg = document.createRange(); rg.selectNodeContents(n); return rg.getClientRects()[0]; })() : (n as HTMLElement).getClientRects()[0];
+        if (r && r.width > 0) return r.left;
+      }
+      return null;
+    };
+    for (const s of Array.from(root.querySelectorAll('summary')) as HTMLElement[]) {
+      if (!s.querySelector('.chev') || !s.getClientRects().length || s.closest('[hidden]')) continue;
+      const cs = getComputedStyle(s); const left = firstLeft(s); if (left == null) continue;
+      const inner = s.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+      const browserArrow = cs.direction !== 'rtl' && cs.textAlign !== 'center' && left - inner > 6;
+      if (browserArrow) out.push(`Zwei Pfeile: ${(s.parentElement?.className || 'details').toString().trim().split(/\s+/)[0]} „${(s.textContent || '').trim().slice(0, 30)}“`);
+    }
+    return [...new Set(out)].slice(0, 10);
+  });
+}
 /** Auftrag 54 (Fehlerart A11): ein Zahlenbereich („137–150 bpm“, „7-9 h“, „22–25 km/h“) bricht am Strich in zwei Zeilen um.
     Sucht in jedem sichtbaren Text des offenen Bildschirms (bzw. Fensters) alle Bereiche Zahl–Zahl und prüft, ob sie auf einer Zeile stehen. */
 export async function brokenRanges(page: Page): Promise<string[]> {

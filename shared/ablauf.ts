@@ -28,6 +28,8 @@ const de = (x: number, d = 1) => String(Math.round(x * 10 ** d) / 10 ** d).repla
 export const thousands = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 const clock = (sec: number) => secToPace(sec);
 const minTxt = (sec: number) => (sec < 60 ? `${Math.round(sec)} s` : sec % 60 ? `${clock(sec)} min` : `${sec / 60} min`);
+/** Minuten ohne Einheit: ganze Minuten als Zahl, sonst m:ss (nie „40,2“) */
+const clockOrMin = (min: number) => { const sec = Math.round(min * 60); return sec % 60 ? clock(sec) : String(sec / 60); };
 
 export const VERDICT: Record<string, AbVerdict> = {
   ok: { word: '✓', cls: 'good' }, hard: { word: 'zu hart', cls: 'bad' }, easy: { word: 'zu locker', cls: 'warn' }, short: { word: 'kürzer', cls: 'warn' },
@@ -449,7 +451,7 @@ export function doneSummary(planned: any, st: any, act: any, thr: IvThresholds, 
     const pm = plannedPart(planned, it.part); if (!pm) return;
     const r = it.row; if (!r || r.plan || !(ab.secSource === 'manual')) return;
     const got = swim ? num(r.meters) : num(r.min); if (got == null) return;
-    if (Math.abs(got - pm) >= (swim ? 25 : 1) && Math.abs(got - pm) / pm >= 0.1) changes.push(`${it.label} ${String(Math.round(got * 10) / 10).replace('.', ',')} statt ${pm}${swim ? ' m' : ' min'}`);
+    if (Math.abs(got - pm) >= (swim ? 25 : 1) && Math.abs(got - pm) / pm >= 0.1) changes.push(`${it.label} ${swim ? Math.round(got) : clockOrMin(got)} statt ${pm}${swim ? ' m' : ' min'}`); /* Auftrag 55 (A8): „40,2 statt 20 min“ → „40:12 statt 20 min“ */
   });
   const secs = ab.sec ? ab.sec.rows : [];
   // Auftrag 47: bei Sätzen ist der Hauptteil die Liste der Sätze – ein leerer Abschnitt „Hauptteil“ heißt nicht „ohne Hauptteil“

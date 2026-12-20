@@ -103,6 +103,10 @@
 
 /* ---------- 5. Knöpfe, Chips, Umschalter ---------- */
 [data-look="neu"] .btn { min-height: 50px; padding: var(--sp-3) var(--sp-5); border-radius: var(--r-pill); border: 0; font: 600 var(--fs-body)/1.2 var(--f-body); background: var(--btn); color: var(--btn-ink); box-shadow: none; transition: transform var(--dur) var(--ease), filter var(--dur) var(--ease); }
+/* Knöpfe trennen nie mitten im Wort (A18); in einer Reihe werden sie nicht schmaler als ihr längstes Wort – die Reihe bricht stattdessen um */
+[data-look="neu"] :is(.btn, .chip, .pill, .seg button) { overflow-wrap: normal; word-break: normal; -webkit-hyphens: manual; hyphens: manual; }
+[data-look="neu"] .row:has(> .btn) { flex-wrap: wrap; }
+[data-look="neu"] .row > .btn { min-width: min-content; }
 [data-look="neu"] .btn:active { transform: scale(.97); filter: brightness(1.06); }
 [data-look="neu"] .btn.sm { min-height: var(--tap); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-sub); }
 [data-look="neu"] .btn.ghost, [data-look="neu"] .btn.soft { background: var(--card-2); color: var(--accent); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; }
@@ -148,9 +152,12 @@
 
 /* ---------- 7. Kennzahl, Ring, Balken, Sport-Kachel ---------- */
 [data-look="neu"] .k-metrics { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: var(--sp-3); }
+[data-look="neu"] .k-metrics { align-items: end; }
 [data-look="neu"] .k-metric { min-width: 0; }
 /* Zahl und Einheit in einer Zeile (kein flex: sonst liest VoiceOver bzw. der Text-Prüfer „45“ und „min“ getrennt) */
-[data-look="neu"] .k-mv { display: block; white-space: nowrap; }
+[data-look="neu"] .k-mv { display: block; white-space: normal; }
+/* Auftrag 55: Zahl bleibt ganz; ist die Spalte zu schmal (iPhone SE, 3 Werte), rutscht nur die Einheit unter die Zahl */
+[data-look="neu"] .k-mv > b, [data-look="neu"] .k-mv > .k-unit { white-space: nowrap; }
 [data-look="neu"] .k-mv b { font-size: var(--fs-metric-s); line-height: 1.05; }
 [data-look="neu"] .k-metric.s .k-mv b { font-size: var(--fs-section); }
 [data-look="neu"] .k-metric.l .k-mv b { font-size: var(--fs-metric-l); }
@@ -191,7 +198,9 @@
 [data-look="neu"] .k-today { display: flex; flex-direction: column; gap: var(--card-gap); }
 [data-look="neu"] .k-ampel > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3) var(--sp-4); list-style: none; cursor: pointer; min-height: var(--tap); }
 [data-look="neu"] .k-ampel > summary::-webkit-details-marker { display: none; }
-[data-look="neu"] .k-ampel .k-word { font: 700 var(--fs-section)/1.2 var(--f-body); }
+[data-look="neu"] .k-ampel .k-word { font: 700 var(--fs-section)/1.2 var(--f-body); color: var(--k-st, var(--ink)); }
+[data-look="neu"] .k-ampel.lv0 { --k-st: var(--good); } [data-look="neu"] .k-ampel.lv1 { --k-st: var(--warn); } [data-look="neu"] .k-ampel.lv2 { --k-st: var(--bad); }
+[data-look="neu"] .heute-head { margin-bottom: var(--sp-3); }
 [data-look="neu"] .k-ampel .k-line { flex: 1 1 100%; font-size: var(--fs-sub); color: var(--ink-2); line-height: 1.35; }
 [data-look="neu"] .k-ampel > .body { margin-top: var(--sp-4); }
 [data-look="neu"] .k-ampel .ring .rv span { display: block; }
@@ -200,6 +209,10 @@
 [data-look="neu"] .k-sess-h .k-tile { width: 40px; height: 40px; border-radius: var(--r-inner); }
 [data-look="neu"] .k-title { font: 600 var(--fs-card)/1.25 var(--f-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 [data-look="neu"] .k-kicker { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); }
+/* Auftrag 55: Datum · Sport bleibt eine Zeile; ist das Status-Etikett zu lang, rutscht es unter die Kopfzeile statt die Zeile zu quetschen */
+[data-look="neu"] .k-sess-h { flex-wrap: wrap; row-gap: var(--sp-2); }
+[data-look="neu"] .k-sess-h > .grow { flex: 1 0 auto; min-width: min-content !important; }
+[data-look="neu"] .k-sess-h .k-kicker { white-space: nowrap; }
 [data-look="neu"] .k-sess .k-actions { display: flex; gap: var(--sp-3); align-items: center; }
 [data-look="neu"] .k-sess .k-actions .btn { flex: 1; }
 [data-look="neu"] .k-sess.done .k-title { color: var(--ink-2); }
@@ -264,7 +277,7 @@
 [data-look="neu"] .ab-row { border: 0; background: var(--card); border-radius: var(--r-inner); }
 [data-look="neu"] .ab-set .ab-row { background: var(--card-2); }
 /* Schrift nur in den erlaubten Stufen */
-[data-look="neu"] .tc-d, [data-look="neu"] .nr { font-size: var(--fs-small); }
+[data-look="neu"] .tc-d { font-size: var(--fs-small); }
 [data-look="neu"] .src { font-size: var(--fs-small); height: 20px; min-width: 20px; border-radius: var(--r-icon); }
 /* Ecken: Balken oben 8, unten gerade */
 [data-look="neu"] .pm-b { border-radius: var(--r-icon); }
@@ -278,7 +291,7 @@
 /* ---------- 11. Baukasten #/design (hell und dunkel nebeneinander) ---------- */
 /* abgeleitete Flächen neu berechnen: oben auf :root ausgerechnet, sonst bleibt die Karte in der dunklen Spalte hell */
 [data-look="neu"] :is(.ds-light, .ds-dark) { --page: var(--bg); --card: var(--surface-solid); --card-2: var(--surface-2-solid); }
-.ds-cols { display: grid; gap: var(--sp-4, 16px); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: var(--sp-4, 16px); }
+.ds-cols { display: grid; gap: var(--sp-4, 16px); grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); margin-top: var(--sp-4, 16px); } /* Auftrag 55: bei großer Schrift (300 px) nicht breiter als der Bildschirm */
 .ds-panel { background: var(--bg); color: var(--ink); border-radius: var(--r-sheet, 20px); padding: var(--sp-4, 16px); }
 .ds-panel > .sec:first-of-type { margin-top: var(--sp-3, 12px); }
 
@@ -286,3 +299,7 @@
 @media (prefers-reduced-motion: reduce) {
   [data-look="neu"] *, [data-look="neu"] *::before, [data-look="neu"] *::after { animation: none !important; transition: none !important; }
 }
+/* Auftrag 55 (A18): lange Wörter nicht mitten im Wort trennen – Stufe unter dem Score in voller Breite, Wertspalte der Trendkarte nur so breit wie nötig */
+[data-look="neu"] .score .lvl { max-width: none; overflow-wrap: normal; }
+[data-look="neu"] .tcard .tc-val { min-width: 0; }
+[data-look="neu"] .tc-t { overflow-wrap: normal; word-break: normal; min-width: 0; }

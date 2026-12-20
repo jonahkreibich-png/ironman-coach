@@ -86,6 +86,10 @@ describe('Auftrag 54 – 1b/1c: Minuten als mm:ss, gleiche Zahl überall', () =>
     expect(badText('Hauptteil 22:30 min · 4 km').length).toBe(0);
     expect(textIssues('Im Schnitt 2,5 min statt 3 min.').some(x => /Minuten mit Komma/.test(x))).toBe(true);
     expect(badText('1,5 h und 3,5 km').length).toBe(0);
+    // Auftrag 55: Einheit erst hinter der zweiten Zahl
+    expect(badText('Anders als geplant: Hauptteil 40,2 statt 20 min').length).toBe(1);
+    expect(textIssues('Hauptteil 40,2 statt 20 min').some(x => /Minuten mit Komma/.test(x))).toBe(true);
+    expect(badText('Hauptteil 40:12 statt 20 min; 4,5 statt 5 km').length).toBe(0);
   });
 });
 

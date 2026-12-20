@@ -81,7 +81,7 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
   if (o.sex === 'f' && /\bals Mann\b/.test(t)) out.push('Hinweis für Männer bei Frauen');
   if (/(wird|werden) länger|geht es nach oben/.test(t + ' ' + title) && /so gut wie dein Bestwert/.test(t)) out.push('widersprüchlich: „länger“ und „so gut wie dein Bestwert“');
   // Auftrag 54 (1b): Minuten nie mit Komma, sondern mm:ss („22:30 min“)
-  { const dm = /(?<![\d:])\d+,\d+ ?(?:min|Minuten)\b/.exec(t + ' ' + title); if (dm) out.push(`Minuten mit Komma: ${dm[0]}`); }
+  { const dm = /(?<![\d:])\d+,\d+(?: (?:statt|von|bis|oder|und|[–-]) \d+(?::\d\d)?)? ?(?:min|Minuten)\b/.exec(t + ' ' + title); if (dm) out.push(`Minuten mit Komma: ${dm[0]}`); }
   // Auftrag 49: Reste aus dem Zusammenbau – doppelte bzw. verschachtelte Klammern, leere oder offene Klammern, Klammerhinweis, der ein Wort
   // davor bzw. der Überschrift wiederholt („einschwimmen … (einschwimmen)“), abgehackte Sätze („… und“, „danach Technik:“ am Ende)
   for (const line of t.split('\n')) {
@@ -107,4 +107,12 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
      der Name der Einheit, keine Wiederholung) */
   if (o.card) { const NUM = /(?<![\d.,:/])\d{2,}(?:[.,:]\d+)?(?:\s?(?:min|m|km|W|bpm|%))(?![\p{L}\d])/gu; const key = (x: string) => x.replace(/[.\s]/g, ''); const seen = new Map<string, number>(); for (const k of new Set([...String(o.title || '').matchAll(NUM)].map(m => key(m[0])))) seen.set(k, 1); for (const m of t.matchAll(NUM)) { const k = key(m[0]); seen.set(k, (seen.get(k) || 0) + 1); } for (const [k, c] of seen) if (c > 1) out.push(`Zahl ${k} steht ${c}× auf der Karte`); }
   return out;
+}
+
+/** Auftrag 55: „Lockere Ausfahrt 40 min (Gravelbike)“ → „Lockere Ausfahrt (Gravelbike)“, wenn die 40 min gleich daneben als Zahl stehen
+    (jede Zahl nur einmal pro Karte). Nur die Gesamtdauer als eigenes Wort – „3×10 min“, „2× 40 min“ oder „1:40 min“ bleiben. */
+export function withoutDur(title: string, min: any): string {
+  const m = Math.round(+min); if (!title || !Number.isFinite(m) || m <= 0) return title;
+  const out = title.replace(new RegExp(`(?<![×x\\d:,.]\\s?)\\s*\\b${m}\\s?min\\b`), '').replace(/\s{2,}/g, ' ').replace(/\s+([),.])/g, '$1').trim();
+  return out.length >= 3 ? out : title;
 }

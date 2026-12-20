@@ -11,7 +11,8 @@ export const BAD_TEXT: Array<[string, RegExp]> = [
   ['A3 Dauer 0 min', /\b(?:Dauer|von)\s*:?\s*0 (?:min|km)\b/],
   ['A3 „,0 min“', /\d,0 (?:min|Minuten)\b/],
   // Auftrag 54 (1b): Minuten nie mit Komma („22,5 min“), sondern mm:ss („22:30 min“)
-  ['A8 Minuten mit Komma', /(?<![\d:])\d+,\d+ ?(?:min|Minuten)\b/],
+  // Auftrag 55: auch im Vergleich („Hauptteil 40,2 statt 20 min“) – die Einheit steht erst hinter der zweiten Zahl
+  ['A8 Minuten mit Komma', /(?<![\d:])\d+,\d+(?: (?:statt|von|bis|oder|und|[–-]) \d+(?::\d\d)?)? ?(?:min|Minuten)\b/],
   // Auftrag 54 (2): Belastungszahlen sagen keine Verletzung voraus – keine Angst-Wörter
   ['A9 Angst-Wort Belastung', /hohes Verletzungsrisiko|Risiko für Krankheit und Verletzung|erhöht das Verletzungsrisiko/],
   // Auftrag 54 (A12): Sekunden bzw. Minuten 60 („1:60 /100 m“, „1 h 60 min“) – falsch gerundet, eine Stelle: mmss/hhmm in shared/i18n.ts

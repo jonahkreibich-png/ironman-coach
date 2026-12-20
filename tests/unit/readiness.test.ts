@@ -38,7 +38,7 @@ ok(r.level === 2, 'Ruhepuls +5 → Rot');
 r = C.readinessFor(withToday(base(28), { hrv: 70, restingHR: 50, bodyTemp: 0.35, sleepHours: 8.7 }), [], T, FB);
 ok(r.level === 1, 'Temperatur +0,35 → Gelb');
 r = C.readinessFor(withToday(base(28), { hrv: 70, restingHR: 50, bodyTemp: 0.5, sleepHours: 8.7 }), [], T, FB);
-ok(r.level === 2 && r.reasons[0].includes('Wirst du krank'), 'Temperatur +0,5 → Rot mit „Wirst du krank?“');
+ok(r.level === 2 && r.reasons[0].includes('wirst du krank?'), 'Temperatur +0,5 → Rot mit „wirst du krank?“');
 r = C.readinessFor(withToday(base(28), { hrv: 70, restingHR: 50, sleepHours: 6.5, sleepQuality: 7 }), [], T, FB);
 ok(r.level === 1 && r.reasons[0].includes('8,5-9 h'), 'Unter 7 h Schlaf → Gelb mit Hinweis auf Bedarf');
 r = C.readinessFor(withToday(base(28), { hrv: 70, restingHR: 50, sleepHours: 8, sleepQuality: 4 }), [], T, FB);

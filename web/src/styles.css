@@ -470,6 +470,11 @@ div.ab-set-h { cursor: default; }
 .totals[open] > summary .chev { transform: rotate(180deg); }
 .coach-review > summary { list-style: none; cursor: pointer; min-height: 40px; }
 .coach-review > summary::-webkit-details-marker { display: none; }
+/* Auftrag 55 (A19): Aufklapp-Zeile „angepasst“ zeigte den Browser-Pfeil und den eigenen Pfeil darunter – eigener Pfeil rechts, kein Browser-Pfeil */
+.adj-info > summary { list-style: none; cursor: pointer; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 44px; }
+.adj-info > summary::-webkit-details-marker { display: none; }
+.adj-info > summary > .small { flex: 1 1 12em; min-width: 0; }
+.adj-info > summary > .chev { margin-left: auto; }
 .missed-row { flex-direction: column; align-items: stretch; gap: 6px; }
 .missed-main { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .missed-btns { flex-wrap: wrap; gap: 6px; }

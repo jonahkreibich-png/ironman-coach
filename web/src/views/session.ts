@@ -32,7 +32,7 @@ import { convertBlock } from './convertui';
 import { doneSummary, type DoneSummary } from '../../../shared/ablauf';
 import { shortPlan } from '../../../shared/workouts';
 import { ivThr } from '../../../shared/coach/review';
-import { shortTitle, plainText } from '../../../shared/texttidy';
+import { shortTitle, plainText, withoutDur } from '../../../shared/texttidy';
 import { isTestUnit, testGuide, openTotals } from '../../../shared/testguide';
 import { testResult, undoTestUpdate, applyTestUpdate, testUpdateFor } from '../../../shared/fields';
 import { refreshFuture } from '../../../shared/refresh';
@@ -79,7 +79,8 @@ export function sessionTitle(s: any, st: any = sessState(s.id), o: { noDur?: boo
   // Auftrag 53: auch das Gemachte mit dem einfachen Wort („zügig“ statt „Sweet Spot“), wie der geplante Titel (Fehlerart W4)
   if (st?.completed && changedOf(st)) return plainWords(actualTitle(s, st, st.activityId ? STATE.activities?.[st.activityId] : null, o), 'title');
   const d = doneOf(s, st); if (d && d.changed) return plainWords(d.title, 'title');
-  return s.sport === 'strength' && st?.completed ? actualStrength(st, st.activityId ? STATE.activities?.[st.activityId] : null).title : shortTitle(s.title);
+  const tt = s.sport === 'strength' && st?.completed ? actualStrength(st, st.activityId ? STATE.activities?.[st.activityId] : null).title : shortTitle(s.title);
+  return o.noDur ? withoutDur(tt, s.plannedMinutes) : tt;
 }
 /** kleine Zeile „geplant: …“ unter dem Titel (nur wenn anders gemacht) */
 export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${shortTitle(s.title)}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }

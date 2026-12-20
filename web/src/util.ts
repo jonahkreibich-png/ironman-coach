@@ -29,7 +29,9 @@ export function rng(a: number, b: number): string { return a === b ? String(a) :
     Läuft auf dem fertigen HTML einer Ansicht bzw. eines Fensters; nicht in Attributen, Eingabefeldern, Auswahllisten, SVG, Skripten. */
 const NR_SKIP = /^<(\/?)(textarea|select|option|svg|script|style|title)\b/i;
 /* Auftrag 54 (A11): ganze Zahlen mit allen Teilen („3:53:53 – 4:56:50“, „1.234–1.500 m“); vorher nur ein Teil je Seite → „3:<span>53:53 – 4:56</span>:50“ */
-const NR_RANGE = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*/g;
+/* Auftrag 55: eine Einheit mit Leerzeichen dahinter bleibt mit dran („7-9 h“ brach vor dem „h“ um); angehängte („6:56–7:37/km“)
+   nicht – in schmalen Tabellenspalten darf „/km“ in die nächste Zeile */
+const NR_RANGE = /\d+(?:[.,:]\d+)*\s?[-–]\s?\d+(?:[.,:]\d+)*(?:\s(?:km\/h|\/km|bpm|min|km|kg|kcal|°C|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\d]))?/g;
 export function nowrapRanges(html: string): string {
   if (!/\d\s?[-–]\s?\d/.test(html)) return html;
   let depth = 0;
