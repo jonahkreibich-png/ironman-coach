@@ -124,3 +124,21 @@ describe('Coach und Trends nutzen die Lagen', () => {
     for (const [, n] of STROKES) for (const p of STROKE_PARTS) expect(textIssues(`${n}: ${p.label}`), `${n} ${p.label}`).toEqual([]);
   });
 });
+
+/* Auftrag 56 (Fehlerart F3): Nach „+ Brust“ sprang der Fokus erst 50 ms später ins neue Feld – tippte man da schon in einem anderen Feld,
+   brach die Eingabe ab („215“ wurde „2:00“). Prüfer für die ganze Art: verzögertes focus() nur über focusField (web/src/views/fieldsui.ts),
+   das nie aus einem Feld herausholt, in dem man schon tippt. */
+describe('Auftrag 56 – kein verzögerter Fokus außer focusField (F3)', () => {
+  test('im App-Code kein setTimeout/requestAnimationFrame mit focus() außerhalb von focusField', async () => {
+    const fs = await import('node:fs'); const path = await import('node:path');
+    const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(path.join(dir, e.name)) : /\.ts$/.test(e.name) ? [path.join(dir, e.name)] : []);
+    const hits: string[] = [];
+    for (const f of files('web/src')) fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      if (/(setTimeout|requestAnimationFrame)\(/.test(l) && /\.focus\(/.test(l) && !/function focusField|if \(!go\(\)\) setTimeout/.test(l)) hits.push(`${f}:${i + 1}`);
+    });
+    expect(hits).toEqual([]);
+    // Gegenprobe: die alte Zeile wäre gefunden worden
+    const old = 'setTimeout(() => { const b = document.querySelector(sel) as HTMLInputElement | null; if (b) { b.scrollIntoView({ block: \'center\' }); b.focus(); } }, 50); });';
+    expect(/(setTimeout|requestAnimationFrame)\(/.test(old) && /\.focus\(/.test(old)).toBe(true);
+  });
+});

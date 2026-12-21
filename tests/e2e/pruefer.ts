@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import { seed, openPlanSession, TODAY, narrowText } from './helpers';
 export { BAD_TEXT, badText } from '../helpers/anzeige-regeln';
 import { jargonIssues } from '../../shared/plainwords';
+import { NR_UNIT } from '../../web/src/util';
 
 const MAIN = fs.readFileSync('web/src/main.ts', 'utf8');
 export const TABS = [...MAIN.matchAll(/\{ id: '(\w+)', icon: '\w+', render: /g)].map(m => m[1]);
@@ -562,12 +563,11 @@ export async function cutCaptions(page: Page): Promise<string[]> {
 /** Auftrag 54 (Fehlerart A11): ein Zahlenbereich („137–150 bpm“, „7-9 h“, „22–25 km/h“) bricht am Strich in zwei Zeilen um.
     Sucht in jedem sichtbaren Text des offenen Bildschirms (bzw. Fensters) alle Bereiche Zahl–Zahl und prüft, ob sie auf einer Zeile stehen. */
 export async function brokenRanges(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+  return page.evaluate((U: string) => {
     const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
     const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
     // Auftrag 55: auch Zahl + Einheit („normal 67 / ms“) und Bereich + Einheit („7-9 / h“)
-    // Auftrag 56: auch Einheiten aus mehreren Teilen („26 von 100“, „2:36/100 m“, „52 Schläge/min“) – „26 von / 100“ im Trend-Blatt fiel durch
-    const U = '(?:von 100|\\/100 ?m|Schläge\\/min|Atemzüge\\/min|h\\/Woche|km\\/h|\\/km|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
+    // Auftrag 56: auch Einheiten aus mehreren Teilen („26 von 100“, „52 Schläge/min“); dieselbe Liste wie die App (NR_UNIT in web/src/util.ts)
     const out: string[] = []; const re = new RegExp(`\\d+(?:[.,:]\\d+)*(?:\\s?[-–]\\s?\\d+(?:[.,:]\\d+)*(?:\\s${U})?|\\s${U})`, 'g');
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -589,5 +589,5 @@ export async function brokenRanges(page: Page): Promise<string[]> {
       }
     }
     return [...new Set(out)].slice(0, 10);
-  });
+  }, NR_UNIT);
 }

@@ -1,3 +1,136 @@
+# Auftrag 56: Design-Fehler, Trend-Blatt, VO2max, Prognosen, Schwimmen je Lage, Coach-Dialog (20.12.)
+
+**Stand:** Logik fertig und geprüft; Veröffentlichung nach dem vollen Pflichtlauf (Stand wird danach hier eingetragen). Design „B neu“ bleibt in der Test-App, bis du zustimmst.
+
+## 1. Design „B neu“: Fehler behoben, bessere Prüfer
+- Banner-Symbol riesig (295 px), Sport-Kachelreihe unsichtbar, Kennzahl zu groß/klein, leerer Lade-Platzhalter, Text über Text: behoben (Symbole 20–24 px, Kennzahl 28–40 px).
+- Neue Prüfer für die ganze Art: A21 Symbol/Bild zu groß, A22 Baustein leer oder unsichtbar, A23 Kennzahl (Größe, Beschriftung unter der Zahl), dazu Text-über-Text. Sie laufen im Durchgang `tests/e2e/auftrag56-durchgang.spec.ts` über alle Bildschirme, beide Designs, iPhone SE/15 Pro/Pro Max, hell/dunkel, in 3 Zuständen (wie geöffnet, alles aufgeklappt, lange Titel).
+- Mit deinen echten Daten fand der Durchgang noch 5 Fehler, alle behoben (siehe Tabelle „Gefundene Fehler“): riesiges Symbol im Coach („4 Plan-Anpassungen diese Woche“, 127 px), gequetschtes Symbol im Knopf „Erledigt“, Wort getrennt („Ruhe/puls“), Felder versetzt („Dauer“ neben „längste Strecke Kraul am Stück“) und ein Fehlalarm des Prüfers.
+
+**Bilder** (nur auf deinem PC, nicht im öffentlichen Repo, weil deine echten Daten drauf sind): `docs/design/a56/vergleich.png` (Bisher gegen B neu, iPhone 15 Pro, hell), `docs/design/a56/se.png` (B neu auf dem iPhone SE, hell und dunkel), `docs/design/a56/bausteine.png` (alle Bausteine hell und dunkel). Aufnahmen ohne Ausschnitt-Trick: echter Bildschirm, Leiste unten an ihrem Platz.
+
+Ich habe jedes Bild selbst angesehen. Sauber heißt: nichts abgeschnitten, nichts übereinander, keine Zahl getrennt.
+| Bildschirm (B neu) | sauber? | Beleg |
+|---|---|---|
+| Heute | ja | `docs/design/a56/se.png`, `tests/e2e/auftrag56-durchgang.spec.ts` |
+| Einheit (Geplant / Gemacht) | ja | `docs/design/a56/vergleich.png`, `tests/e2e/auftrag56-durchgang.spec.ts` |
+| Einheit, Lagen-Blöcke | ja | `docs/design/a56/se.png`, `tests/e2e/auftrag29-felder.spec.ts` |
+| Plan | ja | `docs/design/a56/se.png`, `tests/e2e/auftrag56-durchgang.spec.ts` |
+| Prognose | ja | `docs/design/a56/vergleich.png`, `tests/e2e/auftrag56-durchgang.spec.ts` |
+| Trend-Blatt | ja | `docs/design/a56/se.png`, `tests/e2e/auftrag56-trendblatt.spec.ts` |
+| Score-Blatt | ja, erst nach Fix (vorher „26 von / 100“ umgebrochen) | `docs/design/a56/se.png`, `tests/e2e/auftrag56-trendblatt.spec.ts` |
+| Coach | ja | `docs/design/a56/vergleich.png`, `tests/e2e/auftrag56-durchgang.spec.ts` |
+| Bausteine | ja | `docs/design/a56/bausteine.png`, `tests/e2e/auftrag55-design.spec.ts` |
+
+## 2. Trend-Blatt (alle Trends und Scores, beide Designs)
+Antippen öffnet ein Blatt: großes Diagramm (280 px), Zeitraum 4 W / 3 M / 1 J / Alles, mit dem Finger über die Kurve fahren zeigt Datum und Wert, Kennzahlen (aktuell, Ø, Bestwert, Änderung „−3 bpm gegenüber Nov.“), Band/Ziel/7-Tage-Schnitt, Markierungen (Tests, Wettkämpfe, Krankheit), mehrere Linien zum An- und Ausschalten, „Was das heißt“ und „Was hilft“, Werteliste.
+Belege: `tests/unit/auftrag56-trendblatt.test.ts` (10 Tests), `tests/e2e/auftrag56-trendblatt.spec.ts` (iPhone WebKit und Chromium), Simulation alle 4 Wochen (`tests/helpers/sim36.ts`).
+
+## 3. VO2max
+Die VO2max der Uhr wird nicht mehr mit der Schwelle verglichen. Die Sicherheit der Lauf-Prognose hängt jetzt an Test oder Wettkampf (und deren Alter) und an harten Läufen. Beispiel echte Daten (Nutzer 1, Halbmarathon): vorher „niedrig – Schwelle und VO2max der Uhr passen nicht zusammen“, jetzt „mittel“ mit Basis „Schwelle 5:24/km, geschätzt aus deinem Tempolauf vom 15.12. und 5 weiteren harten Läufen“.
+
+## 4. Prognosen gegen unabhängige Referenzen
+Referenzen: Lauf-Tabellen nach Daniels (VDOT), Rad aus eigener Physik-Rechnung (Luftwiderstand, Rollwiderstand), Schwimmen aus der Schwellen-Pace (CSS) mit Freiwasser-Zuschlag, Wechselzeiten aus Altersklassen-Ergebnissen; Marathon bis +6 % (Vickers & Vertosick 2016). Rechnung: `scripts/prognose-abgleich.ts`, Referenzen in `tests/helpers/prog-ref.ts`, Test `tests/unit/auftrag56-prognose.test.ts`.
+
+**Ergebnis: 19 von 19 im Referenzbereich, größte Abweichung −1,4 %.** Alt (Stand vor Auftrag 56) und neu sind gleich: 0 von 64 Zeiten geändert – geändert haben sich nur Bereich, Sicherheit und Anzeige.
+
+| Ziel (Testperson) | alt = neu | Referenz (Bereich) | Abweichung |
+|---|---|---|---|
+| 5 km (A) | 24:20 | 24:08 (23:39–24:37) | +0,8 % |
+| 10 km (A) | 50:29 | 50:03 (49:03–51:03) | +0,9 % |
+| Halbmarathon (A) | 1:51:24 | 1:50:59 (1:48:46–1:53:12) | +0,4 % |
+| Marathon (A) | 3:55:37 | 3:54:21 (3:45:09–4:03:32) | +0,5 % |
+| 5 km (C) | 20:04 | 19:57 (19:33–20:21) | +0,6 % |
+| 10 km (C) | 41:37 | 41:21 (40:31–42:11) | +0,6 % |
+| Halbmarathon (C) | 1:31:50 | 1:31:35 (1:29:45–1:33:25) | +0,3 % |
+| Marathon (C) | 3:14:14 | 3:14:38 (3:07:00–3:22:16) | −0,2 % |
+| Supersprint (B) | 38:25 | 38:48 (36:47–40:49) | −1,0 % |
+| Sprint (B) | 1:15:44 | 1:15:50 (1:12:32–1:19:07) | −0,1 % |
+| Olympisch (B) | 2:33:39 | 2:33:33 (2:27:03–2:40:04) | +0,1 % |
+| Olympisch, ohne Watt (N) | 2:44:34 | 2:43:28 (2:37:16–2:49:39) | +0,7 % |
+| Mitteldistanz (B) | 5:21:37 | 5:22:46 (5:08:32–5:37:00) | −0,4 % |
+| Mitteldistanz (C) | 4:55:51 | 4:57:40 (4:44:29–5:10:51) | −0,6 % |
+| Langdistanz (B) | 11:14:59 | 11:24:19 (10:46:00–12:02:38) | −1,4 % |
+| Duathlon (B) | 1:11:10 | 1:11:17 (1:08:21–1:14:13) | −0,2 % |
+| Aquathlon (B) | 43:19 | 43:14 (41:31–44:56) | +0,2 % |
+| Radrennen 100 km (B) | 3:08:28 | 3:10:35 (2:59:28–3:21:41) | −1,1 % |
+| Schwimmen 1,5 km (B) | 28:45 | 28:23 (28:00–28:45) | +1,3 % |
+
+Auffällig: Schwimmen liegt überall 1–2 % langsamer als die Mitte der Referenz (beim 1,5-km-Ziel genau am Rand), der Lauf in der Langdistanz 3,3 % schneller. Beides noch im Bereich, nicht geändert (Vorschlag BE).
+
+**Echte Daten (Kopie vom 20.12.), Zeit gleich, Bereich und Sicherheit neu:**
+| Nutzer, Ziel | alt | neu |
+|---|---|---|
+| Nutzer 1, Halbmarathon | 1:55:26 (1:43:59–2:12:36), niedrig | 1:55:26 (1:49:24–2:04:29), mittel |
+| Nutzer 1, Sprint | 1:29:19 (1:24:00–1:37:25), mittel | 1:29:19 (1:25:11–1:35:39), mittel |
+| Nutzer 1, Olympisch | 2:58:09 (2:46:52–3:15:15), mittel | 2:58:09 (2:49:14–3:11:42), mittel |
+| Nutzer 1, Mitteldistanz | 5:54:10 (5:28:06–6:33:31), niedrig | 5:54:10 (5:32:37–6:26:45), niedrig |
+| Nutzer 1, Langdistanz | 11:52:52 (10:50:51–13:26:17), niedrig | 11:52:52 (10:58:54–13:14:12), niedrig |
+| Nutzer 2, Halbmarathon | 2:07:36 (1:55:31–2:25:44), niedrig | 2:07:36 (2:01:31–2:16:43), mittel |
+| Nutzer 2, Olympisch | 3:13:32 (2:50:57–3:47:33), niedrig | 3:13:32 (2:53:45–3:43:22), niedrig |
+| Nutzer 5, Schwimmziel | 47:44 (42:24–55:43), niedrig | 47:44 (42:24–55:43), niedrig |
+Bereiche sind enger, weil die VO2max sie nicht mehr künstlich verbreitert.
+
+**Anzeige (alle Zieltypen gleich):** „2:00 · 1:57–2:04“, darunter „Ziel 1:50 · noch 10 min“, kleiner Verlauf („vor 12 Wochen …, jetzt …“), „Basis:“ je Sportart, „Sicherheit: mittel – Grund“, „Was bringt am meisten“ (1–2 Punkte), Rest unter „Details“. Prüfer `progIssues` (`shared/progview.ts`): Zahlen gültig und im Bereich, ein Zeitformat, Basis je Sportart, keine Widersprüche („noch“/„Luft“, „hoch“ trotz Schätzung, gleicher Wert mit zwei Zahlen), Texte sauber. Läuft über 13 Zieltypen × 3 Niveaus × 4 Abstände × 3 Wunschzeiten × 3 Grundlagen (1.404 Fälle) und in der Langzeit-Simulation.
+
+## 5. Schwimmen je Lage
+Unter „Weitere Werte“ je Lage ein Block (Kraul, Brust, Rücken, Delfin, Lagen) mit Meter, Ø Pace, Meter pro Zug, Züge pro Bahn, Züge pro Minute, SWOLF, Ø Puls. Gezeigt werden nur Lagen mit Werten, weitere über „+ Lage“.
+- Nichts geht verloren: Die bisherigen Felder sind der Kraul-Block; bei alten Einheiten ohne Lagen-Angabe heißt er „Kraul / gesamt“.
+- Uhr: Bahnen je Lage füllen die Blöcke (ab 4 Bahnen), Puls je Lage aus der Runde.
+- Genutzt in Coach (Bewertung „Pace je Lage: Kraul 2:05, Brust 2:40 pro 100 m.“, KI-Kontext), Trends (eine Linie je Lage im Pace-Verlauf), Schwellen und Prognose (Kraul-Pace aus dem Kraul-Block); Grenzen je Lage bei der Eingabe.
+- Belege: `tests/unit/auftrag56-strokes.test.ts` (13 Tests), Feld-Prüfer `tests/e2e/auftrag29-felder.spec.ts` (alle 35 Lagen-Felder eintippen, neu laden, gleiche Zahl), Text-Prüfer `tests/unit/auftrag46-texte.test.ts`, Simulation (Uhr mit zwei Lagen gegen die Wahrheit).
+
+## 6. Coach-Dialog
+Vorher bestanden **86 von 276** Gesprächen (31 %) den Dialog-Prüfer, jetzt **276 von 276**. Behoben: Rücknahme („doch nicht“) wurde übergangen, gleiche Frage wiederholt, „1“ + „ja“ bei nur einer Einheit, Datum als Ziel gelesen, „Einheit, das“. Beleg: `tests/unit/auftrag56-dialog.test.ts`.
+
+## Gefundene Fehler (Fehlerart in docs/fehlerarten.md, jeweils mit Prüfer für die ganze Art)
+| Fehler | Fehlerart | Prüfer |
+|---|---|---|
+| Banner-Symbol 295 px; im Coach 127 px (echte Daten) | A21 | Bausteine-Prüfer im Durchgang; Abhilfe für alle Symbole: Grundgröße 20 px |
+| Kachelreihe unsichtbar, Lade-Platzhalter leer, Symbol im Knopf auf 9 px gequetscht | A22 | Bausteine-Prüfer; Symbole nie zusammendrücken |
+| Kennzahl zu groß/klein, Beschriftung neben der Zahl | A23 | Bausteine-Prüfer |
+| Zahl einer Trend-Karte über dem Text daneben | A5b | `textOverlaps` (Text über Text) |
+| „Ruhe/puls“, „Erho/lung“ getrennt (echte Daten) | A18 | `brokenWords` |
+| „Dauer“ und „längste Strecke Kraul am Stück“ nicht auf einer Linie (echte Daten) | A17 | „Felder nicht auf einer Linie“ |
+| Prüfer meldete abgeschnittenen Text als „unter der Leiste“ | A16 (Fehlalarm) | misst nur Sichtbares |
+| Trend-Blatt: „aktuell“ war nicht der neueste Wert bei unsortierten Daten | M2 | Misch-Test (20 Reihenfolgen) |
+| Formular und Coach zeigten zwei verschiedene „Pace /100 m“ derselben Einheit | M3 | Simulation, Lagen-Test |
+| „1:00 · 59:14–1:02“ (zwei Zeitformate) | E4 | `progIssues` |
+| „hoch“ obwohl eine Sportart nur geschätzt | E5 | `progIssues` |
+| „Was bringt am meisten“ leer bei Schwimmern | E6 | Test + echte Daten |
+| Rad-Basis 22,5 km/h, Annahme 20,2 km/h (Gravel) | E7 | `progIssues` mit Gegenprobe |
+| Zwei Karten boten denselben Lauftest an | G9 | Analyse: eine Karte je Anlass |
+| VO2max der Uhr wie ein Lauftest behandelt | E3 | Prognose-Tests, Basis-Zeile |
+| Dialog: Rücknahme übergangen, Frage wiederholt, „1“ + „ja“, Datum als Ziel | D4–D6 | Dialog-Prüfer (276 Gespräche) |
+| „Einheit, das“ (falscher Bezug) | C9 | `textIssues` |
+| Release-Skript rief eine entfernte Funktion auf (Typ-Check sah Skripte nicht) | T25 | `tsconfig.json` schließt die Skripte ein |
+| Bericht nannte Bilder, die es nicht gab | R1 | `scripts/bericht-pruefen.mjs` im Pflichtlauf |
+| Kennzahlen im Trend-Blatt brachen um („26 von / 100“, „14,3 Atemzüge/ / min“), beim Ansehen der Bilder gefunden | A11 | `brokenRanges` kennt Einheiten aus mehreren Wörtern; neuer Test: jedes Trend- und Score-Blatt bei 320 px (vorher 20 Funde, jetzt 0) |
+| Gegenprobe „Felder auf einer Linie“ fand nichts mehr, weil die App die Probe selbst ausrichtete | T26 | Proben legen ihre Gestaltung selbst fest |
+| Pflichtlauf: „68 von / 100“ im Fließtext (Fortschritt) – App und Prüfer hatten zwei Einheiten-Listen | A11 | eine Liste `NR_UNIT` für App und Prüfer, Unit-Test `tests/unit/auftrag54-anzeige.test.ts` |
+| Pflichtlauf: Kennzahl „130–145“ lief bei großer Schrift aus ihrer Spalte (WebKit, 320 px) | A4 | `tests/e2e/layout.spec.ts`, `tests/e2e/auftrag29-ueberlauf.spec.ts` |
+| Pflichtlauf: Kopf-Titel „Bausteine“ vor dem Scrollen unsichtbar, als Kontrast 1,00 gemeldet (Fehlalarm) | A6 | Kontrast-Prüfer misst Unsichtbares nicht, Seiten mit großem Titel zusätzlich gescrollt |
+| Pflichtlauf: älterer Schwimmtest-Test fand die Brust-Pace nicht mehr (steht jetzt im Block „Brust“) | T27 | Test nimmt „+ Brust“ dazu wie ein Mensch |
+| Danach: nach „+ Brust“ sprang der Fokus 50 ms später weg, eine angefangene Eingabe brach ab („215“ → „2:00“) | F3 | eine Stelle `focusField`, Unit-Test `tests/unit/auftrag56-strokes.test.ts` sucht weitere |
+
+## Mutationstest (eingebaute Fehler, die die Tests finden müssen)
+| Bereich | Auftrag 55 | Auftrag 56, 1. Lauf | Auftrag 56 nach neuen Grenz-Tests |
+|---|---|---|---|
+| Plan | 20 von 24 | 20 von 24 | 20 von 24 |
+| Ablauf | 21 von 21 | 21 von 21 | 21 von 21 |
+| Uhr-Zuordnung | 22 von 23 | 22 von 23 | 22 von 23 |
+| Scores | 18 von 21 | 17 von 21 | 19 von 21 |
+| Prognose | 23 von 23 | 20 von 23 | 22 von 23 (die letzte Stelle findet jetzt ein neuer Test; von Hand eingebaut: Test rot) |
+| Zwei von drei | 22 von 23 | 22 von 23 | 22 von 23 |
+| Felder | 22 von 22 | 21 von 23 | 23 von 23 |
+| Mitteilungen | 22 von 22 | 22 von 22 | 22 von 22 |
+| **Gesamt** | **170 von 179** | 165 von 180 | **171 von 180** |
+
+Die Fehler werden je Datei fest ausgewählt; neuer Code verschiebt die Auswahl. Offen: 2 Stellen in Scores (Schwellen nur für den Titel einer Einheit, ändern bei echten Daten nichts Sichtbares). Neue Grenz-Tests in `tests/unit/auftrag51-grenzen.test.ts`.
+
+## Tests
+TESTS_FOLGEN
+
 # Auftrag 55: Design „B neu“ hochwertig (20.12.)
 
 **Stand:** Nur in der Test-App (https://stamio-test.pages.dev, Mehr → oben „Bisher / B neu“). Die echte App bleibt unverändert, bis du „ja“ sagst. Textkorrekturen, die für beide Designs gelten, sind unten markiert (beide).

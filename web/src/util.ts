@@ -32,7 +32,9 @@ const NR_SKIP = /^<(\/?)(textarea|select|option|svg|script|style|title)\b/i;
 /* Auftrag 55: eine Einheit mit Leerzeichen dahinter bleibt mit dran („7-9 h“ brach vor dem „h“ um); angehängte („6:56–7:37/km“)
    nicht – in schmalen Tabellenspalten darf „/km“ in die nächste Zeile */
 /* Auftrag 55 (A11 erweitert): auch eine einzelne Zahl bleibt bei ihrer Einheit („normal 67 / ms“ brach im Coach zwischen Zahl und Einheit um) */
-const NR_UNIT = '(?:km\\/h|\\/km|\\/100 m|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
+/* Auftrag 56: auch Einheiten aus mehreren Teilen („68 von 100“ brach im Fließtext vor „100“ um, „52 Schläge/min“). Eine Liste für App und
+   Prüfer (`brokenRanges` in tests/e2e/pruefer.ts bekommt sie übergeben) – vorher hatten beide eine eigene und liefen auseinander. */
+export const NR_UNIT = '(?:von 100|\\/100 ?m|Schläge\\/min|Atemzüge\\/min|h\\/Woche|km\\/h|\\/km|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
 const NR_RANGE = new RegExp(`\\d+(?:[.,:]\\d+)*(?:\\s?[-–]\\s?\\d+(?:[.,:]\\d+)*(?:\\s${NR_UNIT})?|\\s${NR_UNIT})`, 'g');
 const NR_ANY = new RegExp(`\\d\\s?[-–]\\s?\\d|\\d\\s${NR_UNIT}`);
 export function nowrapRanges(html: string): string {

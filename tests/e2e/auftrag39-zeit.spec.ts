@@ -97,6 +97,10 @@ test('Einheit Laufen: Dauer, Pace, Test-Pace und km-Abschnitt nur mit Ziffern; �
 test('Schwimmtest: Pace, 25-m-Zeit, 400 m / 200 m Kraul und 200 m Brust nur mit Ziffern', async ({ page }) => {
   test.setTimeout(120000);
   await seed39(page); await open(page, '/?go=plan'); await openPlanSession(page, 'st39'); await openDetails(page);
+  // Auftrag 56: Brust-Pace steht im Block „Brust“ – ohne Brust-Werte erst über „+ Brust“ dazunehmen (wie ein Mensch)
+  await sheet(page).locator('[data-act="stroke-add"][data-s="breast"]').click();
+  await expect(sheet(page).locator('[data-act="stroke-add"][data-s="breast"]')).toHaveCount(0); await openDetails(page);
+  await expect(sheet(page).locator('#fd-paceBreast')).toBeVisible();
   const cases: [string, string, string, string][] = [['pace100', '215', '2:15', '2:15'], ['paceBreast', '2,45', '2,45', '2:45'], ['crawl25', '35', '35', '0:35'], ['css400', '830', '8:30', '8:30'], ['css200', '405', '4:05', '4:05'], ['breast200', '410', '4:10', '4:10']];
   for (const [k, raw, shown, saved] of cases) {
     const loc = sheet(page).locator(`#fd-${k}`); await decimalPad(loc);

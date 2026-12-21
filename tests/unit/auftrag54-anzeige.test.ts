@@ -34,6 +34,10 @@ describe('Auftrag 54 – Zahlenbereiche ohne Umbruch (A11)', () => {
     expect(nowrapRanges('<p>3 mal, 2 Sätze, 4 sind</p>')).toBe('<p>3 mal, 2 Sätze, 4 sind</p>');
     expect(nowrapRanges('<input value="67 ms"><svg><text>40 min</text></svg>')).toBe('<input value="67 ms"><svg><text>40 min</text></svg>');
   });
+  it('Auftrag 56: auch Einheiten aus mehreren Teilen („68 von / 100“ brach im Fließtext um), „3 von 7“ und „1000“ nicht', () => {
+    expect(nowrapRanges('<p>Zählt: deine Belastung, jetzt 68 von 100. Ruhepuls 52 Schläge/min, 14,3 Atemzüge/min, 4,1 h/Woche</p>')).toBe('<p>Zählt: deine Belastung, jetzt <span class="nr">68 von 100</span>. Ruhepuls <span class="nr">52 Schläge/min</span>, <span class="nr">14,3 Atemzüge/min</span>, <span class="nr">4,1 h/Woche</span></p>');
+    expect(nowrapRanges('<p>3 von 7 Einheiten, 5 von 1000</p>')).toBe('<p>3 von 7 Einheiten, 5 von 1000</p>');
+  });
   it('Zeiten mit Stunden ganz einfassen (Simulation, iPhone: vorher „3:<span>53:53 – 4:56</span>:50“, „3:“ brach allein um)', () => {
     expect(nowrapRanges('<div>3:53:53 – 4:56:50</div>')).toBe('<div><span class="nr">3:53:53 – 4:56:50</span></div>');
     expect(nowrapRanges('<i>1.234–1.500 m</i>')).toBe('<i><span class="nr">1.234–1.500 m</span></i>');

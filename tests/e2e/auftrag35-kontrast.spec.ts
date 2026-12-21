@@ -81,6 +81,8 @@ export async function contrastIssues(page: Page): Promise<string[]> {
       const size = parseFloat(cs.fontSize); const bold = +cs.fontWeight >= 700;
       const need = size >= 24 || (bold && size >= 18.66) ? 3 : 4.5;
       const { bgs, op } = backs(el);
+      // Auftrag 56: ganz unsichtbarer Text (Deckkraft 0, z. B. Kopf-Titel in „B neu“ vor dem Scrollen) ist kein Kontrastfehler – er wird im sichtbaren Zustand gemessen
+      if (op < 0.05) continue;
       for (const bg of bgs) { const c = over([fg[0], fg[1], fg[2], fg[3] * op], bg); const r = ratio(c, bg); if (r < need - 0.02) { out.push(`Text ${desc(el)}: ${r.toFixed(2)} < ${need}`); break; } }
     }
     // Platzhalter in leeren Feldern (Soll-Werte stehen grau im Feld): wie Text 4,5:1
@@ -112,6 +114,12 @@ for (const dark of [false, true]) {
       // alle Aufklapper öffnen, damit auch ihr Inhalt geprüft wird
       await page.evaluate(() => document.querySelectorAll('main details').forEach(d => ((d as HTMLDetailsElement).open = true)));
       (await contrastIssues(page)).forEach(x => bad.push(`${url}: ${x}`));
+      // Auftrag 56: Seiten mit großem Titel („B neu“) zeigen den kleinen Kopf-Titel erst nach dem Scrollen – dann noch einmal messen
+      if (await page.locator('[data-lt]').count()) {
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(500);
+        expect(await page.locator('.top-title').first().evaluate(e => getComputedStyle(e).opacity), `${url}: Kopf-Titel nach dem Scrollen sichtbar`).toBe('1');
+        (await contrastIssues(page)).forEach(x => bad.push(`${url} (gescrollt): ${x}`));
+      }
     }
     // geöffnete Einheit (Sheet) mit Werten
     await page.goto('/?go=heute'); await page.waitForTimeout(250);

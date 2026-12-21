@@ -156,7 +156,8 @@
 /* ---------- 7. Kennzahl, Ring, Balken, Sport-Kachel ---------- */
 /* Auftrag 56: Spalten so breit wie ihr Inhalt, Rest als Abstand – drei Kennzahlen (auch „142–147 bpm“) passen nebeneinander aufs iPhone SE.
    Bei 3 Kennzahlen ist die Zahl 28 px, bei 1–2 Kennzahlen 40 px (system.md). */
-[data-look="neu"] .k-metrics { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, auto)); justify-content: space-between; gap: var(--sp-3); }
+[data-look="neu"] .k-metrics { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(min-content, auto)); justify-content: space-between; gap: var(--sp-3); }
+/* Auftrag 56: vorher minmax(0, auto) – eine Spalte durfte schmaler werden als ihre Zahl („130–145“ 87 px in 68 px, WebKit, große Schrift) */
 [data-look="neu"] .k-metrics { align-items: end; }
 [data-look="neu"] .k-metric { min-width: 0; }
 /* Zahl und Einheit in einer Zeile (kein flex: sonst liest VoiceOver bzw. der Text-Prüfer „45“ und „min“ getrennt) */
@@ -166,6 +167,10 @@
 [data-look="neu"] .k-mv b { font-size: var(--fs-metric-s); line-height: 1.05; }
 [data-look="neu"] .k-metric.s .k-mv b { font-size: var(--fs-section); }
 [data-look="neu"] .k-metrics.n3 .k-metric:not(.l) .k-mv b { font-size: var(--fs-metric-xs); }
+/* Auftrag 56: bei großer Schrift passen 3 Kennzahlen („130–145“) bei 320 px nicht nebeneinander – Größe zusätzlich an der Breite deckeln
+   (bei normaler Schrift ab 375 px bleibt es bei 28 px) */
+[data-look="neu"] .k-metrics.n3 { container-type: inline-size; }
+[data-look="neu"] .k-metrics.n3 .k-metric:not(.l) .k-mv b { font-size: min(var(--fs-metric-xs), 10.5cqi); }
 [data-look="neu"] .k-metric.l .k-mv b { font-size: var(--fs-metric-l); }
 [data-look="neu"] .k-ml { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); margin-top: var(--sp-1); }
 [data-look="neu"] .k-mc { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); margin-top: 2px; }

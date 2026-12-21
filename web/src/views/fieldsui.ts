@@ -180,7 +180,7 @@ function twApply(el: HTMLElement): string | null {
   redraw(); rev(tg); return Object.keys(tw.fill.values)[0] || null;
 }
 on('tw-ok', el => { if (twApply(el)) toast('Test-Werte übernommen.'); });
-on('tw-edit', el => { const k = twApply(el); if (k) setTimeout(() => { const f = document.getElementById('fd-' + k) as HTMLInputElement | null; if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } }, 50); });
+on('tw-edit', el => { const k = twApply(el); if (k) focusField('#fd-' + k); });
 on('tw-no', el => { const tg = tgOf(el); const st = rec(tg); if (!st || !st.activityId) return; put(tg, { ...st, testWatchOff: st.activityId }); redraw(); });
 /** Gesamtwerte: eingeklappt, wenn sie von der Uhr kommen (dann stimmen sie meist); selten genutzte unter „Weitere Werte“ */
 export function totalsBlock(tg: Target, after = ''): string {
@@ -211,8 +211,16 @@ function strokeBlocks(tg: Target, st: any, extra: FieldDef[]): string {
   const rest = STROKES.filter(x => !order.includes(x[0]));
   return `<div class="stack" data-strokes>${blocks}${rest.length ? `<div class="row" style="gap:6px;flex-wrap:wrap" data-stroke-add>${rest.map(([k, name]) => `<button class="chip" data-act="stroke-add" data-s="${k}" ${attrs(tg)}>+ ${esc(name)}</button>`).join('')}</div>` : ''}</div>`;
 }
-on('stroke-add', el => { const tg = tgOf(el); const set = ADDED.get(tg.id) || new Set<StrokeKey>(); set.add(el.dataset.s as StrokeKey); ADDED.set(tg.id, set); redraw();
-  setTimeout(() => { const b = document.querySelector(`[data-stroke="${el.dataset.s}"] input`) as HTMLInputElement | null; if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); } }, 50); });
+/* Auftrag 56: sofort ins erste Feld der neuen Lage (das Neuzeichnen ist schon fertig). Vorher erst nach 50 ms – tippte man da schon in
+   einem anderen Feld, sprang der Fokus weg und die Eingabe brach ab („215“ wurde „2:00“). Später nur, wenn noch kein Feld gewählt ist. */
+on('stroke-add', el => { const tg = tgOf(el); const s = el.dataset.s; const set = ADDED.get(tg.id) || new Set<StrokeKey>(); set.add(s as StrokeKey); ADDED.set(tg.id, set); redraw();
+  focusField(`[data-stroke="${s}"] input`); });
+/** Auftrag 56 (Fehlerart F3): in ein Feld springen – sofort, sonst einmal kurz danach, aber nie aus einem Feld heraus, in dem man schon tippt.
+    Einzige Stelle für verzögertes focus() (Prüfer: tests/unit/auftrag56-strokes.test.ts sucht weitere). */
+export function focusField(sel: string): void {
+  const go = () => { const b = document.querySelector(sel) as HTMLInputElement | null; if (b) { b.scrollIntoView({ block: 'center' }); b.focus(); } return !!b; };
+  if (!go()) setTimeout(() => { const a = document.activeElement as HTMLElement | null; if (!a || !a.matches('input, textarea, select')) go(); }, 50);
+}
 /** Gefühl und Notiz: RPE, Gefühl, (alte) Abweichung, Notiz */
 export function feelBlock(tg: Target): string {
   const st = rec(tg) || {};
