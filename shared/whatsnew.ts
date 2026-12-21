@@ -1,5 +1,11 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.46.0', items: [
+    'Fortschritt: Tippst du eine Kurve an, öffnet sich ein großes Blatt mit Zeitraum, Werten und „Was hilft“. Fährst du mit dem Finger darüber, siehst du Datum und Wert.',
+    'Prognosen sind alle gleich aufgebaut: oben Zeit, Ziel, Basis und Sicherheit, der Rest unter „Details“. Die Cardiofitness der Uhr zählt nicht mehr wie ein Lauftest.',
+    'Schwimmen: Unter „Weitere Werte“ stehen die Werte je Lage (Kraul, Brust …), auch von der Uhr. Weitere Lagen nimmst du mit „+ Lage“ dazu.',
+    'Coach: versteht „doch nicht“, fragt nicht doppelt nach und hält ein Datum nicht mehr für ein Ziel.'
+  ] },
   { version: '3.45.0', items: [
     'Einheiten mit Abschnitten: Dauer und Strecke sind immer deren Summe. Zeiten stehen überall als Minuten:Sekunden.',
     'Belastung zählt jetzt nach dem Puls in jedem Abschnitt. Eine Karte zeigt die letzten 7 Tage gegen das Gewohnte.',

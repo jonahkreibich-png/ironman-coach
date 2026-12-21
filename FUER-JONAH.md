@@ -1,24 +1,9 @@
 # Für Jonah
 
-**Auftrag 56 ansehen (Test-App):**
-1. https://stamio-test.pages.dev öffnen.
-2. Fortschritt → einen Trend oder Score antippen: neues Blatt mit großem Diagramm (mit dem Finger über die Kurve fahren).
-3. Fortschritt → Prognose: oben nur Zeit, Ziel, Basis, Sicherheit; der Rest unter „Details“.
-4. Eine Schwimmeinheit öffnen → „Weitere Werte“: Blöcke je Lage, weitere über „+ Lage“.
-5. Schreib mir „ja“ (dann kommt es in die echte App) oder was dir nicht gefällt. Das Design „B neu“ bleibt in der Test-App, bis du zustimmst.
-
----
-
-**Neues Design ansehen (Auftrag 55):**
-1. https://stamio-test.pages.dev öffnen → Mehr → oben „B neu“ wählen.
-2. Heute, eine Einheit, Plan, Fortschritt, Coach und Mehr ansehen (hell und dunkel).
-3. Schreib mir „ja“, dann kommt es in die echte App – oder was dir nicht gefällt.
-
----
-
-**Nach dem Update auf 3.45.0:**
+**Nach dem Update auf 3.46.0 (Auftrag 56):**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
-2. Sonst nichts. Das neue Design (Auftrag 55) kommt erst nach deinem „ja“.
+2. Ansehen, wenn du magst: Fortschritt → eine Kurve antippen (großes Blatt, Finger über die Kurve); Fortschritt → Prognose; eine Schwimmeinheit → „Weitere Werte“ → Werte je Lage.
+3. Design „B neu“ gibt es weiter nur in der Test-App: https://stamio-test.pages.dev → Mehr → oben „B neu“. Schreib mir „ja“, wenn es in die echte App soll, oder was dir nicht gefällt.
 
 ---
 
