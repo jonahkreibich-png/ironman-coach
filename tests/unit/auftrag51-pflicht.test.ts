@@ -218,3 +218,20 @@ describe('Pflichtlauf läuft mit niedriger Priorität (PC bleibt bedienbar)', ()
     expect(at).toBeLessThan(src.indexOf('spawn('));
   });
 });
+
+/* Auftrag 56 (T28): Der Vergleichslauf verglich 3.46.0 gegen 3.42.0, weil er den alten Stand nur am Commit-Text „… veröffentlicht“
+   suchte. Jetzt gilt die Marke „veroeffentlicht“, die jede Veröffentlichung setzt. */
+describe('Vergleichslauf: alter Stand ist der zuletzt veröffentlichte (T28)', () => {
+  it('ohne Versionsangabe die Marke „veroeffentlicht“, mit Versionsangabe der Commit-Text', async () => {
+    const { spawnSync } = await import('node:child_process');
+    const rev = (r: string) => spawnSync('git', ['rev-parse', r], { encoding: 'utf8' }).stdout.trim();
+    const { releasedRef } = await import('../../scripts/vergleichslauf.mjs');
+    const tag = rev('veroeffentlicht^{commit}');
+    if (/^[0-9a-f]{40}$/.test(tag)) expect(releasedRef()).toBe(tag);
+    expect(releasedRef('3.42.0')).toBe(rev('eb95dbd'));
+    // Quelltext: die Marke kommt vor dem Commit-Text (Gegenprobe gegen das Zurückdrehen)
+    const src = fs.readFileSync('scripts/vergleichslauf.mjs', 'utf8');
+    expect(src.indexOf("'veroeffentlicht^{commit}'")).toBeGreaterThan(0);
+    expect(src.indexOf("'veroeffentlicht^{commit}'")).toBeLessThan(src.indexOf("l.includes(`${version} veröffentlicht`)"));
+  });
+});

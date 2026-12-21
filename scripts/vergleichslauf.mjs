@@ -18,6 +18,9 @@ const localDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berl
 
 /* Commit der zuletzt veröffentlichten Version (Commit-Text „…: X.Y.Z veröffentlicht“) */
 export function releasedRef(version) {
+  /* Auftrag 56 (Fehlerart T28): ohne Versionsangabe gilt die Marke „veroeffentlicht“ (setzt veroeffentlichen.mjs bei jedem Release).
+     Vorher nur der Commit-Text „… veröffentlicht“ – 3.43–3.45 hatten keinen, so verglich 3.46.0 gegen 3.42.0 statt gegen die echte 3.45.0. */
+  if (!version) { try { return git('rev-parse', 'veroeffentlicht^{commit}'); } catch { /* keine Marke: Commit-Text wie bisher */ } }
   const log = git('log', '--format=%H %s', '-n', '400').split('\n');
   const hit = log.find(l => version ? l.includes(`${version} veröffentlicht`) : / \d+\.\d+\.\d+ veröffentlicht/.test(l));
   if (!hit) throw new Error('Kein veröffentlichter Stand gefunden' + (version ? ' für ' + version : ''));

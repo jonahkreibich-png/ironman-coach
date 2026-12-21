@@ -1,6 +1,6 @@
 # Auftrag 56: Design-Fehler, Trend-Blatt, VO2max, Prognosen, Schwimmen je Lage, Coach-Dialog (20.12.)
 
-**Stand:** Logik fertig und geprüft; Veröffentlichung nach dem vollen Pflichtlauf (Stand wird danach hier eingetragen). Design „B neu“ bleibt in der Test-App, bis du zustimmst.
+**Stand:** Version 3.46.0 ist seit 21.12. abends in der echten App (nur Logik: Trend-Blatt, Prognosen, VO2max, Schwimmen je Lage, Coach-Dialog, Fehlerbehebungen). Design „B neu“ bleibt in der Test-App (https://stamio-test.pages.dev → Mehr → „B neu“), bis du zustimmst.
 
 ## 1. Design „B neu“: Fehler behoben, bessere Prüfer
 - Banner-Symbol riesig (295 px), Sport-Kachelreihe unsichtbar, Kennzahl zu groß/klein, leerer Lade-Platzhalter, Text über Text: behoben (Symbole 20–24 px, Kennzahl 28–40 px).
@@ -111,6 +111,7 @@ Vorher bestanden **86 von 276** Gesprächen (31 %) den Dialog-Prüfer, jetzt **2
 | Pflichtlauf: Kennzahl „130–145“ lief bei großer Schrift aus ihrer Spalte (WebKit, 320 px) | A4 | `tests/e2e/layout.spec.ts`, `tests/e2e/auftrag29-ueberlauf.spec.ts` |
 | Pflichtlauf: Kopf-Titel „Bausteine“ vor dem Scrollen unsichtbar, als Kontrast 1,00 gemeldet (Fehlalarm) | A6 | Kontrast-Prüfer misst Unsichtbares nicht, Seiten mit großem Titel zusätzlich gescrollt |
 | Pflichtlauf: älterer Schwimmtest-Test fand die Brust-Pace nicht mehr (steht jetzt im Block „Brust“) | T27 | Test nimmt „+ Brust“ dazu wie ein Mensch |
+| Release: Vergleichslauf verglich gegen 3.42.0 statt gegen die laufende 3.45.0 | T28 | Marke `veroeffentlicht`, Unit-Test `tests/unit/auftrag51-pflicht.test.ts` |
 | Danach: nach „+ Brust“ sprang der Fokus 50 ms später weg, eine angefangene Eingabe brach ab („215“ → „2:00“) | F3 | eine Stelle `focusField`, Unit-Test `tests/unit/auftrag56-strokes.test.ts` sucht weitere |
 
 ## Mutationstest (eingebaute Fehler, die die Tests finden müssen)
@@ -128,8 +129,12 @@ Vorher bestanden **86 von 276** Gesprächen (31 %) den Dialog-Prüfer, jetzt **2
 
 Die Fehler werden je Datei fest ausgewählt; neuer Code verschiebt die Auswahl. Offen: 2 Stellen in Scores (Schwellen nur für den Titel einer Einheit, ändern bei echten Daten nichts Sichtbares). Neue Grenz-Tests in `tests/unit/auftrag51-grenzen.test.ts`.
 
-## Tests
-TESTS_FOLGEN
+## Tests (wirklich gelaufen)
+- Voller Pflichtlauf: 1. Lauf rot (Funde oben in der Tabelle, alle behoben), 2. Lauf grün – 4.215 Logik-Tests, 1.305 Browser-Tests (iPhone Chromium und WebKit); 15 scheiterten nur unter Last und bestanden allein.
+- Durchgang mit Kopien deiner echten Daten (`tests/e2e/auftrag56-durchgang.spec.ts`, alle Bildschirme, beide Designs, 3 Geräte, hell/dunkel): 36 von 36.
+- Trend- und Score-Blätter bei 320 px (`tests/e2e/auftrag56-trendblatt.spec.ts`): alter Stand 20 Funde, neuer 0.
+- Prognose-Abgleich 19 von 19, Dialog-Prüfer 276 von 276, Mutationstest 171 von 180, Simulation mit Lagen grün.
+- Veröffentlichung (`scripts/veroeffentlichen.mjs`): alle Tests, Sicherung der echten Daten, alle 3 Nutzer laden und starten fehlerfrei, Vergleich alt/neu mit deinen 267 Einheiten: 4 Abweichungen, alle dieselbe gewollte Änderung („Aufwärmen 10,2 min“ → „10:12 min“, erklärt in `docs/vergleich/3.46.0.json`), 10 Minuten ohne Startfehler.
 
 # Auftrag 55: Design „B neu“ hochwertig (20.12.)
 
