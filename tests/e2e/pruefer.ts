@@ -566,7 +566,8 @@ export async function brokenRanges(page: Page): Promise<string[]> {
     const sub = !(document.getElementById('sub') as HTMLElement).hidden, sheet = !(document.getElementById('sheet') as HTMLElement).hidden;
     const root = document.querySelector(sub ? '#subPanel' : sheet ? '#sheetPanel' : '#app') as HTMLElement;
     // Auftrag 55: auch Zahl + Einheit („normal 67 / ms“) und Bereich + Einheit („7-9 / h“)
-    const U = '(?:km\\/h|\\/km|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
+    // Auftrag 56: auch Einheiten aus mehreren Teilen („26 von 100“, „2:36/100 m“, „52 Schläge/min“) – „26 von / 100“ im Trend-Blatt fiel durch
+    const U = '(?:von 100|\\/100 ?m|Schläge\\/min|Atemzüge\\/min|h\\/Woche|km\\/h|\\/km|bpm|min|km|kg|kcal|°C|ms|h|m|s|W|%)(?![A-Za-zÄÖÜäöüß\\d])';
     const out: string[] = []; const re = new RegExp(`\\d+(?:[.,:]\\d+)*(?:\\s?[-–]\\s?\\d+(?:[.,:]\\d+)*(?:\\s${U})?|\\s${U})`, 'g');
     const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -582,7 +583,9 @@ export async function brokenRanges(page: Page): Promise<string[]> {
         const bcs = box ? getComputedStyle(box) : null;
         const room = box && bcs ? box.clientWidth - parseFloat(bcs.paddingLeft) - parseFloat(bcs.paddingRight) : Infinity;
         const need = rects.reduce((s, b) => s + b.width, 0);
-        if (need <= room - 1) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
+        // Auftrag 56: steht der Wert allein (Kennzahl-Zelle „26 von 100“), ist eine zu schmale Spalte selbst der Fehler
+        const alone = txt.trim() === m[0].trim() && (el.textContent || '').trim() === m[0].trim();
+        if (need <= room - 1 || alone) out.push(`„${m[0]}“ bricht um in „${txt.trim().slice(0, 50)}“`);
       }
     }
     return [...new Set(out)].slice(0, 10);

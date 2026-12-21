@@ -63,6 +63,15 @@ test('A11 Gegenprobe (Auftrag 55): der Prüfer findet eine Zahl, die von ihrer E
   expect(found).not.toMatch(/68 ms/);
 });
 
+test('A11 Gegenprobe (Auftrag 56): ein Wert allein in zu schmaler Spalte („26 von / 100“) wird gefunden, derselbe Wert in breiter Spalte nicht', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div style="font:16px monospace;width:7ch"><b>26 von 100</b></div><div style="font:16px monospace;width:14ch"><b>27 von 100</b></div><div style="font:16px monospace;width:7ch"><b>52 Schläge/min</b></div>'; document.getElementById('app')!.prepend(d); });
+  const found = (await brokenRanges(page)).join('\n');
+  expect(found).toMatch(/„26 von 100“ bricht um/);
+  expect(found).toMatch(/„52 Schläge\/min“ bricht um/);
+  expect(found).not.toMatch(/27 von 100/);
+});
+
 test('Gegenprobe (Auftrag 55): schmaler Text mit Zahl und Einheit wird gefunden, ein Satz aus Text und .nr-Hüllen nicht stückweise, gleiche Raster-Spalten nicht', async ({ page }) => {
   await seedAll(page); await page.goto('/?go=heute'); await app(page);
   await page.evaluate(() => {
@@ -82,8 +91,9 @@ test('Gegenprobe (Auftrag 55): schmaler Text mit Zahl und Einheit wird gefunden,
 });
 
 test('A17 Gegenprobe Felder: der Prüfer findet zwei Felder einer Zeile auf verschiedener Höhe', async ({ page }) => {
+  // Auftrag 56: ohne eigenes display:flex richtet die App-Regel (.fgrid > .fld als Subgrid) die Probe selbst aus – dann gäbe es nichts zu finden
   await seedAll(page); await page.goto('/?go=heute'); await app(page);
-  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="fgrid" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div class="fld"><label>Eine sehr lange Beschriftung über zwei Zeilen hinweg</label><input></div><div class="fld"><label>Kurz</label><input></div></div><div class="fgrid" style="display:grid;grid-template-columns:1fr 1fr"><div class="fld"><label>Links</label><input></div><div class="fld"><label>Rechts</label><input></div></div>'; document.getElementById('app')!.prepend(d); });
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="fgrid" style="display:grid;grid-template-columns:1fr 1fr;align-items:start"><div class="fld" style="display:flex;flex-direction:column"><label>Eine sehr lange Beschriftung über zwei Zeilen hinweg</label><input></div><div class="fld" style="display:flex;flex-direction:column"><label>Kurz</label><input></div></div><div class="fgrid" style="display:grid;grid-template-columns:1fr 1fr"><div class="fld"><label>Links</label><input></div><div class="fld"><label>Rechts</label><input></div></div>'; document.getElementById('app')!.prepend(d); });
   const found = (await misalignedFields(page)).join('\n');
   expect(found).toMatch(/Felder nicht auf einer Linie: „Eine sehr lange/);
   expect(found).not.toMatch(/Links/);

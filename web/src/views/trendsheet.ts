@@ -54,7 +54,9 @@ export function renderDetail(): string {
   const series: TrendSeries[] = [...c.series.filter(s => !CUR!.hidden.has(s.key)), ...(daily && CUR.avg ? [{ key: main.key + '_avg7', name: 'Ø 7 Tage', color: 'var(--ink-2)', dashed: true }] : [])];
   const st = main ? sheetStats(c.pts || [], main.key, c.today, CUR.period, { fmt: c.fmt, unit: c.unit, first: c.first }) : null;
   const stat = (k: string, v: string) => `<div class="ts-stat"><b class="num">${esc(v)}</b><span class="xs muted">${esc(k)}</span></div>`;
-  const stats = st && st.n ? `<div class="ts-stats" data-ts-stats>${stat('Aktuell', st.curT)}${stat('Ø', st.avgT)}${stat('Min', st.minT)}${stat('Max', st.maxT)}</div>${st.changeT ? `<div class="small" data-ts-change>${esc(st.changeT)}</div>` : ''}` : '';
+  /* Auftrag 56: lange Werte („26 von 100“, „52 Schläge/min“) passen nicht in 4 Spalten → 2 Spalten statt Umbruch im Wert (A23) */
+  const wide = st ? [st.curT, st.avgT, st.minT, st.maxT].some(t => t.length > 7) : false;
+  const stats = st && st.n ? `<div class="ts-stats${wide ? ' two' : ''}" data-ts-stats>${stat('Aktuell', st.curT)}${stat('Ø', st.avgT)}${stat('Min', st.minT)}${stat('Max', st.maxT)}</div>${st.changeT ? `<div class="small" data-ts-change>${esc(st.changeT)}</div>` : ''}` : '';
   const fmtF = c.fmt && VALUE_FMT[c.fmt] ? VALUE_FMT[c.fmt] : (v: number) => fmtValue(v, undefined, pts.map(p => p[main ? main.key : 'v']).filter((x: any) => typeof x === 'number'));
   const chart = series.length && pts.length > 1 ? lineChart(pts, series, { h: 280, w: sheetW(), smooth: true, fine: true, scrub: true, meaning: false, legend: false, invert: c.invert, min: c.min, max: c.max, minSpan: c.minSpan, floor: c.floor, fmt: fmtF, fmtDelta: c.fmt && DELTA_FMT[c.fmt] ? DELTA_FMT[c.fmt] : undefined, label: c.title, maxGapDays: 21,
     lines: c.lines, marks: (c.marks || []).filter(m => m.date >= from), shade: illnessShades(),

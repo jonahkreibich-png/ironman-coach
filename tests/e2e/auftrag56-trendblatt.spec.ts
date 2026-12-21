@@ -93,6 +93,32 @@ for (const l of ['alt', 'neu'] as const) {
   });
 }
 
+/* Auftrag 56 (A11): „26 von / 100“ brach in den Kennzahlen des Score-Blatts um (4 Spalten zu schmal für Werte mit Einheit aus mehreren Wörtern).
+   Jedes Blatt (alle Trends und Scores) bei 320 px: kein Wert bricht um, nichts ragt heraus. */
+for (const l of ['alt', 'neu'] as const) {
+  test(`Trend-Blatt (${l}) bei 320 px: kein Wert bricht in den Kennzahlen um`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await look(page, l); await seed(page);
+    await open(page, '/?go=fortschritt');
+    const { brokenRanges } = await import('./pruefer');
+    const ids = await page.locator('[data-act="trend-open"]').evaluateAll(els => [...new Set(els.map(e => (e as HTMLElement).dataset.id!))]);
+    const nScore = await page.locator('[data-act="score-open"]').count();
+    expect(ids.length + nScore).toBeGreaterThan(3);
+    const found: string[] = []; let wide = 0;
+    const check = async (what: string) => {
+      await expect(page.locator('[data-ts]')).toBeVisible();
+      if (await page.locator('[data-ts-stats].two').count()) wide++;
+      for (const x of await brokenRanges(page)) found.push(`${what}: ${x}`);
+      await noOverflow(page);
+      await page.keyboard.press('Escape'); await expect(page.locator('[data-ts]')).toHaveCount(0);
+    };
+    for (const id of ids) { await page.locator(`[data-act="trend-open"][data-id="${id}"]`).first().click(); await check(id); }
+    for (let i = 0; i < nScore; i++) { await page.locator('[data-act="score-open"]').nth(i).click(); await check('Score ' + i); }
+    expect(found).toEqual([]);
+    expect(wide, 'Scores („von 100“) zeigen die Kennzahlen in 2 Spalten').toBeGreaterThan(0);
+  });
+}
+
 test('Trend-Blatt: Markierungen (Test, krank) sind antippbar und zeigen, was war', async ({ page }) => {
   await seed(page);
   // Krankheit im Zeitraum

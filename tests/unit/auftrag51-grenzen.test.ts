@@ -330,6 +330,9 @@ describe('Auftrag 56: Grenzen, die der Mutationstest fand', () => {
     const p = prognosis(G, e, { today: '2026-11-16', profile: { sports: ['swim', 'bike', 'run'], skills: { swimCrawl: 'yes', swimCrawlM: 1500 } } as any, plan: { longRunPlanned: null, longRidePlanned: null, bricksDone: 0, bricksPlanned: 0 } });
     const txt = [...(p.assumptions || []), ...((p.race as any)?.assumptions || [])].join(' ');
     expect(txt).toMatch(/\(0 Koppeleinheiten/);
+    // am Wettkampftag (in 2 Wochen, keine weiteren Koppeleinheiten geplant): 0 erledigte Koppeleinheiten heißt langsamer laufen als 1
+    const raceRun = (done: number) => (prognosis(G, e, { today: '2026-11-16', profile: { sports: ['swim', 'bike', 'run'], skills: { swimCrawl: 'yes', swimCrawlM: 1500 } } as any, plan: { longRunPlanned: null, longRidePlanned: null, bricksDone: done, bricksPlanned: 0 } }).race as any).parts.find((x: any) => x.label === 'Laufen').best;
+    expect(raceRun(0)).toBeGreaterThan(raceRun(1));
   });
   it('Prognose: Plan-Fakten zählen abgesagte Einheiten, Ruhetage und Wettkämpfe nicht', () => {
     const S = (o: any) => ({ id: Math.random().toString(36), sport: 'run', title: 'Lauf', plannedMinutes: 60, ...o });

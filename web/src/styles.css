@@ -948,7 +948,8 @@ input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, 
 /* Auftrag 56 (2): Detail-Blatt eines Verlaufs (Trends, Scores) – beide Designs */
 .ts-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
 .ts-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.ts-stat b { font-size: var(--t-md, 1rem); font-weight: 700; line-height: 1.2; }
+.ts-stat b { font-size: var(--t-md, 1rem); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.ts-stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ts-chart .chart { margin: 0 -2px; }
 .ts-chart .readout { min-height: 20px; font-size: var(--t-sm); color: var(--ink); }
 .ts-chips .chip .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
