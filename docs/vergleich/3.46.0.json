@@ -1,0 +1,18 @@
+[
+ {
+  "muster": "^Nutzer 1 2026-12-02 g261027w6-do-5 \\| (Coach-Bewertung|Gemacht gegenüber Soll)$",
+  "grund": "gewollt: Auftrag 55, Fehlerart A8 (Commit dc7ace4): Abschnitts-Dauern als Minuten:Sekunden statt mit Komma. 10,2 min = 10:12, 3,4 min = 3:24. Der Vergleichswert „Gemacht gegenüber Soll“ ist nach 110 Zeichen gekürzt; weil der neue Text 2 Zeichen länger ist, endet er „statt 1“ statt „statt 10 “. Sonst gleich (geprüft mit genauer Ersetzung).",
+  "ersetze": [
+   ["Aufwärmen 10,2 statt 15 min", "Aufwärmen 10:12 statt 15 min"],
+   ["Ausklang 3,4 statt 10 min", "Ausklang 3:24 statt 10 min"],
+   ["Ausklang 3,4 statt 10 $", "Ausklang 3:24 statt 1"]
+  ]
+ },
+ {
+  "muster": "^Nutzer 1 2026-12-17 g261214w1-do-4 \\| (Coach-Bewertung|Gemacht gegenüber Soll)$",
+  "grund": "gewollt: Auftrag 55, Fehlerart A8 (Commit dc7ace4): Hauptteil 40:10 min (40,17 min) statt „40,2“. Sonst gleich (geprüft mit genauer Ersetzung).",
+  "ersetze": [
+   ["Hauptteil 40,2 statt 20 min", "Hauptteil 40:10 statt 20 min"]
+  ]
+ }
+]
