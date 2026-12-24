@@ -14,6 +14,9 @@ import { readWeekCount } from '../helpers/weekcount';
 import * as TS from '../../shared/trendsheet';
 import * as PR from '../../shared/prognosis';
 import { defaultProfile, cssFor } from '../../shared/profile';
+import { world } from '../helpers/chat-world';
+import { planUpkeep, UPKEEP_OWN } from '../../shared/replan';
+import { checkTrainingRules } from '../../shared/trainingrules';
 import fs from 'node:fs';
 
 const P = (min: number, zone: number, paceSec: number | null = 320, hr: number | null = 165): Piece => ({ sec: min * 60, m: paceSec ? Math.round(min * 60 / paceSec * 1000) : null, zone, paceSec, hr, power: null, pace100: null });
@@ -489,5 +492,61 @@ describe('Fehlerart T34: Zufalls-Tester wartet nie ohne Zeitgrenze', () => {
   test('Gegenprobe: blur ohne Zeitgrenze wird gefunden', () => {
     const src = fs.readFileSync('tests/e2e/auftrag51-zufall.spec.ts', 'utf8').replace('blur({ timeout: 2000 })', 'blur()');
     expect(pruefe(src)).toEqual(['blur']);
+  });
+});
+
+/* Fehlerart P13 (Release-Stopp 3.47.0): eine neue Plan-Regel hält der Generator mit einer eigenen Stelle ein, die nächtliche Plan-Pflege
+   kannte sie nicht. Bestehende Pläne (Nutzer 1: Plan vom 19.12., Do 28.1. 2×15 min Schwelle bei 153 min Laufen) blieben falsch. */
+describe('Fehlerart P13: neue Plan-Regeln gelten auch für bestehende Pläne', () => {
+  const T0 = '2026-10-21';
+  // älterer Plan: eine Schwellen-Einheit als 2×15 min (so sah sie vor der Regel aus)
+  const oldPlan = (id: string) => {
+    const w = world(id, T0); let hit: any = null;
+    for (const wk of w.plan.weeks) { if (hit || wk.isRecoveryWeek || wk.startDate <= C.addDays(T0, 7)) continue;
+      for (const d of wk.days) for (let k = 0; k < d.sessions.length; k++) { const s = d.sessions[k]; if (hit || !s.spec || !s.spec.lib || s.spec.lib.key !== 'run.threshold') continue;
+        const b = C.libRebuild(s, 'run.threshold', 2, {}); if (!b) continue;
+        d.sessions[k] = { ...s, title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec }; hit = { id: s.id, date: d.date, min: b.plannedMinutes }; } }
+    const goals = Object.values(w.goals) as any[];
+    return { w, hit, goals, o: { from: C.addDays(T0, 1), today: T0, goals, goalType: goals[0] && goals[0].type } as any };
+  };
+  for (const id of ['olympisch-erfahren', 'langdistanz-profi']) test(`${id}: Schwelle über 10 % der Laufwoche wird von der Pflege behoben`, () => {
+    const { w, hit, goals, o } = oldPlan(id);
+    expect(hit).not.toBeNull();
+    const before = checkTrainingRules(C.applyAdjustments(w.plan.weeks, {}), w.profile, o);
+    expect(before.filter(x => x.rule === 'thrShare').length).toBe(1);
+    const up = planUpkeep(w.plan.weeks, w.state, w.profile, goals, T0, 1000, w.plan.meta);
+    const adj: any = {}; up.adjustments.forEach(a => { adj[a.id] = a; });
+    const after = checkTrainingRules(C.applyAdjustments(w.plan.weeks, adj), w.profile, o);
+    expect(after.filter(x => x.rule === 'thrShare')).toEqual([]);
+    // keine neue Regel verletzt, die Einheit bleibt gleich lang (die frei gewordene Zeit wird Einlaufen)
+    expect(after.length).toBeLessThan(before.length);
+    const s = C.planDays(C.applyAdjustments(w.plan.weeks, adj)).flatMap((d: any) => d.sessions).find((x: any) => x.id === hit.id);
+    expect(s.plannedMinutes).toBe(hit.min);
+    // von dir geändert: die Pflege lässt die Einheit so
+    const mine = { [`user-x-${hit.id}`]: { id: `user-x-${hit.id}`, group: 'user-x', type: 'modify', sessionId: hit.id, set: { description: 'eigene Notiz' }, from_user: true, createdAt: 1, date: '2026-10-20' } };
+    const up2 = planUpkeep(w.plan.weeks, { ...w.state, adjustments: mine }, w.profile, goals, T0, 1000, w.plan.meta);
+    expect(up2.adjustments.filter(a => a.sessionId === hit.id)).toEqual([]);
+  });
+  // Prüfer für die ganze Art: jede Reparatur-Stelle des Generators gibt es auch in der Plan-Pflege, sonst steht hier der Grund
+  const NOT_IN_UPKEEP: Record<string, string> = {
+    capOf: 'Hilfsfunktion (Tagesgrenze), keine Reparatur',
+    enforceLongRun: 'Pflege: Schritt 3 kürzt lange Einheiten genau auf die Grenze aus der Prüfung (longStep/longCap)',
+    enforceVolume: 'Wochenumfang: Wochenanpassung (adjustNextWeek) nach dem echten Training, nicht nach Plan-Regeln',
+    repairIntensity: 'Intensität: Wochenanpassung und Abwechslung, keine Regel in checkTrainingRules',
+    varyRepeats: 'Abwechslung: Wochenanpassung (Prüfer repeat), keine Regel in checkTrainingRules',
+    repairSpacing: 'Abstände (planrules): eigener Prüfer hardViolations, Reparatur über repairWeek',
+    repairSports: 'Sportarten je nach Profil: nur beim Neuplanen',
+  };
+  test('Prüfer: Generator-Reparaturen und Plan-Pflege', () => {
+    const calls = (src: string) => new Set((src.match(/\b(cap|repair|smooth|enforce|vary)[A-Z]\w*(?=\()/g) || []));
+    const gen = calls(fs.readFileSync('shared/plangen.ts', 'utf8'));
+    const rep = fs.readFileSync('shared/replan.ts', 'utf8'); const up = calls(rep.slice(rep.indexOf('export function planUpkeep'), rep.indexOf('export function upkeepMessage')));
+    const missing = [...gen].filter(f => !up.has(f) && !NOT_IN_UPKEEP[f]);
+    expect(missing).toEqual([]);
+    // Gegenprobe: ohne capThrShare in der Pflege meldet der Prüfer genau diese Stelle
+    const up0 = new Set([...up].filter(f => f !== 'capThrShare'));
+    expect([...gen].filter(f => !up0.has(f) && !NOT_IN_UPKEEP[f])).toEqual(['capThrShare']);
+    // jede Regel mit eigener Stelle ist in der Pflege eingetragen
+    for (const r of ['thrShare', 'longShare', 'famStep']) expect(UPKEEP_OWN.has(r as any)).toBe(true);
   });
 });

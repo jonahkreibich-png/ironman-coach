@@ -7,7 +7,7 @@ import { personalResponse } from './response';
    erledigte Einheiten der laufenden Woche bleiben unverändert, der Rest der Woche wird neu verteilt (Erledigtes zählt mit).
    Vom Nutzer als „fest“ markierte Einheiten werden übernommen. */
 import { generatePlan, transitionPlan, continuationOf, mondayOf, dayCapOn, enforceRecovery, abilityCap, freqOf, type GenResult } from './plangen';
-import { checkTrainingRules, repairTrainingRules, capLongSessions, TRULE_LABEL } from './trainingrules';
+import { checkTrainingRules, repairTrainingRules, capLongSessions, repairLongShare, TRULE_LABEL, type TRuleId } from './trainingrules';
 import * as C from './core';
 import { shortTitle, cleanAdj } from './texttidy';
 import * as W from './workouts';
@@ -152,6 +152,8 @@ export function calibrationDue(plan: any, state: any, today: string): { minutes:
    normale Anpassungen (mit Grund, Mitteilung und Rückgängig), der gespeicherte Plan bleibt unverändert. Nicht angefasst: Erledigtes,
    Feste/Gesperrte, Wettkämpfe, Teamsport, von Hand oder im Chat geänderte Einheiten. Hat jemand eine Pflege-Änderung rückgängig gemacht,
    bleibt die Einheit, wie sie ist. Ergebnis nur, wenn danach weniger Verstöße übrig sind. */
+/** Auftrag 57 (Fehlerart P13): Regeln mit eigener Reparatur-Stelle (wie Generator und Wochenanpassung), nicht über repairTrainingRules */
+export const UPKEEP_OWN: ReadonlySet<TRuleId> = new Set<TRuleId>(['thrShare', 'longShare', 'famStep']);
 const UPKEEP_FIELDS = ['title', 'plannedMinutes', 'plannedKm', 'zone', 'description', 'spec', 'hard', 'long', 'droppedTest'] as const; // droppedTest: Auftrag 40 (Vorschlag 8)
 export interface Upkeep { adjustments: any[]; before: number; after: number; texts: string[]; /** Wochen, in denen eine Regel mit den eigenen Regeln der Person nicht erfüllbar ist (ehrliche Lücke, wie im Generator) */ gaps: { week: number; rule: string; why: string }[] }
 export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals: Goal[], today: string, now = Date.now(), meta: any = {}): Upkeep {
@@ -190,7 +192,7 @@ export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals
   // gezielt je Regel (vorher lief die ganze Reparatur über jede Woche mit irgendeinem Verstoß und legte z. B. einen zweiten Ruhetag an,
   // obwohl nur die lange Einheit zu lang war):
   // 1) allgemeine Trainingsregeln (Ruhetage, Wettkampfwoche, nach langem Tag …) nur in Wochen mit genau so einem Verstoß
-  const SPECIAL = new Set(['recoveryDepth', 'longStep', 'longCap']);
+  const SPECIAL = new Set<string>(['recoveryDepth', 'longStep', 'longCap', ...UPKEEP_OWN]);
   const general = new Set(issues0.filter(x => !SPECIAL.has(x.rule)).map(x => x.week));
   const generalLabel = (wn: number) => [...new Set(issues0.filter(x => x.week === wn && !SPECIAL.has(x.rule)).map(x => TRULE_LABEL[x.rule]))].join(', ');
   if (general.size) { const b0 = snap(); fixTexts.push(...repairTrainingRules(weeks, profile, { ...opts, keep: (s: any) => keepIds.has(s.id) || !general.has((weekOf.get(s.id) || {}).weekNumber) })); const after = snap(); for (const [id, v] of after) if (b0.get(id) !== v) why.set(id, generalLabel((weekOf.get(id) || weeks.find((w: any) => w.days.some((d: any) => (d.sessions || []).some((y: any) => y && y.id === id))) || {}).weekNumber) || 'Trainingsregeln'); for (const id of b0.keys()) if (!after.has(id)) why.set(id, generalLabel((weekOf.get(id) || {}).weekNumber) || 'Trainingsregeln'); }
@@ -201,6 +203,25 @@ export function planUpkeep(baseWeeks: any[], state: any, profile: Profile, goals
     // Auftrag 36: gleiche Bezugswoche wie die Prüfung (eine vom Coach gekürzte Woche zählt mit)
     let j = i - 1; while (j >= 0 && (weeks[j].isRecoveryWeek || weeks[j].partial || weeks[j].entry || (weeks[j].reduced && !weeks[j].reducedByCoach) || weeks[j].phase === 'taper' || weeks[j].phase === 'race' || (weeks[j].days || []).some((d: any) => (d.sessions || []).some((s: any) => s && s.race && !s.cancelled)))) j--; // Auftrag 44: Wettkampfwoche kein Bezug
     if (j >= 0) { const b0 = snap(); enforceRecovery([weeks[i]], weeks[j], keepIds, capOf, false, (sp: string, date: string) => sp === 'run' || sp === 'bike' ? abilityCap(profile, sp, Math.max(0, Math.floor((Date.parse(date) - Date.parse(today)) / 6048e5))) : null); mark(b0, TRULE_LABEL.recoveryDepth); }
+  }
+  // 2b) Auftrag 57 (Fehlerart P13): Regeln, die Generator und Wochenanpassung mit eigenen Stellen einhalten (Schwelle höchstens etwa 10 % der
+  // Laufwoche, langer Lauf höchstens etwa 40 %, keine Form zwei Stufen auf einmal), auch in bestehenden Plänen – dieselben Stellen
+  // (capThrShare, repairLongShare, smoothSteps), nur in den betroffenen Wochen. Vorher blieb bei Nutzer 1 am 28.1. 2×15 min Schwelle bei
+  // 153 min Laufen stehen (Plan vom 19.12., vor der Regel), weil repairTrainingRules diese Regeln nicht kennt (Release-Stopp 3.47.0).
+  for (const x of [...new Map(issues0.filter(i => UPKEEP_OWN.has(i.rule)).map(i => [i.week, i])).values()]) {
+    const i = weeks.findIndex((w: any) => w.weekNumber === x.week); if (i < 0) continue;
+    const wFrom = weeks[i].startDate > from ? weeks[i].startDate : from;
+    // Vorwochen für „wie in der Woche davor“ und den Stufen-Vergleich, die Woche danach baut auf der geänderten auf
+    const part = weeks.slice(Math.max(0, i - 2), i + 2);
+    // was die Pflege nicht ändern darf (erledigt, fest, von dir geändert, abgelehnt), gilt für diese Stellen als festgelegt
+    const held: any[] = []; part.forEach((w: any) => (w.days || []).forEach((d: any) => (d.sessions || []).forEach((s: any) => { if (s && keepBase.has(s.id) && !s.locked) { s.locked = true; held.push(s); } })));
+    const b0 = snap();
+    try {
+      C.capThrShare(part, wFrom);
+      repairLongShare([weeks[i]], profile, { ...opts, from: wFrom, keep: (s: any) => keepBase.has(s.id) || !!s.pinned } as any);
+      C.smoothSteps(part, wFrom);
+    } finally { held.forEach(s => { delete s.locked; }); }
+    mark(b0, TRULE_LABEL[x.rule]);
   }
   // 3) lange Einheiten: genau auf die Grenze aus der Prüfung (gleiche Zahlen wie der Daten-Check)
   const bL = snap();
