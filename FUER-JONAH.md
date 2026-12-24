@@ -3,7 +3,8 @@
 **Nach dem Update auf 3.47.0 (Auftrag 57):**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
 2. Unter Heute steht eine Frage zur Winterpause („Plan anpassen?“) mit Vorschau. Ansehen, dann „Übernehmen“ oder „So lassen“. Nach „Übernehmen“ geht „Rückgängig“.
-3. Design „B neu“ gibt es weiter nur in der Test-App: https://stamio-test.pages.dev → Mehr → oben „B neu“. Schreib mir „ja“, wenn es in die echte App soll.
+3. Nur zur Info: Die App macht am Do 28.1. aus „Schwelle 2×15 min“ „3×7 min“ (gleich lang, neue Regel). Das steht danach unter Plan → Änderungen, dort geht „Rückgängig“.
+4. Design „B neu“ gibt es weiter nur in der Test-App: https://stamio-test.pages.dev → Mehr → oben „B neu“. Schreib mir „ja“, wenn es in die echte App soll.
 
 ---
 

@@ -1,6 +1,6 @@
 # Auftrag 57: Intervalle nach Leistung, eine Schwelle, Pausen ersetzen, Coach, Design (23.12.)
 
-**Stand:** Version 3.47.0 ist fertig und getestet (nur Logik für die echte App; Design „B neu“ bleibt in der Test-App). Veröffentlichung folgt nach dem vollen Pflichtlauf.
+**Stand:** Version 3.47.0 ist fertig und getestet (nur Logik für die echte App; Design „B neu“ bleibt in der Test-App). **3.47.0 ist live** (24.12. abends, 3. Versuch, geprüft, 10 Minuten ohne Startfehler). Die ersten zwei Versuche hielten vor der echten App an und fanden P13 und W11 (Tabelle unten).
 
 ## 1. Intervalle wachsen nach Leistung
 - Jede Form hat einen eigenen Stand: Laufen Tempo, Schwelle, VO2max, Renntempo, langer Lauf mit Tempo; Rad Sweet Spot, Schwelle, VO2max, Renntempo; Schwimmen CSS, Technik, Ausdauer; Kraft je Übung (`shared/familystand.ts`).
@@ -138,6 +138,7 @@ Neue und erweiterte Regeln mit Quellen in `docs/TRAININGSREGELN.md` und `shared/
 - Vergleichslauf mit Kopie der echten Daten (24.12.): 275 Einheiten, 49 Abweichungen, alle erklärt (`docs/vergleich/3.47.0.json`). Er fand E11 und E12.
 - Schneller Pflichtlauf nach E11/E12 (24.12.): grün, Logik 4261, Browser 1322 bestanden (`scratch/a57/schnell.log`).
 - Mutationstest: 172 von 180 Fehlern gefunden (Auftrag 56: 171). Zwei neue Grenz-Tests in `tests/unit/auftrag51-grenzen.test.ts` (`scratch/a57/mutation2.log`).
+- Veröffentlichung (`scripts/veroeffentlichen.mjs`, 24.12., 3. Versuch): voller Pflichtlauf grün (Logik 4267, Browser 1344; 22 scheiterten nur unter Last und bestanden allein), Sicherung der echten Daten, alle 3 Nutzer laden und starten fehlerfrei, Vergleichslauf 275 Einheiten, 50 Abweichungen, 0 ungeklärt, 10 Minuten ohne Startfehler (`scratch/a57/release3.log`).
 
 # Auftrag 56: Design-Fehler, Trend-Blatt, VO2max, Prognosen, Schwimmen je Lage, Coach-Dialog (20.12.)
 
