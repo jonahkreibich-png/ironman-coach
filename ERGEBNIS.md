@@ -132,6 +132,10 @@ Neue und erweiterte Regeln mit Quellen in `docs/TRAININGSREGELN.md` und `shared/
 - Langzeit-Simulation alle Nutzer (`vitest.sim.config.ts`, 23.12.): 36 Nutzer, 37 Tests grün. Vorher rot: v02, v05, v12, v41, v20, laeuferin-hm – jeder Befund oben in der Fehler-Tabelle.
 - Gegenproben (alter Code, Test muss rot sein): S6 (2×), P8, P9, P11 v02, P12, E10 Kraft – alle rot.
 - Nutzer 1: Plan und Prognose nach allen Korrekturen neu gerechnet, gleich wie oben.
+- Voller Pflichtlauf (24.12.): erst rot (Funde T32–T34, A5, A17, alle behoben), dann grün: Logik 4257, Browser 1344 bestanden (`scratch/a57/pflicht-voll3.log`).
+- Vergleichslauf mit Kopie der echten Daten (24.12.): 275 Einheiten, 49 Abweichungen, alle erklärt (`docs/vergleich/3.47.0.json`). Er fand E11 und E12.
+- Schneller Pflichtlauf nach E11/E12 (24.12.): grün, Logik 4261, Browser 1322 bestanden (`scratch/a57/schnell.log`).
+- Mutationstest: 172 von 180 Fehlern gefunden (Auftrag 56: 171). Zwei neue Grenz-Tests in `tests/unit/auftrag51-grenzen.test.ts` (`scratch/a57/mutation2.log`).
 
 # Auftrag 56: Design-Fehler, Trend-Blatt, VO2max, Prognosen, Schwimmen je Lage, Coach-Dialog (20.12.)
 
