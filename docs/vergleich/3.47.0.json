@@ -1,0 +1,36 @@
+[
+ {
+  "muster": "\\| Coach-Bewertung$",
+  "grund": "gewollt: Auftrag 57, Punkt 6 (einfacher Text bei fehlenden Angaben, missingLine in shared/coach/review.ts): „Es fehlen: tatsächlich absolvierte Übungen … Trag es nach, dann …“ → „Trag noch ein: welche Übungen du gemacht hast … Dann …“. Sonst gleich (geprüft mit genauer Ersetzung).",
+  "ersetze": [
+   ["Es fehlen: ", "Trag noch ein: "],
+   ["tatsächlich trainierter Kraftbereich", "was du trainiert hast (z. B. Beine oder Rumpf)"],
+   ["tatsächlich absolvierte Übungen", "welche Übungen du gemacht hast"],
+   ["Anstrengung \\(RPE 1-10\\)", "wie anstrengend es war (1–10)"],
+   ["\\. Trag es nach, dann ", ". Dann "]
+  ]
+ },
+ {
+  "muster": "^Nutzer 1 2026-1[01]-(28|30) g261027w(1-mi-1|6-mi-4) \\| Coach-Bewertung$",
+  "grund": "gewollt: Auftrag 57, Punkt 1 (Stufe nach Leistung): Rad Sweet Spot auf der Rolle, Watt nur geschätzt, Puls in den Intervallen locker (Zone 1–2) – die Stufe steigt nicht mehr, „Nächstes Mal eine Stufe weiter“ fällt weg. Der Satz „ohne Intervalle gefahren“ steht dort nicht (Fehlerart E12, Text-Prüfer). Sonst gleich (genaue Ersetzung).",
+  "ersetze": [
+   [" Nächstes Mal eine Stufe weiter \\([^)]*\\)\\.", ""]
+  ]
+ },
+ {
+  "muster": "^Nutzer 1 2026-(11-03 g261027w2-di-2|12-20 g261214w1-di-1) \\| Coach-Bewertung$",
+  "grund": "gewollt: Auftrag 57, Punkt 1: „Nächstes Mal …“ kommt aus dem Stand der Form (shared/familystand). Die Kraul-Einheit ist auf der obersten Stufe, also „gleich lang“ – für den Plan dasselbe wie vorher „dieselbe Stufe“. Sonst gleich (genaue Ersetzung).",
+  "ersetze": [
+   ["Nächstes Mal dieselbe Stufe, etwas ruhiger; klappt es zweimal nicht, wird sie leichter \\(nur 13 von 17 Intervallen\\)\\.", "Nächstes Mal gleich lang, die Zeit im Zielbereich ist oben (475 m im Zielbereich in 11 Stücken)."],
+   ["Nächstes Mal dieselbe Stufe, etwas ruhiger; klappt es zweimal nicht, wird sie leichter \\(nur 14 von 16 Intervallen\\)\\.", "Nächstes Mal gleich lang, die Zeit im Zielbereich ist oben (550 m im Zielbereich in 11 Stücken)."]
+  ]
+ },
+ {
+  "muster": "^Nutzer 1 2026-12-21 g261219w2-do-3 \\| (Coach-Bewertung|Zuordnung/Bewertung Intervalle)$",
+  "grund": "gewollt: Auftrag 57, Punkt 1 und 2: von Hand 3 × 1 km statt 2 × 8 min eingetragen ist eine andere Form, kein Abbruch (Test „von Hand 3 × 1 km …“ in tests/unit/auftrag57.test.ts). Vorher stand „3 Intervalle abgebrochen“ und „16 min statt 16 min“; jetzt 2 von 3 im Zielbereich, gezählt wird das Gemachte, nächste Einheit mit Grund. Der frei gewordene Platz zeigt den Schlaf-Hinweis."
+ },
+ {
+  "muster": "^Nutzer (1|2) Prognosen$",
+  "grund": "gewollt: Auftrag 57, Punkt 3 (eine Schwelle): Die Prognose rechnet mit der Schwelle aus dem Profil wie Plan und Zonen (nachgeführt aus den Einheiten), nicht mehr mit einer zweiten Schätzung. Nutzer 1: wenige Sekunden; Nutzer 2: Halbmarathon 2:08:43 → 2:07:20 (Lauf-Schwelle 5:49/km aus dem Trend). Nutzer 2 Triathlon 3:14:16 → 3:13:37. Schwimmen wie im Plan (cssFor): eine nur geschätzte CSS zählt erst ab 400 m Kraul am Stück (Fehlerart E11, deshalb Nutzer 5 unverändert)."
+ }
+]

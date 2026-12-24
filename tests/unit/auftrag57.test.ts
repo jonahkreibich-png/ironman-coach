@@ -13,7 +13,7 @@ import { evaluateIntervals } from '../../shared/intervals';
 import { readWeekCount } from '../helpers/weekcount';
 import * as TS from '../../shared/trendsheet';
 import * as PR from '../../shared/prognosis';
-import { defaultProfile } from '../../shared/profile';
+import { defaultProfile, cssFor } from '../../shared/profile';
 import fs from 'node:fs';
 
 const P = (min: number, zone: number, paceSec: number | null = 320, hr: number | null = 165): Piece => ({ sec: min * 60, m: paceSec ? Math.round(min * 60 / paceSec * 1000) : null, zone, paceSec, hr, power: null, pace100: null });
@@ -211,6 +211,20 @@ describe('A57-2 Hauptteil gemacht? (geplant vs. gemacht)', () => {
     expect(k.easy).toBe(false); expect(k.next).toMatch(/^Nächstes Mal/);
     expect(textIssues(k.next!)).toEqual([]);
   });
+  test('Fehlerart E12 (Vergleichslauf 3.47.0): Text-Prüfer findet „ohne Intervalle“ neben Intervallen im Zielbereich; Gegenprobe', () => {
+    // echte Form der Rolle-Einheit vom 28.10. (Watt der Rolle: im Ziel, Puls: locker) – vor der Korrektur standen beide Sätze da
+    const bad = 'Rad-Intervalle 2×10 min Sweet Spot: 40 min. 👍 Gut: • Alle 2 Intervalle im Zielbereich, gute Erholung in den Pausen. 🔧 Besser: Diesmal ohne Intervalle gefahren: zählt als lockere Einheit.';
+    expect(textIssues(bad).join()).toMatch(/widersprüchlich: „ohne Intervalle“/);
+    expect(textIssues('• Intervall im Zielbereich (eingetragen). 🔧 Heute ohne Intervalle gelaufen: zählt als lockere Einheit.').join()).toMatch(/widersprüchlich/);
+    // Gegenprobe: ohne gezählte Intervalle bzw. „0 von 2“ ist es kein Widerspruch
+    expect(textIssues('Diesmal ohne Intervalle gefahren: zählt als lockere Einheit. Die Intervalle kommen bei der nächsten harten Einheit.')).toEqual([]);
+    expect(textIssues('0 von 2 Intervallen im Zielbereich. Diesmal ohne Intervalle gefahren: zählt als lockere Einheit.').join()).not.toMatch(/widersprüchlich/);
+    // die eine Stelle, die den Satz einsetzt, fragt die Intervall-Bewertung (eine Stelle: shared/coach/review.ts)
+    const src = fs.readFileSync('shared/coach/review.ts', 'utf8');
+    const calls = src.split('\n').filter(l => /easyLine\(/.test(l) && !/export function/.test(l));
+    expect(calls.length).toBeGreaterThan(0);
+    for (const l of calls) expect(src.slice(Math.max(0, src.indexOf(l) - 400), src.indexOf(l))).toMatch(/ivr\.e && ivr\.e\.inTarget > 0/);
+  });
   test('ohne Messwerte kein Urteil', () => {
     expect(keyCheck({ date: '2026-12-21', sport: 'run', spec, st: { completed: true } }, thr)!.easy).toBe(false);
   });
@@ -246,6 +260,26 @@ describe('A57-3 eine Schwelle', () => {
     const src = (f: string) => fs.readFileSync(f, 'utf8');
     expect(src('shared/scores.ts')).toMatch(/mk\('thr', 'Schwellen-Pace'[^\n]*t\.thresholdPaceRunSec > 0 \? mmss\(t\.thresholdPaceRunSec\)/);
     expect(src('shared/coach/freeai.ts')).toMatch(/Schwellen-Pace \$\{mmss\(t\.thresholdPaceRunSec\)\}/);
+  });
+  test('Fehlerart E11 (Vergleichslauf 3.47.0, Nutzer 5 Schwimmen 48 → 38 min): die Prognose nimmt je Sportart genau den Wert, den der Plan nimmt', () => {
+    const { prognosis } = PR; const mm = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+    const base = (th: any, sk: any = {}): any => ({ ...defaultProfile(), birthYear: 1990, sex: 'm', sports: ['swim', 'bike', 'run'], skills: { swimCrawl: 'yes', swimCrawlM: 25, ...sk }, thresholds: { ...defaultProfile().thresholds, lthrRun: 172, lthrBike: 160, ...th } });
+    const est: any = { runThrSpeed: 1000 / 330, runEff: null, bikeThrKmh: 26, ftp: null, swimCss: 179, nRun: 8, nBike: 6, nSwim: 6, swimCanCrawl: true, swimContM: 50, runBasis: { hardN: 2, hardLast: { date: '2026-12-21', kind: 'laps' } } };
+    const goal: any = { id: 'g', type: 'tri_olympic', name: 'OD', date: '2027-06-01', priority: 'A' };
+    let n = 0;
+    for (const estimated of [[], ['thresholdPaceRunSec', 'thresholdSpeedBikeKmh', 'cssSec']]) for (const crawlM of [25, 100, 400, 1500]) for (const css of [120, 150, 190]) {
+      const prof = base({ thresholdPaceRunSec: 300, thresholdSpeedBikeKmh: 30, cssSec: css, estimated }, { swimCrawlM: crawlM });
+      const b = JSON.stringify(prognosis(goal, est, { profile: prof, today: '2026-12-24' }).basis);
+      // Lauf und Rad: der Profil-Wert wie im Plan und in den Zonen (E8), auch wenn er geschätzt ist – er wird Woche für Woche nachgeführt
+      expect(b).toContain('5:00/km'); expect(b).toContain('30,0 km/h');
+      // Schwimmen: dieselbe Stelle wie der Plan (cssFor); nimmt der Plan keine CSS, das eigene Tempo aus den Einheiten
+      const planCss = cssFor(prof);
+      expect(b, `${estimated.length ? 'geschätzt' : 'eigen'} ${crawlM} m, CSS ${css}`).toContain(`Kraul ${mm(planCss ?? 179)}/100 m`);
+      n++;
+    }
+    expect(n).toBe(24);
+    // der Fall aus dem Vergleichslauf: geschätzte CSS 2:30, erst 25 m Kraul am Stück → nicht 2:30
+    expect(cssFor(base({ cssSec: 150, estimated: ['cssSec'] }))).toBeNull();
   });
   test('Gegenprobe Daniels/Riegel: längere Rennen langsamer als die Schwelle, kürzere schneller (alle Distanzen, viele Schwellen)', () => {
     for (const thrSec of [240, 270, 300, 330, 360, 420]) {

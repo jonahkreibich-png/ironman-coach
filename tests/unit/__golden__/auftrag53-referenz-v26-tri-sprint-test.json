@@ -361,17 +361,17 @@
   ],
   "total": {
    "label": "Sprint-Triathlon",
-   "best": 5795.9002,
-   "low": 5398.3471,
-   "high": 6400.5174
+   "best": 5801.7374,
+   "low": 5403.834,
+   "high": 6406.8799
   },
   "parts": [
    {
     "label": "Schwimmen",
     "sport": "swim",
-    "best": 1279.26,
-    "low": 1202.5044,
-    "high": 1394.3934,
+    "best": 1285.0971,
+    "low": 1207.9913,
+    "high": 1400.7559,
     "note": "etwa 20 % Kraul, Rest Brust"
    },
    {
@@ -401,17 +401,17 @@
    "date": "2027-04-25",
    "total": {
     "label": "Sprint-Triathlon",
-    "best": 5425.0359,
-    "low": 5040.3397,
-    "high": 6009.9532
+    "best": 5453.6788,
+    "low": 5067.1962,
+    "high": 6041.2758
    },
    "parts": [
     {
      "label": "Schwimmen",
      "sport": "swim",
-     "best": 970.8471,
-     "low": 910.296,
-     "high": 1061.6738
+     "best": 999.49,
+     "low": 937.1525,
+     "high": 1092.9964
     },
     {
      "label": "Rad",
@@ -475,8 +475,8 @@
      "sport": "swim",
      "level": "Erfahren",
      "gain": 0.0189,
-     "from": 0.8,
-     "to": 0.8,
+     "from": 0.7765,
+     "to": 0.7765,
      "ceiling": 0.7788,
      "years": 0.4189,
      "basis": "typisch",
@@ -518,10 +518,10 @@
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 88 s schneller.",
   "gains": [
    "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 88 s schneller.",
-   "Länger am Stück kraulen (Technik-Einheiten, Ziel 100 m am Stück): etwa 73 s schneller."
+   "Länger am Stück kraulen (Technik-Einheiten, Ziel 100 m am Stück): etwa 67 s schneller."
   ],
   "basis": [
-   "Schwimmen: Kraul 2:05/100 m, aus deinen Angaben geschätzt.",
+   "Schwimmen: Kraul 2:09/100 m, aus 17 Schwimmeinheiten der letzten 6 Wochen.",
    "Rad: Schwellen-Tempo 28,0 km/h, aus deinen Angaben geschätzt.",
    "Laufen: Schwelle 5:50/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst."
   ],

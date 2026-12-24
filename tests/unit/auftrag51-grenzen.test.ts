@@ -5,7 +5,7 @@ import { readTimeInput, checkField, crossCheck, parseNum, sessionInputSpec, pars
 import { wmedian, nextFor } from '../../shared/scores';
 import { tripleRead, tripleConflict, tripleSet, IV_T, SEC_T } from '../../shared/triple';
 import { lastVo2 } from '../../shared/cardio';
-import { swimRaceAdd, wetsuitF, runSourceCheck, planFactsOf, prognosis, thrSpeedForVdot } from '../../shared/prognosis';
+import { swimRaceAdd, wetsuitF, runSourceCheck, planFactsOf, prognosis, thrSpeedForVdot, correctionFromGoals } from '../../shared/prognosis';
 import { repIst, doneSummary, buildAblauf, ivRowsFor, fillAsPlanned } from '../../shared/ablauf';
 import * as W from '../../shared/workouts';
 import { longRunTempoOk, longQWeeks, deficitOrder, phasePlan } from '../../shared/plangen';
@@ -354,5 +354,19 @@ describe('Auftrag 56: Grenzen, die der Mutationstest fand', () => {
   it('Felder: „100:30“ ist keine Stunden-Angabe (höchstens zwei Ziffern vor dem Doppelpunkt)', () => {
     const r = parseInputA56({ label: 'Schlaf', unit: 'h', min: 0, max: 16, hm: 'h' }, '100:30');
     expect(r.ok).toBe(false); expect(r.msg).toMatch(/bitte in h/);
+  });
+});
+
+/* Auftrag 57: Stellen, die der Mutationstest (scratch/mutation-2026-12-24…) nicht fand – je ein Grenz-Test */
+describe('Auftrag 57: Grenzen, die der Mutationstest fand', () => {
+  it('Scores: nächste Marke Regelmäßigkeit – halbe Schritte, höchstens 3 pro Woche', () => {
+    expect(nextFor('run', { key: 'reg', raw: 1 } as any, 0)).toBe(1.5);
+    expect(nextFor('run', { key: 'reg', raw: 2.8 } as any, 0)).toBe(3);
+    expect(nextFor('run', { key: 'reg', raw: 3 } as any, 0)).toBe(3);
+  });
+  it('Prognose lernt aus Rennen: bei einer Sportart zählt die eingetragene Teilzeit vor der Gesamtzeit', () => {
+    const g = (o: any): any => [{ id: 'r', type: 'run_10k', name: '10', date: '2026-09-01', priority: 'B', result: { predicted: { total: 3000, run: 3000 }, ...o } }];
+    expect(correctionFromGoals(g({ timeSec: 3100, splits: { run: 3000 } }))!.run).toBe(1);
+    expect(correctionFromGoals(g({ timeSec: 3100 }))!.run).toBeGreaterThan(1);
   });
 });

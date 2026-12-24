@@ -80,6 +80,8 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
   if (o.sex === 'm' && /\bFrauen\b|\bZyklus\b(?! des Plans)|\bPeriode\b|Wechseljahre/.test(t)) out.push('Hinweis für Frauen bei Männern');
   if (o.sex === 'f' && /\bals Mann\b/.test(t)) out.push('Hinweis für Männer bei Frauen');
   if (/(wird|werden) länger|geht es nach oben/.test(t + ' ' + title) && /so gut wie dein Bestwert/.test(t)) out.push('widersprüchlich: „länger“ und „so gut wie dein Bestwert“');
+  // Auftrag 57, Fehlerart E12: „ohne Intervalle“ neben gezählten Intervallen im Zielbereich (Vergleichslauf 3.47.0)
+  if (/ohne Intervalle (?:gelaufen|gefahren|geschwommen)/.test(t) && /Intervall(?:e|en)? im Zielbereich/.test(t.replace(/(?:^|\s)0 von \d+ Intervallen im Zielbereich/g, ''))) out.push('widersprüchlich: „ohne Intervalle“ und Intervalle im Zielbereich');
   // Auftrag 56: Bezug auf weibliche Wörter mit „das“ („keine Einheit an, das ich ändern kann“ – echter Coach-Text)
   { const rp = /\b(?:Einheit|Woche|Regel|Frage|Änderung|Prognose|Krankheitsphase|Notiz)\b[^.,;:!?]{0,25}, das (?:ich|du|wir|sie|es)\b/.exec(t); if (rp) out.push(`Bezug falsch („das“ statt „die“): ${rp[0]}`); }
   // Auftrag 57: Vergleich mit sich selbst („16 min statt 16 min“, „mehr … (5 statt 5)“) – Rundung hat den Unterschied verschluckt

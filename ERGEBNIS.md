@@ -26,7 +26,9 @@
 | Halbmarathon 4.4. | 1:54:26 (1:48:29–2:03:21), mittel; Schwelle 5:22/km „geschätzt aus Intervall-Lauf 21.12.“ | 2:00:18 (1:56:01–2:06:43), hoch; Schwelle 5:39/km |
 | Olympisch | 2:58:07 | 2:58:49 |
 
-Der Halbmarathon ist 6 min langsamer, weil die Prognose jetzt dieselbe Schwelle nimmt wie dein Plan (5:39 statt 5:22). Wird die Schwelle über die Wochen schneller, wird auch die Prognose schneller.
+Der Halbmarathon war am 22.12. 6 min langsamer, weil die Prognose jetzt dieselbe Schwelle nimmt wie dein Plan (5:39 statt 5:22). Wird die Schwelle über die Wochen schneller, wird auch die Prognose schneller.
+
+**Stand 24.12. (Kopie von heute, Vergleichslauf):** Die App hat deine Lauf-Schwelle heute aus deinen Einheiten auf **5:21/km** nachgeführt (ein Wochen-Schritt). Damit rechnen alt und neu fast gleich: Halbmarathon 1:54:17 (alt) → **1:54:16** (neu), Olympisch 2:58:09 → 2:58:06.
 
 ## 4. Teampause (Winterpause 19.12.–31.1.)
 Dein Team fällt Mo und Fr abends aus (bis 180 min pro Woche). Die App fragt „Winterpause: Plan anpassen?“ und zeigt eine Vorschau. Erst „Übernehmen“ ändert den Plan, danach geht „Rückgängig“. Ein Teil der Teamzeit wird ersetzt: lockere Ausfahrten an den frei gewordenen Abenden.
@@ -122,6 +124,8 @@ Neue und erweiterte Regeln mit Quellen in `docs/TRAININGSREGELN.md` und `shared/
 | Feld-Prüfer fand den ±-Knopf in der Einheiten-Hülle nicht (Fehlalarm) | T32 | Selbsttest „±-Knopf bei jeder Bauweise“ |
 | Einheit im Feld als „leere Einheit“, „+“ vor „Weitere Werte“ als zweiter Pfeil gelesen (Fehlalarm) | T33 | Gegenproben A2 und A19 |
 | Zufalls-Ablauf „App reagiert nicht“ nach Abmelden: der Test wartete endlos, die App war bereit | T34 | Prüfer „wartet nie ohne Zeitgrenze“ |
+| Vergleichslauf vor 3.47.0: Schwimm-Prognose Nutzer 5 48:04 → 38:24 (Prognose nahm eine geschätzte CSS, die der Plan nicht nimmt) | E11 | `tests/unit/auftrag57.test.ts`, 24 Fälle: Prognose = Wert des Plans |
+| Vergleichslauf vor 3.47.0: Rolle „Alle 2 Intervalle im Zielbereich“ und „ohne Intervalle gefahren“ im selben Text | E12 | Text-Prüfer `textIssues` mit Gegenprobe |
 
 ## Tests (wirklich gelaufen)
 - Logik-Tests (`npx vitest run`, 23.12.): 4255 bestanden, 2 übersprungen, 0 rot.

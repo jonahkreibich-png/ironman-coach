@@ -278,11 +278,13 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   good.unshift(...sn.good); better.unshift(...sn.better); fatigue += sn.fatigue;
   // Auftrag 57 (Punkt 2): Hauptteil einer Schlüsseleinheit nicht gemacht (Runden/Abschnitte zeigen nur lockeres Tempo) – erledigt, aber locker
   const kc = s && d.planned ? C.keyCheckOf(ctx.state, d.planned, d.date) : null;
-  if (kc && kc.easy && (v.fromWatch || v.intervals || (v.pattern && (v.pattern.autoLaps || v.pattern.from === 'stream')))) {
-    const kept = better.filter(x => !/^Geplant war .*keine Tempowechsel/.test(x)); better.length = 0; better.push(easyLine(d.sport, d.date === ctx.today), ...kept);
-  }
   // Auftrag 22: Intervalle Soll gegen Ist zuerst (wichtigster Teil einer Intervall-Einheit)
   const ivr = intervalReview(ctx, d); fatigue += ivr.fatigue;
+  // Fehlerart E12 (Vergleichslauf 3.47.0): „ohne Intervalle“ nicht, wenn die Intervall-Bewertung Stücke im Zielbereich zählt (Watt der Rolle
+  // oder eigener Eintrag) – sonst stand „Alle 2 Intervalle im Zielbereich“ neben „ohne Intervalle gefahren“. Der Puls-Hinweis nennt dann den Grund.
+  if (kc && kc.easy && !(ivr.e && ivr.e.inTarget > 0) && (v.fromWatch || v.intervals || (v.pattern && (v.pattern.autoLaps || v.pattern.from === 'stream')))) {
+    const kept = better.filter(x => !/^Geplant war .*keine Tempowechsel/.test(x)); better.length = 0; better.push(easyLine(d.sport, d.date === ctx.today), ...kept);
+  }
   const ivDone = !!(ivr.e && ivr.e.planned && ivr.e.done + ivr.e.extra > 0);
   // Wiederholungen und Intervall-Qualität
   const main = s && s.spec ? (s.spec.steps || []).find((x: any) => x.part === 'main' && (x.reps || 1) > 1) : null;

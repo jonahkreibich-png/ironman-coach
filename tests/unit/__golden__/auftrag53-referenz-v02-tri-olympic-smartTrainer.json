@@ -407,17 +407,17 @@
   ],
   "total": {
    "label": "Olympische Distanz",
-   "best": 13060.5056,
-   "low": 12167.3942,
-   "high": 14412.1727
+   "best": 13079.7977,
+   "low": 12185.5288,
+   "high": 14433.2011
   },
   "parts": [
    {
     "label": "Schwimmen",
     "sport": "swim",
-    "best": 2703.75,
-    "low": 2541.525,
-    "high": 2947.0875,
+    "best": 2723.0421,
+    "low": 2559.6595,
+    "high": 2968.1159,
     "note": "etwa 20 % Kraul, Rest Brust"
    },
    {
@@ -447,17 +447,17 @@
    "date": "2027-06-20",
    "total": {
     "label": "Olympische Distanz",
-    "best": 12522.2782,
-    "low": 11616.9575,
-    "high": 13890.5437
+    "best": 12531.018,
+    "low": 11624.4682,
+    "high": 13901.127
    },
    "parts": [
     {
      "label": "Schwimmen",
      "sport": "swim",
-     "best": 2579.0445,
-     "low": 2405.1117,
-     "high": 2839.9436,
+     "best": 2587.7843,
+     "low": 2412.6225,
+     "high": 2850.5269,
      "note": "etwa 66 % Kraul, Rest Brust"
     },
     {
@@ -521,9 +521,9 @@
     {
      "sport": "swim",
      "level": "Einsteiger",
-     "gain": 0.077,
-     "from": 0.5882,
-     "to": 0.6356,
+     "gain": 0.079,
+     "from": 0.5839,
+     "to": 0.6323,
      "ceiling": 0.7983,
      "years": 0.5722,
      "basis": "typisch",
@@ -568,13 +568,13 @@
    "Eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min): etwa 2 min schneller."
   ],
   "basis": [
-   "Schwimmen: Kraul 2:50/100 m, aus deinen Angaben geschätzt.",
+   "Schwimmen: Kraul 2:51/100 m, aus 18 Schwimmeinheiten der letzten 6 Wochen.",
    "Rad: Schwellen-Tempo 25,0 km/h, aus deinen Angaben geschätzt.",
    "Laufen: Schwelle 6:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst."
   ],
   "assumptions": [
    "Rad ohne Watt: Schwellen-Tempo 25,0 km/h (Rennrad, flach), im Rennen 85 % der Schwellen-Leistung auf dem Rennrad (Unterlenker/Aufsatz), flach gerechnet.",
-   "Schwimmen: etwa 20 % Kraul, Rest Brust mit 3:00/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
+   "Schwimmen: etwa 20 % Kraul, Rest Brust mit 3:02/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
    "Laufen nach dem Rad: 6 % langsamer (0 Koppeleinheiten, mehr Koppeltraining verkleinert den Abschlag)."
   ],
   "bike": {
