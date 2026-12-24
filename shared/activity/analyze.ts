@@ -121,7 +121,8 @@ export function analyze(raw: RawActivity, o: AnalyzeOpts): Activity {
   const hrVals = recs.map(r => r.hr).filter((x): x is number => x != null && x > 30);
   const avgHr = T.avgHr ?? (hrVals.length ? Math.round(avg(hrVals)!) : null);
   const maxHr = T.maxHr ?? (hrVals.length ? Math.max(...hrVals) : null);
-  const speed = T.avgSpeed ?? (dist && movingSec ? dist / movingSec : null);
+  // Fehlerart W11: Ø Tempo 0 aus der Datei (Indoor ohne Sensor) heißt „nicht gemessen“
+  const speed = (T.avgSpeed != null && T.avgSpeed > 0 ? T.avgSpeed : null) ?? (dist && movingSec ? dist / movingSec : null);
   const temps = recs.map(r => r.temp).filter((x): x is number => x != null);
 
   // Zeit in Zonen

@@ -127,6 +127,7 @@ Neue und erweiterte Regeln mit Quellen in `docs/TRAININGSREGELN.md` und `shared/
 | Vergleichslauf vor 3.47.0: Schwimm-Prognose Nutzer 5 48:04 → 38:24 (Prognose nahm eine geschätzte CSS, die der Plan nicht nimmt) | E11 | `tests/unit/auftrag57.test.ts`, 24 Fälle: Prognose = Wert des Plans |
 | Vergleichslauf vor 3.47.0: Rolle „Alle 2 Intervalle im Zielbereich“ und „ohne Intervalle gefahren“ im selben Text | E12 | Text-Prüfer `textIssues` mit Gegenprobe |
 | Release-Prüfung 3.47.0 mit deinen Daten: Do 28.1. 2×15 min Schwelle bei 153 min Laufen in der Woche. Dein Plan ist vom 19.12., also älter als die Regel, und die nächtliche Plan-Pflege kannte sie nicht. Jetzt wird daraus 3×7 min, gleich lang, und es steht unter Plan → Änderungen. | P13 | `tests/unit/auftrag57.test.ts` „Fehlerart P13“ (Gegenprobe rot) |
+| Release-Prüfung 3.47.0, zweiter Versuch: deine Indoor-Radfahrt vom 24.12. kam aus HealthFit mit „Tempo 0 km/h“. Jetzt gilt 0 als „nicht gemessen“, auch bei Puls, Watt und Kadenz. | W11 | `tests/unit/datacheck22.test.ts` (Gegenprobe rot) |
 
 ## Tests (wirklich gelaufen)
 - Logik-Tests (`npx vitest run`, 23.12.): 4255 bestanden, 2 übersprungen, 0 rot.

@@ -19,6 +19,8 @@ const pace = (s: any): number | null => {
   return m ? +m[1] * 60 + +m[2] : null;
 };
 const time = (s: any) => s == null ? null : mmss(s);
+/** Messwert der Uhr: 0 oder kleiner heißt „nicht gemessen“ (Fehlerart W11) */
+const pos = (x: any): number | null => typeof x === 'number' && x > 0 ? x : null;
 export function crawlOf(a: any): number | null {
   const sw = a?.swim;
   if (!sw) return null;
@@ -35,9 +37,11 @@ export function actualMetrics(st: any = {}, a: any = null): Record<string, any> 
   const m: Record<string, any> = a ? {
     // Auftrag 22: Distanz 0 von der Uhr heißt „nicht gemessen“ (ohne GPS), nicht 0 km
     min: a.min, km: a.km > 0 ? a.km : null, meters: a.km > 0 ? a.km * 1000 : null,
-    hr: a.avgHr, maxHr: a.maxHr, power: a.avgPower, maxPower: a.maxPower,
-    cadence: a.avgCadence, maxCadence: a.maxCadence, pace: time(a.paceSecKm),
-    speed: a.speedKmh, decoupling: a.decouplingPct, efficiency: a.efficiency,
+    // Auftrag 57 (Fehlerart W11): dasselbe für alle Messwerte – 0 km/h, 0 W, 0 Puls heißt „nicht gemessen“ (Indoor-Rad ohne Sensor kam mit
+    // Tempo 0 km/h, der Daten-Check stoppte das Release 3.47.0)
+    hr: pos(a.avgHr), maxHr: pos(a.maxHr), power: pos(a.avgPower), maxPower: pos(a.maxPower),
+    cadence: pos(a.avgCadence), maxCadence: pos(a.maxCadence), pace: time(pos(a.paceSecKm)),
+    speed: pos(a.speedKmh), decoupling: a.decouplingPct, efficiency: a.efficiency,
     spl: sw.strokesPerLength, dps: sw.metersPerStroke, rate: sw.strokeRate,
     pace100: time(sw.pace100), longestCrawl: crawlOf(a), longestPull: sw.longestPullM, splits: a.splits,
     area: a.strength?.area ?? a.area, exercises: a.strength?.exercises ?? a.exercises,

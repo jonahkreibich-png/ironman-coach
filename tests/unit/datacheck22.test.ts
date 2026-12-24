@@ -60,6 +60,19 @@ describe('Täglicher Daten-Check', () => {
     const r = dataCheck({ ...base, baseWeeks: plan([{ id: 's1', sport: 'run', title: 'Lauf', plannedMinutes: 60 }]), state: { sessions: { s1: { completed: true, metrics: { km: '0', min: '60' }, metricsSrc: { km: 'manual', min: 'manual' } } } } });
     expect(r.findings.some(x => x.group === 'values')).toBe(true);
   });
+  // Fehlerart W11 (Release-Stopp 3.47.0): Indoor-Radfahrt aus HealthFit ohne Sensor kam mit speedKmh 0 → „Widersprüchliche Werte: Tempo“.
+  // Prüfer für die ganze Art: jeder Messwert der Uhr mit 0 heißt „nicht gemessen“, in jeder Sportart, als Plan- und als Extra-Einheit
+  for (const sport of ['run', 'bike', 'swim'] as const) test(`${sport}: Messwerte 0 von der Uhr gelten als nicht gemessen`, () => {
+    const zeros = { avgHr: 0, maxHr: 0, avgPower: 0, maxPower: 0, avgCadence: 0, maxCadence: 0, speedKmh: 0, paceSecKm: 0, km: 0 };
+    const act: any = { id: 'a0', source: 'healthfit', sport, date: '2026-10-26', min: 60.1, laps: [], swim: null, indoor: true, ...zeros };
+    const m = actualMetrics({ metrics: { min: '60.1' } }, act);
+    for (const k of ['hr', 'maxHr', 'power', 'maxPower', 'cadence', 'maxCadence', 'speed', 'pace', 'km']) expect([k, m[k]]).toEqual([k, null]);
+    const custom = { '2026-10-26': [{ id: 'c1', date: '2026-10-26', sport, auto: true, activityId: 'a0', source: 'healthfit', metrics: { min: '60.1', indoor: 'in' }, metricsSrc: { min: 'healthfit' }, plannedMinutes: 60.1 }] };
+    const r = dataCheck({ ...base, baseWeeks: plan([]), state: { customWorkouts: custom, activities: { a0: act } } });
+    expect(r.findings.filter(x => x.group === 'values')).toEqual([]);
+    // Gegenprobe: ein echter unmöglicher Wert (Tempo 0,5 km/h über 60 min) wird weiter gemeldet
+    if (sport === 'bike') { const r2 = dataCheck({ ...base, baseWeeks: plan([]), state: { customWorkouts: custom, activities: { a0: { ...act, speedKmh: 0.5 } } } }); expect(r2.findings.some(x => x.group === 'values')).toBe(true); }
+  });
   test('doppelte Meldungen und doppelte Extra-Einheiten: sicher entfernt; zwei nicht zusammengeführte Aufzeichnungen: gemeldet', () => {
     const msg = (id: string) => ({ id, kind: 'warning', title: 'Schwimmen: bitte prüfen', text: 'Gleicher Text', date: '2026-10-26', at: 1 });
     const act = (id: string, ms: number) => ({ id, sport: 'run', date: '2026-10-26', startMs: ms, min: 40 });
