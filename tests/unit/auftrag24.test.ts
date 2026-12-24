@@ -55,8 +55,9 @@ describe('heute ≠ Wettkampftag (außer kurz vorher)', () => {
   test('Niveau, Alter, Sportart: Einsteiger mehr als Erfahrene, Jüngere mehr als Ältere, Schwimm-Einsteiger am meisten', () => {
     const g = goal('tri_olympic', addDays(TODAY, 300));
     const gain = (p: Prognosis, sp: string) => p.race!.growth!.find(x => x.sport === sp)!.gain;
-    const beg = prognosis(g, est({ runThrSpeed: 1000 / 390, swimCss: 190, bikeThrKmh: 25 }), { profile: prof(), today: TODAY });
-    const exp = prognosis(g, est({ runThrSpeed: 1000 / 250, swimCss: 95, bikeThrKmh: 38 }), { profile: prof(), today: TODAY });
+    // Auftrag 57 (eine Schwelle): der Profil-Wert gilt – das Niveau steht deshalb auch im Profil (wie nach der wöchentlichen Anpassung)
+    const beg = prognosis(g, est({ runThrSpeed: 1000 / 390, swimCss: 190, bikeThrKmh: 25 }), { profile: prof({ thresholds: { thresholdPaceRunSec: 390, cssSec: 190, thresholdSpeedBikeKmh: 25 } }), today: TODAY });
+    const exp = prognosis(g, est({ runThrSpeed: 1000 / 250, swimCss: 95, bikeThrKmh: 38 }), { profile: prof({ thresholds: { thresholdPaceRunSec: 250, cssSec: 95, thresholdSpeedBikeKmh: 38 } }), today: TODAY });
     for (const sp of ['run', 'bike', 'swim']) expect(gain(beg, sp), sp).toBeGreaterThan(gain(exp, sp));
     expect(gain(beg, 'swim')).toBeGreaterThan(gain(beg, 'run'));
     const young = prognosis(g, est(), { profile: prof({ birthYear: 2008 }), today: TODAY });

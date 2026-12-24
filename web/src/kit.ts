@@ -188,7 +188,7 @@ export function durHint(v: any): string { const n = typeof v === 'number' ? v : 
    (530 → 5:30, 14530 → 1:45:30); Komma, Punkt, Doppelpunkt gehen auch. Unter dem Feld steht, was verstanden wurde („= 45 min 30 s“),
    bei unklarer Eingabe eine Nachfrage mit Knöpfen (gespeichert wird erst nach der Antwort). Regel: readTimeInput (shared/validate.ts).
    kind: 'ms' Min:Sek (Pace, Testzeiten), 'hms' Std:Min:Sek (Bestzeiten, Wunsch- und Wettkampfzeiten), dazu 'pace' und 'sec'. */
-export type TfOpts = { wide?: boolean; hint?: string; lim?: [number, number] | null; unit?: string; /** Auftrag 48: berechnet (grau, mit Hinweis) */ calc?: boolean };
+export type TfOpts = { wide?: boolean; hint?: string; lim?: [number, number] | null; unit?: string; /** Auftrag 57: Einheit rechts im Feld (z. B. „/100 m“) */ uIn?: string; /** Auftrag 48: berechnet (grau, mit Hinweis) */ calc?: boolean };
 /** data-Attribute für ein Zeitfeld (Feldart, Grenzen in Sekunden, Einheit für die Anzeige darunter) */
 export function tfData(kind: TimeKind, lim?: [number, number] | null, unit?: string): string {
   return `data-tfkind="${kind}"${lim ? ` data-tflo="${lim[0]}" data-tfhi="${lim[1]}"` : ''}${unit ? ` data-tfunit="${esc(unit)}"` : ''}`;
@@ -199,7 +199,7 @@ export function timeField(id: string, label: string, sec: number | null | undefi
   const s = sec != null && isFinite(sec) && sec > 0 ? Math.round(sec) : null;
   const lim = o.lim !== undefined ? o.lim : kind === 'hms' ? [60, 48 * 3600] as [number, number] : null;
   const ph = kind === 'hms' ? 'z. B. 14530 = 1:45:30' : kind === 'sec' ? 'z. B. 45 = 0:45' : 'z. B. 530 = 5:30';
-  return `<div class="fld ${o.wide ? 'wide' : ''}"><label for="${id}">${esc(label)}${o.calc ? ' ' + srcBadge('calc') : ''}</label><input class="inp${o.calc ? ' calc' : ''}" id="${id}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-tf="1" ${tfData(kind, lim, o.unit)} ${data} value="${s == null ? '' : fmtTimeInput(s, kind)}" placeholder="${esc(ph)}">${tfHint(s == null ? '' : `= ${timeWords(s)}${o.unit ? ' ' + o.unit : ''}`)}${o.hint ? `<div class="hint">${esc(o.hint)}</div>` : ''}</div>`;
+  return `<div class="fld ${o.wide ? 'wide' : ''}"><label for="${id}">${esc(label)}${o.uIn ? ` <span class="u-sr">(${esc(o.uIn)})</span>` : ''}${o.calc ? ' ' + srcBadge('calc') : ''}</label>${o.uIn ? `<span class="inp-u" style="--uw:${o.uIn.length}ch"><span class="u" aria-hidden="true">${esc(o.uIn)}</span>` : ''}<input class="inp${o.calc ? ' calc' : ''}" id="${id}" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-tf="1" ${tfData(kind, lim, o.unit)} ${data} value="${s == null ? '' : fmtTimeInput(s, kind)}" placeholder="${esc(ph)}">${tfHint(s == null ? '' : `= ${timeWords(s)}${o.unit ? ' ' + o.unit : ''}`)}${o.uIn ? '</span>' : ''}${o.hint ? `<div class="hint">${esc(o.hint)}</div>` : ''}</div>`;
 }
 const tfLim = (el: HTMLElement): [number, number] | null => (el.dataset.tflo != null && el.dataset.tfhi != null ? [+el.dataset.tflo, +el.dataset.tfhi] : null);
 /** Eingabe eines Zeitfelds lesen (Regel und Grenzen aus den data-Attributen) */

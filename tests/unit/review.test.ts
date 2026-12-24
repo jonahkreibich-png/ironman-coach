@@ -33,7 +33,7 @@ describe.skipIf(!hasLatestData())('Jonahs echte Daten (15.10.)', () => {
   });
   test('Rolle gestern: locker trotz „Intervalle“ im Titel, Vergleich mit einer ähnlichen Fahrt, RPE fehlt → Eintragen anbieten', () => {
     const r = ask('wie war die rolle gestern');
-    expect(r.text).toMatch(/Zone 1/); expect(r.text).not.toMatch(/Leistung pro Herzschlag/); expect(r.text).toMatch(/Es fehlen: Anstrengung/);
+    expect(r.text).toMatch(/Zone 1/); expect(r.text).not.toMatch(/Leistung pro Herzschlag/); expect(r.text).toMatch(/Trag noch ein: wie anstrengend/);
     expect(r.options![0]).toMatchObject({ label: 'Werte eintragen', go: 'session:w5-wed-bike' });
   });
   test('Schwimmen: Züge pro Bahn, Kraul am Stück, Technik-Thema mit Tipp', () => {
@@ -98,7 +98,7 @@ describe('Test-Personen mit gespielten Einheiten', () => {
   test('Werte fehlen → sagen, was fehlt, und Eintragen anbieten', () => {
     const W = played('marathon-anfaenger', { noValues: true });
     const r = W.say('Wie war mein Lauf?');
-    expect(r.text).toMatch(/Es fehlen: .*Puls/); expect((r.options || [])[0]).toMatchObject({ label: 'Werte eintragen' });
+    expect(r.text).toMatch(/Trag noch ein: .*Puls/); expect((r.options || [])[0]).toMatchObject({ label: 'Werte eintragen' });
     expect(String((r.options || [])[0].go)).toMatch(/^session:/);
   });
   test('ähnliche frühere Einheit: gleiche Pace bei weniger Puls wird erkannt', () => {
@@ -151,7 +151,7 @@ describe('Synthetische SOLL-/IST-Regressionen', () => {
     W.plan.weeks = [{ days: [{ date: W.today, sessions: [{ id: 'unknown-strength', sport: 'strength', area: 'lower', title: 'Kraft Unterkörper', plannedMinutes: 30 }] }] }] as any;
     W.state.sessions['unknown-strength'] = { completed: true, metrics: { min: '30' }, rpe: 4 };
     const answer = reviewAnswer(W.ctx(), 'Wie war mein Krafttraining heute?')!;
-    expect(answer.text).toMatch(/^Krafttraining/); expect(answer.missing).toContain('tatsächlich trainierter Kraftbereich');
+    expect(answer.text).toMatch(/^Krafttraining/); expect(answer.missing).toContain('was du trainiert hast (z. B. Beine oder Rumpf)');
     expect(answer.good.join(' ')).not.toContain('Unterkörper');
   });
 });

@@ -10,6 +10,10 @@
  *  - Coach: keine kaputten Texte (NaN/undefined), keine falschen Zahlen (Zahlen-Prüfer), Bewertung der Intervalle sagt „mit Pull Buoy“
  *  - Änderungen überall verstanden: Pull-Buoy-Wiederholungen nie „Kraul am Stück“, Titel im Satz-Namen, Umwandlung im Plan,
  *    Kraftübungen im Score (nicht „nur Regelmäßigkeit“), Belastung je Einheit genau einmal */
+import * as nodeFs from 'node:fs';
+import { readWeekCount } from './weekcount';
+import { skipAsks, applySkipAsk } from '../../shared/skiprepeat';
+import { teamBreakWeek } from '../../shared/teamseason';
 import * as C from '../../shared/core';
 import { applyOnboarding } from '../../shared/onboarding';
 import { replanPlan, extendPlan, planUpkeep } from '../../shared/replan';
@@ -92,7 +96,7 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
     if (random() < 0.5) { act('Hinweis → abgebrochen'); return false; }
     state.adjustments[a.id] = { ...a, override: true }; act('Hinweis → trotzdem übernommen'); return true;
   };
-  let prevScores: Record<string, number> = {}, prevProg: Record<string, number> = {}; let prevThr = '';
+  let prevScores: Record<string, number> = {}, prevProg: Record<string, number> = {}; let prevThr = ''; const prevStand: Record<string, { best: number; next: number; raw?: number }> = {};
   let pauseDays = 0;
   const lastBy: Record<string, string> = {};
   const doneDate: Record<string, string> = {};
@@ -123,12 +127,14 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
           seen.push({ detail, ctxW, date, rule: i.rule, msg: i.msg, week: i.week, phase: wk && wk.phase, rec: wk && wk.isRecoveryWeek, adj, baseLong: base ? base.days.flatMap((d: any) => d.sessions).filter((x: any) => x.long || /^Lang/.test(x.title || '')).map((x: any) => x.title + ' ' + x.plannedMinutes) : [] }); }
       }
     });
+    // Untersuchung: SIM36_DUMP=Datum speichert Plan und Stand dieser Nacht (nur von Hand, nicht im Pflichtlauf)
+    if ((process.env.SIM36_DUMP || "").split(",").includes(date)) nodeFs.writeFileSync(`scratch/sim36-dump-${user.id}-${date}.json`, JSON.stringify({ plan, state, profile, goals, date }));
     await time('Plan-Pflege', () => {
       const up = planUpkeep(plan.weeks, state, profile, goals, date, Date.parse(date + 'T05:00:00Z'), plan.meta || {});
       for (const a of up.adjustments) state.adjustments[a.id] = a;
       if (up.adjustments.length) act('Plan-Pflege');
     });
-    await time('Tagesanpassung', () => { for (const a of C.dailyAdjustments(state, plan.weeks, date, {})) if (!state.adjustments[a.id]) { state.adjustments[a.id] = { ...a, createdAt: Date.parse(date + 'T06:00:00Z') }; act('Tagesanpassung'); } });
+    await time('Tagesanpassung', () => { for (const a of C.dailyAdjustments(state, plan.weeks, date, { now: Date.parse(date + 'T06:00:00Z') })) if (!state.adjustments[a.id]) { state.adjustments[a.id] = { ...a, createdAt: Date.parse(date + 'T06:00:00Z') }; act('Tagesanpassung'); } });
     const eff = C.applyAdjustments(plan.weeks, state.adjustments);
     const days = C.planDays(eff);
     const day = days.find((d: any) => d.date === date);
@@ -214,7 +220,8 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         st.activityId = id; act('Uhr');
         if (s.sport === 'swim') act('Uhr Schwimmen');
         // Auftrag 56 (5): manche Uhr-Schwimmeinheiten mit zwei Lagen (ohne Zufallszahl, damit der übrige Ablauf gleich bleibt)
-        if (s.sport === 'swim' && (date.charCodeAt(9) + s.id.length) % 3 === 0) {
+        // nicht, wenn die Einheit „statt Schwimmen gelaufen“ ist (A57, T30: der Nutzer widersprach sich selbst, die Bewertung spricht dann vom Laufen)
+        if (s.sport === 'swim' && (date.charCodeAt(9) + s.id.length) % 3 === 0 && !(st.changed && st.changed.kind === 'otherSport')) {
           const crawlP = 100 + (date.charCodeAt(8) % 5) * 9 + (date.charCodeAt(9) % 7), breastP = crawlP + 28;
           const len = (stroke: string, sec: number, n: number, i: number) => ({ active: true, start: i * 60, sec, strokes: n, stroke });
           const lens = [...Array.from({ length: 8 }, (_, i) => len('freestyle', crawlP / 4, 16, i)), ...Array.from({ length: 4 }, (_, i) => len('breaststroke', breastP / 4, 9, 8 + i))];
@@ -277,6 +284,42 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
     if (k % 7 !== 6) continue;
     await new Promise<void>(r => setImmediate(r));
     await time('Coach wöchentlich', () => engine(date, 'weekly'));
+    // Auftrag 57: Stand je Familie – höchstens eine Stufe über dem Gezeigten, zurück nur mit Grund; Wochen-Zähler stimmt
+    await time('Stand', () => {
+      const stands: any = C.familyStandsOf({ ...state, profile }, C.applyAdjustments(plan.weeks, state.adjustments || {}), date, { goal: (mainGoal(goals, date) || {} as any).type || null });
+      for (const [f, s] of Object.entries(stands) as any[]) {
+        fail(s.next <= Math.max(s.best, prevStand[f] ? prevStand[f].best : 0) + 1, `${date}: ${f} springt über den Stand (${s.best} → ${s.next})`);
+        // ältere Einheiten fallen nach 6 Wochen aus dem Stand (dann darf die Stufe mit dem Gezeigten sinken)
+        // Grund ist auch die Obergrenze der Familie (je Ziel bzw. 10 % der Laufwoche): dann steht die nächste Stufe genau auf der Grenze;
+        // und „knapp“ auf Höhe des Stands (wiederholen statt steigern) – nie aber unter den bewiesenen Stand (S8: leichtere Einheit zog ihn herunter)
+        if (prevStand[f] && s.next < prevStand[f].next && s.best >= (prevStand[f].raw ?? 0)) fail(s.action === 'down' || (s.action === 'top' && s.next === s.cap) || (s.action === 'stay' && s.next >= s.best && /^knapp/.test(s.nextWhy)), `${date}: ${f} geht ohne Grund zurück (${prevStand[f].next} → ${s.next}, ${s.nextWhy})`);
+        prevStand[f] = { best: Math.max(s.best, prevStand[f] ? prevStand[f].best : 0), next: s.next, raw: s.best };
+      }
+      const S: any = C.weekSummary ? (C as any).weekSummary(state, plan.weeks, date) : null;
+      if (S) { const t = C.weekCountText(S); const r = readWeekCount(t); fail(!!r && r.planned === S.nPlanned && r.done === S.nDone && r.skipped === S.nSkipped && r.planned === r.done + r.open + r.skipped, `${date}: Wochen-Zähler ${t}`); }
+    });
+    // Auftrag 57 (Punkt 4): Teampause – Nutzer mit Teamsport tragen eine Winterpause ein, beantworten „Plan anpassen?“ (meist Übernehmen);
+    // mit Ersatz hat jede volle Pausenwoche (nicht Erholung, Einstieg, Tapering, Wettkampf) eine Ersatz-Einheit
+    await time('Teampause', () => {
+      if (!profile.teamSport) return;
+      if (k === 6 && !(profile.teamSport.breaks || []).length) { profile = { ...profile, teamSport: { ...profile.teamSport, breaks: [{ from: '12-19', to: '01-31', label: 'Winterpause' }] } }; state.profile = profile; act('Teampause eingetragen'); }
+      const q = skipAsks(state, plan.weeks, profile, date).find(x => x.kind === 'pause');
+      if (q) {
+        const key = random() < 0.7 ? 'fill' : 'keep'; const r = applySkipAsk(state, plan.weeks, profile, date, q.sig, key as any);
+        if (r) { profile = r.profile; state.profile = profile; act('Teampause ' + key);
+          if (r.replan) { const nx = replanPlan(plan, profile, goals, C.addDays(date, 1), { state, adjustments: state.adjustments, from: C.addDays(date, 1) }); if (nx) plan = nx.plan; } }
+      }
+      if (profile.pauseFill === 'on') for (const w of plan.weeks) {
+        if (w.startDate <= date || w.startDate > C.addDays(date, 7)) continue;
+        const b = teamBreakWeek(profile, w.startDate);
+        if (b.minutes < 60 || w.isRecoveryWeek || w.entry || w.partial || /taper|race/.test(String(w.phase)) || (w.races || []).length) continue;
+        act('Teampause geprüft');
+        // ohne Platz (Zeit pro Tag voll, eigene Regel) steht es an der Woche (breakNoRoom) – dann kein stiller Ausfall
+        const has = w.days.some((d: any) => (d.sessions || []).some((s: any) => s && !s.cancelled && (s.breakFill || s.breakFillMin)));
+        if (!has && w.breakNoRoom) act('Teampause ohne Platz');
+        fail(has || w.breakNoRoom > 0, `${date}: ${b.label} – Woche ${w.startDate} ohne Ersatz`);
+      }
+    });
     // Scores und Prognose: plausibel, keine Sprünge ohne Grund, bei Pause nicht besser
     await time('Scores', () => {
       const acts = [...namedFromPlan(state, plan.weeks, C.recordedActivities(state)), ...legacyActivities(state, plan.weeks, profile)] as any[];
@@ -293,7 +336,10 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         const newK = x.sport === 'strength' && Object.entries(doneDate).some(([id, dd]) => dd > C.addDays(date, -7) && (days.find((q: any) => q.date === dd)?.sessions.find((q: any) => q.id === id) || {}).sport === 'strength');
         // „vorläufig“ (wenige Einheiten, für die Person so markiert) bzw. die ersten Krafteinheiten: Bewegung ist erklärt
         const early = x.provisional || (x.sport === 'strength' && acts.filter(a => a.sport === 'strength' && a.date <= date).length <= 6);
-        if (p != null && !tested && !raced && !thrChanged && !early) fail(Math.abs(x.score - p) <= (newK ? 20 : 12), `${date}: Score ${x.sport} springt ${p} → ${x.score} in einer Woche` + (process.env.SIM36_DEBUG ? ` WHY ${x.why.slice(0, 3).join(' / ')} PARTS ${x.parts.map(q => q.key + ':' + q.value + '@' + q.weight).join(', ')}` : ''));
+        // A57: ein neu gemessener Teilwert (z. B. Kraul am Stück von der Uhr) erklärt den Sprung, wenn er im Grund steht
+        // A57 (v02): bei Kraft verschieben mehr/weniger Einheiten mit Übungen die Gewichte; das steht dann als erster Grund da
+        const newPart = (x.why || []).some((w: string) => /\(neu gemessen\)|zählen jetzt (mehr|weniger)/.test(w));
+        if (p != null && !tested && !raced && !thrChanged && !early && !newPart) fail(Math.abs(x.score - p) <= (newK ? 20 : 12), `${date}: Score ${x.sport} springt ${p} → ${x.score} in einer Woche` + (process.env.SIM36_DEBUG ? ` WHY ${x.why.slice(0, 3).join(' / ')} PARTS ${x.parts.map(q => q.key + ':' + q.value + '@' + q.weight).join(', ')}` : ''));
         // Auftrag 47: nur ohne Training in dieser Sportart – wer Dienstag fährt und am Freitag krank wird, darf für Dienstag Punkte bekommen
         const trained7 = acts.some(a => a.sport === x.sport && a.date > C.addDays(date, -8) && a.date <= date);
         if (p != null && (ill || pauseDays >= 14) && !trained7 && x.sport !== 'strength') fail(x.score <= p + 3, `${date}: Score ${x.sport} steigt in der Pause (${p} → ${x.score})`);
@@ -329,7 +375,9 @@ export async function simulate36(user: SimUser, seed = 3601, hooks: SimHooks = {
         }
       }
     });
-    if (k % 56 === 55) await time('Neu-Planen', () => { const nx = replanPlan(plan, profile, goals, C.addDays(date, 1), { state, adjustments: state.adjustments, from: C.addDays(date, 1) }); if (nx) { plan = nx.plan; act('Neu-Planen'); } });
+    // Auftrag 57: Neu-Planen setzt den Stand der Schlüsseleinheiten nicht zurück (Stand nur aus Gemachtem)
+    const standKey = () => JSON.stringify(Object.entries(C.familyStandsOf({ ...state, profile }, C.applyAdjustments(plan.weeks, state.adjustments || {}), date, { goal: (mainGoal(goals, date) || {} as any).type || null })).map(([f, s]: any) => [f, s.best, s.next]));
+    if (k % 56 === 55) await time('Neu-Planen', () => { const s0 = standKey(); const nx = replanPlan(plan, profile, goals, C.addDays(date, 1), { state, adjustments: state.adjustments, from: C.addDays(date, 1) }); if (nx) { plan = nx.plan; act('Neu-Planen'); fail(standKey() === s0, `${date}: Neu-Planen ändert den Stand der Schlüsseleinheiten`); } });
     await time('Verlängern', () => { const ex = extendPlan(plan, profile, goals, date); if (ex) { plan = ex; act('Verlängern'); } });
   }
   // Daten-Check nach der Pflege am letzten Tag (wie die Release-Prüfung)

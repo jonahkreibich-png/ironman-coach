@@ -242,7 +242,6 @@
     "±0 Laufen: 05.11., 7:09/km bei Puls 129: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
     "±0 Laufen: 04.11., 7:09/km bei Puls 129: gezählt, wie erwartet (Tempo bei bekanntem Puls)",
     "±0 Laufen: 29.10., 5:50/km bei Puls 156: gezählt, wie erwartet (harte Einheit mit Puls, zählt stark)",
-    "+1 Laufen: Schwellen-Pace 5:37/km (vor 3 Wochen 5:39/km)",
     "+1 Laufen: Längster lockerer Lauf 74 min (vor 3 Wochen 67 min)"
    ],
    "gains": [
@@ -269,7 +268,7 @@
      "label": "Schwellen-Pace",
      "raw": 336.6268,
      "weight": 0.65,
-     "value": "5:37/km",
+     "value": "5:50/km",
      "marks": [
       [
        "need",
@@ -290,7 +289,7 @@
      "label": "Effizienz locker",
      "raw": 334.8181,
      "weight": 0,
-     "value": "1,09 m pro Herzschlag (≈ 5:35/km an der Schwelle)",
+     "value": "1,09 m pro Herzschlag",
      "marks": []
     },
     {
@@ -340,7 +339,7 @@
  "prog": {
   "ok": true,
   "sources": {
-   "thrSec": 337,
+   "thrSec": 350,
    "basis": "hard",
    "date": "2026-10-29",
    "ageDays": 18,
@@ -348,7 +347,7 @@
    "extrapolated": false,
    "uncertain": false,
    "reason": null,
-   "text": "Schwelle 5:37/km, geschätzt aus deinem Tempolauf vom 29.10. und 2 weiteren harten Läufen.",
+   "text": "Schwelle 5:50/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst.",
    "test": "Ein 30-min-Test macht die Prognose genauer."
   },
   "missing": [
@@ -362,32 +361,32 @@
   ],
   "total": {
    "label": "Sprint-Triathlon",
-   "best": 5660.3459,
-   "low": 5236.9544,
-   "high": 6303.7208
+   "best": 5795.9002,
+   "low": 5398.3471,
+   "high": 6400.5174
   },
   "parts": [
    {
     "label": "Schwimmen",
     "sport": "swim",
-    "best": 1285.0971,
-    "low": 1207.9913,
-    "high": 1400.7559,
+    "best": 1279.26,
+    "low": 1202.5044,
+    "high": 1394.3934,
     "note": "etwa 20 % Kraul, Rest Brust"
    },
    {
     "label": "Rad",
     "sport": "bike",
-    "best": 2530.4185,
-    "low": 2327.6077,
-    "high": 2834.6346
+    "best": 2601.52,
+    "low": 2422.731,
+    "high": 2869.7034
    },
    {
     "label": "Laufen",
     "sport": "run",
-    "best": 1679.0804,
-    "low": 1568.7554,
-    "high": 1844.5678,
+    "best": 1749.3703,
+    "low": 1640.5117,
+    "high": 1912.6581,
     "note": "Abschlag nach dem Rad 4 %"
    },
    {
@@ -402,31 +401,31 @@
    "date": "2027-04-25",
    "total": {
     "label": "Sprint-Triathlon",
-    "best": 5321.3467,
-    "low": 4910.1843,
-    "high": 5945.9634
+    "best": 5425.0359,
+    "low": 5040.3397,
+    "high": 6009.9532
    },
    "parts": [
     {
      "label": "Schwimmen",
      "sport": "swim",
-     "best": 999.49,
-     "low": 937.1525,
-     "high": 1092.9964
+     "best": 970.8471,
+     "low": 910.296,
+     "high": 1061.6738
     },
     {
      "label": "Rad",
      "sport": "bike",
-     "best": 2517.5156,
-     "low": 2311.7597,
-     "high": 2826.1495
+     "best": 2580.9067,
+     "low": 2398.7229,
+     "high": 2854.1825
     },
     {
      "label": "Laufen",
      "sport": "run",
-     "best": 1646.8786,
-     "low": 1535.3022,
-     "high": 1814.2432,
+     "best": 1715.8195,
+     "low": 1605.3508,
+     "high": 1881.5226,
      "note": "Abschlag nach dem Rad 4 %"
     },
     {
@@ -439,7 +438,7 @@
    ],
    "bike": {
     "watts": null,
-    "kmh": 28.6,
+    "kmh": 27.9,
     "intensity": 0.91
    },
    "notes": [],
@@ -450,10 +449,10 @@
    "growth": [
     {
      "sport": "run",
-     "level": "Erfahren",
+     "level": "Fortgeschritten",
      "gain": 0.0139,
-     "from": 2.9706,
-     "to": 2.9915,
+     "from": 2.8571,
+     "to": 2.8895,
      "ceiling": 3.1766,
      "years": 0.4189,
      "basis": "typisch",
@@ -463,9 +462,9 @@
     {
      "sport": "bike",
      "level": "Fortgeschritten",
-     "gain": 0.0155,
-     "from": 2.1967,
-     "to": 2.2229,
+     "gain": 0.0242,
+     "from": 2,
+     "to": 2.0488,
      "ceiling": 2.426,
      "years": 0.4189,
      "basis": "typisch",
@@ -476,8 +475,8 @@
      "sport": "swim",
      "level": "Erfahren",
      "gain": 0.0189,
-     "from": 0.7765,
-     "to": 0.7765,
+     "from": 0.8,
+     "to": 0.8,
      "ceiling": 0.7788,
      "years": 0.4189,
      "basis": "typisch",
@@ -490,50 +489,50 @@
    {
     "label": "5 km",
     "sport": "run",
-    "best": 1613.8107,
-    "low": 1507.7743,
-    "high": 1772.8653
+    "best": 1681.3683,
+    "low": 1576.7413,
+    "high": 1838.3087
    },
    {
     "label": "10 km",
     "sport": "run",
-    "best": 3351.8828,
-    "low": 3131.6454,
-    "high": 3682.2391
+    "best": 3493.6942,
+    "low": 3276.2911,
+    "high": 3819.7988
    },
    {
     "label": "Halbmarathon",
     "sport": "run",
-    "best": 7580.0716,
-    "low": 7082.0185,
-    "high": 8327.1513
+    "best": 7900.7691,
+    "low": 7409.1257,
+    "high": 8638.2341
    },
    {
     "label": "Marathon",
     "sport": "run",
-    "best": 17005.2582,
-    "low": 15887.9175,
-    "high": 18681.2692
+    "best": 17724.7161,
+    "low": 16621.7553,
+    "high": 19379.1573
    }
   ],
-  "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 84 s schneller.",
+  "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 88 s schneller.",
   "gains": [
-   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 84 s schneller.",
-   "Länger am Stück kraulen (Technik-Einheiten, Ziel 100 m am Stück): etwa 67 s schneller."
+   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 88 s schneller.",
+   "Länger am Stück kraulen (Technik-Einheiten, Ziel 100 m am Stück): etwa 73 s schneller."
   ],
   "basis": [
-   "Schwimmen: Kraul 2:09/100 m, aus 17 Schwimmeinheiten der letzten 6 Wochen.",
-   "Rad: Schwellen-Tempo 28,8 km/h, aus 16 Ausfahrten der letzten 6 Wochen.",
-   "Laufen: Schwelle 5:37/km, geschätzt aus deinem Tempolauf vom 29.10. und 2 weiteren harten Läufen."
+   "Schwimmen: Kraul 2:05/100 m, aus deinen Angaben geschätzt.",
+   "Rad: Schwellen-Tempo 28,0 km/h, aus deinen Angaben geschätzt.",
+   "Laufen: Schwelle 5:50/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst."
   ],
   "assumptions": [
-   "Rad ohne Watt: Schwellen-Tempo 28,8 km/h (Rennrad, flach), im Rennen 91 % der Schwellen-Leistung auf dem Rennrad (Unterlenker/Aufsatz), flach gerechnet.",
+   "Rad ohne Watt: Schwellen-Tempo 28,0 km/h (Rennrad, flach), im Rennen 91 % der Schwellen-Leistung auf dem Rennrad (Unterlenker/Aufsatz), flach gerechnet.",
    "Schwimmen: etwa 20 % Kraul, Rest Brust mit 2:51/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
    "Laufen nach dem Rad: 4 % langsamer (0 Koppeleinheiten, mehr Koppeltraining verkleinert den Abschlag)."
   ],
   "bike": {
    "watts": null,
-   "kmh": 28.5,
+   "kmh": 27.7,
    "intensity": 0.91
   }
  },

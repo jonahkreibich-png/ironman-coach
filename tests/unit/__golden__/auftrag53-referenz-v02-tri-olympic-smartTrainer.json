@@ -269,7 +269,7 @@
      "label": "Schwellen-Pace",
      "raw": 375.5771,
      "weight": 0.65,
-     "value": "6:16/km",
+     "value": "6:30/km",
      "marks": [
       [
        "need",
@@ -290,7 +290,7 @@
      "label": "Effizienz locker",
      "raw": 374.4,
      "weight": 0,
-     "value": "0,95 m pro Herzschlag (≈ 6:14/km an der Schwelle)",
+     "value": "0,95 m pro Herzschlag",
      "marks": []
     },
     {
@@ -385,7 +385,7 @@
  "prog": {
   "ok": true,
   "sources": {
-   "thrSec": 376,
+   "thrSec": 390,
    "basis": "hard",
    "date": "2026-11-12",
    "ageDays": 4,
@@ -393,7 +393,7 @@
    "extrapolated": false,
    "uncertain": false,
    "reason": null,
-   "text": "Schwelle 6:16/km, geschätzt aus deinem Tempolauf vom 12.11. und 2 weiteren harten Läufen.",
+   "text": "Schwelle 6:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst.",
    "test": "Ein 30-min-Test macht die Prognose genauer."
   },
   "missing": [
@@ -407,32 +407,32 @@
   ],
   "total": {
    "label": "Olympische Distanz",
-   "best": 12787.5437,
-   "low": 11828.689,
-   "high": 14237.8258
+   "best": 13060.5056,
+   "low": 12167.3942,
+   "high": 14412.1727
   },
   "parts": [
    {
     "label": "Schwimmen",
     "sport": "swim",
-    "best": 2723.0421,
-    "low": 2559.6595,
-    "high": 2968.1159,
+    "best": 2703.75,
+    "low": 2541.525,
+    "high": 2947.0875,
     "note": "etwa 20 % Kraul, Rest Brust"
    },
    {
     "label": "Rad",
     "sport": "bike",
-    "best": 5832.5314,
-    "low": 5349.5491,
-    "high": 6557.0048
+    "best": 5961.4147,
+    "low": 5538.412,
+    "high": 6595.9189
    },
    {
     "label": "Laufen",
     "sport": "run",
-    "best": 3991.9703,
-    "low": 3727.4803,
-    "high": 4388.7052,
+    "best": 4155.3409,
+    "low": 3895.4572,
+    "high": 4545.1664,
     "note": "Abschlag nach dem Rad 6 %"
    },
    {
@@ -447,32 +447,32 @@
    "date": "2027-06-20",
    "total": {
     "label": "Olympische Distanz",
-    "best": 12299.006,
-    "low": 11332.4155,
-    "high": 13759.1762
+    "best": 12522.2782,
+    "low": 11616.9575,
+    "high": 13890.5437
    },
    "parts": [
     {
      "label": "Schwimmen",
      "sport": "swim",
-     "best": 2587.7843,
-     "low": 2412.6225,
-     "high": 2850.5269,
+     "best": 2579.0445,
+     "low": 2405.1117,
+     "high": 2839.9436,
      "note": "etwa 66 % Kraul, Rest Brust"
     },
     {
      "label": "Rad",
      "sport": "bike",
-     "best": 5673.1461,
-     "low": 5189.1017,
-     "high": 6399.2126
+     "best": 5773.3474,
+     "low": 5345.7561,
+     "high": 6414.7345
     },
     {
      "label": "Laufen",
      "sport": "run",
-     "best": 3832.3872,
-     "low": 3566.1405,
-     "high": 4231.7573,
+     "best": 3964.1979,
+     "low": 3701.5389,
+     "high": 4358.1863,
      "note": "Abschlag nach dem Rad 5 %"
     },
     {
@@ -485,7 +485,7 @@
    ],
    "bike": {
     "watts": null,
-    "kmh": 25.4,
+    "kmh": 24.9,
     "intensity": 0.85
    },
    "notes": [],
@@ -496,10 +496,10 @@
    "growth": [
     {
      "sport": "run",
-     "level": "Fortgeschritten",
-     "gain": 0.0304,
-     "from": 2.6626,
-     "to": 2.7432,
+     "level": "Einsteiger",
+     "gain": 0.0365,
+     "from": 2.5641,
+     "to": 2.658,
      "ceiling": 3.2564,
      "years": 0.5722,
      "basis": "typisch",
@@ -509,9 +509,9 @@
     {
      "sport": "bike",
      "level": "Einsteiger",
-     "gain": 0.0867,
-     "from": 1.5921,
-     "to": 1.729,
+     "gain": 0.1009,
+     "from": 1.5,
+     "to": 1.6511,
      "ceiling": 2.4869,
      "years": 0.5722,
      "basis": "typisch",
@@ -521,9 +521,9 @@
     {
      "sport": "swim",
      "level": "Einsteiger",
-     "gain": 0.079,
-     "from": 0.5839,
-     "to": 0.6323,
+     "gain": 0.077,
+     "from": 0.5882,
+     "to": 0.6356,
      "ceiling": 0.7983,
      "years": 0.5722,
      "basis": "typisch",
@@ -536,50 +536,50 @@
    {
     "label": "5 km",
     "sport": "run",
-    "best": 1810.979,
-    "low": 1690.9917,
-    "high": 1990.9599
+    "best": 1884.302,
+    "low": 1766.4538,
+    "high": 2061.0742
    },
    {
     "label": "10 km",
     "sport": "run",
-    "best": 3766.0097,
-    "low": 3516.4909,
-    "high": 4140.288
+    "best": 3920.1329,
+    "low": 3674.9597,
+    "high": 4287.8928
    },
    {
     "label": "Halbmarathon",
     "sport": "run",
-    "best": 8535.6895,
-    "low": 7970.1532,
-    "high": 9383.9939
+    "best": 8885.0109,
+    "low": 8329.3238,
+    "high": 9718.5415
    },
    {
     "label": "Marathon",
     "sport": "run",
-    "best": 19133.794,
-    "low": 17866.0751,
-    "high": 21035.3725
+    "best": 19916.8408,
+    "low": 18671.2002,
+    "high": 21785.3017
    }
   ],
-  "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 3 min schneller.",
+  "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 4 min schneller.",
   "gains": [
-   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 3 min schneller.",
+   "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 4 min schneller.",
    "Eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min): etwa 2 min schneller."
   ],
   "basis": [
-   "Schwimmen: Kraul 2:51/100 m, aus 18 Schwimmeinheiten der letzten 6 Wochen.",
-   "Rad: Schwellen-Tempo 25,6 km/h, aus 13 Ausfahrten der letzten 6 Wochen.",
-   "Laufen: Schwelle 6:16/km, geschätzt aus deinem Tempolauf vom 12.11. und 2 weiteren harten Läufen."
+   "Schwimmen: Kraul 2:50/100 m, aus deinen Angaben geschätzt.",
+   "Rad: Schwellen-Tempo 25,0 km/h, aus deinen Angaben geschätzt.",
+   "Laufen: Schwelle 6:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst."
   ],
   "assumptions": [
-   "Rad ohne Watt: Schwellen-Tempo 25,6 km/h (Rennrad, flach), im Rennen 85 % der Schwellen-Leistung auf dem Rennrad (Unterlenker/Aufsatz), flach gerechnet.",
-   "Schwimmen: etwa 20 % Kraul, Rest Brust mit 3:02/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
+   "Rad ohne Watt: Schwellen-Tempo 25,0 km/h (Rennrad, flach), im Rennen 85 % der Schwellen-Leistung auf dem Rennrad (Unterlenker/Aufsatz), flach gerechnet.",
+   "Schwimmen: etwa 20 % Kraul, Rest Brust mit 3:00/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
    "Laufen nach dem Rad: 6 % langsamer (0 Koppeleinheiten, mehr Koppeltraining verkleinert den Abschlag)."
   ],
   "bike": {
    "watts": null,
-   "kmh": 24.7,
+   "kmh": 24.2,
    "intensity": 0.85
   }
  },

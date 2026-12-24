@@ -54,7 +54,8 @@ describe('Auftrag 36: Plan-Regeln – Ursachen behoben', () => {
     const src = fs.readFileSync('shared/core.ts', 'utf8');
     const kinds = [...new Set([...src.matchAll(/id: `\$\{group\}-([a-z]+)-/g)].map(m => m[1]))];
     // keine Kürzung: Leitern/Stufen/Bibliothek/Schwimmtempo ändern Inhalt oder Form, nicht den Umfang
-    const NO_CUT = ['ladder', 'lib', 'stage', 'css'];
+    // Auftrag 57: fam = Stufe aus dem Stand je Familie (Form und Zeit im Zielbereich, nicht der Umfang)
+    const NO_CUT = ['ladder', 'lib', 'stage', 'css', 'fam'];
     expect(kinds.length).toBeGreaterThan(3);
     for (const k of kinds) expect(`${k}: ${CUT_ADJ.test(`week-1-${k}-x`) || NO_CUT.includes(k)}`).toBe(`${k}: true`);
   });

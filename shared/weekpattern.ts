@@ -23,6 +23,8 @@ function bikeLongSweetSpot(ctx: W.PaceCtx, min: number, n: number): W.Spec {
     steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', min: before, zone: 2 }, hq, { part: 'main', min: after, zone: 2, note: 'locker zu Ende fahren, essen und trinken' }, { part: 'cool', min: 10, zone: 1 }] };
 }
 
+/** Auftrag 57: Grund einer Ersatz-Einheit in der Pause des Teams. */
+export const breakFillWhy = (label: string): string => `${label}: statt des Termins eine lockere Einheit, so fehlt dir in der Pause weniger Belastung.`;
 export type TestSport = 'run' | 'swim' | 'bike';
 // höchstens 90 min mit Ein- und Ausrollen
 export const SS_LADDER: [number, number][] = [[3, 8], [3, 12], [2, 20], [3, 15], [2, 25], [2, 30]];
@@ -52,6 +54,8 @@ export interface PatternWeekIn {
   /** Ziel des Zyklus (Art der Schlüsseleinheiten), harte feste Tage (Spiel, Wettkampf), lockere Tage nach einem Wettkampf, unter 18 */
   goalType?: GoalType; hardDows?: number[]; easyDates?: string[]; /** die 6 Tage vor einem A/B-Wettkampf */ raceSoonDates?: string[]; minor?: boolean;
   /** Auftrag 30: Alter (über 50 mehr Kraft) und ob Kraft gewählt ist */ age?: number | null; strengthOn?: boolean;
+  /** Auftrag 57 (Punkt 4): Pause eines Teams in dieser Woche – frei gewordene Wochentage und Ersatz-Minuten (Teil der fehlenden Belastung) */
+  breakFree?: { dows: number[]; extra: number; label?: string | null } | null;
   /** 400 m Kraul am Stück geschafft: CSS-Test statt Kraul-Check */
   crawl400: boolean;
   /** längstes Kraul-Stück im normalen Training (Strecke am Stück, Auftrag 11) */ repMax?: number;
@@ -96,6 +100,26 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
   const movedQ = p.slots.filter(sl => (!sl.from || dateOf(sl) >= sl.from) && offWeek(sl) && sl.qualityTo != null && (!sl.keyFrom || dateOf(sl) >= sl.keyFrom));
   const slots = p.slots.filter(sl => (!sl.from || dateOf(sl) >= sl.from) && !offWeek(sl) && !(inp.recovery && (p.recoveryRest || []).includes(sl.dow))
     && !(sl.every && sl.every > 1 && (st.sinceBrick == null ? false : st.sinceBrick < sl.every - 1) && sl.role === 'brick'));
+  // Auftrag 57 (Punkt 4): Pause des Teams (z. B. Winterpause) – der frei gewordene Trainingstag bekommt eine lockere Einheit (Lauf, bei schon
+  // 3 Läufen Rad), damit ein Teil der fehlenden Belastung ersetzt wird; nicht in Erholungs-, Tapering-, Wettkampf- und Einstiegswochen
+  const bf = inp.breakFree;
+  if (bf && bf.extra > 0 && !inp.recovery && !inp.entry && inp.phase !== 'race' && inp.phase !== 'taper') {
+    // Fehlerart P11 (mit den echten Daten von Nutzer 1 gefunden):
+    // - frei ist der Tag auch mit einer Einheit am Morgen (z. B. „Rad am Morgen“ vor der Schule): die Zeit des Termins am Abend ist frei
+    //   (vorher bekam der Freitag keinen Ersatz, weil dort morgens schon das Rad stand)
+    // - nie der letzte Ruhetag der Woche: sonst strich die Regel „ein Ruhetag pro Woche“ den Ersatz danach wieder
+    // - der ganze Ersatz (bis 60 min je Einheit, sonst auf einen zweiten frei gewordenen Tag), nicht nur 70 % – der Rest stand als „kein Platz“ da
+    const empty = (d: number) => !slots.some(sl => sl.dow === d);
+    let left = bf.extra;
+    for (const d of bf.dows) {
+      if (left < 20) break;
+      if (!slots.filter(sl => sl.dow === d).every(sl => !!sl.am) || (inp.hardDows || []).includes(d)) continue;
+      if (empty(d) && [0, 1, 2, 3, 4, 5, 6].filter(empty).length < 2) continue;
+      const m = Math.max(30, Math.min(60, r5(left))); const runs = slots.filter(sl => sl.sport === 'run' && sl.role !== 'brick').length;
+      slots.push({ dow: d, sport: runs >= 3 ? 'bike' : 'run', role: 'easy', min: [m, m], breakFill: bf.label || 'Pause' } as PatternSlot);
+      left -= m;
+    }
+  }
   const lrMax = p.longRunMax || 999, lrStep = p.longRunStep || 10;
   const ladder = p.ssLadder && p.ssLadder.length ? p.ssLadder : SS_LADDER;
   const rec = inp.recovery;
@@ -127,7 +151,7 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
   // (Grundlage: das Rad, Tempolauf entfällt)
   // Auftrag 17: ein harter Test (Rad, Lauf) zählt wie eine harte Einheit
   const budget = (inp.maxHard ?? 3) - (inp.hardDows || []).length - (inp.tests.has('run') ? 1 : 0);
-  const runSlots = slots.filter(x => x.sport === 'run' && x.role !== 'brick');
+  const runSlots = slots.filter(x => x.sport === 'run' && x.role !== 'brick' && !(x as any).breakFill); // Ersatz in der Pause bleibt locker
   const longRunSlot = runSlots.find(x => x.role === 'long');
   const keySlot0 = slots.find(x => x.sport === 'bike' && x.role === 'key' && (!x.keyFrom || dateOf(x) >= x.keyFrom));
   // Auftrag 17: Platz für den Qualitätslauf: ein Lauftag ohne harten Nachbartag, sonst der lange Lauf – dort aber nur in den letzten
@@ -218,7 +242,9 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
     } else if (sl.sport === 'bike' && sl.am) {
       // Auftrag 19: lockeres Rad am Morgen (z. B. vor der Schule auf der Rolle, auch am Spieltag): Zone 1-2, zählt nicht als hart
       const range = sl.min || [30, 40];
-      out.push({ dow: sl.dow, slot: sl, s: null, am: true, make: (min) => bikeEasyForm('bike.morning', 0, inp.bikeIn, min)!, min: rec ? range[0] : r5(mid(range)), adj: [range[0], range[1]] } as any);
+      // Auftrag 57: ohne Spiel an diesem Tag (z. B. Winterpause) kein Hinweis auf den Spieltag
+      const noGame = !(inp.hardDows || []).includes(sl.dow);
+      out.push({ dow: sl.dow, slot: sl, s: null, am: true, make: (min) => { const sp = bikeEasyForm('bike.morning', 0, inp.bikeIn, min)!; if (noGame && sp.why) sp.why = sp.why.replace(/ Am Spieltag nur Zone 1-2, zählt nicht als hart\./, ' Zählt nicht als hart.'); return sp; }, min: rec ? range[0] : r5(mid(range)), adj: [range[0], range[1]] } as any);
     } else if (sl.sport === 'bike') {
       if (sl.dow === bikeTestDow) { out.push({ dow: sl.dow, slot: sl, s: null, test: true, hard: true, make: () => W.bikeTest({ ...inp.bikeOut, indoor: false, bikeName: null }) }); continue; }
       const range = sl.min || [50, 75];
@@ -253,6 +279,9 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
       out.push({ dow: sl.dow, slot: sl, s: null, hard: q || undefined, pin: q && !!sl.pin, make: (min) => q ? K.runQuality(inp.run, rq!) : variant ? K.runBaseVariant(inp.run, min, st.weekN || 0) : ph === 'base' && strides && !easyDay(date) ? K.runStridesHills(inp.run, min, st.weekN || 0, strides) : W.runEasy(inp.run, min, { strides: easyDay(date) ? 0 : strides }), min: q ? W.totals(K.runQuality(inp.run, rq!)).min : rec ? Math.max(30, range[0] - 10) : r5(mid(range)), adj: q ? undefined : rec ? [Math.max(30, range[0] - 10), range[1]] : [range[0], range[1]] } as any);
     }
   }
+  // Auftrag 57: Ersatz-Einheit in der Pause des Teams – locker, mit Grund
+  for (const x of out) { const bl = (x.slot as any).breakFill; if (!bl || !x.make) continue; const mk = x.make; x.hard = undefined;
+    x.make = (min: number) => { const sp = x.slot.sport === 'run' ? W.runEasy(inp.run, min) : W.bikeEasy(inp.bikeOut, min); void mk; sp.why = breakFillWhy(bl); return sp; }; }
   void why;
   // Auftrag 30: Kraft je Phase und Alter – Grundlage 2×, Aufbau 1–2× (ab 50: 2×), spezifisch 1× kurz, Rennwoche keine. Hat das Wochenraster nur
   // eine Kraft-Einheit, kommt in diesen Wochen eine kurze zweite dazu (Rumpf und Oberkörper, 25 min – belastet die Beine nicht vor Spiel oder
@@ -301,6 +330,9 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
   // Laufen steigt höchstens um inc gegenüber der letzten Aufbauwoche: zuerst den lockeren Lauf kürzen (nicht unter 30 min)
   if (st.runRef && inp.inc && !rec) {
     const runMin = () => out.filter(x => x.slot.sport === 'run').reduce((a, x) => a + (x.min != null ? x.min : W.totals(x.make!(0)).min), 0);
+    // Auftrag 57: zuerst der Ersatz-Lauf der Pause; reicht das nicht, wird er eine lockere Ausfahrt (Laufen nie mehr als +inc)
+    const fill = out.find(x => x.slot.sport === 'run' && (x.slot as any).breakFill);
+    if (fill) { const ov = runMin() - (st.runRef * inp.inc + 4); if (ov > 0) { const nm = r5((fill.min || 0) - ov - 2); if (nm >= 30) fill.min = nm; else { fill.slot = { ...fill.slot, sport: 'bike' }; fill.min = Math.max(30, fill.min || 0); } } }
     const easy = out.find(x => x.slot.sport === 'run' && !x.long && x.adj);
     const over = runMin() - (st.runRef * inp.inc + 4);
     if (easy && over > 0) easy.min = Math.max(30, r5((easy.min || 0) - over - 2));
@@ -320,6 +352,7 @@ export function patternWeek(p: WeekPattern, inp: PatternWeekIn, st: PatternState
     if (x.long) s.long = true;
     // Auftrag 19: ausdrücklicher Wunsch aus dem Wochenraster (bleibt so, die Prüfung zeigt ihn als bewusste Ausnahme)
     if ((x as any).pin) s.pinned = 'Wochenraster';
+    if ((x.slot as any).breakFill) s.breakFill = (x.slot as any).breakFill;
     if ((x as any).am) { s.slot = 'am'; s.time = s.time || '06:30'; markExcuse(s, 'kurz und locker am Morgen, deshalb ist Rad am Tag davor oder danach in Ordnung.'); const when = `Morgens ${inp.morningLabel || 'vor der Schule'}, höchstens ${(x.slot.min || [30, 40])[1]} min.`; s.spec = { ...s.spec, when }; s.description = W.describe(s.spec); }
     return { dow: x.dow, s, long: x.long, test: x.test || spec.kind === 'test', hard: !(x as any).soft && ((x.hard && !light) || spec.kind === 'test'), strength: x.strength };
   });

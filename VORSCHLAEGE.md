@@ -1,3 +1,14 @@
+# Neue Vorschläge (Auftrag 57, 23.12.) – nicht eingebaut, du entscheidest
+
+| Nr. | Was | Warum | Aufwand | Empfehlung |
+|---|---|---|---|---|
+| BI | **Vergleichs-Einheit im Trend zeigen** (Puls und Tempo der gleichen Einheit alle 4–6 Wochen nebeneinander) | Die Vergleichs-Einheit ist jetzt im Plan; der Fortschritt steht aber nur im Text danach. | mittel | ja |
+| BJ | **Schwelle Rad und Schwimmen genauso wöchentlich nachführen wie Laufen** (aus harten Einheiten, mit Quelle) | Beim Laufen kommt die Schwelle jetzt aus einer Stelle mit Wochengrenze; FTP und CSS ändern sich nur nach Tests. | mittel | später |
+| BK | **Andere lange Ausfälle wie die Teampause behandeln** (Urlaub ohne Rad, Bad geschlossen) | Heute nur Winter- und Sommerpause des Teams; ein geschlossenes Bad nimmt dem Plan auch Zeit weg. | mittel | ja |
+| BL | **Kraft je Übung als kleine Leiter anzeigen** (z. B. Kniebeuge 3×8 · 40 kg → nächstes Mal 42,5 kg) | Der Text sagt es schon, eine Zeile je Übung wäre schneller zu lesen. | klein | ja |
+
+**Stand frühere Vorschläge:** AY–BH offen (nicht eingebaut).
+
 # Neue Vorschläge (Auftrag 56, 20.12.) – nicht eingebaut, du entscheidest
 
 | Nr. | Was | Warum | Aufwand | Empfehlung |

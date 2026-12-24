@@ -56,6 +56,10 @@ export const WORKOUTS: WorkoutDef[] = [
   { key: 'run.tempo', sport: 'run', name: 'Tempodauerlauf', purpose: 'Die Schwelle am Stück halten: hebt das Tempo, das du lange laufen kannst.', level: 'advanced', phases: ['build', 'specific'], goals: ['10k', 'half', 'marathon', 'olympic', 'middle', 'long', 'duathlon', 'fitness'],
     example: '15 → 40 min an der Schwelle', structure: '15 min einlaufen mit Steigerungen, Tempo-Abschnitt gleichmäßig an der Schwelle (Zone 4), 10 min auslaufen.', stages: ['15 min', '20 min', '25 min', '30 min', '35 min', '40 min'],
     load: 'hart', zone: 'Z4', quality: true },
+  // Auftrag 57: zügige Intervalle der späten Grundlage (vorher feste Leiter in keysessions ohne Eintrag hier – stiegen deshalb nie nach Leistung)
+  { key: 'run.cruise', sport: 'run', name: 'Zügige Intervalle (Tempo)', purpose: 'Zügig, aber kontrolliert: bereitet in der späten Grundlage auf die Schwelle vor.', level: 'advanced', phases: ['base'], goals: A,
+    example: '2-3×8-15 min Zone 3', structure: '15 min einlaufen mit Steigerungen, Stücke zügig in Zone 3 mit 2 min Trabpause, 10 min auslaufen.', stages: ['2×8 min', '3×8 min', '2×12 min', '3×10 min', '2×15 min', '25 min am Stück'],
+    load: 'mittel', zone: 'Z3', quality: true },
   { key: 'run.threshold', sport: 'run', name: 'Schwellen-Intervalle', purpose: 'Das Tempo heben, das du lange halten kannst – in Stücken, damit es gut kontrollierbar bleibt.', level: 'beginner', phases: ['build', 'specific'], goals: A,
     example: '3-5×6-10 min, 1-2 min Trabpause', structure: '15 min einlaufen mit Steigerungen, Wiederholungen an der Schwelle (Zone 4) mit Trabpause, 10 min auslaufen. Einsteiger: kürzere Stücke.', stages: ['3×8 min', '3×10 min', '2×15 min', '20 min am Stück', '25 min am Stück'],
     load: 'hart', zone: 'Z4', quality: true },

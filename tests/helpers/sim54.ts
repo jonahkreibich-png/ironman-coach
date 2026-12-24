@@ -135,7 +135,9 @@ export async function simulate54(user: SimUser, o: { snapEvery?: number; snapDir
           const ti = textIssues(String(j.body || ''), { title: String(j.title || ''), sex: profile.sex }); if (ti.length) finding('T Mitteilung Text', date, `${ti[0]} – ${String(j.body).slice(0, 120)}`);
           // „Zuletzt am Mi: …“ ist eine frühere, erledigte Einheit gleichen Namens (persönlicher Rückblick), nicht die ausgelassene von heute
           const planPart = String(j.body || '').replace(/Zuletzt am [A-Za-zäöü]+:[^.]*\./g, '');
-          for (const s of skipped) if (s.title && planPart.includes(s.title) && /heute|gleich|steht an/i.test(planPart)) finding('U1 Mitteilung nennt Ausgelassenes', date, `${s.title}: ${j.body}`);
+          // A57 (laeuferin-hm): eine andere Einheit desselben Tags mit gleichem Namen (z. B. vom Vortag hierher verschoben) darf genannt werden
+          const sameName = new Set(C.plannedSessions(state, day).filter((x: any) => !(state.sessions[x.id] || {}).skipped).map((x: any) => x.title));
+          for (const s of skipped) if (s.title && !sameName.has(s.title) && planPart.includes(s.title) && /heute|gleich|steht an/i.test(planPart)) finding('U1 Mitteilung nennt Ausgelassenes', date, `${s.title}: ${j.body}`);
           void tomorrowSkipped;
           const h0 = hist[j.type]; const past = ((h0 && (h0.past || [{ day: h0.day, body: h0.body }])) || []).filter((x: any) => x.day >= C.addDays(date, -7));
           if (past.some((x: any) => x.day < date && x.body === j.body)) finding('T Mitteilung wiederholt', date, String(j.body).slice(0, 120));

@@ -102,8 +102,9 @@ export interface IntensityIssue { rule: 'adjacent' | 'tooMany' | 'missing' | 'sh
 export interface IntensityStats { level: Level; easyShare: number; byPhase: Record<string, Record<string, { hard: number; light: number; weeks: number }>>; hardPerWeek: number[] }
 
 const days = (weeks: any[]) => weeks.flatMap((w: any) => (w.days || []).map((d: any) => ({ w, d, list: (d.sessions || []).filter((s: any) => s && s.sport !== 'rest' && !s.cancelled) })));
-const normalWeek = (w: any) => !w.isRecoveryWeek && !w.entry && !w.partial && !(w.races || []).length && w.phase !== 'race';
-const sig = (s: any) => `${s.sport}:${String(s.title || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim()}`;
+export const normalWeek = (w: any) => !w.isRecoveryWeek && !w.entry && !w.partial && !(w.races || []).length && w.phase !== 'race';
+/** Kennung für „gleiche Schlüsseleinheit wie in der Woche davor“ (auch core.capThrShare) */
+export const sig = (s: any) => `${s.sport}:${String(s.title || '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/\s+/g, ' ').trim()}`;
 
 /* Feste Termine der Person (Teamsport, Wettkampf, eigene feste Einheiten) plant die App nicht: sie zählen als harte Tage,
    aber nicht für den Anteil locker/hart des geplanten Trainings. */

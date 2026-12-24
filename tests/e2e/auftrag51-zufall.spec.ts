@@ -67,6 +67,7 @@ async function pick(page: Page, r: () => number): Promise<Step> {
 }
 /** nach Neuladen: warten, bis der Start fertig ist (startup.ts: loading → ready/error); vorher ist #app noch leer */
 const started = (page: Page) => page.waitForFunction(() => (document.getElementById('app') as HTMLElement | null)?.dataset.appState !== 'loading', null, { timeout: 20000 }).catch(() => {});
+/* Fehlerart T34: jede Aktion am Element mit Zeitgrenze – verschwindet das Element (Abmelden lädt neu), wartet sie sonst endlos (Ablauf 21) */
 async function doStep(page: Page, s: Step) {
   const el = s.sel ? page.locator(s.sel).first() : null;
   if (el && !(await el.count())) return;
@@ -77,8 +78,8 @@ async function doStep(page: Page, s: Step) {
     case 'scroll': await page.mouse.wheel(0, +s.v!); break;
     case 'swipe': { const y = 400, x0 = s.v === 'links' ? 330 : 60, x1 = s.v === 'links' ? 60 : 330; await page.mouse.move(x0, y); await page.mouse.down(); await page.mouse.move(x1, y, { steps: 6 }); await page.mouse.up(); break; }
     case 'tap': await el!.click({ timeout: 2000 }).catch(() => {}); break;
-    case 'fill': await el!.click({ timeout: 2000 }).catch(() => {}); await el!.fill(s.v!, { timeout: 2000 }).catch(() => {}); await el!.blur().catch(() => {}); break;
-    case 'select': await el!.evaluate((e, i) => { const sel = e as HTMLSelectElement; if (!sel.options.length) return; sel.selectedIndex = +i % sel.options.length; sel.dispatchEvent(new Event('change', { bubbles: true })); }, s.v).catch(() => {}); break;
+    case 'fill': await el!.click({ timeout: 2000 }).catch(() => {}); await el!.fill(s.v!, { timeout: 2000 }).catch(() => {}); await el!.blur({ timeout: 2000 }).catch(() => {}); break;
+    case 'select': await el!.evaluate((e, i) => { const sel = e as HTMLSelectElement; if (!sel.options.length) return; sel.selectedIndex = +i % sel.options.length; sel.dispatchEvent(new Event('change', { bubbles: true })); }, s.v, { timeout: 2000 }).catch(() => {}); break;
   }
   await page.waitForTimeout(40);
 }

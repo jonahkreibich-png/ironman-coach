@@ -96,17 +96,17 @@ describe('Wochen-Engine beim festen Wochenaufbau', () => {
   const trend = Array.from({ length: 30 }, (_, i) => ({ date: C.addDays('2026-11-01', i), ctl: 40, atl: 44, restingHR: 50, hrv: 70, sleepHours: 8 }));
   test('Umfang bleibt (nicht automatisch ±10 %), auch wenn wenig abgehakt ist; die Sweet-Spot-Leiter bleibt beim Generator', () => {
     const state = { sessions: { ss1: { completed: true, metrics: { min: '60', hr: '150' } } }, trend, illnessPeriods: [], adjustments: {}, customWorkouts: {}, activities: {}, profile: prof };
-    const r = C.weeklyAdjustments(state, weeks, '2026-11-29', { planMeta: { pattern: true } });
+    const r = C.weeklyAdjustments(state, weeks, '2026-11-29', { now: Date.parse('2026-11-29T20:00:00Z'), planMeta: { pattern: true } });
     // Auftrag 41: auch beim festen Wochenplan richtet sich der Umfang nach dem echten Training (vorher blieb er immer gleich)
     expect(r.adjustments.find((a: any) => /summary/.test(a.id)).reason).toMatch(/In den letzten 4 Wochen hast du höchstens/);
     expect(r.adjustments.some((a: any) => a.sessionId === 'ss2' && /ladder/.test(a.id))).toBe(false);
     // ohne festen Wochenaufbau wie bisher: wenig umgesetzt → weniger
-    const r2 = C.weeklyAdjustments(state, weeks, '2026-11-29', { planMeta: {} });
+    const r2 = C.weeklyAdjustments(state, weeks, '2026-11-29', { now: Date.parse('2026-11-29T20:00:00Z'), planMeta: {} });
     expect(r2.adjustments.some((a: any) => /-vol-/.test(a.id))).toBe(true);
   });
   test('ab 400 m Kraul am Stück: Kraul-Check wird CSS-Test (400 m + 200 m)', () => {
     const state = { sessions: { sw1: { completed: true, metrics: { min: '50', longestCrawl: '400' } } }, trend, illnessPeriods: [], adjustments: {}, customWorkouts: {}, activities: {}, profile: prof };
-    const r = C.weeklyAdjustments(state, weeks, '2026-11-29', { planMeta: { pattern: true } });
+    const r = C.weeklyAdjustments(state, weeks, '2026-11-29', { now: Date.parse('2026-11-29T20:00:00Z'), planMeta: { pattern: true } });
     const a = r.adjustments.find((x: any) => x.sessionId === 'ck2');
     expect(a.set.title).toBe('Schwimmtest 400/200 m');
     expect(a.reason).toMatch(/400 m Kraul am Stück/);
@@ -115,9 +115,9 @@ describe('Wochen-Engine beim festen Wochenaufbau', () => {
     const w = [{ ...weeks[0], days: weeks[0].days.map((d: any) => d.date === '2026-11-24' ? { ...d, sessions: [{ id: 'ckx', ...check }, d.sessions[0]] } : d) }, weeks[1]];
     // Auftrag 17: nur einmal 100 m → Stufe bleibt
     const one = { sessions: { ckx: { completed: true, metrics: { longestCrawl: '100' } }, sw1: { completed: true, metrics: { min: '30', rpe: 8 } } }, trend, illnessPeriods: [], adjustments: {}, customWorkouts: {}, activities: {}, profile: prof };
-    expect(C.weeklyAdjustments(one, w, '2026-11-29', { planMeta: { pattern: true } }).adjustments.some((x: any) => x.sessionId === 'sw2' && /stage/.test(x.id))).toBe(false);
+    expect(C.weeklyAdjustments(one, w, '2026-11-29', { now: Date.parse('2026-11-29T20:00:00Z'), planMeta: { pattern: true } }).adjustments.some((x: any) => x.sessionId === 'sw2' && /stage/.test(x.id))).toBe(false);
     const state = { sessions: { ckx: { completed: true, metrics: { longestCrawl: '100' } }, sw1: { completed: true, metrics: { min: '30', rpe: 8, longestCrawl: '100' } } }, trend, illnessPeriods: [], adjustments: {}, customWorkouts: {}, activities: {}, profile: prof };
-    const r = C.weeklyAdjustments(state, w, '2026-11-29', { planMeta: { pattern: true } });
+    const r = C.weeklyAdjustments(state, w, '2026-11-29', { now: Date.parse('2026-11-29T20:00:00Z'), planMeta: { pattern: true } });
     const a = r.adjustments.find((x: any) => x.sessionId === 'sw2');
     expect(a.set.stage.n).toBe(4);
     expect(a.set.plannedMinutes).toBeGreaterThanOrEqual(45);
@@ -130,7 +130,7 @@ test('Krankheit diese Woche, nächste Woche ist schon Wiedereinstieg: nicht noch
   const wk = (m: string, n: number, extra: any = {}) => ({ weekNumber: n, startDate: m, endDate: C.addDays(m, 6), ...extra, days: [0, 1, 2, 3, 4, 5, 6].map(k => ({ date: C.addDays(m, k), sessions: [{ id: `s${n}-${k}`, sport: 'run', title: 'Lockerer Lauf 40 min', plannedMinutes: 40, zone: 'Zone 2' }] })) });
   const weeks = [wk('2026-10-12', 5, { isRecoveryWeek: true }), wk(mon, 6, { entry: true })];
   const state = { sessions: {}, trend: [], illnessPeriods: [{ id: 'i', start: '2026-10-07', end: '2026-10-12' }], adjustments: {}, customWorkouts: {}, activities: {}, profile: prof };
-  const r = C.weeklyAdjustments(state, weeks, '2026-10-18', { planMeta: { pattern: true } });
+  const r = C.weeklyAdjustments(state, weeks, '2026-10-18', { now: Date.parse('2026-10-18T20:00:00Z'), planMeta: { pattern: true } });
   expect(r.adjustments.filter((a: any) => /-vol-/.test(a.id))).toEqual([]);
   expect(r.adjustments.find((a: any) => /summary/.test(a.id)).reason).toMatch(/Wiedereinstieg/);
 });

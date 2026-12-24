@@ -12,6 +12,7 @@ import { checkTrainingRules, TRULE_LABEL } from './trainingrules';
 import { mainGoal } from './goals';
 import { sameWorkout } from './activity/merge';
 import { LIB } from './workoutlib';
+import { famOf, workOfSpec, FAM_STEPS, FAM_NAME } from './familystand';
 import { effectiveCustomBuckets } from './custom-state26';
 import { planUpkeep } from './replan';
 
@@ -121,7 +122,17 @@ export function dataCheck(inp: DCInput): DCResult {
   const weekEnd = C.weekRange(today)[1];
   const soon7 = days.filter((d: any) => d.date > today && d.date <= weekEnd);
   const ls: Record<string, any> = C.libStatus(state, weeks, today);
+  // Auftrag 57: Formen mit Stand (alle erledigten Einheiten, auch Extra) prüft dieselbe Regel wie die Wochenanpassung – Zeit im Zielbereich
+  // höchstens die Stufe, die der Stand für diese Einheit vorsieht (standPlan). Vorher prüfte hier noch die alte Stufen-Nummer (libStatus):
+  // zwei Regeln für dasselbe, der Check meldete Stufen, die die Wochenanpassung absichtlich so plant (Fehlalarm).
+  const stands: Record<string, any> = C.familyStandsOf({ ...state, profile: inp.profile || state.profile }, weeks, today, { goal: (mainGoal(inp.goals || [], today) || {} as any).type || null });
+  for (const t of C.standPlan(weeks, stands, C.addDays(today, 1), { until: weekEnd }) as any[]) {
+    const s = t.s; if (s.cancelled || s.locked || t.compare || ((state.sessions || {})[s.id] || {}).completed || !s.spec) continue;
+    const w = workOfSpec(s.spec, t.fam), lim = FAM_STEPS[t.fam as keyof typeof FAM_STEPS][Math.min(FAM_STEPS[t.fam as keyof typeof FAM_STEPS].length - 1, t.step + 1)];
+    if (w > lim * 1.1 + 1) findings.push({ group: 'stage', key: 'stage:' + t.fam, date: t.date, text: `${DC_LABEL.stage}: ${FAM_NAME[t.fam as keyof typeof FAM_NAME]} ${/^swim/.test(t.fam) ? Math.round(w) + ' m' : Math.round(w) + ' min'} geplant, der Stand erlaubt etwa ${/^swim/.test(t.fam) ? FAM_STEPS[t.fam as keyof typeof FAM_STEPS][t.step] + ' m' : FAM_STEPS[t.fam as keyof typeof FAM_STEPS][t.step] + ' min'} (${dm(t.date)})` });
+  }
   for (const [key, st0] of Object.entries(ls)) {
+    if (famOf(key) && stands[famOf(key) as string] && !/^swim/.test(famOf(key) as string)) continue;
     const ahead = soon7.flatMap((d: any) => d.sessions.filter((s: any) => s.spec && s.spec.lib && s.spec.lib.key === key && !s.cancelled && !s.locked && s.spec.lib.stage > st0.target && !((state.sessions || {})[s.id] || {}).completed).map((s: any) => ({ s, date: d.date })));
     if (ahead.length) findings.push({ group: 'stage', key: 'stage:' + key, date: ahead[0].date, text: `${DC_LABEL.stage}: ${LIB[key] ? LIB[key].name : key} Stufe ${ahead[0].s.spec.lib.stage + 1} geplant, Ist-Werte erlauben höchstens Stufe ${st0.target + 1} (${dm(ahead[0].date)})` });
   }

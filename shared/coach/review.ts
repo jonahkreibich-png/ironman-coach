@@ -27,6 +27,15 @@ import { doneSummary, doneSentence, type DoneSummary } from '../ablauf';
 import { shortTitle } from '../texttidy';
 import { duration } from '../i18n';
 import { STROKES, strokePaces, type StrokeKey } from '../strokes';
+/** Auftrag 57: Schlüsseleinheit ohne Intervalle gemacht (Messwerte zeigen nur lockeres Tempo). */
+export function easyLine(sport: string, today: boolean): string {
+  return `${today ? 'Heute' : 'Diesmal'} ohne Intervalle ${sport === 'run' ? 'gelaufen' : sport === 'bike' ? 'gefahren' : 'geschwommen'}: zählt als lockere Einheit. Die Intervalle kommen bei der nächsten harten Einheit.`;
+}
+/** Fehlende Angaben in einem einfachen Satz (Auftrag 57: statt „Es fehlen: tatsächlich trainierter Kraftbereich“). */
+export function missingLine(missing: string[]): string {
+  const m = [...new Set(missing)].slice(0, 4);
+  return m.length ? `Trag noch ein: ${joinDe(m)}. Dann wird die Bewertung genauer.` : '';
+}
 
 export interface ReviewOpt { label: string; say: string; go?: string }
 export interface Review { intent: 'review'; text: string; options: ReviewOpt[]; good: string[]; better: string[]; next: string[]; missing: string[]; items: number }
@@ -267,6 +276,11 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   // Art der Einheit: Plan zuerst, die Messung bestätigt oder widerspricht (Auftrag 16)
   const sn = structureNote(d, v, s, hard);
   good.unshift(...sn.good); better.unshift(...sn.better); fatigue += sn.fatigue;
+  // Auftrag 57 (Punkt 2): Hauptteil einer Schlüsseleinheit nicht gemacht (Runden/Abschnitte zeigen nur lockeres Tempo) – erledigt, aber locker
+  const kc = s && d.planned ? C.keyCheckOf(ctx.state, d.planned, d.date) : null;
+  if (kc && kc.easy && (v.fromWatch || v.intervals || (v.pattern && (v.pattern.autoLaps || v.pattern.from === 'stream')))) {
+    const kept = better.filter(x => !/^Geplant war .*keine Tempowechsel/.test(x)); better.length = 0; better.push(easyLine(d.sport, d.date === ctx.today), ...kept);
+  }
   // Auftrag 22: Intervalle Soll gegen Ist zuerst (wichtigster Teil einer Intervall-Einheit)
   const ivr = intervalReview(ctx, d); fatigue += ivr.fatigue;
   const ivDone = !!(ivr.e && ivr.e.planned && ivr.e.done + ivr.e.extra > 0);
@@ -336,8 +350,8 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
   }
   if (d.sport === 'strength') {
     if (!v.min) missing.push('Dauer');
-    if (!v.area) missing.push('tatsächlich trainierter Kraftbereich');
-    if (!v.exercises.length) missing.push('tatsächlich absolvierte Übungen');
+    if (!v.area) missing.push('was du trainiert hast (z. B. Beine oder Rumpf)');
+    if (!v.exercises.length) missing.push('welche Übungen du gemacht hast');
     else good.unshift('Eingetragen: ' + v.exercises.map((e: any) => [e.name, e.sets != null ? e.sets + ' Sätze' : '', e.reps ? e.reps + ' Wdh/Dauer' : '', e.kg != null ? e.kg + ' kg' : ''].filter(Boolean).join(', ')).join('; ') + '.');
     const plannedArea = s?.area || s?.spec?.area;
     if (v.area && plannedArea && v.area !== plannedArea && STRENGTH_AREA_LABEL[plannedArea as StrengthArea]) better.unshift(`Geplant war ${STRENGTH_AREA_LABEL[plannedArea as StrengthArea]}, eingetragen ist ${STRENGTH_AREA_LABEL[v.area]}. Die ursprünglichen Übungen sind damit nicht als absolviert belegt.`);
@@ -362,7 +376,7 @@ export function reviewOne(ctx: EngineCtx, d: Done): { good: string[]; better: st
     if (!hard && !hardSeen && v.rpe >= 6 && d.sport !== 'football') { better.push(`Gefühl ${v.rpe}/10 für eine lockere Einheit ist hoch. Nächstes Mal ruhiger anfangen.`); fatigue += 1; }
     else if (hard && v.rpe <= 4) better.push(`Nur ${v.rpe}/10 für eine harte Einheit: da wäre mehr gegangen.`);
     else good.push(`Anstrengung ${v.rpe}/10 passt zur Vorgabe.`);
-  } else missing.push('Anstrengung (RPE 1-10)');
+  } else missing.push('wie anstrengend es war (1–10)');
   if (v.feel != null && v.feel >= 4) { fatigue += v.feel === 5 ? 1.2 : 0.6; better.push(`Du hast dich ${v.feel === 5 ? 'sehr müde' : 'müde'} gefühlt. Das nehme ich ernst.`); }
   // Vergleich mit einer ähnlichen früheren Einheit
   const sim = similarBefore(ctx, d, v);
@@ -472,7 +486,7 @@ function compose(head: string, good: string[], better: string[], next: string, m
   const b = better.length ? uniq(better).slice(0, 2) : [fallbackBetter];
   const g = good.length ? uniq(good).filter(x => !b.includes(x)).slice(0, 3) : ['Du hast die Einheit gemacht, das zählt am meisten.'];
   const block = (label: string, l: string[]) => l.length > 1 ? `${label}:\n${l.map(x => '• ' + x).join('\n')}` : `${label}: ${l[0] || ''}`;
-  return [head, block('👍 Gut', g), block('🔧 Besser', b), `➡️ Nächste Tage: ${next}`, missing.length ? `Es fehlen: ${joinDe([...new Set(missing)].slice(0, 4))}. Trag es nach, dann wird die Bewertung genauer.` : ''].filter(Boolean).join('\n').replace(/\.\.(?=\s|$)/g, '.').replace(/ %/g, '\u00a0%').replace(/\(-(\d)/g, '(−$1');
+  return [head, block('👍 Gut', g), block('🔧 Besser', b), `➡️ Nächste Tage: ${next}`, missing.length ? missingLine(missing) : ''].filter(Boolean).join('\n').replace(/\.\.(?=\s|$)/g, '.').replace(/ %/g, '\u00a0%').replace(/\(-(\d)/g, '(−$1');
 }
 const fmtReview = (t: string) => t.replace(/\.\.(?=\s|$)/g, '.').replace(/ %/g, '\u00a0%').replace(/\(-(\d)/g, '(−$1');
 function fallback(sport: string, hard: boolean, indoor = false): string {
@@ -654,7 +668,7 @@ export function autoReview(ctx: EngineCtx, d: Done, mode: 'full' | 'short'): str
   const block = (label: string, l: string[]) => !l.length ? '' : l.length > 1 ? `${label}:\n${l.map(x => '• ' + x).join('\n')}` : `${label}: ${l[0]}`;
   const v = valsOf(d); const n = nextDays(ctx, d.date >= ctx.today ? ctx.today : d.date, r.fatigue, d.sport);
   const more = mode === 'short' ? (b[0] ? `🔧 ${b[0]}` : '') : [block('👍 Gut', g), block('🔧 Besser', b.length || better.length ? b : [fallback(d.sport, isHardDone(d, v), v.indoor)]), `➡️ Nächste Tage: ${[...r.next, n.text].join(' ')}`,
-    r.missing.length ? `Es fehlen: ${joinDe([...new Set(r.missing)].slice(0, 4))}. Trag es nach, dann wird die Bewertung genauer.` : ''].filter(Boolean).join('\n');
+    r.missing.length ? missingLine(r.missing) : ''].filter(Boolean).join('\n');
   const text = fmtReview([lead, more].filter(Boolean).join('\n\n'));
   // Auftrag 17: behauptete Leistungen gegen die echten Daten prüfen (gilt auch für die Bewertung in der App)
   try { return stripUnsupported(text, claimFacts(ctx, d.date)) || text; } catch (e) { return text; }
@@ -762,7 +776,10 @@ export function intervalReview(ctx: EngineCtx, d: Done): { good: string[]; bette
     else if (dh >= 5 && rel <= 1) { out.better.push(`Puls in den Intervallen ${dh} Schläge höher als am ${fmtD(prev.d.date)} bei ${rel < -2 ? 'weniger' : 'gleicher'} Leistung (${a.txt} statt ${b.txt}).`); out.fatigue += 0.4; }
   }
   // Folgen: nächste Stufe nur, wenn die Ist-Werte passen (dieselbe Regel wie die Plan-Anpassung)
-  const v = d.planned && (d.planned.spec?.lib || /sweet/i.test(d.planned.title || '')) ? C.ladderVerdictOf(d.planned, d.st, d.act, { ...(ctx.profile.thresholds || {}), swim: ivThr(ctx.profile).swim }) : null;
+  // Auftrag 57: Formen mit Stand (Familie) – nächste Einheit aus Zeit im Zielbereich, Abfall und Anstrengung (shared/familystand.keyCheck)
+  const kc = d.planned ? C.keyCheckOf(ctx.state, d.planned, d.date) : null;
+  if (kc && kc.next) out.next.push(kc.next);
+  const v = kc ? null : d.planned && (d.planned.spec?.lib || /sweet/i.test(d.planned.title || '')) ? C.ladderVerdictOf(d.planned, d.st, d.act, { ...(ctx.profile.thresholds || {}), swim: ivThr(ctx.profile).swim }) : null;
   if (v) {
     if (v.result === 'up') out.next.push(`Nächstes Mal eine Stufe weiter (${v.why}).`);
     else if (v.result === 'fail') out.next.push(`Nächstes Mal dieselbe Stufe, etwas ruhiger; klappt es zweimal nicht, wird sie leichter (${v.why}).`);

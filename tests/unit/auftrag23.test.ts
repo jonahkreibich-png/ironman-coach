@@ -102,16 +102,18 @@ describe('Jonah (18 Jahre, 15 h/Woche, Kraul 100 m am Stück)', () => {
     expect(p.race!.total.best).toBeGreaterThan(H(11)); expect(p.race!.total.best).toBeLessThan(H(13));
     expect(p.race!.approx).toMatch(/^1[01](:30)?–1[34](:30)? h$/);
   });
-  test('Halbmarathon 4.4.2027: 1:50-2:05, Wunschzeit 1:50 ambitioniert', () => {
+  test('Halbmarathon 4.4.2027: 1:50-2:05, Wunschzeit 1:51 ambitioniert, 1:50 knapp außerhalb', () => {
     const g = goal('run_half', '2027-04-04', { targetTimeSec: 6600 });
     const p = prognosis(g, e, { profile: pr, today: T, plan: { longRunPlanned: 105 } });
     expect(p.race!.total.best).toBeGreaterThan(H(1, 50)); expect(p.race!.total.best).toBeLessThan(H(2, 5));
-    expect(wishCheck(g, p)!.verdict).toBe('ambitioniert');
+    // Auftrag 57 (Punkt 3, Entscheidung 975): mit 8 Läufen ist der Bereich enger (1:52:32–2:05:08) – 1:50 liegt 1 s außerhalb von „ambitioniert“
+    expect(wishCheck({ ...g, targetTimeSec: 6660 }, p)!.verdict).toBe('ambitioniert');
+    expect(wishCheck(g, p)!.verdict).toBe('sehr unwahrscheinlich');
     expect(p.race!.runDistances!.map(x => x.label)).toEqual(['5 km', '10 km', 'Halbmarathon', 'Marathon']);
     // Auftrag 52: Ziel mit Pace und Stand von heute, die Zielzeit nur einmal; Gegenprobe: Ironman-Bereich ohne „etwa ca.“
-    const r = realism(g, pr, T, p)!;
-    expect(r.text).toMatch(/^Ziel 1:50 \(5:13\/km\), heute etwa \d:\d\d\. Das ist bis zum Renntag ambitioniert/);
-    expect(r.text.match(/1:50/g)!.length).toBe(1);
+    const r = realism({ ...g, targetTimeSec: 6660 }, pr, T, p)!;
+    expect(r.text).toMatch(/^Ziel 1:51 \(5:16\/km\), heute etwa \d:\d\d\. Das ist bis zum Renntag ambitioniert/);
+    expect(r.text.match(/1:51/g)!.length).toBe(1);
     expect(textIssues(r.text)).toEqual([]);
     const im = goal('tri_long', '2029-09-15');
     const ri = realism(im, pr, T, prognosis(im, e, { profile: pr, today: T }))!;

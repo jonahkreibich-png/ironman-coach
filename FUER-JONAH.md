@@ -1,5 +1,12 @@
 # Für Jonah
 
+**Nach dem Update auf 3.47.0 (Auftrag 57):**
+1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
+2. Unter Heute steht eine Frage zur Winterpause („Plan anpassen?“) mit Vorschau. Ansehen, dann „Übernehmen“ oder „So lassen“. Nach „Übernehmen“ geht „Rückgängig“.
+3. Design „B neu“ gibt es weiter nur in der Test-App: https://stamio-test.pages.dev → Mehr → oben „B neu“. Schreib mir „ja“, wenn es in die echte App soll.
+
+---
+
 **Nach dem Update auf 3.46.0 (Auftrag 56):**
 1. App vom Home-Bildschirm öffnen. Kommt die neue Version nicht sofort: App ganz schließen und wieder öffnen. **Keine Browserdaten löschen.**
 2. Ansehen, wenn du magst: Fortschritt → eine Kurve antippen (großes Blatt, Finger über die Kurve); Fortschritt → Prognose; eine Schwimmeinheit → „Weitere Werte“ → Werte je Lage.

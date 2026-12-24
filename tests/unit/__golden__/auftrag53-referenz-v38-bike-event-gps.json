@@ -182,7 +182,7 @@
      "label": "Schwellen-Pace",
      "raw": 453.6113,
      "weight": 0.65,
-     "value": "7:34/km",
+     "value": "7:50/km",
      "marks": [
       [
        "next",
@@ -197,7 +197,7 @@
      "label": "Effizienz locker",
      "raw": 445.0575,
      "weight": 0,
-     "value": "0,75 m pro Herzschlag (≈ 7:25/km an der Schwelle)",
+     "value": "0,75 m pro Herzschlag",
      "marks": []
     },
     {
@@ -288,59 +288,59 @@
   "missing": [
    "Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer."
   ],
-  "confidence": "niedrig",
+  "confidence": "mittel",
   "confReasons": [
    "Wettkampf in 27 Wochen: bis dahin kann sich viel ändern"
   ],
   "total": {
    "label": "Radmarathon",
-   "best": 18937.8729,
-   "low": 17483.9978,
-   "high": 21118.6856
+   "best": 17625.5479,
+   "low": 16435.8213,
+   "high": 19410.1377
   },
   "parts": [
    {
     "label": "Rad",
     "sport": "bike",
-    "best": 18937.8729,
-    "low": 17483.9978,
-    "high": 21118.6856
+    "best": 17625.5479,
+    "low": 16435.8213,
+    "high": 19410.1377
    }
   ],
   "race": {
    "date": "2027-05-23",
    "total": {
     "label": "Radmarathon",
-    "best": 18046.8406,
-    "low": 16615.189,
-    "high": 20194.3179
+    "best": 17067.0889,
+    "low": 15874.2572,
+    "high": 18856.3363
    },
    "parts": [
     {
      "label": "Rad",
      "sport": "bike",
-     "best": 18046.8406,
-     "low": 16615.189,
-     "high": 20194.3179
+     "best": 17067.0889,
+     "low": 15874.2572,
+     "high": 18856.3363
     }
    ],
    "bike": {
     "watts": null,
-    "kmh": 19.9,
-    "intensity": 0.639
+    "kmh": 21.1,
+    "intensity": 0.638
    },
    "notes": [],
    "weeks": 27,
    "horizon": "mittel",
-   "confidence": "niedrig",
+   "confidence": "mittel",
    "approx": null,
    "growth": [
     {
      "sport": "bike",
      "level": "Einsteiger",
-     "gain": 0.0977,
-     "from": 1.6492,
-     "to": 1.8244,
+     "gain": 0.0531,
+     "from": 1.963,
+     "to": 2.0779,
      "ceiling": 2.5606,
      "years": 0.4955,
      "basis": "typisch",
@@ -349,21 +349,21 @@
     }
    ]
   },
-  "improve": "Am meisten bringt dir längere Ausfahrten (lange Ausfahrt bis 255 min): etwa 7 min schneller.",
+  "improve": "Am meisten bringt dir längere Ausfahrten (lange Ausfahrt bis 240 min): etwa 6 min schneller.",
   "gains": [
-   "Längere Ausfahrten (lange Ausfahrt bis 255 min): etwa 7 min schneller.",
+   "Längere Ausfahrten (lange Ausfahrt bis 240 min): etwa 6 min schneller.",
    "Eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min): etwa 5 min schneller."
   ],
   "basis": [
-   "Rad: Schwellen-Tempo 23,3 km/h auf dem Gravelbike, aus 15 Ausfahrten der letzten 6 Wochen."
+   "Rad: Schwellen-Tempo 25,0 km/h auf dem Gravelbike, aus deinen Angaben geschätzt."
   ],
   "assumptions": [
-   "Rad ohne Watt: Schwellen-Tempo 23,3 km/h (Gravel, flach), im Rennen 61 % der Schwellen-Leistung auf dem Trekkingrad, flach gerechnet."
+   "Rad ohne Watt: Schwellen-Tempo 25,0 km/h (Gravel, flach), im Rennen 61 % der Schwellen-Leistung auf dem Trekkingrad, flach gerechnet."
   ],
   "bike": {
    "watts": null,
-   "kmh": 19,
-   "intensity": 0.607
+   "kmh": 20.4,
+   "intensity": 0.61
   }
  },
  "legacy": [

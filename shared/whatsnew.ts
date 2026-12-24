@@ -1,5 +1,11 @@
 /* „Neu in dieser Version“ (Auftrag 5 E6): nach einem Update einmal 2-3 Punkte, damit Tester wissen, was sie ausprobieren sollen. */
 export const WHATS_NEW: { version: string; items: string[] }[] = [
+  { version: '3.47.0', items: [
+    'Intervalle wachsen mit deiner Leistung: Vor der Einheit steht, was du letztes Mal geschafft hast, danach, was nächstes Mal kommt.',
+    'Pro Sportart gibt es nur noch eine Schwelle. Wo sie herkommt, steht dabei.',
+    'Fällt dein Teamtraining länger aus (z. B. Winterpause), plant die App Ersatz ein. Du siehst die Änderung vorher und kannst sie zurücknehmen.',
+    'Erledigte Einheiten zeigen deine Dauer und klein darunter die geplante.'
+  ] },
   { version: '3.46.0', items: [
     'Fortschritt: Tippst du eine Kurve an, öffnet sich ein großes Blatt mit Zeitraum, Werten und „Was hilft“. Fährst du mit dem Finger darüber, siehst du Datum und Wert.',
     'Prognosen sind alle gleich aufgebaut: oben Zeit, Ziel, Basis und Sicherheit, der Rest unter „Details“. Die Cardiofitness der Uhr zählt nicht mehr wie ein Lauftest.',

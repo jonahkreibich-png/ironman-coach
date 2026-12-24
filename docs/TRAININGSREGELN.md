@@ -71,20 +71,20 @@ Tempo im langen Lauf nur kurz vor einem Laufziel. Das heißt in den letzten 7 Wo
 
 ### Schwelle regelmäßig anheben (verbessert)
 
-Qualität aus der Einheiten-Bibliothek, Stufe für Stufe. Jede Sportart bekommt ihre Qualität aus der Einheiten-Bibliothek: Laufen Grundlage Steigerungen/Hügelsprints/Tempowechsel, Aufbau Schwelle (3×8 → 3×10 → 2×15 → 20-25 min am Stück) mit kurzen Intervallen (VO2max) alle 2-3 Wochen, spezifisch Wettkampftempo; Rad im Wechsel Sweet Spot, Schwelle, Over-Unders, VO2max, niedrige Kadenz; Schwimmen in einer von zwei Einheiten ein kurzer harter Teil (Lernende kurze schnelle 25er). Höchstens 2 harte Einheiten plus Spiel pro Woche; die Sportart mit dem größten Rückstand bekommt öfter Qualität. Eine Stufe höher nur, wenn die letzte laut Messdaten geklappt hat; zweimal nicht geschafft: eine Stufe zurück. Geplante Intervall-Werte zählen nie als geschafft: die nächste Stufe nur, wenn die eingetragenen oder gemessenen Intervalle passen (alle gemacht, keines abgebrochen, mehrheitlich im Zielbereich, Abfall unter 5 %, Erholung in den Pausen mindestens 12 Schläge), und auch dann höchstens eine Stufe weiter.
+Qualität aus der Einheiten-Bibliothek, Stufe für Stufe. Jede Sportart bekommt ihre Qualität aus der Einheiten-Bibliothek: Laufen Grundlage Steigerungen/Hügelsprints/Tempowechsel, Aufbau Schwelle (3×8 → 3×10 → 2×15 → 20-25 min am Stück) mit kurzen Intervallen (VO2max) alle 2-3 Wochen, spezifisch Wettkampftempo; Rad im Wechsel Sweet Spot, Schwelle, Over-Unders, VO2max, niedrige Kadenz; Schwimmen in einer von zwei Einheiten ein kurzer harter Teil (Lernende kurze schnelle 25er). Höchstens 2 harte Einheiten plus Spiel pro Woche; die Sportart mit dem größten Rückstand bekommt öfter Qualität. Eine Stufe höher nur, wenn die letzte laut Messdaten geklappt hat; zweimal nicht geschafft: eine Stufe zurück. Geplante Intervall-Werte zählen nie als geschafft: die nächste Stufe nur, wenn die eingetragenen oder gemessenen Intervalle passen (alle gemacht, keines abgebrochen, mehrheitlich im Zielbereich, Abfall unter 5 %, Erholung in den Pausen mindestens 12 Schläge), und auch dann höchstens eine Stufe weiter. Eine Form bleibt 3–4 Wochen, nur die Aufteilung wechselt bei gleicher oder steigender Zeit, keine völlig neuen Einheiten jede Woche. Alle 4–6 Wochen dieselbe Vergleichs-Einheit (z. B. 3×10 min Schwelle): gleicher Puls bei schnellerem Tempo zeigt den Fortschritt.
 
-- Warum: Ohne steigende Reize bleibt die Schwelle stehen; Abwechslung und Steigerung nach Nachweis verhindern Überforderung.
-- Quelle: Seiler, Coggan/Allen (Training and Racing with a Power Meter), Swim Smooth (CSS); Auftrag 19, 43
+- Warum: Ohne steigende Belastung bleibt die Schwelle stehen; Abwechslung mit Maß und Steigerung nach echten Ergebnissen verhindern Überforderung, wiederholbare Einheiten machen Fortschritt messbar.
+- Quelle: Seiler, Coggan/Allen (Training and Racing with a Power Meter), Swim Smooth (CSS); Seiler 2016, Sylta u. a. 2016; Auftrag 19, 43, 57
 - Umgesetzt: shared/workoutlib.ts, Generator, Wochenanpassung und Daten-Check (core.libStatus, eine Regel), Warum-Zeile (workoutbuild.chainLine)
 - Gilt: immer
 
-### Steigerung nach echten Ergebnissen (neu)
+### Steigerung nach echten Ergebnissen (verbessert)
 
-Stufen steigen nur nach Nachweis, nach Pausen geht es zurück. Nachweis: eingetragene oder gemessene Intervalle im Ziel, keine abgebrochen, Anstrengung passend – auch beim Schwimmen (CSS, Schwelle, schnelle Stücke). Grundlage ist die letzte erledigte Einheit der Form, eine später ausgelassene höhere Stufe zählt nicht. Pause von 3 Wochen in der Sportart: eine Stufe zurück, ab 6 Wochen zwei. Niveau: Einsteiger steigen halb so schnell (höchstens Stufe 3), Erfahrene jede Einheit; harte Einheiten pro Woche wie unter „Harte Einheiten“. Kraft: je Übung aus den eingetragenen Sätzen – alles geschafft und Anstrengung bis 8: mehr Gewicht (Beine ab 40 kg +5 kg, sonst +2,5 kg), Einsteiger und Jugendliche erst eine Wiederholung mehr; nicht geschafft: gleich; zweimal nicht geschafft: etwa 10 % leichter. Die Warum-Zeile der Einheit nennt Stufe und nächste Stufe.
+Stufen steigen nach Leistung, nicht nach Kalender. Jede Form (Laufen Tempo, Schwelle, VO2max, Renntempo, langer Lauf mit Tempo-Teil; Rad Sweet Spot, Schwelle, VO2max, Renntempo; Schwimmen CSS, Technik, Ausdauer; Kraft je Übung) hat einen Stand aus allen gemachten Einheiten der letzten 6 Wochen, auch Extra-Einheiten. Geschafft heißt: eingetragene oder gemessene Intervalle im Ziel, keine abgebrochen, Anstrengung bis 7, kein deutlicher Abfall – dann eine Stufe weiter; knapp: wiederholen (höchstens zweimal ohne Grund); nicht geschafft, krank oder Ampel rot: zurück. Es ändert sich immer nur eine Größe: erst die Zeit im Zielbereich (+10–20 %), das Tempo erst nach einem Test. Ohne Intervalle gemacht zählt als lockere Einheit und hebt den Stand nicht. Eine Neuplanung setzt den Stand nicht zurück. Grundlage ist die letzte erledigte Einheit der Form, eine später ausgelassene höhere Stufe zählt nicht. Pause von 3 Wochen in der Sportart: eine Stufe zurück, ab 6 Wochen zwei. Niveau: Einsteiger steigen halb so schnell (höchstens Stufe 3), Erfahrene jede Einheit; harte Einheiten pro Woche wie unter „Harte Einheiten“. Kraft: je Übung aus den eingetragenen Sätzen – alles geschafft und Anstrengung bis 8: mehr Gewicht (Beine ab 40 kg +5 kg, sonst +2,5 kg), Einsteiger und Jugendliche erst eine Wiederholung mehr; nicht geschafft: gleich; zweimal nicht geschafft: etwa 10 % leichter. Die Warum-Zeile der Einheit nennt Stufe und nächste Stufe.
 
-- Warum: Steigern nach Nachweis statt nach Kalender verhindert Überforderung und Stillstand; nach Pausen sinkt die Leistung, ein Wiedereinstieg eine Stufe tiefer schützt vor Verletzungen.
-- Quelle: Progressive Überlastung (ACSM), Mujika/Padilla (Detraining), Coggan/Allen
-- Umgesetzt: core.libStatus und weeklyAdjustments (Plan, Daten-Check), strength.strengthProgress (Krafteinheit vor dem Training), workoutbuild.chainLine (Warum-Zeile)
+- Warum: Steigern nach echten Ergebnissen statt nach Kalender verhindert Überforderung und Stillstand; Fortschritt kommt aus Belastung knapp über dem, was schon geht. Nach Pausen sinkt die Leistung, ein Wiedereinstieg eine Stufe tiefer schützt vor Verletzungen.
+- Quelle: Progressive Überlastung (ACSM), Mujika/Padilla (Detraining), Coggan/Allen; Seiler (2010, 2016) zu Intervall-Dosis; Daniels, Running Formula; Sylta u. a. 2016 (Intervall-Progression)
+- Umgesetzt: shared/familystand.ts (Stand je Form, keyCheck), core.libStatus, standPlan und weeklyAdjustments (Plan, Daten-Check), strength.strengthProgress (Krafteinheit vor dem Training), workoutbuild.chainLine (Warum-Zeile); Tests tests/unit/auftrag57.test.ts (Prüfung „famStep“)
 - Gilt: immer
 
 ### Monotonie und Strain (neu)
@@ -185,6 +185,15 @@ Langer Lauf höchstens 35-40 % des Laufens. Das gilt vor einem Laufziel ab 3 Lä
 - Quelle: Daniels’ Running Formula (langer Lauf höchstens 25-30 % des Wochenumfangs), Pfitzinger/Douglas
 - Umgesetzt: Generator und Plan-Check (trainingrules.repairLongShare), Vorschlag „3. Lauf“ (Prüfung „longShare“) (Ziel-Abdeckung „longShare“)
 - Gilt: Ziel run…
+
+### Schwelle Laufen begrenzt (neu)
+
+Pro Einheit 20–30 min, höchstens etwa 10 % des Wochen-Laufumfangs. Schwellen-Stücke mit kurzen Pausen und kontrolliert. VO2max-Zeit 12–20 min.
+
+- Warum: Mehr Schwelle bringt nicht mehr, kostet aber Erholung; kontrollierte Schwelle mit kurzen Pausen bringt viel Zeit im Zielbereich bei wenig Ermüdung.
+- Quelle: Daniels, Running Formula (T-Pace ≤ 10 % des Wochenumfangs); Tønnessen u. a. 2024 und Sandbakk u. a. 2024 (Doppel-Schwelle, kontrolliert)
+- Umgesetzt: shared/familystand.ts (famCap, Stufen je Form), core.capThrShare (Plan), Plan-Check thrShare (Prüfung „thrShare“)
+- Gilt: immer
 
 ## Wettkämpfe und Saison
 
@@ -359,6 +368,15 @@ Fehlende Härte wird nur nachgeholt, wenn Platz ist (nie stapeln). Locker statt 
 - Warum: Verpasste Härte nachzuholen, wenn kein Platz ist, stapelt Ermüdung; zwei harte Tage hintereinander erhöhen das Verletzungsrisiko.
 - Quelle: Trainingslehre (Belastung–Erholung)
 - Umgesetzt: Tägliche Anpassung (core.dailyAdjustments), Stufen
+- Gilt: immer
+
+### Pausen des Teams ersetzen (neu)
+
+In langen Teampausen wird etwa ein Drittel der Zeit ersetzt. Fällt der Teamsport länger aus (Winter- oder Sommerpause), bekommt der frei gewordene Tag eine lockere Einheit, der Tag vor dem Spiel ist wieder frei für eine harte Einheit. Laufen steigt dabei höchstens um die übliche Steigerung, sonst wird es eine lockere Ausfahrt. Nach der Pause wieder wie vorher; bei bestehenden Plänen nur mit Vorschau.
+
+- Warum: Sonst sinkt die Belastung in der Pause deutlich und die Fitness fällt, obwohl Zeit da wäre.
+- Quelle: Gabbett 2016 (Belastungssprünge vermeiden); Friel (Wochenumfang)
+- Umgesetzt: shared/teamseason.ts (teamBreakWeek), shared/plangen.ts und shared/weekpattern.ts (breakFree), Frage auf Heute (shared/skiprepeat.ts)
 - Gilt: immer
 
 ## Schmerzen und Überlastung

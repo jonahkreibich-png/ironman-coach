@@ -12,7 +12,7 @@ import { on, ring, li, sec, srcBadge, sportIc, ic, pill, bar, openSheet, closeSh
 import { sessState, effStatus, forgottenSessions, dayStats, ensureSess } from '../domain';
 import { saveState } from '../store';
 import { toast } from '../toast';
-import { sessionRow, metaLine, doneLine, sessionTitle, plannedHtml, openSession, adjLabel, sessFigures } from './session';
+import { sessionRow, metaLine, doneLine, sessionTitle, plannedHtml, openSession, adjLabel, sessFigures, doneFigures } from './session';
 import { changedOf } from '../../../shared/results';
 import { openCheckin } from './werte';
 import { nav } from '../nav';
@@ -115,9 +115,9 @@ function answerCard(): string {
       const st = sessState(x.id); const status = effStatus(x); const done = !!st.completed; const off = status === 'cancelled' || status === 'sick';
       const adj = adjLabel(x);
       return `<div class="card k-sess${done ? ' done' : ''}" data-sess-card="${esc(x.id)}">
-        <button class="k-row-btn" data-act="sess-open" data-sid="${esc(x.id)}">${sportTile(x.sport)}<span class="grow" style="min-width:0"><span class="k-kicker">${esc(sportLabel(x.sport))}${adj ? ' · ' + esc(adj) : ''}</span><br><span class="k-title">${esc(shortTitle(sessionTitle(x, st, { noDur: true })))}</span></span><span class="chev">${ic('right')}</span></button>
-        ${plannedHtml(x, st)}${done ? `<div class="k-line" data-done-line>${esc(doneLine(x) || metaLine(x))}</div>` : metrics(sessFigures(x))}
-        ${off ? '' : `<div class="k-actions"><button class="btn${done ? ' soft' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${done}" aria-label="${esc(done ? t('sess.undone') : t('sess.done'))}">${ic('check')} ${esc(done ? 'Erledigt' : 'Eintragen')}</button></div>`}</div>`;
+        <button class="k-row-btn" data-act="sess-open" data-sid="${esc(x.id)}">${sportTile(x.sport)}<span class="grow" style="min-width:0"><span class="k-kicker">${esc(sportLabel(x.sport))}${adj ? ' · ' + esc(adj) : ''}${done ? ` <span class="k-done" data-done-mark role="img" aria-label="${esc(t('sess.isDone'))}">${ic('check')}</span>` : ''}</span><br><span class="k-title">${esc(shortTitle(sessionTitle(x, st, { noDur: true })))}</span></span><span class="chev">${ic('right')}</span></button>
+        ${plannedHtml(x, st)}${done ? `<div data-done-line>${metrics(doneFigures(x, st)) || `<div class="k-line">${esc(doneLine(x) || metaLine(x))}</div>`}</div>` : metrics(sessFigures(x))}
+        ${off || done /* Auftrag 57 (7): erledigt – kein Knopf mehr (zurücknehmen in der Einheit) */ ? '' : `<div class="k-actions"><button class="btn${done ? ' soft' : ''}" data-act="sess-toggle" data-sid="${esc(x.id)}" aria-pressed="${done}" aria-label="${esc(done ? t('sess.undone') : t('sess.done'))}">${ic('check')} ${esc(done ? 'Erledigt' : 'Eintragen')}</button></div>`}</div>`;
     }).join('') : `<div class="card k-sess" data-sess-card><div class="k-sess-h">${sportTile('rest')}<span class="grow" style="min-width:0"><span class="k-title">${esc(t(beforeStart ? 'plan.beforeStart' : skipped.length ? 'heute.freeNow' : 'heute.restDay'))}</span><br><span class="k-kicker">${esc(t(beforeStart ? 'heute.startsSoon' : skipped.length ? 'heute.freeNowLine' : 'heute.restLine'))}</span></span></div></div>`;
     return `<div class="k-today l${s.level}" data-look-today>
       <div class="card"><details class="k-ampel lv${d.ill ? 3 : s.level}" data-ampel-top><summary>${ring(d.ill ? null : d.readiness.score, s.level, t('heute.readiness'), false, { big: true })}<span class="grow" style="min-width:0"><span class="k-word">${esc(s.word)}</span></span><span class="chev">${ic('down')}</span><span class="k-line">${esc(lineWithoutScore(s.line))}</span></summary>
@@ -370,13 +370,14 @@ on('sk-opt', el => {
   r.adjustments.forEach((a, i) => { STATE.adjustments[a.id] = { ...a, createdAt: now + i, date: d.today }; ids.push(a.id); });
   if (ids.length) { rebuildPlanIndex(); saveState(); }
   let msg = o.preview.length ? 'Übernommen' : 'Gemerkt';
-  if (r.replan) { const rr = replanFuture(q.kind === 'team' ? (q.brk ? q.brk.label : 'Pause') + ' eingetragen' : 'Wiederholt ausgelassen', r.lines.join(' ')); msg = rr.ok ? 'Übernommen, Plan angepasst.' : rr.msg; }
+  if (r.replan) { const rr = replanFuture(q.kind === 'team' ? (q.brk ? q.brk.label : 'Pause') + ' eingetragen' : q.kind === 'pause' ? q.name + ': Ersatz' : 'Wiederholt ausgelassen', r.lines.join('. ') + '.'); msg = rr.ok ? 'Übernommen, Plan angepasst.' : rr.msg; }
   invalidate();
   if (o.go) { nav.go(o.go); return; }
   nav.rerender();
   if (!o.preview.length) { toast(msg); return; }
   toast(msg, { label: t('plan.undo'), run: () => {
-    saveProfile(before);
+    // Auftrag 57: Ersatz in der Pause zurücknehmen heißt ausdrücklich „nicht gewünscht“ (sonst baut die Neuplanung ihn wieder ein)
+    saveProfile(q.kind === 'pause' ? { ...before, pauseFill: 'off', skipAsked: { ...(before.skipAsked || {}), [sig]: d.today } } : before);
     ids.forEach(id => { if (STATE.adjustments[id]) STATE.adjustments[id] = { ...STATE.adjustments[id], undone: true }; });
     if (ids.length) rebuildPlanIndex();
     if (r.replan) replanFuture('Rückgängig', 'Vorherigen Stand wiederhergestellt.'); else saveState();

@@ -150,7 +150,7 @@ describe('Punkt 6: Zusätzliches Trainingswissen', () => {
     const run = W0.sessions(W0.today, C.addDays(W0.today, 2)).find((s: any) => s.sport === 'run');
     W0.state.trend.push({ date: W0.today, illness: 'Knie 5/10' });
     W0.profile = { ...W0.profile, sports: [...new Set([...(W0.profile.sports || []), 'bike'])] } as any;
-    const adj = C.dailyAdjustments({ ...W0.state, profile: W0.profile }, W0.plan.weeks, W0.today, { planMeta: W0.plan.meta });
+    const adj = C.dailyAdjustments({ ...W0.state, profile: W0.profile }, W0.plan.weeks, W0.today, { planMeta: W0.plan.meta, now: Date.parse(W0.today + 'T06:00:00Z') });
     if (run) {
       const a = adj.find((x: any) => x.sessionId === run.id);
       expect(a).toBeTruthy(); expect(a.set.sport).toBe('bike'); expect(a.set.plannedMinutes).toBe(run.plannedMinutes);
@@ -163,7 +163,7 @@ describe('Punkt 6: Zusätzliches Trainingswissen', () => {
     for (let k = 40; k >= 20; k -= 3) (W0.state.customWorkouts[C.addDays(W0.today, -k)] = []).push({ id: 'c' + k, sport: 'run', title: 'Lauf', completed: true, metrics: { min: 40 } });
     (W0.state.customWorkouts[W0.today] = []).push({ id: 'cnow', sport: 'run', title: 'Lauf', completed: true, metrics: { min: 30 } });
     expect(C.returnAfterPause(W0.state, W0.plan.weeks, W0.today)).toBeGreaterThanOrEqual(15);
-    const adj = C.dailyAdjustments({ ...W0.state, profile: W0.profile }, W0.plan.weeks, W0.today, { planMeta: W0.plan.meta });
+    const adj = C.dailyAdjustments({ ...W0.state, profile: W0.profile }, W0.plan.weeks, W0.today, { planMeta: W0.plan.meta, now: Date.parse(W0.today + 'T06:00:00Z') });
     const pause = adj.filter((a: any) => /^pause-/.test(a.id) && a.type === 'modify');
     expect(pause.length).toBeGreaterThan(0);
     expect(adj.find((a: any) => a.type === 'note' && /Wiedereinstieg/.test(a.what))!.reason).toMatch(/70 %/);
@@ -177,7 +177,7 @@ describe('Punkt 6: Zusätzliches Trainingswissen', () => {
   });
   test('Verpasste Woche: nächste Woche wiederholen statt steigern', () => {
     const W0 = world('laeuferin-hm');
-    const r = C.weeklyAdjustments({ ...W0.state, profile: W0.profile }, W0.plan.weeks, '2026-10-25', { planMeta: W0.plan.meta });
+    const r = C.weeklyAdjustments({ ...W0.state, profile: W0.profile }, W0.plan.weeks, '2026-10-25', { now: Date.parse('2026-10-25T20:00:00Z'), planMeta: W0.plan.meta });
     const note = r.adjustments.find((a: any) => a.type === 'note');
     if (note && r.summary && r.summary.ratio != null && r.summary.ratio < 0.5) expect(note.reason).toMatch(/wiederholt|In den letzten 4 Wochen|nichts eingetragen/); // Auftrag 41
   });

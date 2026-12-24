@@ -9417,5 +9417,1806 @@
   ],
   "gefunden": "2026-12-20",
   "behoben": true
+ },
+ {
+  "who": "n60-team-tri",
+  "seed": 882535313,
+  "found": "Schritt 180 (fill #acc-email „abc“): Z5 App reagiert über 45 s nicht",
+  "steps": [
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-hrv",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-04\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-08\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "-0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-08\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-week-2026-11-08\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-08\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "787"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-02\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-so-6\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-week-2026-11-08\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notes-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"note-add\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "-0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-03\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "78"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 2\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 1\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "528"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-09\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"custom-save\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\38 \"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-14\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-16\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-01-29\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-28\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ab-open\"][data-key=\"sec\\:warm\"][data-tk=\"custom\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 6\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-sa-3\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Was\\ steht\\ morgen\\ an\\?\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-send\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": " 7 "
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Was\\ steht\\ morgen\\ an\\?\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-05\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "abc"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\39 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 2\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-01-16\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-04-11\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-04-06\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#fd-notes",
+    "v": " 7 "
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 5\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-06\"]"
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\33 m\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"bests\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"efficiency\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "614"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "12,5"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"all\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ms-text",
+    "v": "1:05:00"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ts-period\"][data-p=\"\\31 y\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-period\"][data-p=\"\\31 y\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"recovery\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"trend-group\"][data-group=\"intensity\"]"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"coachset\"][data-q=\"coach\\ und\\ ki\\ ki\\,\\ nachrichten\\,\\ tagesruckblick\\ ki\\ coach\\ chat\\ nachrichten\\ tagesruckblick\\ einwilligung\\ einstellungen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "214"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-yes\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-no\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-no\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"off\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"free-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"free-no\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"off\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"full\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-chat-keep\"][data-v=\"\\31 4\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"set-review\"][data-v=\"short\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-tab\"][data-tab=\"coach\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w2-do-2\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Was\\ steht\\ morgen\\ an\\?\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-week-2026-11-01\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "277"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": ""
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "12,5"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"g261109w4-so-7\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 4\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"konto\"][data-q=\"konto\\ kein\\ konto\\:\\ daten\\ nur\\ auf\\ diesem\\ gerat\\ konto\\ anmelden\\ anmeldung\\ abmelden\\ e-mail\\ email\\ gerate\\ gerat\\ koppeln\\ sync\\ wiederherstellung\\ code\\ konto\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#acc-code",
+    "v": "0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sign-out\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "scroll",
+    "v": "765"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sign-out\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sign-out\"][data-armed=\"\\31 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#acc-email",
+    "v": "abc"
+   }
+  ],
+  "gefunden": "2026-12-21",
+  "behoben": true,
+  "ursache": "T34: Testschritt wartete ohne Zeitgrenze auf das E-Mail-Feld, das beim Abmelden verschwand (blur); App war bereit. Alle Aktionen in doStep mit Zeitgrenze, Prüfer in tests/unit/auftrag57.test.ts"
+ },
+ {
+  "who": "demo",
+  "seed": 57434055,
+  "found": "Schritt 4 (tab „plan“): Z5 App reagiert über 45 s nicht",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-14\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-13\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T8: Last während des Pflichtlaufs A57 (86 min, Browser-Teile bis 47 min); allein in Chromium und WebKit grün"
+ },
+ {
+  "who": "frisch",
+  "seed": 57486141,
+  "found": "Schritt 37 (tap #app button[data-act=\"custom-add\"][data-date=\"\\32 026-09-22\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-toggle\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": ""
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "1100"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Ich\\ habe\\ heute\\ keine\\ Zeit\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notes-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"note-add\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "scroll",
+    "v": "1110"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-16\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-18\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-edit\"][data-sid=\"w4-do-bike\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "fill",
+    "sel": "#ed-km",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-12\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"edit-toggle\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-12\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\35 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-10-30\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-09\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-09-22\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "n28-tri-long",
+  "seed": 57526795,
+  "found": "Schritt 1 (tap #app button[data-act=\"sess-open\"][data-sid=\"g261019w3-so-4\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-open\"][data-sid=\"g261019w3-so-4\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "n57-mama",
+  "seed": 57553019,
+  "found": "Schritt 56 (tap #app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-14\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-later\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-10\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 5\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-02-01\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "242"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-15\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\38 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-14\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\39 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-21\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "741"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-27\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\36 \"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-ask\"][data-text=\"Ich\\ habe\\ Schmerzen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notes-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-opt\"][data-id=\"msg-a-1794205800000\"][data-i=\"\\34 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"stark\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-05\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-mi-1\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-jump\"][data-id=\"msg-a-1794205800000\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notes-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"note-add\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#note-new",
+    "v": "5:30"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-opt\"][data-id=\"msg-a-1794205800000\"][data-i=\"\\30 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-04\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "999999"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Mach\\ die\\ Woche\\ leichter\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-06\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-05\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-send\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-01-02\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-28\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-12-08\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 2\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-14\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "n60-team-tri",
+  "seed": 57610825,
+  "found": "Schritt 85 (tap #app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-14\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "scroll",
+    "v": "180"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-11\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 8\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-04-07\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-adjustments\"]"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-deepSleep",
+    "v": "-3"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-restingHR",
+    "v": "-3"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-note",
+    "v": ""
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\34 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-date",
+    "v": "999999"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"notify-offer-no\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"erg-go\"][data-b=\"alltag\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"rule-check\"][data-t=\"ob\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#rule-new-ob",
+    "v": " 7 "
+   },
+   {
+    "a": "tab",
+    "v": "fortschritt"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"score-open\"][data-sport=\"strength\"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "3,"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "-3"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "-3"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1"
+   },
+   {
+    "a": "scroll",
+    "v": "150"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-send\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-week-2026-11-08\"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-07\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-review-g261019w3-so-5\"]"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "scroll",
+    "v": "997"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "42"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-05\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"coach-ask\"][data-text=\"Ich\\ habe\\ Schmerzen\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"Knie\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-05\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#hist-q",
+    "v": "42"
+   },
+   {
+    "a": "fill",
+    "sel": "#hist-q",
+    "v": "5:30"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-say\"][data-text=\"leicht\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1.500"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-pin\"][data-id=\"msg-brief-2026-11-07\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"chat-history\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sheet-close\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "21"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "coach"
+   },
+   {
+    "a": "fill",
+    "sel": "#coach-in",
+    "v": "1.500"
+   },
+   {
+    "a": "tab",
+    "v": "heute"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"essen\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#app input[data-ch=\"food-date\"]",
+    "v": "-0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Lachs\\ mit\\ Kartoffeln\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"breakfast\"][data-n=\"Brot\\ mit\\ Rührei\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"food-add\"][data-cat=\"main\"][data-n=\"Lachs\\ mit\\ Kartoffeln\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-toggle\"][data-sid=\"g261109w22-mi-2\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 1\"]"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 4\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-today\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-14\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "demo",
+  "seed": 60850443,
+  "found": "Schritt 1 (tap #app button[data-act=\"sess-open\"][data-sid=\"w4-di-run\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-open\"][data-sid=\"w4-di-run\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "frisch",
+  "seed": 60852174,
+  "found": "Schritt 3 (tap #app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-09\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-10-12\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\37 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 026-11-09\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "n28-tri-long",
+  "seed": 60854306,
+  "found": "Schritt 23 (tap #app button[data-act=\"custom-add\"][data-date=\"\\32 027-03-14\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "scroll",
+    "v": "1077"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "mehr"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"go-sub\"][data-sub=\"profil\"][data-q=\"dein\\ profil\\ profil\\ ziele\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"bike\"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-w",
+    "v": "3,"
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-birth",
+    "v": ""
+   },
+   {
+    "a": "fill",
+    "sel": "#pf-birth",
+    "v": "-0"
+   },
+   {
+    "a": "reload"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"run\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"swim\"]"
+   },
+   {
+    "a": "select",
+    "sel": "#pf-pal",
+    "v": "0"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"pf-sport\"][data-s=\"bike\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 7\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 8\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 2\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\33 0\"]"
+   },
+   {
+    "a": "scroll",
+    "v": "327"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\32 0\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-03-09\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-03-14\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "n57-mama",
+  "seed": 60863624,
+  "found": "Schritt 17 (tap #app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-22\"]): Z4 A2 leere Einheit: „km“",
+  "steps": [
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"checkin-open\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-note",
+    "v": "1.500"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 \"]"
+   },
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\35 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 026-11-23\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 3\"]"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tab",
+    "v": "plan"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-pick\"][data-date=\"\\32 027-01-23\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-week\"][data-i=\"\\31 3\"]"
+   },
+   {
+    "a": "swipe",
+    "v": "links"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"custom-add\"][data-date=\"\\32 027-01-22\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
+ },
+ {
+  "who": "n60-team-tri",
+  "seed": 60869741,
+  "found": "Schritt 10 (tap #app button[data-act=\"sess-open\"][data-sid=\"g261109w1-sa-5\"]): Z4 A2 leere Einheit: „m“",
+  "steps": [
+   {
+    "a": "swipe",
+    "v": "rechts"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\35 \"]"
+   },
+   {
+    "a": "fill",
+    "sel": "#ck-bodyTemp",
+    "v": "1"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"sign-flip\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"soreness\"][data-v=\"\\32 \"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#sheetPanel button[data-act=\"ck-chip\"][data-k=\"feel\"][data-v=\"\\31 \"]"
+   },
+   {
+    "a": "esc"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"plan-day\"][data-date=\"\\32 026-11-14\"]"
+   },
+   {
+    "a": "tap",
+    "sel": "#app button[data-act=\"sess-open\"][data-sid=\"g261109w1-sa-5\"]"
+   }
+  ],
+  "gefunden": "2026-12-23",
+  "behoben": true,
+  "ursache": "T33: Fehlalarm des Prüfers (Einheit im Feld als leere Einheit gelesen, Pflichtlauf A57); Prüfer liest das Feld wie die Beschriftung"
  }
 ]

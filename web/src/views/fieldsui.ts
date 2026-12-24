@@ -7,7 +7,7 @@ import { esc } from '../util';
 import { t, duration } from '../../../shared/i18n';
 import { on, onChange, onInput, CHANGE, srcBadge, more, refreshSheet, timeField, readTime, tfRead, tfInvalid, tfAsking, tfData, tfHint, durHint, secToMmss, termLink, ic, numAttrs, withSign } from '../kit';
 import { SPORT_FIELDS, FEEL, zoneVerdict, loadOn, testValueDoubts, type FieldDef } from '../../../shared/fields';
-import { STROKES, strokesPresent, crawlIsTotal, type StrokeKey } from '../../../shared/strokes';
+import { STROKES, strokesPresent, crawlIsTotal, strokeKey, type StrokeKey } from '../../../shared/strokes';
 import { setSessionMetricManual, resetSessionMetrics } from '../../../shared/activity/merge';
 import { nav } from '../nav';
 import { toast } from '../toast';
@@ -67,10 +67,13 @@ const POWER_KEYS = ['power', 'maxPower', 'np'];
 const powerHidden = (tg: Target, st: any, key: string) => tg.sport === 'bike' && POWER_KEYS.includes(key) && !wattsShown(rideOf(tg, st), profile() as any);
 function oneField(tg: Target, f: FieldDef, st: any): string {
   const m = st.metrics || {}; const src = (st.metricsSrc || {})[f.key] || (st.metricsManual && st.metricsManual[f.key] ? 'manual' : null);
-  const lab = `${esc(f.label)}${f.unit ? ` <span class="muted">(${esc(f.unit)})</span>` : ''} ${srcBadge(src)}${f.key === 'np' ? ' ' + termLink('Normalized Power', '?') : ''}`;
+  // Auftrag 57 (7): Einheit rechts im Feld statt in Klammern in der Beschriftung (für Vorleser bleibt sie in der Beschriftung); SWOLF erklärt
+  const lab = `${esc(f.label)}${f.unit ? ` <span class="u-sr">(${esc(f.unit)})</span>` : ''} ${srcBadge(src)}${f.key === 'np' ? ' ' + termLink('Normalized Power', '?') : /swolf$/i.test(f.key) ? ' ' + termLink('SWOLF', '?') : ''}`;
+  // Einheit vor dem Feld im Code (der Zeit-Hinweis muss direkt nach dem Feld kommen), sichtbar rechts im Feld; Dauer ohne (Zeit-Format)
+  const unitIn = (html: string) => f.unit && f.key !== 'min' ? `<span class="inp-u" style="--uw:${f.unit.length}ch"><span class="u" aria-hidden="true">${esc(f.unit)}</span>${html}</span>` : html;
   const id = `fd-${f.key}`;
   // Auftrag 39: Pace und Testzeiten in einem Feld (Ziffern → Doppelpunkt von selbst), Art und Grenzen aus shared/validate
-  if (f.kind === 'pace') { const ts = timeSpecOf(f.key) || { kind: 'pace' as const, lim: null }; return timeField(id, f.label + (f.unit && f.unit !== 'min' ? ` (${f.unit})` : f.ph ? ` (z. B. ${f.ph})` : ''), /* Auftrag 52: Zeit für die ganze Strecke mit Beispiel statt „(min)“ */ paceSecOf(m[f.key]), ts.kind, `data-ch="fd" data-k="${f.key}" data-pace="1" ${attrs(tg)}`, { calc: src === 'calc', lim: ts.lim, unit: f.unit && f.unit.startsWith('/') ? 'pro ' + f.unit.slice(1) : '' }); }
+  if (f.kind === 'pace') { const ts = timeSpecOf(f.key) || { kind: 'pace' as const, lim: null }; return timeField(id, f.label + (f.unit && f.unit !== 'min' ? '' : f.ph ? ` (z. B. ${f.ph})` : ''), /* Auftrag 52: Zeit für die ganze Strecke mit Beispiel statt „(min)“ */ paceSecOf(m[f.key]), ts.kind, `data-ch="fd" data-k="${f.key}" data-pace="1" ${attrs(tg)}`, { calc: src === 'calc', lim: ts.lim, unit: f.unit && f.unit.startsWith('/') ? 'pro ' + f.unit.slice(1) : '', uIn: f.unit && f.unit !== 'min' ? f.unit : '' }); }
   if (f.kind === 'select') return `<div class="fld"><label for="${id}">${lab}</label><select class="inp" id="${id}" data-ch="fd" data-k="${f.key}" ${attrs(tg)}>${(f.options || []).map(([v, l]) => `<option value="${esc(v)}" ${String(m[f.key] ?? '') === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div>`;
   if (f.kind === 'text') return `<div class="fld wide"><label for="${id}">${lab}</label><input class="inp" id="${id}" data-ch="fd" data-k="${f.key}" ${attrs(tg)} value="${esc(m[f.key] ?? '')}" placeholder="${esc(f.ph || '')}"></div>`;
   if (f.kind === 'splits') return splitsHtml(tg, m.splits || []);
@@ -84,7 +87,7 @@ function oneField(tg: Target, f: FieldDef, st: any): string {
   const stored = (st.metricsSrc || {})[f.key] === 'sections'; // beim Speichern mit den geplanten Teilen gerechnet
   const fromAb = !!(sums && (stored ? m[f.key] != null : sums[f.key] != null));
   const shown = fromAb && !stored ? sums![f.key] : m[f.key];
-  return `<div class="fld" ${fromAb ? 'data-sum-field' : ''}><label for="${id}">${lab}</label>${withSign(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${fromAb ? 'readonly aria-readonly="true"' : ''} ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur && !fromAb /* A56: Summe ist schreibgeschützt – kein Tipp-Hinweis, sonst 4 Teile und das Feld fällt aus dem Raster */ ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, shown))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`, lim)}${fromAb ? '<div class="xs muted" data-sum-hint>Summe der Abschnitte</div>' : dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
+  return `<div class="fld" ${fromAb ? 'data-sum-field' : ''}><label for="${id}">${lab}</label>${withSign(unitIn(`<input class="inp${src === 'calc' ? ' calc' : ''}" id="${id}" type="text" ${fromAb ? 'readonly aria-readonly="true"' : ''} ${dur ? 'inputmode="decimal"' : numAttrs(lim)} data-ch="fd" data-k="${f.key}" ${dur && !fromAb /* A56: Summe ist schreibgeschützt – kein Tipp-Hinweis, sonst 4 Teile und das Feld fällt aus dem Raster */ ? tfData('min', [60, 86400]) : ''} ${attrs(tg)} value="${esc(inputDisplay(tg.sport, f.key, shown))}" placeholder="${esc(inputDisplay(tg.sport, f.key, (st.metricsAuto || {})[f.key]))}">`), lim)}${fromAb ? '<div class="xs muted" data-sum-hint>Summe der Abschnitte</div>' : dur ? tfHint(durHint(m[f.key])) : ''}</div>`;
 }
 function splitsHtml(tg: Target, list: any[]): string {
   return `<div class="fld wide" data-splits><span class="lab">${esc(t('fd.splits'))}</span>${list.length ? `<div class="splits">${list.map((s: any, i: number) => `<div class="split-row"><b class="xs">${s.km} km</b>
@@ -207,7 +210,15 @@ function strokeBlocks(tg: Target, st: any, extra: FieldDef[]): string {
   const shown = strokesPresent(st.metrics || {}, st.metricsAuto || {}); added.forEach(k => { if (!shown.includes(k)) shown.push(k); });
   const order = STROKES.map(x => x[0]).filter(k => shown.includes(k));
   const total = crawlIsTotal(st.metrics || {}, st.metricsAuto || {}) && !added.size;
-  const blocks = order.map(k => `<div class="stroke-blk" data-stroke="${k}"><div class="lbl">${esc(k === 'crawl' && total ? t('fd.crawlTotal') : STROKES.find(x => x[0] === k)![1])}</div>${k === 'crawl' ? `<div class="xs muted">${esc(t('fd.crawlPaceTop'))}</div>` : ''}<div class="fgrid">${defs.filter(f => f.stroke === k).map(f => oneField(tg, f, st)).join('')}</div></div>`).join('');
+  // Auftrag 57 (7): eine Karte je Lage – Kopf mit Lage, Meter und Pace; die Felder erst aufgeklappt (neu dazugenommene und leere Lagen offen)
+  const val = (key: string) => { const v = (st.metrics || {})[key] ?? (st.metricsAuto || {})[key]; return v == null || v === '' ? '' : inputDisplay(tg.sport, key, v); };
+  const blocks = order.map(k => {
+    const name = k === 'crawl' && total ? t('fd.crawlTotal') : STROKES.find(x => x[0] === k)![1];
+    const mm = val(strokeKey(k, 'M')), pc = val(strokeKey(k, 'P100'));
+    const head = [mm ? mm + ' m' : '', pc ? pc + ' /100 m' : ''].filter(Boolean).join(' · ');
+    const open = added.has(k) || !head;
+    return `<details class="stroke-blk card flat tight" data-stroke="${k}" data-key="stroke-${esc(tg.id)}-${k}" ${open ? 'open' : ''}><summary class="spread"><b class="small">${esc(name)}</b><span class="small muted num grow" style="text-align:right" data-stroke-sum>${esc(head)}</span><span class="chev">${ic('down')}</span></summary>${k === 'crawl' ? `<div class="xs muted">${esc(t('fd.crawlPaceTop'))}</div>` : ''}<div class="fgrid">${defs.filter(f => f.stroke === k).map(f => oneField(tg, f, st)).join('')}</div></details>`;
+  }).join('');
   const rest = STROKES.filter(x => !order.includes(x[0]));
   return `<div class="stack" data-strokes>${blocks}${rest.length ? `<div class="row" style="gap:6px;flex-wrap:wrap" data-stroke-add>${rest.map(([k, name]) => `<button class="chip" data-act="stroke-add" data-s="${k}" ${attrs(tg)}>+ ${esc(name)}</button>`).join('')}</div>` : ''}</div>`;
 }

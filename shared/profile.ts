@@ -218,6 +218,8 @@ export interface Profile {
   doubtsOk?: Record<string, string>;
   /** Auftrag 53: Frage zu wiederholt Ausgelassenem beantwortet (Kennung → Datum der Antwort); erst nach 3 neuen Auslassungen wieder */
   skipAsked?: Record<string, string>;
+  /** Auftrag 57 (Punkt 4): Ersatz in Pausen des Teams (frei gewordener Tag, Teil der Belastung); 'off' = ausdrücklich nicht gewünscht */
+  pauseFill?: 'on' | 'off' | null;
   /** Tests, deren Werte schon in die Schwellen übernommen wurden (Einheiten-IDs) */
   appliedTests?: string[];
   /** Auftrag 49: Werte vor der Übernahme eines Tests (Ergebnis-Karte, Rückgängig) */ testLog?: any[];

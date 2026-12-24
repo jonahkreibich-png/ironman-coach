@@ -122,6 +122,9 @@
 [data-look="neu"] .seg { min-height: var(--tap); }
 [data-look="neu"] .seg button.on, [data-look="neu"] .seg button[aria-pressed="true"], [data-look="neu"] .seg button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
 [data-look="neu"] :is(.link, .term) { min-height: var(--tap); }
+/* Auftrag 57 (Fehlerart A5): „?“ im Feldnamen ist ein Wort im Text – volle Höhe würde ins Feld darunter ragen (WebKit) oder die Beschriftung
+   höher machen als die Nachbarn; Tippfläche seitlich */
+[data-look="neu"] .fld label .term { min-height: 0; padding-inline: 8px; }
 [data-look="neu"] .icon-btn { width: var(--tap); height: var(--tap); border-radius: var(--r-pill); }
 [data-look="neu"] .inp, [data-look="neu"] input.inp, [data-look="neu"] select.inp, [data-look="neu"] textarea.inp { border-radius: var(--r-inner); border: 0; background: var(--card-2); min-height: var(--tap); font-size: var(--fs-body); }
 [data-look="neu"] .fld > label, [data-look="neu"] label > .lbl { font: 600 var(--fs-small)/1.3 var(--f-body); color: var(--ink-2); }
@@ -318,3 +321,24 @@
 [data-look="neu"] .tc-n { white-space: normal; }
 [data-look="neu"] .tc-n small { white-space: nowrap; }
 [data-look="neu"] .tc-t { overflow-wrap: normal; word-break: normal; min-width: 0; }
+
+/* Auftrag 57 (7): Felder im Design „B neu“ – alle 44 px hoch (auch Auswahl), Platz für Hinweis/Fehler fest reserviert (nichts verschiebt sich),
+   der Zeit-Hinweis („= 2 min 5 s pro 100 m“) nur beim Tippen; das Feld zeigt den Wert schon formatiert. Oberstes Feld nicht unter der Kopfzeile. */
+[data-look="neu"] select.inp { height: var(--tap); min-height: var(--tap); padding-block: 0; }
+/* Auftrag 57 (A24): WebKit zeichnet eine Auswahl sonst im eigenen Stil (grauer Rahmen, kleine Ecken) – wie die anderen Felder, Pfeil aus zwei Verläufen (hell/dunkel über --ink-2) */
+[data-look="neu"] select.inp { -webkit-appearance: none; appearance: none; padding-inline-end: 40px; background-image: linear-gradient(45deg, transparent 50%, var(--ink-2) 50%), linear-gradient(135deg, var(--ink-2) 50%, transparent 50%); background-position: calc(100% - 22px) 50%, calc(100% - 16px) 50%; background-size: 6px 6px, 6px 6px; background-repeat: no-repeat; }
+[data-look="neu"] .fgrid .inp { height: var(--tap); }
+[data-look="neu"] .fgrid .tf-hint { display: block; }
+[data-look="neu"] .fgrid .fld:not(:focus-within) .tf-hint:not(.ask) { visibility: hidden; }
+[data-look="neu"] #sheetPanel .inp { scroll-margin-top: 96px; scroll-margin-bottom: 96px; }
+[data-look="neu"] .totals details.more > summary::before { content: '+'; font-weight: 700; }
+[data-look="neu"] .k-done { display: inline-flex; vertical-align: -3px; color: var(--good); }
+[data-look="neu"] .k-done svg { width: 16px; height: 16px; }
+[data-look="neu"] .stroke-blk.card { background: transparent; box-shadow: none; border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+[data-look="neu"] .pr-m .pr-of { display: block; font-size: var(--fs-small); color: var(--ink-3); font-weight: 400; line-height: 1.2; }
+/* zwei Spalten auch auf kleinen Geräten (iPhone SE) und in der Lagen-Karte */
+[data-look="neu"] .fgrid { grid-template-columns: repeat(auto-fill, minmax(min(124px, 100%), 1fr)); }
+[data-look="neu"] .stroke-blk.card { padding: var(--sp-3, 12px); }
+/* reservierte Hinweiszeile genau eine Zeile hoch – erscheint der Hinweis beim Tippen, verschiebt sich nichts (Nachfrage mit Knöpfen ausgenommen) */
+[data-look="neu"] .fgrid > .fld { position: relative; padding-bottom: 20px; }
+[data-look="neu"] .fgrid .tf-hint:not(.ask) { position: absolute; left: 0; right: 0; bottom: 0; min-height: 0; height: 18px; line-height: 18px; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

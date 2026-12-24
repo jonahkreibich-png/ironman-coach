@@ -17,7 +17,7 @@ const state = (sessions: any) => ({ sessions, trend: [], illnessPeriods: [], cus
 test('Lauf-Geh-Wechsel: geschafft (Dauer laut Uhr) → nächste Woche eine Stufe weiter', () => {
   const w = weeksWith('run');
   const planned = w[0].days[1].sessions[0].plannedMinutes;
-  const r = C.weeklyAdjustments(state({ 'w1-b': { completed: true, metrics: { min: planned } } }), w, '2026-10-18', {});
+  const r = C.weeklyAdjustments(state({ 'w1-b': { completed: true, metrics: { min: planned } } }), w, '2026-10-18', { now: Date.parse('2026-10-18T20:00:00Z') });
   const up = r.adjustments.filter((a: any) => /stage/.test(a.id));
   expect(up.length).toBe(2);
   expect(up[0].set.stage.n).toBe(3);
@@ -27,16 +27,16 @@ test('Lauf-Geh-Wechsel: geschafft (Dauer laut Uhr) → nächste Woche eine Stufe
 test('Lauf-Geh-Wechsel: zu hart (RPE 9) oder ohne Daten → Stufe bleibt', () => {
   const w = weeksWith('run');
   for (const st of [{ completed: true, rpe: 9 }, { completed: true }]) {
-    const r = C.weeklyAdjustments(state({ 'w1-b': st }), w, '2026-10-18', {});
+    const r = C.weeklyAdjustments(state({ 'w1-b': st }), w, '2026-10-18', { now: Date.parse('2026-10-18T20:00:00Z') });
     expect(r.adjustments.filter((a: any) => /stage/.test(a.id))).toEqual([]);
     expect(r.adjustments.find((a: any) => a.type === 'note').reason).toMatch(/Stufe bleibt/);
   }
 });
 test('Kraul lernen: Uhr misst in 2 Einheiten 50 m am Stück → nächste Stufe mit 50-m-Stücken (einmal reicht nicht)', () => {
   const w = weeksWith('swim');
-  const once = C.weeklyAdjustments({ ...state({ 'w1-b': { completed: true, activityId: 'a1' } }), activities: { a1: { swim: { longestContinuousM: 50, longestCrawlM: 50 } } } }, w, '2026-10-18', {});
+  const once = C.weeklyAdjustments({ ...state({ 'w1-b': { completed: true, activityId: 'a1' } }), activities: { a1: { swim: { longestContinuousM: 50, longestCrawlM: 50 } } } }, w, '2026-10-18', { now: Date.parse('2026-10-18T20:00:00Z') });
   expect(once.adjustments.find((a: any) => /stage/.test(a.id))).toBeUndefined();
-  const r = C.weeklyAdjustments({ ...state({ 'w1-a': { completed: true, activityId: 'a0' }, 'w1-b': { completed: true, activityId: 'a1' } }), activities: { a0: { swim: { longestContinuousM: 50, longestCrawlM: 50 } }, a1: { swim: { longestContinuousM: 50, longestCrawlM: 50 } } } }, w, '2026-10-18', {});
+  const r = C.weeklyAdjustments({ ...state({ 'w1-a': { completed: true, activityId: 'a0' }, 'w1-b': { completed: true, activityId: 'a1' } }), activities: { a0: { swim: { longestContinuousM: 50, longestCrawlM: 50 } }, a1: { swim: { longestContinuousM: 50, longestCrawlM: 50 } } } }, w, '2026-10-18', { now: Date.parse('2026-10-18T20:00:00Z') });
   const up = r.adjustments.find((a: any) => /stage/.test(a.id));
   expect(up.set.stage.n).toBe(3);
   expect(up.set.description).toMatch(/\d×50 m Kraul/);
@@ -46,7 +46,7 @@ test('Feste Einheit: Engine ändert sie nicht (Ampel, Umfang, Stufe)', () => {
   const w = weeksWith('run');
   const planned = w[0].days[1].sessions[0].plannedMinutes;
   const adjustments = { 'user-1': { id: 'user-1', type: 'modify', sessionId: 'w2-a', set: { locked: true }, createdAt: 1 } };
-  const r = C.weeklyAdjustments({ ...state({ 'w1-b': { completed: true, metrics: { min: planned } } }), adjustments }, w, '2026-10-18', {});
+  const r = C.weeklyAdjustments({ ...state({ 'w1-b': { completed: true, metrics: { min: planned } } }), adjustments }, w, '2026-10-18', { now: Date.parse('2026-10-18T20:00:00Z') });
   expect(r.adjustments.some((a: any) => a.sessionId === 'w2-a')).toBe(false);
   expect(r.adjustments.some((a: any) => a.sessionId === 'w2-b')).toBe(true);
   expect(C.isLocked(C.applyAdjustments(w, adjustments), 'w2-a')).toBe(true);

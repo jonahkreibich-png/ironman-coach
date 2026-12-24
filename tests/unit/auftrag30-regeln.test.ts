@@ -121,13 +121,13 @@ describe('„Härter als geplant“ fließt in den nächsten Tag ein (nie zwei h
     const easy = pair.d.sessions.find((s: any) => !C.isHard(s) && ['run', 'bike'].includes(s.sport));
     const W2 = world('olympisch-erfahren', pair.nx.date);
     W2.state.sessions[easy.id] = { completed: true, metrics: { min: '50' }, asPlanned: false, changed: { kind: 'harder', zone: 5 } };
-    const adj = C.dailyAdjustments(W2.state, W2.plan.weeks, pair.nx.date, {});
+    const adj = C.dailyAdjustments(W2.state, W2.plan.weeks, pair.nx.date, { now: Date.parse(pair.nx.date + 'T06:00:00Z') });
     const h = adj.filter((a: any) => /^harder-/.test(a.id));
     expect(h.length).toBeGreaterThan(0);
     expect(h[0].set.title).toMatch(/^Zone 2 statt: /);
     // so wie geplant: nichts
     W2.state.sessions[easy.id] = { completed: true, metrics: { min: '50' }, asPlanned: true };
-    expect(C.dailyAdjustments(W2.state, W2.plan.weeks, pair.nx.date, {}).filter((a: any) => /^harder-/.test(a.id))).toEqual([]);
+    expect(C.dailyAdjustments(W2.state, W2.plan.weeks, pair.nx.date, { now: Date.parse(pair.nx.date + 'T06:00:00Z') }).filter((a: any) => /^harder-/.test(a.id))).toEqual([]);
   });
 });
 

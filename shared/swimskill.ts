@@ -198,7 +198,13 @@ export function swimSkillUpdate(profile: any, weeks: any[], adjustments: any, to
       let b: any = W.build(spec);
       // Auftrag 36: in der Erholungswoche bleibt die kürzere Dauer (wie bei „Stufe wiederholen“ in core.ts, Entscheidung 576)
       const wk = eff.find((w: any) => (w.days || []).some((x: any) => x.date === d.date));
-      if (wk && wk.isRecoveryWeek && s.plannedMinutes && b.plannedMinutes > s.plannedMinutes + 2) { const sc = W.rebuildScaled({ ...s, ...b }, s.plannedMinutes / b.plannedMinutes); if (sc && sc.plannedMinutes < b.plannedMinutes) b = { ...b, ...sc, stage: b.stage, zone: b.zone }; }
+      // Auftrag 57: in jeder Woche – eine neue Stufe macht die geplante Einheit nicht länger (wie Auftrag 54 P9 bei den Schlüsseleinheiten);
+      // vorher wurde aus 52 min Schwimmen 57 min, und die Woche verlangte dann ein zweites Schwimmen (Prüfer minFreq, Fehlerart S6)
+      if (wk && s.plannedMinutes && b.plannedMinutes > s.plannedMinutes + (wk.isRecoveryWeek ? 2 : 0)) {
+        let sc: any = null;
+        for (let f = s.plannedMinutes / b.plannedMinutes; f > 0.5; f -= 0.03) { sc = W.rebuildScaled({ ...s, ...b }, f); if (!sc || sc.plannedMinutes <= s.plannedMinutes) break; }
+        if (sc && sc.plannedMinutes < b.plannedMinutes) b = { ...b, ...sc, stage: b.stage, zone: b.zone };
+      }
       adj.push({ id: `${g}-${s.id}`, group: g, type: 'modify', sessionId: s.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec, stage: b.stage || null, zone: b.zone },
         what: `${s.title} → ${b.title}`, reason: 'Stufe an deine Werte angepasst' });
     }

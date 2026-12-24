@@ -77,7 +77,7 @@ export interface Spec {
   /** Auftrag 18: kurze Hinweise (Verpflegung, Hitze, Technik …), je eine Zeile */
   notes?: string[];
   /** Auftrag 19: Form aus der Einheiten-Bibliothek (shared/workoutlib.ts) und Stufe der Leiter; label z. B. „Halbmarathon-Tempo“ */
-  lib?: { key: string; stage: number; label?: string } | null;
+  lib?: { key: string; stage: number; label?: string; /** Auftrag 57: Familie, Stufe im Stand, Grund, letzte Einheit der Familie, Vergleichs-Einheit */ fam?: string; step?: number; standWhy?: string; last?: string | null; compare?: boolean } | null;
 }
 
 /* ---------- Tempo je Zone ---------- */
@@ -671,6 +671,16 @@ export function scaleSpec(spec: Spec, f: number): Spec {
 }
 export function rebuildScaled(session: any, f: number): any {
   if (!session || !session.spec) return null;
+  // Auftrag 57 (Fehlerart S6): Schlüsseleinheit mit Stand (lib.fam) – der Hauptteil gehört dem Stand; länger oder kürzer zuerst über Ein- und
+  // Auslaufen (Einlaufen mindestens 10, Auslaufen mindestens 5 min). Nur wenn das zum Kürzen nicht reicht, wird auch der Hauptteil kürzer.
+  // Eine Stelle für alle, die Einheiten skalieren (Wochenanpassung, Wochensteigerung, Tagesgrenzen …).
+  if (session.spec.lib && session.spec.lib.fam && session.sport !== 'swim' && session.plannedMinutes) {
+    const target = Math.round(session.plannedMinutes * f); const sp = JSON.parse(JSON.stringify(session.spec)); let d = target - totals(sp).min;
+    for (const [part, lo] of [['warm', 10], ['cool', 5]] as [Step['part'], number][]) { const st = sp.steps.find((q: Step) => q.part === part && !q.reps && q.min != null); if (!st || !d) continue;
+      const nm = Math.max(lo, Math.min((st.min || 0) + 30, (st.min || 0) + d)); d -= nm - (st.min || 0); st.min = nm; if (d >= 0) break; }
+    const bk = build(sp);
+    if (Math.abs(bk.plannedMinutes - target) <= 3 || (f > 1 && bk.plannedMinutes > session.plannedMinutes)) return { title: bk.title, plannedMinutes: bk.plannedMinutes, plannedKm: bk.plannedKm ?? null, description: bk.description, spec: bk.spec, ...(bk.zone ? { zone: bk.zone } : {}) };
+  }
   let b = build(scaleSpec(session.spec, f));
   // Auftrag 17: eine harte Einheit (kein Test) wird nicht kürzer als 25 min gekürzt, sonst bleibt vom Hauptteil nur ein Stück übrig
   if (b.hard && session.spec.kind !== 'test' && session.sport !== 'swim' && b.plannedMinutes < 25 && (session.plannedMinutes || 0) >= 25) {
@@ -823,7 +833,7 @@ export function runLadderStart(continuousMin: number | null | undefined): number
 /* Anteil Brust beim Auffüllen je Stufe (Kraul-Weg): je weiter, desto mehr Kraul */
 const BREAST_SHARE = [0.8, 0.7, 0.6, 0.5, 0.35, 0.2, 0, 0];
 export const SWIM_STAGE_M = [0, 0, 25, 50, 100, 200, 400, 800];
-export function swimLearn(ctx: PaceCtx, stage: { ladder: 'swim' | 'swimBreast'; n: number; breast?: boolean; pull?: number | null }, why?: string, fillMin?: number): Spec {
+export function swimLearn(ctx: PaceCtx, stage: { ladder: 'swim' | 'swimBreast'; n: number; breast?: boolean; pull?: number | null; probe?: number | null }, why?: string, fillMin?: number): Spec {
   const L = stage.ladder === 'swimBreast' ? SWIM_BREAST_LADDER : SWIM_LADDER;
   const n = Math.min(stage.n, L.length - 1);
   const st = L[n] as any;
@@ -837,10 +847,14 @@ export function swimLearn(ctx: PaceCtx, stage: { ladder: 'swim' | 'swimBreast'; 
   const haveBuoy = (ctx.gear || []).includes('buoy');
   const pullM = haveBuoy && stage.ladder === 'swim' && stage.pull && stage.pull > stageLen && n >= 2 && n <= 5 ? Math.min(Math.floor(stage.pull / 25) * 25, stageLen * 2) : 0;
   const pull = pullM ? S('main', { reps: 4, m: pullM, zone: 2, mode: 'pull', restSec: 30, note: 'Beine ruhig, lange Züge, gleichmäßig ausatmen' }) : null;
+  // Auftrag 57 (Punkt 6): sitzt die Stufe (stage.probe aus plangen), ein Versuchs-Stück Richtung nächste Stufe – sonst kann die Strecke
+  // für die nächste Stufe nie gezeigt werden (Nutzer 1: seit November jede Einheit 100-m-Stücke, die nächste Stufe braucht 200 m am Stück)
+  const nextM = SWIM_STAGE_M[n + 1] || 0;
+  const probe = stage.ladder === 'swim' && stage.probe && nextM > stageLen ? S('main', { reps: 1, m: Math.min(nextM, stage.probe), zone: 2, mode: 'crawl', restSec: 60, note: `Versuch: ruhig am Stück, so weit es sauber geht (die nächste Stufe kommt nach 2-mal ${nextM} m)` }) : null;
   const kick: Step[] = [];
   const spec: Spec = { sport: 'swim', kind: 'swimlearn', ctx, stage: { ...stage }, why,
     tip: st.tip + ` Am Ende trägst du die längste Strecke Kraul am Stück ein${haveBuoy ? ' (und getrennt mit Pull Buoy)' : ''}: Danach stuft die App dich passend ein.`,
-    steps: [S('warm', { m: br ? 200 : st.warm || 100, zone: 1, mode: stage.ladder === 'swimBreast' || br ? 'breast' : 'easy' }), ...kick, ...st.main.map((x: Step) => ({ ...x })), ...(pull ? [pull] : []), ...(br ? [endu] : []), S('cool', { m: 100, zone: 1, mode: br ? 'breast' : 'easy' })] };
+    steps: [S('warm', { m: br ? 200 : st.warm || 100, zone: 1, mode: stage.ladder === 'swimBreast' || br ? 'breast' : 'easy' }), ...kick, ...st.main.map((x: Step) => ({ ...x })), ...(probe ? [probe] : []), ...(pull ? [pull] : []), ...(br ? [endu] : []), S('cool', { m: 100, zone: 1, mode: br ? 'breast' : 'easy' })] };
   // länger schwimmen: auffüllen mit Brust und Kraul/Pull Buoy im Verhältnis der Stufe (Kraul-Stücke so lang wie die Stufe)
   if (fillMin) {
     spec.fillMin = fillMin;

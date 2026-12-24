@@ -101,7 +101,9 @@ export async function collectInputs(page: Page, place: string): Promise<InputInf
       if (!sel) { const parts = ['ch', 'k', 'f', 'i', 'p', 'q', 'g'].filter(k => ds[k] != null).map(k => `[data-${k}="${CSS.escape(String(ds[k]))}"]`); sel = 'input' + parts.join(''); if (document.querySelectorAll(sel).length !== 1) sel = ''; }
       const lab = (el.labels && el.labels[0] ? el.labels[0].textContent : '') || el.getAttribute('aria-label') || el.placeholder || '';
       out.push({ sel, label: lab.replace(/\s+/g, ' ').trim().slice(0, 60), type, inputmode: el.getAttribute('inputmode') || '', lo: ds.lo != null ? +ds.lo : null, hi: ds.hi != null ? +ds.hi : null,
-        int: ds.int === '1', tf: ds.tfkind || null, kb: ds.kb || null, sign: !!(el.parentElement && el.parentElement.querySelector('[data-act="sign-flip"]')), key: ds.k || ds.f || ds.q || null,
+        int: ds.int === '1', tf: ds.tfkind || null, kb: ds.kb || null, /* Auftrag 57 (Fehlerart T32): dieselbe Regel wie der Knopf in der App (web/src/kit.ts, on('sign-flip')): ein ±-Knopf gehört zu dem
+           Feld, das sein Elternteil enthält – nicht nur ein direkter Nachbar (die Einheit im Feld legt eine Hülle um das Feld) */
+        sign: Array.from(document.querySelectorAll('[data-act="sign-flip"]')).some(b => !!b.parentElement && b.parentElement.querySelector('input') === el), key: ds.k || ds.f || ds.q || null,
         numeric: ['numeric', 'decimal', 'tel'].includes((el.getAttribute('inputmode') || '').toLowerCase()) || type === 'number' || ds.lo != null || !!ds.tfkind || !!ds.kb });
     }
     return out;
@@ -138,7 +140,8 @@ export async function typeLikePhone(page: Page, f: InputInfo, text: string, plat
   if (neg && !f.sign) return 'untypeable';
   await el.click(); await el.fill('');
   if (body) await el.pressSequentially(body, { delay: 2 });
-  if (neg) { await el.blur(); await page.locator(f.sel).first().locator('xpath=..').locator('[data-act="sign-flip"]').click(); }
+  // nächster Vorfahr mit ±-Knopf (Fehlerart T32: nicht nur das direkte Elternteil)
+  if (neg) { await el.blur(); await el.locator('xpath=ancestor::*[*[@data-act="sign-flip"]][1]/*[@data-act="sign-flip"]').first().click(); }
   else await el.blur();
   return 'typed';
 }
@@ -173,7 +176,8 @@ export async function watchErrors(page: Page): Promise<{ errors: string[]; toast
 export function screenText(page: Page): Promise<string> {
   return page.evaluate(() => ['#app', '#sheetPanel', '#subPanel', '#toast'].map(s => {
     const e = document.querySelector(s) as HTMLElement | null; if (!e || e.offsetParent === null) return '';
-    const labels = [...e.querySelectorAll('label[for]')] as HTMLElement[]; const keep = labels.map(l => l.style.display);
+    // Auftrag 57 (Fehlerart T33): die Einheit im Feld (.inp-u > .u) gehört wie die Beschriftung zum Feld – die Zahl steht im Feld
+    const labels = [...e.querySelectorAll('label[for], .inp-u > .u')] as HTMLElement[]; const keep = labels.map(l => l.style.display);
     labels.forEach(l => { l.style.display = 'none'; });
     try { return e.innerText; } finally { labels.forEach((l, i) => { l.style.display = keep[i]; }); }
   }).join('\n'));
@@ -515,13 +519,17 @@ export async function doubleMarker(page: Page): Promise<string[]> {
       }
       return null;
     };
+    // Auftrag 57 (Fehlerart T33): ein eigener Vorsatz (::before, z. B. „+“ vor „Weitere Werte“) ist kein Browser-Pfeil – ohne ihn messen
+    const nob = document.createElement('style'); nob.textContent = '.__dm-nob::before { content: none !important; }'; document.head.appendChild(nob);
     for (const s of Array.from(root.querySelectorAll('summary')) as HTMLElement[]) {
       if (!s.querySelector('.chev') || !s.getClientRects().length || s.closest('[hidden]')) continue;
-      const cs = getComputedStyle(s); const left = firstLeft(s); if (left == null) continue;
+      s.classList.add('__dm-nob');
+      const cs = getComputedStyle(s); const left = firstLeft(s); s.classList.remove('__dm-nob'); if (left == null) continue;
       const inner = s.getBoundingClientRect().left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
       const browserArrow = cs.direction !== 'rtl' && cs.textAlign !== 'center' && left - inner > 6;
       if (browserArrow) out.push(`Zwei Pfeile: ${(s.parentElement?.className || 'details').toString().trim().split(/\s+/)[0]} „${(s.textContent || '').trim().slice(0, 30)}“`);
     }
+    nob.remove();
     return [...new Set(out)].slice(0, 10);
   });
 }

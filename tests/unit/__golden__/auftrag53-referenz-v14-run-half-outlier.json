@@ -163,7 +163,7 @@
      "label": "Schwellen-Pace",
      "raw": 377.5358,
      "weight": 0.65,
-     "value": "6:18/km",
+     "value": "6:30/km",
      "marks": [
       [
        "need",
@@ -184,7 +184,7 @@
      "label": "Effizienz locker",
      "raw": 369.4737,
      "weight": 0,
-     "value": "0,90 m pro Herzschlag (≈ 6:09/km an der Schwelle)",
+     "value": "0,90 m pro Herzschlag",
      "marks": []
     },
     {
@@ -234,7 +234,7 @@
  "prog": {
   "ok": true,
   "sources": {
-   "thrSec": 378,
+   "thrSec": 390,
    "basis": "hard",
    "date": "2026-10-26",
    "ageDays": 21,
@@ -242,62 +242,62 @@
    "extrapolated": false,
    "uncertain": false,
    "reason": "Laufen: kein Test, nur ein harter Lauf",
-   "text": "Schwelle 6:18/km, geschätzt aus deinem Tempolauf vom 26.10.",
+   "text": "Schwelle 6:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst.",
    "test": "Ein 30-min-Test macht die Prognose genauer."
   },
   "missing": [
    "Ein 30-min-Lauftest macht die Lauf-Prognose genauer."
   ],
-  "confidence": "niedrig",
+  "confidence": "mittel",
   "confReasons": [
    "Laufen: kein Test, nur ein harter Lauf",
    "Wettkampf in 19 Wochen: bis dahin kann sich viel ändern"
   ],
   "total": {
    "label": "Halbmarathon im Frühjahr",
-   "best": 8438.0278,
-   "low": 7820.5387,
-   "high": 9364.2616
+   "best": 8734.8584,
+   "low": 8117.935,
+   "high": 9660.2434
   },
   "parts": [
    {
     "label": "Laufen",
     "sport": "run",
-    "best": 8438.0278,
-    "low": 7820.5387,
-    "high": 9364.2616
+    "best": 8734.8584,
+    "low": 8117.935,
+    "high": 9660.2434
    }
   ],
   "race": {
    "date": "2027-03-28",
    "total": {
     "label": "Halbmarathon im Frühjahr",
-    "best": 8112.469,
-    "low": 7502.9125,
-    "high": 9026.8037
+    "best": 8358.0266,
+    "low": 7749.1177,
+    "high": 9271.39
    },
    "parts": [
     {
      "label": "Laufen",
      "sport": "run",
-     "best": 8112.469,
-     "low": 7502.9125,
-     "high": 9026.8037
+     "best": 8358.0266,
+     "low": 7749.1177,
+     "high": 9271.39
     }
    ],
    "bike": null,
    "notes": [],
    "weeks": 19,
    "horizon": "mittel",
-   "confidence": "niedrig",
+   "confidence": "mittel",
    "approx": null,
    "growth": [
     {
      "sport": "run",
-     "level": "Fortgeschritten",
-     "gain": 0.0282,
-     "from": 2.6488,
-     "to": 2.7251,
+     "level": "Einsteiger",
+     "gain": 0.0328,
+     "from": 2.5641,
+     "to": 2.6507,
      "ceiling": 3.2835,
      "years": 0.3422,
      "basis": "typisch",
@@ -309,30 +309,30 @@
     {
      "label": "5 km",
      "sport": "run",
-     "best": 1768.3037,
-     "low": 1635.4365,
-     "high": 1967.6045
+     "best": 1821.2521,
+     "low": 1688.5681,
+     "high": 2020.2781
     },
     {
      "label": "10 km",
      "sport": "run",
-     "best": 3676.3229,
-     "low": 3400.0905,
-     "high": 4090.6714
+     "best": 3787.6021,
+     "low": 3511.6632,
+     "high": 4201.5104
     },
     {
      "label": "Halbmarathon",
      "sport": "run",
-     "best": 8111.4501,
-     "low": 7501.9702,
-     "high": 9025.67
+     "best": 8356.9769,
+     "low": 7748.1445,
+     "high": 9270.2256
     },
     {
      "label": "Marathon",
      "sport": "run",
-     "best": 18121.8623,
-     "low": 16760.2178,
-     "high": 20164.329
+     "best": 18670.3959,
+     "low": 17310.198,
+     "high": 20710.6927
     }
    ]
   },
@@ -340,30 +340,30 @@
    {
     "label": "5 km",
     "sport": "run",
-    "best": 1820.9265,
-    "low": 1687.6724,
-    "high": 2020.8078
+    "best": 1884.302,
+    "low": 1751.218,
+    "high": 2083.928
    },
    {
     "label": "10 km",
     "sport": "run",
-    "best": 3786.9178,
-    "low": 3509.7937,
-    "high": 4202.6039
+    "best": 3920.1329,
+    "low": 3643.2628,
+    "high": 4335.4381
    },
    {
     "label": "Halbmarathon",
     "sport": "run",
-    "best": 8436.9551,
-    "low": 7819.5444,
-    "high": 9363.0711
+    "best": 8733.7479,
+    "low": 8116.903,
+    "high": 9659.0152
    },
    {
     "label": "Marathon",
     "sport": "run",
-    "best": 18883.2675,
-    "low": 17501.4027,
-    "high": 20956.0646
+    "best": 19547.5377,
+    "low": 18166.9392,
+    "high": 21618.4354
    }
   ],
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller.",
@@ -371,7 +371,7 @@
    "Eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 7 min schneller."
   ],
   "basis": [
-   "Laufen: Schwelle 6:18/km, geschätzt aus deinem Tempolauf vom 26.10."
+   "Laufen: Schwelle 6:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst."
   ],
   "assumptions": [
    "Laufen 21,1 km: Riegel-Exponent 1,07 (längster Lauf 90 min)."

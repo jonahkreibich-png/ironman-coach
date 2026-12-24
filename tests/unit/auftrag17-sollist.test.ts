@@ -53,7 +53,7 @@ describe('geplant 100 m, gemacht 50 m: nie 100 m als Leistung', () => {
   });
   test('Wochen-Anpassung: Stufe passend zu 50 m (keine 100-m-Stücke)', () => {
     const { state } = world();
-    const r = C.weeklyAdjustments(state, weeks, '2026-10-25', { planMeta: {} });
+    const r = C.weeklyAdjustments(state, weeks, '2026-10-25', { now: Date.parse('2026-10-25T20:00:00Z'), planMeta: {} });
     const st = r.adjustments.filter((a: any) => /-stage-/.test(a.id));
     expect(st.length).toBeGreaterThan(0);
     st.forEach((a: any) => { expect(a.set.stage.n).toBe(3); expect(a.set.description).not.toMatch(/100 m Kraul/); });

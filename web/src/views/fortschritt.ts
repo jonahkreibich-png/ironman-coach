@@ -215,7 +215,7 @@ function scoreDetail(sport: string, p: SheetPeriod): DetailSrc | null {
   return { id: 'score-' + sport, title: sportLabel(sport) + '-Score', tone: 'info', color: col, value: String(s.score), unit: 'von 100',
     side: `<span class="small muted" style="text-align:right" data-level>${esc(s.measured == null ? 'Schätzwert' : s.level)}<br><span data-range>${esc(s.rangeText)}</span></span>`, attr: 'data-score-sheet',
     text: s.measured == null ? 'Geschätzt aus deinem Profil – ein Test macht den Score genau.' : '', helps: gains.length ? gains.slice(0, 2) : helpsFor('score'),
-    pts, series: [{ key: 'v', name: sportLabel(sport) + '-Score', color: col }], minSpan: 20, floor: 0,
+    pts, series: [{ key: 'v', name: sportLabel(sport) + '-Score', color: col }], minSpan: 20, floor: 0, few: t('trend.sheetFewTest'),
     marks: chartMarks({ weeks: PLAN.weeks || [], state: STATE, activities: (d.activities || []).filter((a: any) => a && a.sport === sport), illness: STATE.illnessPeriods || [], goals: d.goals }, '0000-01-01', d.today),
     today: d.today, first, extra };
 }

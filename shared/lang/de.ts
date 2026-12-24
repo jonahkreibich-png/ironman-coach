@@ -173,7 +173,7 @@ export const de: Record<string, string> = {
   'quick.improved': 'Was hat sich verbessert?', 'quick.goal': 'Wie läuft es mit dem Ziel?',
 
   /* ---------- Fortschritt ---------- */
-  'trend.title': 'Trends', 'trend.aside': 'antippen für den Verlauf', 'trend.new': 'neu', 'trend.helps': 'Was hilft', 'trend.values': 'Alle Werte ({n})', 'trend.sheetEmpty': 'Für diesen Verlauf gibt es noch keine Werte.', 'trend.sheetFew': 'In diesem Zeitraum gibt es zu wenige Werte. Wähle einen längeren Zeitraum.', 'trend.period': 'Zeitraum: {p}. Tippe auf einen Verlauf für einzelne Werte.',
+  'trend.title': 'Trends', 'trend.aside': 'antippen für den Verlauf', 'trend.new': 'neu', 'trend.helps': 'Was hilft', 'trend.values': 'Alle Werte ({n})', 'trend.sheetEmpty': 'Für diesen Verlauf gibt es noch keine Werte.', 'trend.sheetFew': 'In diesem Zeitraum gibt es zu wenige Werte. Wähle einen längeren Zeitraum.', 'trend.sheetFew3': 'Noch zu wenig Werte. Mit den nächsten Einheiten kommen mehr dazu.', 'trend.sheetFewTest': 'Noch zu wenig Werte, nach dem nächsten Test mehr.', 'trend.period': 'Zeitraum: {p}. Tippe auf einen Verlauf für einzelne Werte.',
   'trend.p.4w': '4 Wochen', 'trend.p.3m': '3 Monate', 'trend.p.1y': '1 Jahr',
   'trend.g.goal': 'Ziel und Plan', 'trend.g.recovery': 'Erholung', 'trend.g.fitness': 'Fitness', 'trend.g.efficiency': 'Effizienz', 'trend.g.intensity': 'Intensitätsverteilung',
   'trend.g.swim': 'Schwimmen', 'trend.g.bests': 'Bestwerte', 'trend.g.long': 'Lange Einheiten', 'trend.g.relations': 'Zusammenhänge',

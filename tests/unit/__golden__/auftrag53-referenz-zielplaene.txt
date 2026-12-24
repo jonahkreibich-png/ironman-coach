@@ -1151,7 +1151,7 @@
 2026-12-28 base: - s45:technique+r30:easy s30:strength r60:easy r45:easy+s30:strength b45:long r105:long
 2027-01-04 base R: f90:team - s25:strength+r45:easy - f90:game+s26:technique b45:long+r35:easy r65:long
 2027-01-11 build: f90:team r53:threshold - r60:easy f90:game+r45:easy b45:long+s45:strength r100:long+s38:technique
-2027-01-18 build: f90:team r58:threshold - r60:easy f90:game+r45:easy b45:long+s45:strength r105:long+s40:technique
+2027-01-18 build: f90:team r56:threshold - r60:easy f90:game+r45:easy b45:long+s45:strength r105:long+s40:technique
 2027-01-25 build R: f90:team - s25:strength+r50:easy - f90:game+s29:technique b45:long+r35:easy r65:long
 2027-02-01 build: f90:team r52:vo2 - r60:easy f90:game+r45:easy b45:long+s45:strength r105:long+s43:technique
 2027-02-08 build: f90:team r45:threshold+s30:strength - r60:easy f90:game+r45:easy b45:long+s30:strength r105:long+s40:technique
@@ -1169,7 +1169,7 @@
 2026-12-28 base: - s47:technique+r25:easy s30:strength r60:easy r45:easy+s30:strength b85:long r100:long
 2027-01-04 base R: f90:team - s25:strength+r45:easy - f90:game+s33:technique b55:long+r40:easy r60:long
 2027-01-11 build: f90:team r53:threshold - r55:easy f90:game+r45:easy b70:long+s48:technique r100:long+s45:strength
-2027-01-18 build: f90:team r58:threshold - r60:easy f90:game+r45:easy b75:long+s52:technique r105:long+s45:strength
+2027-01-18 build: f90:team r56:threshold - r60:easy f90:game+r45:easy b75:long+s52:technique r105:long+s45:strength
 2027-01-25 build R: f90:team - s25:strength+r50:easy - f90:game+s31:technique b50:long+r40:easy r65:long
 2027-02-01 build: f90:team r52:vo2 - r60:easy f90:game+r45:easy b75:long+s53:technique r105:long+s45:strength
 2027-02-08 build: f90:team r45:threshold+s30:strength - r60:easy f90:game+r45:easy b75:long+s51:technique r105:long+s30:strength
@@ -1674,11 +1674,11 @@
 2027-03-29 build: - b63:sweetspot s48:technique r37:threshold s46:endurance+r20:easy b105:long+r20:easy r55:long+b40:easy
 2027-04-05 build: - b69:threshold b40:easy+r25:easy s48:css+r20:easy r30:easy b110:long+r10:easy r35:easy+s47:technique
 2027-04-12 build R: - s31:technique+r30:easy b65:easy s29:endurance r30:easy b65:long r40:long
-2027-04-19 build: - b53:overunder s51:endurance r48:threshold s48:technique+r20:easy b110:long+r20:easy r50:long+b45:easy
+2027-04-19 build: - b53:overunder s51:endurance r50:threshold s48:technique+r20:easy b110:long+r20:easy r50:long+b45:easy
 2027-04-26 build: - b54:force s49:technique r40:threshold s48:endurance+r25:easy b110:long+r25:easy r55:long+b45:easy
 2027-05-03 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-05-10 build: - b54:force s50:technique+r25:easy r41:fartlek s50:endurance+r25:easy b105:long+r15:easy r40:easy+b45:easy
-2027-05-17 build: - b69:sweetspot s51:endurance r49:threshold s47:technique+r20:easy b110:long+r25:easy r60:long+b40:easy
+2027-05-17 build: - b69:sweetspot s51:endurance r50:threshold s47:technique+r20:easy b110:long+r25:easy r60:long+b40:easy
 2027-05-24 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
 2027-05-31 specific: - b55:racepace r35:easy s45:css+b30:easy r35:easy b110:long+r35:easy r60:long+s47:technique
 2027-06-07 specific: - b63:sweetspot b45:easy+r30:easy s44:css+r30:easy r35:easy b110:long+r15:easy r40:easy+s48:technique
@@ -1731,7 +1731,7 @@
 2027-05-03 build: - b53:overunder b45:easy+r25:easy s50:css r30:easy b110:long+r30:easy r55:long+s48:technique
 2027-05-10 build: - b54:force s50:endurance+r25:easy r38:fartlek s49:technique+r25:easy b110:long+r15:easy r40:easy+b45:easy
 2027-05-17 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
-2027-05-24 build: - b54:force s50:technique r49:threshold s48:endurance+r25:easy b110:long+r25:easy r55:long+b45:easy
+2027-05-24 build: - b54:force s50:technique r50:threshold s48:endurance+r25:easy b110:long+r25:easy r55:long+b45:easy
 2027-05-31 build: - b69:sweetspot s51:endurance r50:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b40:easy
 2027-06-07 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
 2027-06-14 specific: - b55:racepace r30:easy+b30:easy s45:css+r30:easy r35:easy b110:long+r15:easy r40:easy+s47:technique
@@ -1796,7 +1796,7 @@
 2027-06-21 build: - b54:force s50:technique r34:fartlek s48:endurance+r25:easy b110:long+r25:easy r55:long+b45:easy
 2027-06-28 build: - b69:sweetspot b40:easy+r30:easy s48:css r30:easy b110:long+r30:easy r55:long+s47:technique
 2027-07-05 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
-2027-07-12 specific: - b55:racepace s51:endurance r49:threshold s47:technique+r25:easy b110:long+r15:easy r40:easy+b30:easy
+2027-07-12 specific: - b55:racepace s51:endurance r50:threshold s47:technique+r25:easy b110:long+r15:easy r40:easy+b30:easy
 2027-07-19 specific: - b63:sweetspot s48:technique+r25:easy b45:easy+r30:racepace s48:endurance b110:long+r35:easy r65:long
 2027-07-26 specific R: - s34:endurance+r35:easy b70:easy s33:technique r35:easy b70:long r45:long
 2027-08-02 specific: - b69:threshold s51:technique b40:easy+r37:threshold s50:endurance+r25:easy b110:long+r35:easy r65:long
@@ -1864,7 +1864,7 @@
 2027-07-26 build: - b69:sweetspot b40:easy+r30:easy s50:css r30:easy b110:long+r30:easy r50:long+s48:technique
 2027-08-02 build: - b63:threshold s49:technique r41:fartlek s48:endurance+r25:easy b110:long+r25:easy r60:long+b45:easy
 2027-08-09 specific R: - s34:endurance+r35:easy b70:easy s33:technique r35:easy b70:long r45:long
-2027-08-16 specific: - b55:racepace s49:technique+r25:easy r49:threshold s48:endurance+r25:easy b110:long+r15:easy r40:easy+b30:easy
+2027-08-16 specific: - b55:racepace s49:technique+r25:easy r50:threshold s48:endurance+r25:easy b110:long+r15:easy r40:easy+b30:easy
 2027-08-23 specific: - b63:sweetspot s51:endurance b45:easy+r30:racepace s48:technique+r25:easy b110:long+r35:easy r65:long
 2027-08-30 specific R: - s37:endurance+r35:easy b70:easy s34:technique r35:easy b70:long r45:long
 2027-09-06 specific: - b69:threshold s47:technique b40:easy+r37:threshold s44:endurance+r30:easy b110:long+r35:easy r65:long
@@ -1902,10 +1902,10 @@
 2027-03-29 base: - b70:sweetspot b40:easy+r30:easy s51:css r35:progression b105:long+r35:easy r60:long+s49:technique
 2027-04-05 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-04-12 build: - b54:force s50:technique+r25:easy r40:threshold s48:endurance+r25:easy b110:long+r15:easy r40:easy+b45:easy
-2027-04-19 build: - b52:force s51:endurance r49:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
+2027-04-19 build: - b52:force s51:endurance r50:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
 2027-04-26 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
 2027-05-03 build: - b69:sweetspot b40:easy+r35:easy s50:css r35:easy b110:long+r35:easy r65:long+s48:technique
-2027-05-10 build: - b63:threshold s50:endurance+r25:easy r48:threshold s49:technique+r25:easy b105:long+r15:easy r40:easy+b45:easy
+2027-05-10 build: - b63:threshold s50:endurance+r25:easy r50:threshold s49:technique+r25:easy b105:long+r15:easy r40:easy+b45:easy
 2027-05-17 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-05-24 build: - b62:overunder s50:technique r45:threshold s48:endurance+r25:easy b110:long+r30:easy r65:long+b45:easy
 2027-05-31 build: - b67:force s51:endurance r47:fartlek s47:technique+r25:easy b110:long+r25:easy r65:long+b40:easy
@@ -1964,15 +1964,15 @@
 2027-04-26 base: - b70:sweetspot b40:easy+r30:easy s51:css r35:easy b105:long+r31:hills r60:long+s49:technique
 2027-05-03 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-05-10 build: - b54:force s50:technique+r25:easy r40:threshold s48:endurance+r25:easy b110:long+r15:easy r40:easy+b45:easy
-2027-05-17 build: - b69:sweetspot s51:endurance r49:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b40:easy
+2027-05-17 build: - b69:sweetspot s51:endurance r50:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b40:easy
 2027-05-24 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
-2027-05-31 build: - b63:threshold s49:endurance r48:threshold s48:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
+2027-05-31 build: - b63:threshold s49:endurance r50:threshold s48:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
 2027-06-07 build: - b62:overunder s49:technique+r25:easy r45:threshold s48:endurance+r25:easy b105:long+r15:easy r40:easy+b45:easy
 2027-06-14 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-06-21 build: - b67:force s50:technique r47:fartlek s48:endurance+r25:easy b110:long+r25:easy r65:long+b40:easy
 2027-06-28 build: - b66:force b40:easy+r35:easy s48:css r35:easy b110:long+r35:easy r65:long+s47:technique
 2027-07-05 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
-2027-07-12 specific: - b69:sweetspot s51:endurance r49:threshold s47:technique+r25:easy b110:long+r15:easy r40:easy+b40:easy
+2027-07-12 specific: - b69:sweetspot s51:endurance r50:threshold s47:technique+r25:easy b110:long+r15:easy r40:easy+b40:easy
 2027-07-19 specific: - b63:threshold s48:technique+r25:easy b45:easy+r30:racepace s48:endurance b110:long+r35:easy r65:long
 2027-07-26 specific R: - s34:endurance+r35:easy b70:easy s33:technique r35:easy b70:long r45:long
 2027-08-02 specific: - b54:force s51:technique b55:easy s50:endurance+r25:easy b110:long+r35:easy r65:longq
@@ -2034,11 +2034,11 @@
 2027-05-31 base: - s48:technique+r25:easy b60:sweetspot s49:endurance+r25:easy b45:easy b110:long+r35:easy r65:long
 2027-06-07 base: - b67:force s49:technique b40:easy+r35:progression s48:endurance+r25:easy b110:long+r35:easy r65:long
 2027-06-14 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
-2027-06-21 build: - b69:sweetspot s50:technique r48:threshold s48:endurance+r25:easy b110:long+r25:easy r65:long+b40:easy
+2027-06-21 build: - b69:sweetspot s50:technique r50:threshold s48:endurance+r25:easy b110:long+r25:easy r65:long+b40:easy
 2027-06-28 build: - b63:threshold s48:endurance+r25:easy r45:threshold s47:technique+r25:easy b110:long+r15:easy r40:easy+b45:easy
 2027-07-05 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
 2027-07-12 build: - b62:overunder s51:endurance r47:fartlek s48:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
-2027-07-19 build: - b67:force s49:technique r49:threshold s48:endurance+r25:easy b110:long+r25:easy r65:long+b40:easy
+2027-07-19 build: - b67:force s49:technique r50:threshold s48:endurance+r25:easy b110:long+r25:easy r65:long+b40:easy
 2027-07-26 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-08-02 build: - b67:force s50:technique+r25:easy r50:threshold s48:endurance+r25:easy b105:long+r15:easy r40:easy+b40:easy
 2027-08-09 build: - b60:sweetspot s48:endurance r40:fartlek s47:technique+r25:easy b110:long+r30:easy r65:long+b45:easy
@@ -2062,7 +2062,7 @@
 2027-03-01 build: - b53:overunder s49:technique r35:threshold s48:endurance+r20:easy b95:long+r25:easy r60:long+b45:easy
 2027-03-08 build R: - s31:technique+r30:easy b65:easy s32:endurance r30:easy b65:long r40:long
 2027-03-15 build: - b54:force s50:technique+r20:easy r37:threshold s48:endurance+r20:easy b105:long+r15:easy r35:easy+b45:easy
-2027-03-22 build: - b52:force s51:endurance r48:threshold s47:technique+r20:easy b110:long+r25:easy r55:long+b45:easy
+2027-03-22 build: - b52:force s51:endurance r50:threshold s47:technique+r20:easy b110:long+r25:easy r55:long+b45:easy
 2027-03-29 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
 2027-04-05 build: - b69:sweetspot b40:easy+r30:easy s50:css r30:easy b110:long+r30:easy r60:long+s48:technique
 2027-04-12 build: - b63:threshold s50:endurance+r25:easy r45:threshold s49:technique+r25:easy b105:long+r15:easy r40:easy+b45:easy
@@ -2225,13 +2225,13 @@
 2027-04-12 base: - b60:sweetspot s50:endurance+r25:easy b50:easy s49:technique+r25:easy b110:long+r35:easy r65:long
 2027-04-19 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-04-26 build: - b53:overunder s50:technique+r25:easy r35:threshold s48:endurance+r25:easy b110:long+r15:easy r40:easy+b45:easy
-2027-05-03 build: - b54:force s51:endurance r49:threshold s47:technique+r20:easy b110:long+r25:easy r65:long+b45:easy
+2027-05-03 build: - b54:force s51:endurance r50:threshold s47:technique+r20:easy b110:long+r25:easy r65:long+b45:easy
 2027-05-10 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
-2027-05-17 build: - b54:force s51:endurance r48:threshold s48:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
+2027-05-17 build: - b54:force s51:endurance r50:threshold s48:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
 2027-05-24 build: - b69:sweetspot s50:endurance+r25:easy r45:threshold s49:technique+r25:easy b105:long+r15:easy r40:easy+b40:easy
 2027-05-31 build R: - s33:technique+r35:easy b70:easy s32:endurance r35:easy b70:long r45:long
 2027-06-07 build: - b63:threshold s50:technique r47:fartlek s48:endurance+r25:easy b110:long+r25:easy r65:long+b45:easy
-2027-06-14 build: - b62:overunder s51:endurance r49:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
+2027-06-14 build: - b62:overunder s51:endurance r50:threshold s47:technique+r25:easy b110:long+r25:easy r65:long+b45:easy
 2027-06-21 build R: - s33:technique+r35:easy b70:easy s31:endurance r35:easy b70:long r45:long
 2027-06-28 specific: - b53:overunder b45:easy+r30:easy s45:css r35:easy b110:long+r15:easy r40:easy+s47:technique
 2027-07-05 specific: - b65:racepace b45:easy+r30:easy s44:css r35:easy b110:long+r35:easy r65:long+s48:technique

@@ -5,7 +5,8 @@ import * as C from './core';
 import * as W from './workouts';
 import * as K from './keysessions';
 import { paceCtx } from './plangen';
-import { estimatesAt, legacyActivities, namedFromPlan } from './scores';
+import { estimatesAt, legacyActivities, namedFromPlan, isTrendSrc } from './scores';
+export { isTrendSrc };
 import { speedTrend, bikeSpeedsOf, mainKind, BIKE_KIND_LABEL, hasWattMeter, type BikeKind } from './bikespeed';
 import { mmss as mmssI } from './i18n'; // Auftrag 54: eine Stelle für Minuten:Sekunden (vorher „1:60“)
 
@@ -107,11 +108,23 @@ export function estimatesFor(state: any, weeks: any[], profile: any, goal: any, 
   try { return estimatesAt({ today, activities: acts, trend: state.trend || [], illness: state.illnessPeriods || [], profile, goal }, today); } catch (e) { return null; }
 }
 
-/* Klarer Trend aus den Uhrdaten: geschätzte Schwelle aus mindestens 4 Einheiten weicht deutlich ab (schneller ab 3 %, langsamer ab 5 %,
-   höchstens 10 %). Höchstens alle 3 Wochen. Liefert die neuen Werte und einen Text mit vorher/nachher. */
+/* Auftrag 57: eine Schwelle je Sportart. Der Wert im Profil ist die Schwelle für Plan, Einheiten, Zonen, Prognose, Coach und Scores.
+   Tests setzen ihn sofort (shared/fields). Ohne Test folgt er der Schätzung aus den Einheiten (Scores-Filter): höchstens einmal pro Woche,
+   ab 1,5 % Abweichung, je Schritt höchstens 3 % (Begrenzung pro Woche); Lauf nur mit mindestens einem harten Lauf in 6 Wochen (Tempolauf,
+   Intervalle mit Pace). Vorher: alle 3 Wochen und erst ab 3 % – Plan rechnete mit 5:39/km, die Prognose mit 5:22/km.
+   Damit sich die Schätzung nicht selbst verstärkt (sie startet beim Profil-Wert), merkt sich der erste automatische Schritt den Wert davor
+   als Anker (thresholds.anchor); die Schätzung startet dann dort (shared/scores anchored). */
+export const THR_STEP = { min: 0.015, max: 0.03, days: 7 };
+/** nächster Wert: Richtung Schätzung, höchstens 3 %; null = bleibt */
+export function thresholdStep(cur: number, est: number): number | null {
+  if (!(cur > 0) || !(est > 0)) return null;
+  const d = est / cur - 1;
+  if (Math.abs(d) < THR_STEP.min || Math.abs(d) > 0.25) return null;
+  return cur * (1 + Math.max(-THR_STEP.max, Math.min(THR_STEP.max, d)));
+}
 export function trendThresholds(state: any, weeks: any[], profile: any, goal: any, today: string): { thresholds: Record<string, any>; settings: Record<string, any>; text: string } | null {
   const th = profile.thresholds || {};
-  if (th.trendAt && th.trendAt > C.addDays(today, -21)) return null;
+  if (th.trendAt && th.trendAt > C.addDays(today, -THR_STEP.days)) return null;
   const acts = recordedActs(state, weeks, profile);
   const est: any = estimatesFor(state, weeks, profile, goal, today, acts);
   if (!est) return null;
@@ -119,12 +132,14 @@ export function trendThresholds(state: any, weeks: any[], profile: any, goal: an
   const t: Record<string, any> = {}, s: Record<string, any> = {}; const parts: string[] = [];
   // Auftrag 47: Zahl, Bedeutung und Vergleich
   const gain = (cur: number, nu: number, lowerIsBetter: boolean) => { const p = Math.round((lowerIsBetter ? cur / nu - 1 : nu / cur - 1) * 100); return p ? ` (${Math.abs(p)} % ${p > 0 ? (lowerIsBetter ? 'schneller' : 'mehr') : (lowerIsBetter ? 'langsamer' : 'weniger')})` : ''; };
-  if (est.nRun >= 4 && est.runThrSpeed && th.thresholdPaceRunSec) {
-    const pace = Math.round(1000 / est.runThrSpeed);
-    if (ok(th.thresholdPaceRunSec, pace, true)) { t.thresholdPaceRunSec = pace; s.thresholdPaceRunSec = pace; parts.push(`Schwellen-Pace ${mmss(th.thresholdPaceRunSec)} → ${mmss(pace)}/km${gain(th.thresholdPaceRunSec, pace, true)}`); }
+  const hardRuns = (est.runBasis && est.runBasis.hardN) || 0;
+  if (est.nRun >= 4 && hardRuns >= 1 && est.runThrSpeed && th.thresholdPaceRunSec) {
+    const nu = thresholdStep(th.thresholdPaceRunSec, 1000 / est.runThrSpeed); const pace = nu ? Math.round(nu) : null;
+    if (pace && pace !== th.thresholdPaceRunSec) { t.thresholdPaceRunSec = pace; s.thresholdPaceRunSec = pace; parts.push(`Lauf-Schwelle ${mmss(th.thresholdPaceRunSec)} → ${mmss(pace)}/km${gain(th.thresholdPaceRunSec, pace, true)}`); }
   }
-  if (hasWattMeter(profile) && est.nBike >= 4 && est.ftp && th.ftp && ok(th.ftp, est.ftp, false)) { t.ftp = Math.round(est.ftp); parts.push(`FTP (Rad-Schwelle) ${th.ftp} → ${t.ftp} W${gain(th.ftp, t.ftp, false)}`); }
-  if (est.nSwim >= 4 && est.swimCss && th.cssSec && ok(th.cssSec, est.swimCss, true)) { t.cssSec = Math.round(est.swimCss); parts.push(`Schwimm-Schwelle (CSS) ${mmss(th.cssSec)} → ${mmss(t.cssSec)}/100 m${gain(th.cssSec, t.cssSec, true)}`); }
+  if (hasWattMeter(profile) && est.nBike >= 4 && est.ftp && th.ftp) { const nu = thresholdStep(th.ftp, est.ftp); if (nu && Math.round(nu) !== th.ftp) { t.ftp = Math.round(nu); parts.push(`FTP (Rad-Schwelle) ${th.ftp} → ${t.ftp} W${gain(th.ftp, t.ftp, false)}`); } }
+  // CSS braucht 400 m Kraul am Stück: beim Kraul-Lernen keine automatische Nachführung (Technik-Stücke verfälschen die Pace)
+  if (est.nSwim >= 4 && est.swimCss && th.cssSec && (est.swimContM || 0) >= 400) { const nu = thresholdStep(th.cssSec, est.swimCss); if (nu && Math.round(nu) !== th.cssSec) { t.cssSec = Math.round(nu); parts.push(`Schwimm-Schwelle (CSS) ${mmss(th.cssSec)} → ${mmss(t.cssSec)}/100 m${gain(th.cssSec, t.cssSec, true)}`); } }
   // Auftrag 12: Schwellen-Geschwindigkeit je Rad aus lockeren, flachen Fahrten (mindestens 3 je Rad)
   if (th.lthrBike > 0 && (profile.sports || []).includes('bike')) {
     const cur = bikeSpeedsOf(profile); const tr = speedTrend(acts, th.lthrBike, profile, today, C.addDays);
@@ -140,8 +155,13 @@ export function trendThresholds(state: any, weeks: any[], profile: any, goal: an
   }
   if (!parts.length) return null;
   // Auftrag 35: Herkunft und Datum je Wert
-  const origin = { ...(th.origin || {}) }; Object.keys(t).forEach(k => { origin[k] = { src: 'Trend aus deinen Einheiten', at: today }; });
+  const origin = { ...(th.origin || {}) }; const anchor = { ...(th.anchor || {}) };
+  Object.keys(t).forEach(k => {
+    // Auftrag 57: Anker = letzter Wert aus Test, eigener Eingabe oder Fragebogen (nicht aus einem automatischen Schritt)
+    if (!isTrendSrc((th.origin || {})[k]) && th[k] > 0) anchor[k] = { v: th[k], at: ((th.origin || {})[k] || {}).at || null };
+    origin[k] = { src: k === 'thresholdPaceRunSec' ? 'aus deinen harten Läufen' : 'Trend aus deinen Einheiten', at: today };
+  });
   // Auftrag 46: übernommene Werte sind nicht mehr „geschätzt“ (sonst überschreibt withEstimates sie wieder)
   const estimated = (th.estimated || []).filter((k: string) => !(k in t));
-  return { thresholds: { ...t, estimated, origin, trendAt: today, source: `Trend aus deinen Einheiten (${today.slice(8)}.${today.slice(5, 7)}.)` }, settings: s, text: `Deine Einheiten der letzten Wochen zeigen eine klare Veränderung: ${parts.join(', ')}.` };
+  return { thresholds: { ...t, estimated, origin, anchor, trendAt: today, source: `Trend aus deinen Einheiten (${today.slice(8)}.${today.slice(5, 7)}.)` }, settings: s, text: `Deine Einheiten der letzten Wochen zeigen eine Veränderung: ${parts.join(', ')}.` };
 }

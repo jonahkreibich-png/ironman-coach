@@ -6,12 +6,12 @@
    - feste Termine (Teamsport): Saison-Pause in shared/teamseason.ts (breaks), wie bei der Winterpausen-Frage
    Was als „ausgelassen“ zählt: vom Nutzer als ausgelassen markiert (nicht: krank, ohne Eintrag). */
 import * as C from './core';
-import { teamsOf, normTeam, teamOffReason, fmtDayMonth, isTeamGame } from './teamseason';
+import { teamsOf, normTeam, teamOffReason, fmtDayMonth, isTeamGame, teamBreakWeek, BREAK_SHARE } from './teamseason';
 import { shortTitle } from './texttidy';
 
-export type SkipKey = 'move' | 'short' | 'drop' | 'keep' | 'break' | 'other';
+export type SkipKey = 'move' | 'short' | 'drop' | 'keep' | 'break' | 'other' | 'fill';
 export interface SkipOption { key: SkipKey; label: string; preview: string[]; go?: string }
-export interface SkipAsk { kind: 'slot' | 'team'; sig: string; title: string; text: string; options: SkipOption[]; dow: number; sport: string; name: string; dates: string[];
+export interface SkipAsk { kind: 'slot' | 'team' | 'pause'; sig: string; title: string; text: string; options: SkipOption[]; dow: number; sport: string; name: string; dates: string[];
   /** Index im Wochenaufbau bzw. in teamsOf(profile) */ slot?: number; team?: number; to?: number; shortMin?: number; brk?: { from: string; to: string; label: string } }
 
 const DOW_LONG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -104,6 +104,24 @@ export function skipAsks(state: any, baseWeeks: any[], p0: any, today: string): 
         { key: 'other', label: 'Anderer Zeitraum', preview: [], go: 'mehr:beruecksichtigungen' },
         { key: 'keep', label: 'Geht weiter', preview: [] }] });
   });
+  // 3) Auftrag 57 (Punkt 4): Pause des Teams in den nächsten 14 Tagen, der Plan ersetzt noch nichts (gebaut vor dieser Version) – einmal mit
+  //    Vorschau anbieten; Übernehmen plant neu (frei gewordener Tag, Teil der Belastung), „So lassen“ merkt es (pauseFill 'off')
+  if (p.pauseFill == null) {
+    const mon = C.weekRange(C.addDays(today, 1))[0];
+    const wk = [0, 7].map(k => ({ mon: C.addDays(mon, k), b: teamBreakWeek(p, C.addDays(mon, k)) })).find(x => x.b.minutes > 0);
+    const sig = wk ? `pause:${wk.b.label}:${wk.b.to}` : '';
+    const has = C.planDays(weeks).some((d: any) => d.date > today && (d.sessions || []).some((s: any) => s && s.breakFill));
+    if (wk && !asked[sig] && !has) {
+      // typische Woche der Pause (die erste kann angeschnitten sein, z. B. Saisonbeginn am 1.1.)
+      const full = [0, 7, 14, 21, 28, 35].map(k => teamBreakWeek(p, C.addDays(wk.mon, k))).filter(b => b.label === wk.b.label).reduce((m, b) => b.minutes > m.minutes ? b : m, wk.b);
+      const extra = Math.round(full.minutes * BREAK_SHARE / 5) * 5; const days = full.dows.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => DOW_SHORT[d]).join(' oder ');
+      const until = wk.b.to ? fmtDayMonth(wk.b.to) : '';
+      const lines = [`Eine lockere Einheit an einem frei gewordenen Tag (${days})`, ...(teamsOf(p).map(normTeam).some(ts => ts.gameDays.some(g => wk.b.dows.includes(g))) ? ['Der Tag vor dem Spiel ist wieder frei für eine harte Einheit'] : []), `Etwa +${extra} min pro Woche${until ? ' bis ' + until : ''} (soweit deine Zeit reicht), danach wieder wie vorher`];
+      out.push({ kind: 'pause', sig, dow: -1, sport: 'football', name: wk.b.label || 'Pause', dates: [], title: `${wk.b.label || 'Pause'}: Plan anpassen?`,
+        text: `In der ${wk.b.label || 'Pause'} fallen pro Woche etwa ${full.minutes} min Training weg. Ich würde einen Teil ersetzen.`,
+        options: [{ key: 'fill', label: 'Übernehmen', preview: lines }, { key: 'keep', label: 'So lassen', preview: [] }] });
+    }
+  }
   // 2) gleiche Einheit am gleichen Wochentag 3-mal hintereinander ausgelassen
   const groups = new Map<string, Occ[]>();
   for (const o of H) { if (o.s.fixed || o.s.race || C.isTestOrRace(o.s) || o.s.sport === 'football') continue; const dow = dowOf(o.s.movedFrom || o.date); const k = `${dow}:${o.s.sport}`; groups.set(k, [...(groups.get(k) || []), o]); }
@@ -142,6 +160,7 @@ export function applySkipAsk(state: any, baseWeeks: any[], p0: any, today: strin
   const q = skipAsks(state, baseWeeks, p0, today).find(x => x.sig === sig); if (!q) return null;
   const o = q.options.find(x => x.key === key); if (!o) return null;
   const p: any = { ...p0, skipAsked: { ...((p0 && p0.skipAsked) || {}), [sig]: today } };
+  if (q.kind === 'pause') { p.pauseFill = key === 'fill' ? 'on' : 'off'; return { profile: p, adjustments: [], replan: key === 'fill', lines: key === 'fill' ? o.preview : [] }; }
   if (key === 'keep' || key === 'other') return { profile: p, adjustments: [], replan: false, lines: [] };
   if (q.kind === 'team') {
     const list = teamsOf(p).map(normTeam); const ts = list[q.team!]; if (!ts || !q.brk) return null;

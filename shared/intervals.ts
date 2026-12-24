@@ -819,11 +819,13 @@ export function evaluateIntervals(session: any, st: any, act: any, thr: IvThresh
   const pctx = ivPaceCtx(session, thr);
   const sm = (st && st.metrics) || {};
   const ef: IvEffort = { hr: num(sm.hr) ?? num(act && act.avgHr), rpe: num(st && st.rpe), lthr: sport === 'bike' ? thr.lthrBike : thr.lthrRun };
+  // Auftrag 57: von Hand nach Strecke eingetragen, geplant nach Zeit (3 × 1 km statt 2 × 8 min) – eine andere Form, kein Abbruch; Tempo und Puls zählen
+  const ownForm = (x: IvTarget, r: IvRow): IvTarget => sport !== 'swim' && x.sec && !x.m && r.m && r.m >= 200 && !r.aborted ? { ...x, sec: null } : x;
   const doneLine = (t: IvTarget | null, r: IvRow): IvLine => {
     const L = t ? null : likeTarget(r, targets, sport), jt = t || L;
     const a = ivAttrs(r, t, sport); const diff = ivDiff(a, t, sport);
     // Auftrag 37: „wie geplant“ eingetragen – kein Messwert, also kein Urteil über Tempo oder Puls
-    const j: { v: IvVerdict; why: string; zone?: 'faster' | 'slower'; easy?: boolean } = r.plan ? { v: t ? 'plan' : null, why: 'wie geplant eingetragen (nicht gemessen)' } : judge(jt ? retarget(jt, a, sport, pctx) : null, r, sport, ef);
+    const j: { v: IvVerdict; why: string; zone?: 'faster' | 'slower'; easy?: boolean } = r.plan ? { v: t ? 'plan' : null, why: 'wie geplant eingetragen (nicht gemessen)' } : judge(jt ? ownForm(retarget(jt, a, sport, pctx), r) : null, r, sport, ef);
     return { target: t, row: r, verdict: j.v, why: j.why, extra: !t, done: true, ...(L && !L.steady ? { like: true } : {}), ...(j.zone ? { zone: j.zone } : {}), ...(j.easy ? { easy: true } : {}), attrs: a, ...(diff.length ? { diff } : {}) };
   };
   // Auftrag 38: Reihenfolge der Einheit (lockere Teile stehen in targets hinten, im Ablauf an ihrer Stelle)

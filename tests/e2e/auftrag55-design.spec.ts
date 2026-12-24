@@ -7,7 +7,7 @@
 import { test, expect } from './storage-harness';
 import { type Page } from '@playwright/test';
 import { TODAY, narrowText, squeezedText } from './helpers';
-import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker, brokenRanges, misalignedFields, cutCaptions } from './pruefer';
+import { seedAll, useNewLook, designRules, coachAnchor, covered, openAll, brokenWords, doubleMarker, brokenRanges, misalignedFields, cutCaptions, screenText, badText } from './pruefer';
 
 const DEVICES = [['SE', 375, 667], ['15 Pro', 393, 852]] as const;
 const app = async (page: Page) => { await expect(page.locator('#app')).not.toBeEmpty(); };
@@ -49,10 +49,21 @@ test('A18 Gegenprobe: der Prüfer findet ein mitten im Wort getrenntes Wort, abe
 
 test('A19 Gegenprobe: der Prüfer findet eine Aufklapp-Zeile mit Browser-Pfeil und eigenem Pfeil, aber nicht die ohne Browser-Pfeil', async ({ page }) => {
   await seedAll(page); await page.goto('/?go=heute'); await app(page);
-  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<details class="probe-a"><summary>Mit zwei Pfeilen<span class="chev">v</span></summary><p>x</p></details><details class="more probe-b"><summary>Nur eigener Pfeil<span class="chev">v</span></summary><p>x</p></details>'; document.getElementById('app')!.prepend(d); });
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<details class="probe-a"><summary>Mit zwei Pfeilen<span class="chev">v</span></summary><p>x</p></details><details class="more probe-b"><summary>Nur eigener Pfeil<span class="chev">v</span></summary><p>x</p></details><style>.probe-c > summary::before, .probe-d > summary::before { content: "+ "; } .probe-c > summary { list-style: none; } .probe-c > summary::-webkit-details-marker { display: none; }</style><details class="probe-c"><summary>Mit Vorsatz<span class="chev">v</span></summary><p>x</p></details><details class="probe-d"><summary>Vorsatz und Browser-Pfeil<span class="chev">v</span></summary><p>x</p></details>'; document.getElementById('app')!.prepend(d); });
   const found = (await doubleMarker(page)).join('\n');
   expect(found).toMatch(/Zwei Pfeile: probe-a/);
   expect(found).not.toMatch(/probe-b/);
+  // Auftrag 57 (Fehlerart T33): ein eigener Vorsatz (::before) ist kein Browser-Pfeil, mit Browser-Pfeil bleibt er ein Befund
+  expect(found).not.toMatch(/probe-c/);
+  expect(found).toMatch(/Zwei Pfeile: probe-d/);
+});
+
+test('A2 Gegenprobe (Auftrag 57, Fehlerart T33): die Einheit im Feld ist keine leere Einheit, eine Einheit allein im Text schon', async ({ page }) => {
+  await seedAll(page); await page.goto('/?go=heute'); await app(page);
+  await page.evaluate(() => { const d = document.createElement('div'); d.innerHTML = '<div class="fld"><label for="probe-km">Strecke</label><span class="inp-u"><span class="u" aria-hidden="true">km</span><input class="inp" id="probe-km"></span></div><p>bpm</p>'; document.getElementById('app')!.prepend(d); });
+  const found = badText(await screenText(page)).join('\n');
+  expect(found).not.toMatch(/„km“/);
+  expect(found).toMatch(/leere Einheit: „bpm“/);
 });
 
 test('A11 Gegenprobe (Auftrag 55): der Prüfer findet eine Zahl, die von ihrer Einheit getrennt ist, aber nicht die zusammengehaltene', async ({ page }) => {
@@ -180,9 +191,11 @@ test('Heute B neu: Ring groß oben, Einheit als Karte mit höchstens 3 Kennzahle
   const first = await page.locator('[data-sess-card]').first().boundingBox();
   expect(ring!.y).toBeLessThan(first!.y);
   await card.locator('[data-act="sess-toggle"]').click();
-  await expect(card.locator('[data-act="sess-toggle"]')).toHaveAttribute('aria-pressed', 'true');
+  // Auftrag 57 (7): erledigt – Häkchen am Sport, kein „Erledigt“-Knopf mehr, Gemachtes als Kennzahlen
+  await expect(card.locator('[data-done-mark]')).toBeVisible(); await expect(card.locator('[data-act="sess-toggle"]')).toHaveCount(0);
   await page.reload(); await app(page);
-  await expect(page.locator('[data-sess-card="iv-bike"] [data-act="sess-toggle"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-sess-card="iv-bike"] [data-done-mark]')).toBeVisible();
+  await expect(page.locator('[data-sess-card="iv-bike"] [data-act="sess-toggle"]')).toHaveCount(0);
   await expect(page.locator('[data-sess-card="iv-bike"] [data-done-line]')).toBeVisible();
 });
 

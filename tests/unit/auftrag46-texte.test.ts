@@ -289,6 +289,14 @@ describe('Auftrag 52: Ziel-Vorschlag und Wochen-Schwerpunkt', () => {
     expect(wn).toBeTruthy();
     for (const x of [...wn.items, DE['prog.gainsMore'], DE['prog.gains']]) expect(textIssues(x), x).toEqual([]);
   });
+  test('Neu in 3.47.0 (Auftrag 57): ohne Befund', () => {
+    const wn = WHATS_NEW.find(x => x.version === '3.47.0')!;
+    expect(wn).toBeTruthy();
+    for (const x of wn.items) expect(textIssues(x), x).toEqual([]);
+  });
+  test('Kraft-Grund bei verschobenen Gewichten (Auftrag 57): ohne Befund', () => {
+    for (const x of ['Kraft: mehr Einheiten mit eingetragenen Übungen, Umfang und Abdeckung zählen jetzt mehr', 'Kraft: weniger Einheiten mit eingetragenen Übungen, Umfang und Abdeckung zählen jetzt weniger']) expect(textIssues(x), x).toEqual([]);
+  });
 });
 describe('Auftrag 53: neue Texte', () => {
   test('Erklärung des Plans (je Zielart und Person): ohne Befund', () => {
@@ -470,6 +478,34 @@ describe('Auftrag 56: neue Texte', () => {
     expect(R.good.join(' ')).toContain('Pace je Lage: Kraul 2:05, Brust 2:40 pro 100 m.');
     expect(R.good.join(' ')).toContain('Kraul: 17 Züge pro Bahn');
     texts.push(...R.good, ...R.better); // Gesamttext hat Überschriften („👍 Gut:“), geprüft werden die Punkte wie bei den anderen Bewertungen
+    for (const t of texts.filter(Boolean)) expect(textIssues(t), t).toEqual([]);
+  });
+});
+
+// Auftrag 57: neue Texte (Stand je Familie, locker statt Intervallen, Pause des Teams, Zähler, fehlende Angaben, Schwimm-Versuch)
+describe('Auftrag 57: neue Texte', () => {
+  test('Nächstes Mal, locker statt Intervallen, Pausen-Frage, Ersatz-Grund, Zähler, fehlende Angaben, Schwimm-Versuch', async () => {
+    const { keyCheck } = await import('../../shared/familystand');
+    const { easyLine, missingLine } = await import('../../shared/coach/review');
+    const { breakFillWhy } = await import('../../shared/weekpattern');
+    const { skipAsks } = await import('../../shared/skiprepeat');
+    const thr = { runThrSec: 330, lthrRun: 172, lthrBike: 165, ftp: 220, css: 120 };
+    const spec: any = { sport: 'run', kind: 'tempo', lib: { key: 'run.cruise', stage: 0 }, steps: [{ part: 'warm', min: 15, zone: 1 }, { part: 'main', reps: 2, min: 8, zone: 3, restMin: 2 }, { part: 'cool', min: 10, zone: 1 }] };
+    const rows = (l: [number, string, number][]) => ({ completed: true, rpe: 6, metrics: { intervals: l.map(([min, pace, hr]) => ({ sec: min * 60, pace, hr })) }, metricsManual: { intervals: true } });
+    const texts: string[] = [];
+    for (const st of [rows([[8, '5:25', 160], [8, '5:27', 162]]), rows([[8, '5:25', 165], [8, '5:50', 170]]), rows([[8, '5:28', 170], [3, '6:10', 172]]), rows([[5.5, '5:22', 157], [5.5, '5:30', 159], [5.5, '5:29', 162]])]) {
+      const k = keyCheck({ date: '2026-12-21', sport: 'run', spec, st }, thr); if (k && k.next) texts.push(k.next);
+    }
+    expect(texts.length).toBeGreaterThanOrEqual(2);
+    for (const sp of ['run', 'bike', 'swim']) texts.push(easyLine(sp, true), easyLine(sp, false));
+    texts.push(breakFillWhy('Winterpause'), missingLine(['was du trainiert hast (z. B. Beine oder Rumpf)', 'welche Übungen du gemacht hast', 'wie anstrengend es war (1–10)']), 'erledigt, aber locker (ohne Intervalle)', 'Fitness gesunken, weil du etwas weniger trainiert hast.');
+    for (const [n, d, s, x] of [[6, 6, 0, 0], [6, 1, 2, 0], [6, 1, 2, 3], [0, 0, 0, 2]]) texts.push(C.weekCountText({ nPlanned: n, nDone: d, nSkipped: s, nExtra: x }));
+    const p: any = { teamSport: { name: 'Fußball', trainingDays: [1], trainingMinutes: 90, gameDays: [5], gameMinutes: 90, season: [{ from: '01-01', to: '10-31' }], breaks: [{ from: '12-19', to: '01-31', label: 'Winterpause' }] } };
+    const q = skipAsks({ sessions: {}, adjustments: {} }, [], p, '2026-12-22').find(x => x.kind === 'pause')!;
+    texts.push(q.title, q.text, ...q.options.flatMap(o => [o.label, ...o.preview]));
+    const sw = W.swimLearn({ gear: ['buoy', 'board'] } as any, { ladder: 'swim', n: 4, breast: true, probe: 150 } as any);
+    texts.push(...sw.steps.map((x: any) => x.note).filter((n: any) => /Versuch/.test(n || '')));
+    texts.push(...Object.values(C.WEEK_RULE_WHY)); // Gründe der Wochenanpassung nach den Plan-Regeln (Entscheidung 970)
     for (const t of texts.filter(Boolean)) expect(textIssues(t), t).toEqual([]);
   });
 });

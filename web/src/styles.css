@@ -644,6 +644,9 @@ div.ab-set-h { cursor: default; }
 .pr-t { flex: 1 1 auto; min-width: 0; font-size: var(--t-sm); line-height: 1.25; overflow-wrap: anywhere; }
 .pr-t .t { font-weight: 500; }
 .pr-m { flex: 0 0 auto; font-size: var(--t-xs); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pr-m .pr-of { display: block; font-size: var(--t-xs); color: var(--ink-2); font-weight: 400; text-align: right; }
+/* Auftrag 57 (5): gemacht kräftig, „von 50“ grau darunter – vorher hatten beide dieselbe Farbe und Größe (beim Prüfen in WebKit gefunden) */
+.pr-m:has(> .pr-of) { color: var(--ink); font-weight: 600; }
 /* Auftrag 43 (Vorschlag H): ohne Eintrag grau mit „?“ */
 .pr.pr-unknown .pr-t .t, .pr.pr-unknown .pr-m { color: var(--ink-2); font-weight: 400; }
 .pr-q { flex: 0 0 auto; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--line, rgba(127,127,127,.25)); color: var(--ink-2); font-size: var(--t-xs); font-weight: 700; }
@@ -970,3 +973,22 @@ input, textarea, select, [contenteditable], .msg .mt, .pair-code, .invite-link, 
 /* Auftrag 56 (5): Schwimmen je Lage – ein Block je Lage unter „Weitere Werte“ */
 .stroke-blk { border-top: 1px solid var(--line); padding-top: var(--s2); }
 .stroke-blk > .lbl { margin-bottom: 2px; }
+
+/* Auftrag 57 (7): Einheit rechts im Feld (für Vorleser bleibt sie unsichtbar in der Beschriftung); Lagen als Karten */
+.u-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.inp-u { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.sign-wrap > .inp-u { flex: 1 1 auto; }
+.inp-u > .u, .inp-u > input { grid-area: 1 / 1; }
+.inp-u > .u { justify-self: end; align-self: center; padding-right: 12px; font-size: var(--t-sm); color: var(--ink-2); pointer-events: none; z-index: 1; white-space: nowrap; }
+.inp-u > input { padding-right: calc(var(--uw, 2ch) + 24px); }
+.inp-u > .tf-hint { grid-area: 2 / 1; }
+.stroke-blk > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.stroke-blk > summary::-webkit-details-marker { display: none; }
+.stroke-blk[open] > summary { margin-bottom: 6px; }
+.stroke-blk[open] > summary .chev { transform: rotate(180deg); }
+/* Auftrag 57 (7): weniger Kennzahlen (gleiche weggelassen) – Spalten passend, nie breiter als nötig */
+.ts-stats.n1, .ts-stats.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ts-stats.n3:not(.two) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* Hülle nicht strecken (sonst rutscht die Einheit in die Mitte einer höheren Reihe) */
+.inp-u { align-self: start; align-content: start; }
+.stroke-blk { background: transparent; border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); box-shadow: none; }

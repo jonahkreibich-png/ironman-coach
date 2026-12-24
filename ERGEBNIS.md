@@ -1,3 +1,134 @@
+# Auftrag 57: Intervalle nach Leistung, eine Schwelle, Pausen ersetzen, Coach, Design (23.12.)
+
+**Stand:** Version 3.47.0 ist fertig und getestet (nur Logik für die echte App; Design „B neu“ bleibt in der Test-App). Veröffentlichung folgt nach dem vollen Pflichtlauf.
+
+## 1. Intervalle wachsen nach Leistung
+- Jede Form hat einen eigenen Stand: Laufen Tempo, Schwelle, VO2max, Renntempo, langer Lauf mit Tempo; Rad Sweet Spot, Schwelle, VO2max, Renntempo; Schwimmen CSS, Technik, Ausdauer; Kraft je Übung (`shared/familystand.ts`).
+- Der Stand kommt aus allen gemachten Einheiten, auch Extra-Einheiten und eigenen Formen (3 × 1 km statt 2 × 8 min). Neu planen setzt ihn nicht zurück.
+- Steigern nur, wenn alles im Ziel lag und das Gefühl ≤ 7 war. Knapp: wiederholen. Nicht geschafft, krank, Ampel rot oder lange Pause: eine Stufe zurück, mit Grund.
+- Immer nur eine Größe auf einmal. Schwelle Laufen 20–30 min und höchstens etwa 10 % der Laufwoche, VO2max 12–20 min.
+- Vor der Einheit steht „Letztes Mal (…): … Heute: …“, danach „Nächstes Mal …“.
+- Prüfer: Verlaufs-Test in `tests/unit/auftrag57.test.ts` mit tausenden zufälligen Verläufen: kein Rückschritt ohne Grund, höchstens 2 Wiederholungen, kein Sprung über eine Stufe, Neuplanung behält den Stand. Dazu die Langzeit-Simulation (`tests/helpers/sim36.ts`).
+
+## 2. Hauptteil nicht gemacht
+40 min locker statt 2 × 8 min zügig: „erledigt, aber locker“, ein Satz im Coach, die Form steigt nicht. Ohne Messwerte gibt es kein Urteil. Test: `tests/unit/auftrag57.test.ts` (A57-2).
+
+## 3. Eine Schwelle pro Sportart
+- Der Profil-Wert gilt überall: Plan, Zonen, Prognose, Scores, Coach. Er ändert sich höchstens einmal pro Woche und nur in kleinen Schritten. Die Herkunft steht dabei.
+- **Nutzer 1, Laufen:** Schwelle **5:39/km**, „Trend aus deinen Einheiten“. Die harten Läufe zeigen etwa 5:22/km. Dazu steht: „Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst.“
+- **Weitere Sportarten:** Schwimmen Kraul 2:31/100 m (aus deinen Uhrdaten, 13.12.). Rad 28,0 km/h (von dir eingetragen).
+- Prüfer: Prognose, Score-Teil und Coach-Kontext nennen nie zwei Schwellen (Fehlerart E8). Gegenprobe mit den Formeln von Daniels und Riegel für 5 km bis Marathon: Ein Halbmarathon ist langsamer als die Schwelle, ein 5 km schneller.
+- Der Bereich ist enger: Je mehr Läufe es gibt, desto weniger zählt die Streuung (E9).
+
+**Prognose Nutzer 1 (echte Daten, Kopie vom 22.12.):**
+| Ziel | alt (3.46.0) | neu |
+|---|---|---|
+| Halbmarathon 4.4. | 1:54:26 (1:48:29–2:03:21), mittel; Schwelle 5:22/km „geschätzt aus Intervall-Lauf 21.12.“ | 2:00:18 (1:56:01–2:06:43), hoch; Schwelle 5:39/km |
+| Olympisch | 2:58:07 | 2:58:49 |
+
+Der Halbmarathon ist 6 min langsamer, weil die Prognose jetzt dieselbe Schwelle nimmt wie dein Plan (5:39 statt 5:22). Wird die Schwelle über die Wochen schneller, wird auch die Prognose schneller.
+
+## 4. Teampause (Winterpause 19.12.–31.1.)
+Dein Team fällt Mo und Fr abends aus (bis 180 min pro Woche). Die App fragt „Winterpause: Plan anpassen?“ und zeigt eine Vorschau. Erst „Übernehmen“ ändert den Plan, danach geht „Rückgängig“. Ein Teil der Teamzeit wird ersetzt: lockere Ausfahrten an den frei gewordenen Abenden.
+
+**Nutzer 1, Minuten pro Woche (echte Daten, Plan heute gegen neu geplant):**
+| Woche ab | vorher | nachher | Ersatz |
+|---|---|---|---|
+| 28.12. | 442 | 446 | Fr Ausfahrt 30 min |
+| 4.1. (Erholungswoche) | 272 | 285 | – |
+| 11.1. | 424 | 485 | Fr Ausfahrt 50 min |
+| 18.1. | 419 | 472 | Mo Ausfahrt 60 min |
+| 25.1. | 482 | 582 | Fr Ausfahrt 55 min |
+
+Prüfer: Fehlerart P11 für alle Pausen-Wochen (Winter/Sommer, Lauf-/Triathlon-Ziel, mit und ohne festen Wochenaufbau, mit und ohne „Laufen nie Fr“). Die Wochenzeit fällt nie ohne Ersatz, und lange Einheiten bleiben in ihren Regeln.
+
+**Plan Nutzer 1 bis zum Halbmarathon 4.4. (Minuten pro Woche):**
+| Woche ab | vorher | nachher | Unterschied |
+|---|---|---|---|
+| 1.2. | 473 | 511 | Do lockerer Lauf 65 statt 50 min |
+| 8.2. | 704 | 714 | |
+| 15.2. | 641 | 648 | Do 2 × 20 min Halbmarathon-Tempo statt 2 × 15 |
+| 22.2. | 674 | 688 | |
+| 1.3. | 480 | 498 | |
+| 8.3. | 635 | 640 | |
+| 15.3. | 646 | 644 | Do 2 × 20 statt 3 × 12 (eine Größe auf einmal) |
+| 22.3. | 705 | 721 | |
+| 29.3. | 479 | 490 | Taper |
+
+Rechnung: `scratch/a57/weeks2.ts` mit einer Kopie deiner Daten (Datei liegt nur auf deinem PC).
+
+## 5. Erledigt „von 43“
+Bei einer erledigten Einheit steht in der Plan-Liste deine Dauer, dahinter klein und grau „von 43“, aber nur, wenn sie abweicht. Das gilt in beiden Designs. Test: `tests/e2e/auftrag57-design.spec.ts` („Plan-Zeile erledigt“, beide Designs, Chromium und WebKit).
+
+## 6. Coach
+- **Schmerz-Fall vom 19.12.:** mit dem Stand aus Auftrag 56 nachgespielt. Er wird zurückgenommen und bleibt als Test (`tests/unit/auftrag56-dialog.test.ts`).
+- **Wochenrückblick:** Die Zahlen kommen aus einer Stelle. Es gilt: geplant = geschafft + ausgelassen + offen, für alle Kombinationen geprüft (C2).
+- **Kraft:** einfacher Satz statt „Es fehlen: tatsächlich trainierter Kraftbereich“.
+- **Schwimmen „Stufe 5“:** Für Stufe 6 brauchst du 2 × 200 m Kraul, im Plan gab es aber nur Stücke über 100 m. Die Stufe konnte so nie steigen. Jetzt gibt es ein ruhiges Versuchs-Stück zur nächsten Strecke.
+
+## 7. Design „B neu“ (nur Test-App)
+- Lagen sind aufklappbare Karten.
+- Felder: 44 px hoch, Beschriftung oben, Einheit im Feld, zwei Spalten, fester Platz für Fehler. Dazu „+ Weitere Werte“ (aufklappbar), SWOLF mit Erklärung.
+- Heute: 3 Kennzahlen, „Erledigt“ verschwindet nach dem Erledigen.
+- Trend: Ø/Min/Max nur, wenn sie sich unterscheiden. Unter 3 Werten steht „Noch zu wenig Werte, nach dem nächsten Test mehr“. „von 100“ steht nur einmal.
+
+Bilder (nur auf deinem PC, Demo-Daten): `docs/design/a57/vorher/` und `docs/design/a57/nachher/`, iPhone 15 Pro und SE, hell/dunkel. Ich habe jedes Bild selbst angesehen.
+| Bildschirm (B neu) | sauber? | Beleg |
+|---|---|---|
+| Lagen als Karten (zu und offen) | ja | `docs/design/a57/nachher/lagen-se-hell.png`, `docs/design/a57/nachher/lagenzu-se-hell.png`, `tests/e2e/auftrag57-design.spec.ts` |
+| Felder (44 px, Einheit im Feld, zwei Spalten) | ja, erst nach Fix (Auswahl „Beckenlänge“ sah in WebKit anders aus) | `docs/design/a57/nachher/felder-15pro-dunkel.png`, `tests/e2e/auftrag57-design.spec.ts` |
+| Heute, erledigte Einheit | ja | `docs/design/a57/nachher/heute-se-hell.png`, `tests/e2e/auftrag57-design.spec.ts` |
+| Plan-Zeile „45 min von 50“ | ja, erst nach Fix (in „Bisher“ sahen beide Zahlen gleich aus) | `docs/design/a57/nachher/plan-15pro-hell.png`, `tests/e2e/auftrag57-design.spec.ts` |
+| Trend-Blatt mit wenigen Werten | ja | `docs/design/a57/nachher/trend-se-dunkel.png`, `tests/unit/auftrag57.test.ts` |
+| Score-Blatt („von 100“ einmal) | ja | `docs/design/a57/nachher/score-se-hell.png`, `tests/e2e/auftrag57-design.spec.ts` |
+
+## 8. Trainingsregeln
+Neue und erweiterte Regeln mit Quellen in `docs/TRAININGSREGELN.md` und `shared/trainingknowledge.ts`: Steigerung nach Ergebnissen, Schwelle Laufen begrenzt, Pausen des Teams ersetzen. Die Regeln laufen im Plan-Check und in der Simulation mit.
+
+## Gefundene Fehler und ihre Fehlerart
+| Fehler | Fehlerart | Prüfer |
+|---|---|---|
+| Stufe kam aus „wie oft im Plan“, Extras zählten nicht | S1 | Verlaufs-Test `tests/unit/auftrag57.test.ts` |
+| Schwimm-Stufe 6 ohne passendes Stück im Plan | S2 | Versuchs-Stück-Test |
+| Locker statt Intervalle galt als geschafft | S3 | `keyCheck`-Tests |
+| 3 × 1 km statt 2 × 8 min hieß „abgebrochen“ | S4 | Test „andere Form“ |
+| Wochenanpassung und Daten-Check mit zwei Stufen-Regeln | S5 | Daten-Check-Test |
+| Hauptteil wuchs über die Stufe („Etwas länger“) | S6 | Test + Simulation |
+| Progressionslauf sprang Stufe 1 → 4 beim Kürzen auf den Stand (Simulation) | S6 | Test „alle Formen, alle Stufen“ |
+| Formwechsel nahm 2×7 statt 2×10 min Schwelle, danach Sprung um 2 Stufen (Simulation) | S6 | Test „gleiche Schwellen-Form zwei Wochen“ |
+| Prüfer meldete „Mitteilung nennt Ausgelassenes“, gemeint war eine verschobene Einheit gleichen Namens (Fehlalarm) | T31 | Simulation |
+| Wochenanpassung ohne Plan-Regeln | S7 | Plan-Check nach jeder Anpassung |
+| Stand machte HM-Tempo 25 → 34 min, Woche brauchte dann 2 Läufe (Simulation) | P9 | Test „hoher Stand“ (mit/ohne Stand) |
+| Kraft-Score 10 → 32 ohne Grund (Simulation) | E10 | `tests/unit/scores.test.ts` |
+| Ersatz verlängerte einen langen Lauf 20 → 35 min (Simulation) | P11 | P11-Test v02 |
+| Umwandlung „kürzer“ galt als Bezug, nächste Einheit sah wie 2 Stufen aus (Simulation) | P8 | Test „Kürzung ist kein Bezug“ |
+| Prüfer nahm nach einer Woche ohne langen Lauf einen alten 15-min-Bezug (Fehlalarm, Simulation) | P12 | Test „Bezug langer Lauf“ |
+| Leichtere Einheit senkte den Stand (Simulation, 16 Nutzer) | S8 | Verlaufs-Test mit leichteren Wochen |
+| Plan 5:39, Prognose 5:22 (zwei Schwellen) | E8 | Prüfer über alle Stellen |
+| Prognose-Bereich zu breit trotz 20 Läufen | E9 | Daniels/Riegel-Gegenprobe |
+| Schwimm-Score fiel 50 → 33 ohne Grund-Text (Simulation) | E10 | `tests/unit/scores.test.ts`, Simulation |
+| Teampause ohne Ersatz; bei Nutzer 1 Woche ab 28.12. ganz ohne Ersatz | P11 | zwei P11-Tests (ohne und mit festem Wochenaufbau) |
+| Ersatz-Lauf wurde zum „Langen Lauf“ (Simulation) | P11 | P11-Test zählt Regeln langer Einheiten |
+| „1 von 2 geschafft …, 6 ausgelassen“ | C2 | Zähl-Test alle Kombinationen |
+| „16 min statt 16 min“, „4 statt 4 h“, „6:35/km (vor 3 Wochen 6:35/km)“ | C3 | `textIssues` |
+| Felder verschieden hoch, Hilfetext schob Felder | A24 | `tests/e2e/auftrag57-design.spec.ts` |
+| Lagen nicht zuklappbar | A25 | `tests/e2e/auftrag57-design.spec.ts` |
+| Ø = Min = Max, Diagramm mit 1–2 Punkten | A26 | Test A57-7 |
+| Feld-Prüfer meldete verschobene Felder in zugeklappten Karten (Fehlalarm) | T22 | Test mit Gegenprobe |
+| Test hing an der echten Uhr (scheiterte nur am 23.12.) | T29 | Prüfer: jede Anpassung in Tests mit simulierter Zeit |
+| Simulation: „statt Schwimmen gelaufen“ mit Schwimm-Uhrdaten | T30 | Simulation |
+| „?“ im Feldnamen ragte 9 px ins Feld darunter (WebKit, B neu) | A5 | Anzeige-Prüfer |
+| „von 43“ in 11,7 px (Skala erlaubt 13) | A17 | Design-Regeln B neu |
+| Feld-Prüfer fand den ±-Knopf in der Einheiten-Hülle nicht (Fehlalarm) | T32 | Selbsttest „±-Knopf bei jeder Bauweise“ |
+| Einheit im Feld als „leere Einheit“, „+“ vor „Weitere Werte“ als zweiter Pfeil gelesen (Fehlalarm) | T33 | Gegenproben A2 und A19 |
+| Zufalls-Ablauf „App reagiert nicht“ nach Abmelden: der Test wartete endlos, die App war bereit | T34 | Prüfer „wartet nie ohne Zeitgrenze“ |
+
+## Tests (wirklich gelaufen)
+- Logik-Tests (`npx vitest run`, 23.12.): 4255 bestanden, 2 übersprungen, 0 rot.
+- Langzeit-Simulation alle Nutzer (`vitest.sim.config.ts`, 23.12.): 36 Nutzer, 37 Tests grün. Vorher rot: v02, v05, v12, v41, v20, laeuferin-hm – jeder Befund oben in der Fehler-Tabelle.
+- Gegenproben (alter Code, Test muss rot sein): S6 (2×), P8, P9, P11 v02, P12, E10 Kraft – alle rot.
+- Nutzer 1: Plan und Prognose nach allen Korrekturen neu gerechnet, gleich wie oben.
+
 # Auftrag 56: Design-Fehler, Trend-Blatt, VO2max, Prognosen, Schwimmen je Lage, Coach-Dialog (20.12.)
 
 **Stand:** Version 3.46.0 ist seit 21.12. abends in der echten App (nur Logik: Trend-Blatt, Prognosen, VO2max, Schwimmen je Lage, Coach-Dialog, Fehlerbehebungen). Design „B neu“ bleibt in der Test-App (https://stamio-test.pages.dev → Mehr → „B neu“), bis du zustimmst.

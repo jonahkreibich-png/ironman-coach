@@ -250,7 +250,7 @@
      "label": "Schwellen-Pace",
      "raw": 432.928,
      "weight": 0.65,
-     "value": "7:13/km",
+     "value": "7:30/km",
      "marks": [
       [
        "need",
@@ -271,7 +271,7 @@
      "label": "Effizienz locker",
      "raw": 431.3634,
      "weight": 0,
-     "value": "0,78 m pro Herzschlag (≈ 7:11/km an der Schwelle)",
+     "value": "0,78 m pro Herzschlag",
      "marks": []
     },
     {
@@ -366,7 +366,7 @@
  "prog": {
   "ok": true,
   "sources": {
-   "thrSec": 433,
+   "thrSec": 450,
    "basis": "hard",
    "date": "2026-11-12",
    "ageDays": 4,
@@ -374,7 +374,7 @@
    "extrapolated": false,
    "uncertain": false,
    "reason": null,
-   "text": "Schwelle 7:13/km, geschätzt aus deinem Tempolauf vom 12.11. und 2 weiteren harten Läufen.",
+   "text": "Schwelle 7:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst.",
    "test": "Ein 30-min-Test macht die Prognose genauer."
   },
   "missing": [
@@ -387,9 +387,9 @@
   ],
   "total": {
    "label": "Olympische Distanz",
-   "best": 15105.0802,
-   "low": 14007.4077,
-   "high": 16767.189
+   "best": 14700.6668,
+   "low": 13734.5142,
+   "high": 16165.4957
   },
   "parts": [
    {
@@ -403,16 +403,16 @@
    {
     "label": "Rad",
     "sport": "bike",
-    "best": 7454.9121,
-    "low": 6848.4516,
-    "high": 8364.6029
+    "best": 6855.9613,
+    "low": 6374.2859,
+    "high": 7578.4743
    },
    {
     "label": "Laufen",
     "sport": "run",
-    "best": 4634.4181,
-    "low": 4324.5711,
-    "high": 5099.1887,
+    "best": 4828.9555,
+    "low": 4525.8433,
+    "high": 5283.6239,
     "note": "Abschlag nach dem Rad 6 %"
    },
    {
@@ -427,9 +427,9 @@
    "date": "2027-06-20",
    "total": {
     "label": "Olympische Distanz",
-    "best": 13992.6953,
-    "low": 12886.0607,
-    "high": 15666.3067
+    "best": 13776.5653,
+    "low": 12786.5643,
+    "high": 15275.2262
    },
    "parts": [
     {
@@ -443,16 +443,16 @@
     {
      "label": "Rad",
      "sport": "bike",
-     "best": 6828.6476,
-     "low": 6224.7471,
-     "high": 7734.4983
+     "best": 6483.8785,
+     "low": 5998.0208,
+     "high": 7212.6652
     },
     {
      "label": "Laufen",
      "sport": "run",
-     "best": 4158.8883,
-     "low": 3842.1747,
-     "high": 4633.9588,
+     "best": 4287.5273,
+     "low": 3969.4046,
+     "high": 4764.7114,
      "note": "Abschlag nach dem Rad 5 %"
     },
     {
@@ -465,7 +465,7 @@
    ],
    "bike": {
     "watts": null,
-    "kmh": 21.1,
+    "kmh": 22.2,
     "intensity": 0.82
    },
    "notes": [
@@ -479,9 +479,9 @@
     {
      "sport": "run",
      "level": "Einsteiger",
-     "gain": 0.0982,
-     "from": 2.3099,
-     "to": 2.5424,
+     "gain": 0.1093,
+     "from": 2.2222,
+     "to": 2.4717,
      "ceiling": 3.5149,
      "years": 0.5722,
      "basis": "typisch",
@@ -491,9 +491,9 @@
     {
      "sport": "bike",
      "level": "Einsteiger",
-     "gain": 0.3011,
-     "from": 1.0801,
-     "to": 1.4121,
+     "gain": 0.1822,
+     "from": 1.4074,
+     "to": 1.6679,
      "ceiling": 2.6,
      "years": 0.5722,
      "basis": "typisch",
@@ -518,30 +518,30 @@
    {
     "label": "5 km",
     "sport": "run",
-    "best": 2103.5413,
-    "low": 1962.9032,
-    "high": 2314.4986
+    "best": 2191.1385,
+    "low": 2053.6013,
+    "high": 2397.4442
    },
    {
     "label": "10 km",
     "sport": "run",
-    "best": 4380.8445,
-    "low": 4087.9509,
-    "high": 4820.185
+    "best": 4564.7377,
+    "low": 4278.2104,
+    "high": 4994.5288
    },
    {
     "label": "Halbmarathon",
     "sport": "run",
-    "best": 9929.2173,
-    "low": 9265.3716,
-    "high": 10924.9858
+    "best": 10346.0126,
+    "low": 9696.5962,
+    "high": 11320.1372
    },
    {
     "label": "Marathon",
     "sport": "run",
-    "best": 22257.5574,
-    "low": 20769.4659,
-    "high": 24489.6946
+    "best": 23191.8552,
+    "low": 21736.1087,
+    "high": 25375.475
    }
   ],
   "improve": "Am meisten bringt dir eine 5 % schnellere Lauf-Schwelle (1× pro Woche Schwellenlauf, z. B. 3×10 min): etwa 4 min schneller.",
@@ -551,17 +551,17 @@
   ],
   "basis": [
    "Schwimmen: Brust 2:50/100 m, von dir eingetragen.",
-   "Rad: Schwellen-Tempo 20,2 km/h auf dem Gravelbike, aus 13 Ausfahrten der letzten 6 Wochen.",
-   "Laufen: Schwelle 7:13/km, geschätzt aus deinem Tempolauf vom 12.11. und 2 weiteren harten Läufen."
+   "Rad: Schwellen-Tempo 22,0 km/h auf dem Gravelbike, aus deinen Angaben geschätzt.",
+   "Laufen: Schwelle 7:30/km (aus deinem Profil). Deine harten Läufe zeigen eine schnellere Schwelle, sie wird Woche für Woche angepasst."
   ],
   "assumptions": [
-   "Rad ohne Watt: Schwellen-Tempo 20,2 km/h (Gravel, flach), im Rennen 82 % der Schwellen-Leistung auf dem Gravelbike, flach gerechnet.",
+   "Rad ohne Watt: Schwellen-Tempo 22,0 km/h (Gravel, flach), im Rennen 82 % der Schwellen-Leistung auf dem Gravelbike, flach gerechnet.",
    "Schwimmen: Brust mit 3:00/100 m im Freiwasser (ohne Wenden, mit Orientieren).",
    "Laufen nach dem Rad: 6 % langsamer (0 Koppeleinheiten, mehr Koppeltraining verkleinert den Abschlag)."
   ],
   "bike": {
    "watts": null,
-   "kmh": 19.3,
+   "kmh": 21,
    "intensity": 0.82
   }
  },

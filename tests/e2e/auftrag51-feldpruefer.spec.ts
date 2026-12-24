@@ -42,6 +42,18 @@ test('Auftrag 51 Feld-Prüfer erkennt den Minus-Fehler und ein Zahlenfeld ohne G
   expect(keyboardProblems({ ...base, lo: null, hi: null, tf: 'pace' }, 'iphone')).toEqual([]);
 });
 
+/* Auftrag 57 (Fehlerart T32): der Prüfer findet den ±-Knopf wie die App – auch wenn das Feld in einer Hülle steckt (Einheit im Feld) */
+test('Auftrag 51 Feld-Prüfer findet den ±-Knopf bei jeder Bauweise des Felds', { tag: '@nur-chromium' }, async ({ page }) => {
+  const inp = (id: string) => `<input class="inp" id="${id}" type="text" inputmode="decimal" data-lo="-30" data-hi="50" data-k="${id}">`;
+  const btn = '<button type="button" data-act="sign-flip">±</button>';
+  await page.setContent(`<div id="sub" hidden></div><div id="sheet" hidden></div><div id="app">
+    <span class="sign-wrap">${inp('direkt')}${btn}</span>
+    <span class="sign-wrap"><span class="inp-u"><span class="u">°C</span>${inp('huelle')}</span>${btn}</span>
+    <span>${inp('ohne')}</span><span>${btn}</span></div>`);
+  const got = Object.fromEntries((await collectInputs(page, 'Selbsttest')).map(f => [f.sel, f.sign]));
+  expect(got).toEqual({ '#direkt': true, '#huelle': true, '#ohne': false });
+});
+
 /* echte Eingabe je Zahlenfeld mit Grenzen */
 interface Case { name: string; text: string; ok: boolean | null; paste?: boolean }
 function cases(f: InputInfo): Case[] {

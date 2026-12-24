@@ -262,14 +262,14 @@ describe('Auftrag 54: Grenzen, die der Mutationstest fand', () => {
     expect(prognosis(G, e(3), P).confReasons).toEqual([]);
   });
   it('Prognose: Streuung genau 5 % ist noch „hoch“', () => {
-    const e = (cv: number): any => ({ runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runSpread: cv,
+    const e = (cv: number): any => ({ runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 12, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runSpread: cv, // Auftrag 57: Streuung zählt als Unsicherheit des Mittelwerts (× √(3/n)), bei 12 Einheiten halb
       // Auftrag 56 (E5): Grundlage aus harten Läufen – sonst ist die Schwelle nur geschätzt und die Sicherheit höchstens „mittel“
       runBasis: { hardN: 3, hardLast: { date: '2026-11-10', title: 'Tempolauf', kind: 'effort' }, testLast: null } });
     const P: any = { today: '2026-11-16', profile: { sports: ['run'] } };
     const G: any = { id: 'g', type: 'run_10k', name: '10 km', date: null, priority: 'A' };
-    expect(prognosis(G, e(0.025), P).confidence).toBe('hoch');    // 2,5 % Grund + 2,5 % Streuung = 5 %
-    expect(prognosis(G, e(0.0251), P).confidence).toBe('mittel');
-    expect(prognosis(G, { ...e(0.025), runBasis: undefined }, P).confidence).toBe('mittel'); // nur geschätzte Schwelle: nie „hoch“ (E5)
+    expect(prognosis(G, e(0.05), P).confidence).toBe('hoch');    // 2,5 % Grund + 5 % Streuung × 0,5 = 5 %
+    expect(prognosis(G, e(0.0502), P).confidence).toBe('mittel');
+    expect(prognosis(G, { ...e(0.05), runBasis: undefined }, P).confidence).toBe('mittel'); // nur geschätzte Schwelle: nie „hoch“ (E5)
   });
   it('Prognose: ab 40 km langer Lauf bis 150 min', () => {
     const e: any = { runThrSpeed: thrSpeedForVdot(45), runEff: null, bikeThrKmh: null, ftp: null, swimCss: null, nRun: 20, nBike: 20, nSwim: 20, runManual: 0, bikeManual: 0, swimManual: 0, runLatest: '2026-11-16', runLongMin: 40, runDec: 9 };

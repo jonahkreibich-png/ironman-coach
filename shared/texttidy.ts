@@ -82,6 +82,10 @@ export function textIssues(text: string, o: { title?: string; sex?: string | nul
   if (/(wird|werden) länger|geht es nach oben/.test(t + ' ' + title) && /so gut wie dein Bestwert/.test(t)) out.push('widersprüchlich: „länger“ und „so gut wie dein Bestwert“');
   // Auftrag 56: Bezug auf weibliche Wörter mit „das“ („keine Einheit an, das ich ändern kann“ – echter Coach-Text)
   { const rp = /\b(?:Einheit|Woche|Regel|Frage|Änderung|Prognose|Krankheitsphase|Notiz)\b[^.,;:!?]{0,25}, das (?:ich|du|wir|sie|es)\b/.exec(t); if (rp) out.push(`Bezug falsch („das“ statt „die“): ${rp[0]}`); }
+  // Auftrag 57: Vergleich mit sich selbst („16 min statt 16 min“, „mehr … (5 statt 5)“) – Rundung hat den Unterschied verschluckt
+  { const ss = /(?<![\d:,.])(\d+(?:[:,.]\d+)?)( ?(?:min|km|m|W|s|%|\/km|\/100 m)?) statt \1\2(?![\d:,.])/.exec(t + ' ' + title); if (ss) out.push(`gleiche Zahl verglichen: ${ss[0]}`); }
+  // ebenso „6:35/km (vor 3 Wochen 6:35/km)“ – Score-Gründe, nachdem die angezeigte Schwelle der Profil-Wert ist (eine Schwelle)
+  { const sv = /(?<![\d:,.])(\d+(?:[:,.]\d+)?)( ?(?:min|km|m|W|s|%|\/km|\/100 m|km\/h)?) \((?:vor|seit) [^()]{1,20}? \1\2\)/.exec(t + ' ' + title); if (sv) out.push(`gleiche Zahl verglichen: ${sv[0]}`); }
   // Auftrag 54 (1b): Minuten nie mit Komma, sondern mm:ss („22:30 min“)
   { const dm = /(?<![\d:])\d+,\d+(?: (?:statt|von|bis|oder|und|[–-]) \d+(?::\d\d)?)? ?(?:min|Minuten)\b/.exec(t + ' ' + title); if (dm) out.push(`Minuten mit Komma: ${dm[0]}`); }
   // Auftrag 49: Reste aus dem Zusammenbau – doppelte bzw. verschachtelte Klammern, leere oder offene Klammern, Klammerhinweis, der ein Wort

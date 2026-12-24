@@ -189,13 +189,13 @@ describe('Coach: Intervalle Soll gegen Ist', () => {
     expect(r.good[0]).toMatch(/wie am Mi 07\.10\.: gleiche Watt \(228 W\) bei 5 Schlägen weniger \(152 statt 157\)/);
     const t = reviewItem(c, d).text;
     expect(t).toMatch(/Alle 3 Intervalle im Zielbereich, gleichmäßig/);
-    expect(t).toMatch(/Nächstes Mal eine Stufe weiter/);
+    expect(t).toMatch(/Nächstes Mal etwas mehr/);
   });
   test('Intervalle zu hart (Watt über dem Ziel, Puls darüber): Hinweis, keine nächste Stufe', () => {
     const c = coachCtx([{ date: '2026-10-28', s: ss('b'), st: handSt([0, 1, 2].map(k => ({ sec: 600, power: 270, hr: 172 + k })), '8') }], '2026-10-28');
     const d = doneItems(c, '2026-10-28', '2026-10-28')[0];
     const t = reviewItem(c, d).text;
-    expect(t).toMatch(/3 von 3 Intervallen zu hart/); expect(t).toMatch(/dieselbe Stufe wiederholen/); expect(t).not.toMatch(/Stufe weiter/);
+    expect(t).toMatch(/3 von 3 Intervallen zu hart/); expect(t).toMatch(/Nächstes Mal (wiederholen|etwas weniger)/); expect(t).not.toMatch(/etwas mehr|Stufe weiter/);
   });
   test('Pulsanstieg bei gleicher Leistung = Ermüdung; schwache Erholung in den Pausen', () => {
     const c = coachCtx([{ date: '2026-10-28', s: ss('b'), st: handSt([0, 1, 2].map(k => ({ sec: 600, power: 228, hr: 145 + k * 6, restSec: 240, restHr: 140 + k * 6 }))) }], '2026-10-28');

@@ -117,6 +117,31 @@ describe('Rad, Schwimmen, Kraft, Form', () => {
     expect(s.parts.find(p => p.key === 'tech')!.value).toMatch(/1,11 m \(18 Züge\/Bahn\)/);
     expect(s.parts.find(p => p.key === 'cont')!.value).toBe('600 m');
   });
+  test('Auftrag 57 (Simulation): neuer Teilwert erklärt den Sprung („Kraul am Stück 25 m (neu gemessen)“), Text ohne Befund', () => {
+    const sw = (d: number, cont: number | null) => ({ ...run(d), sport: 'swim', km: 1.0, speedKmh: null, avgHr: null, efficiency: null,
+      swim: { poolLengthM: 25, lengths: 40, activeLengths: 40, strokesPerLength: null, metersPerStroke: null, pace100: 130, byStroke: { freestyle: 1000 }, longestContinuousM: cont, longestCrawlM: cont, strokeRate: null } } as unknown as Activity);
+    const p = { ...profile, sports: ['swim'] as any, skills: {} };
+    const [s] = sportScores({ ...base, profile: p, activities: [sw(30, null), sw(26, null), sw(23, null), sw(9, null), sw(2, 25)] }, ['swim']);
+    expect(s.parts.find(x => x.key === 'cont')!.value).toBe('25 m');
+    const w = s.why.find(x => /neu gemessen/.test(x));
+    expect(w, s.why.join(' | ')).toMatch(/^−\d+ Schwimmen: Kraul am Stück 25 m \(neu gemessen\)$/);
+    expect(textIssues(w!)).toEqual([]);
+  });
+  test('Auftrag 57 (Simulation v02): Kraft – mehr Einheiten mit Übungen verschieben die Gewichte, der Grund steht vorn (Fehlerart E10)', () => {
+    const EX = [{ name: 'Kniebeuge', sets: 3, reps: '10', kg: 40 }, { name: 'Ausfallschritte', sets: 3, reps: '10' }, { name: 'Hüftbrücke einbeinig', sets: 3, reps: '12' }, { name: 'Liegestütz', sets: 3, reps: '12' }, { name: 'Rudern mit Band', sets: 3, reps: '12' }, { name: 'Unterarmstütz (Plank)', sets: 3, reps: '45 s' }];
+    const k = (d: number, ex: boolean) => ({ ...run(d), sport: 'strength', km: null, paceSecKm: null, avgHr: null, efficiency: null, min: 40, ...(ex ? { exercises: EX } : {}) } as unknown as Activity);
+    // seit Wochen Kraft ohne Übungen, in den letzten 10 Tagen drei Einheiten mit allen Übungen
+    const acts = [44, 40, 37, 33, 30, 26, 23, 19, 16, 12].map(d => k(d, false)).concat([9, 5, 2].map(d => k(d, true)));
+    const [s] = sportScores({ ...base, activities: acts }, ['strength']);
+    const why = s.why.join(' | ');
+    expect(s.why[0], why).toBe('Kraft: mehr Einheiten mit eingetragenen Übungen, Umfang und Abdeckung zählen jetzt mehr');
+    for (const w of s.why) expect(textIssues(w), w).toEqual([]);
+    // umgekehrt: die Einheiten mit Übungen liegen zurück, neue ohne Übungen
+    const back = [44, 40, 37, 33].map(d => k(d, true)).concat([30, 26, 23, 19, 16, 12, 9, 5, 2].map(d => k(d, false)));
+    const [s2] = sportScores({ ...base, activities: back }, ['strength']);
+    expect(s2.why.join(' | '), 'nie „mehr“, wenn es weniger Einheiten mit Übungen sind').not.toMatch(/zählen jetzt mehr/);
+    for (const w of s2.why) expect(textIssues(w), w).toEqual([]);
+  });
   test('Schwimmen vor dem CSS-Test: Kraul am Stück zählt, Etappenziel „100 m“ mit Zuwachs', () => {
     const p = { ...profile, sports: ['swim'] as any, skills: { swimCrawl: 'some' as const, swimCrawlM: 50 }, thresholds: { ...profile.thresholds, cssSec: 160, estimated: ['cssSec' as const] } };
     const [s] = sportScores({ ...base, profile: p, activities: [] }, ['swim']);

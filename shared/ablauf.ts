@@ -481,8 +481,10 @@ export function doneSentence(d: DoneSummary | null): string {
   const head = (d.setChanges.length ? d.setChanges : d.changes).slice(0, 3).join(', ');
   const rest = d.setChanges.length ? d.changes.filter(x => !d.setChanges.includes(x)).slice(0, 2) : [];
   const tail = rest.length ? ` ${rest.join(', ').replace(/^./, c => c.toUpperCase())}.` : '';
-  if (d.more === 'more') return `${head} – mehr ${w} (${fmt(d.workDone)} statt ${fmt(d.workPlan)})${d.workDone > d.workPlan * 2 ? ', deutlich mehr als geplant: das kostet mehr Erholung, morgen locker' : ', gut'}.${tail}`;
-  if (d.more === 'less') return `${head} – weniger ${w} als geplant (${fmt(d.workDone)} statt ${fmt(d.workPlan)}); gezählt wird, was du gemacht hast.${tail}`;
+  // Auftrag 57: gerundet gleich (16,5 gegen 16 min) ist weder mehr noch weniger
+  const more = d.more && fmt(d.workDone) !== fmt(d.workPlan) ? d.more : null;
+  if (more === 'more') return `${head} – mehr ${w} (${fmt(d.workDone)} statt ${fmt(d.workPlan)})${d.workDone > d.workPlan * 2 ? ', deutlich mehr als geplant: das kostet mehr Erholung, morgen locker' : ', gut'}.${tail}`;
+  if (more === 'less') return `${head} – weniger ${w} als geplant (${fmt(d.workDone)} statt ${fmt(d.workPlan)}); gezählt wird, was du gemacht hast.${tail}`;
   return `${head} – gezählt wird das Gemachte.${tail}`;
 }
 /** Titel des Gemachten für alle Stellen (frühere Änderung „anders gemacht“ zuerst, sonst der Ablauf, sonst der Plan) */

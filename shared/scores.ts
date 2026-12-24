@@ -424,10 +424,19 @@ function bestRunVdot(p: Profile): number | null {
   return best;
 }
 const TREND_SD = 0.08;
+/** Auftrag 57: Herkunft „automatisch aus den Einheiten“ (Trend) – solche Werte sind kein Anker für die Schätzung */
+export const isTrendSrc = (o: any): boolean => !!o && /^Trend|harten Läufen/.test(String(o.src || ''));
+/** Startwert der Schätzung: nach automatischer Nachführung (shared/refresh trendThresholds) der Wert davor (Test, eigene Eingabe),
+ *  sonst flösse die Schätzung von gestern als Startwert wieder ein und verstärkte sich selbst */
+export function anchoredThr(t: any, key: string): { v: number; trend: boolean } {
+  const a = (t && t.anchor || {})[key]; const tr = isTrendSrc((t && t.origin || {})[key]);
+  return tr && a && a.v > 0 ? { v: a.v, trend: false } : { v: t ? t[key] : 0, trend: tr || !!(t && t.trendAt) };
+}
 function runPrior(c: Ctx): { z: number; sd: number } {
   const p = c.inp.profile; const t = p.thresholds;
   const est = (t.estimated || []).includes('thresholdPaceRunSec');
-  if (t.thresholdPaceRunSec > 0) return { z: Math.log(1000 / t.thresholdPaceRunSec), sd: est ? 0.1 : t.trendAt ? TREND_SD : 0.06 };
+  const an = anchoredThr(t, 'thresholdPaceRunSec');
+  if (an.v > 0) return { z: Math.log(1000 / an.v), sd: est ? 0.1 : an.trend ? TREND_SD : 0.06 };
   const bv = bestRunVdot(p); if (bv) return { z: Math.log(thrSpeedForVdot(bv)), sd: 0.07 };
   // nichts bekannt: vorsichtig nach Erfahrung (VDOT 30-41), alters- und geschlechtsbereinigt
   const sk = p.skills || {};
@@ -526,8 +535,9 @@ function runRaw(c: Ctx): Raw {
   const longest = runMax != null && skillCont != null ? Math.max(runMax, skillCont) : runMax ?? skillCont;
   const longFromSkill = longest != null && longest !== runMax;
   const parts: ScorePart[] = [
-    mk('thr', 'Schwellen-Pace', 0.65, thrSpeed ? 1000 / thrSpeed : null, thrSpeed ? lvl(thrSpeed) : null, thrSpeed ? mmss(1000 / thrSpeed) + '/km' : '–', { lowerBetter: true }),
-    mk('eff', 'Effizienz locker', 0, effSpeed ? 1000 / effSpeed : null, effSpeed ? lvl(effSpeed) : null, eff ? `${de(eff, 2)} m pro Herzschlag${effSpeed ? ` (≈ ${mmss(1000 / effSpeed)}/km an der Schwelle)` : ''}` : '–', { lowerBetter: true }),
+    // Auftrag 57: angezeigt wird die eine Schwelle (Profil, wie Plan und Prognose); die Punkte kommen weiter aus der Schätzung
+    mk('thr', 'Schwellen-Pace', 0.65, thrSpeed ? 1000 / thrSpeed : null, thrSpeed ? lvl(thrSpeed) : null, t.thresholdPaceRunSec > 0 ? mmss(t.thresholdPaceRunSec) + '/km' : thrSpeed ? mmss(1000 / thrSpeed) + '/km' : '–', { lowerBetter: true }),
+    mk('eff', 'Effizienz locker', 0, effSpeed ? 1000 / effSpeed : null, effSpeed ? lvl(effSpeed) : null, eff ? `${de(eff, 2)} m pro Herzschlag` : '–', { lowerBetter: true }),
     mk('long', !longFromSkill ? 'Längster lockerer Lauf' : 'Laufen am Stück (Fragebogen)', 0.2, longest, longest ? scale(SCALES.longRun, longest) : null, longest ? longest + ' min' : '–'),
     mk('dec', 'Puls-Anstieg (Entkopplung)', 0.15, dec, dec != null ? scale(SCALES.dec, dec) : null, dec != null ? de(dec) + ' %' : '–', { lowerBetter: true, target: 'unter 5 %' })
   ];
@@ -577,7 +587,8 @@ function bikeRaw(c: Ctx): Raw {
     if (v != null) ftpEst.push({ v, w, date: a.date });
     if (P) counted.push({ date: a.date, title: titleOf(a), value: `${Math.round(P)} W${a.avgHr ? ` bei Puls ${a.avgHr}` : ''}`, manual: isManual(a) });
   });
-  const profFtp = powerOK && p.thresholds.ftp && p.thresholds.ftp > 0 ? p.thresholds.ftp : null;
+  const ftpA = anchoredThr(p.thresholds, 'ftp').v; // Auftrag 57: Anker statt automatisch nachgeführtem Wert
+  const profFtp = powerOK && ftpA && ftpA > 0 ? ftpA : null;
   // FTP nur aus Test/Profil, harten Abschnitten oder Runden; Titel allein („Sweet Spot“ mit Ø-Watt) erst ab 2 Einheiten
   const ftpOld = (strong > 0 || titled >= 2 ? wmedian(ftpEst) : null) ?? profFtp;
   const f = c.f;
@@ -685,7 +696,8 @@ function swimRaw(c: Ctx): Raw {
   const evidence = [...css];
   // Startwert (Auftrag 20: immer der Ausgangspunkt, mit Unsicherheit je Herkunft)
   let prior: { z: number; sd: number };
-  if (th.cssSec) prior = { z: -Math.log(th.cssSec), sd: cssEst ? 0.1 : 0.04 };
+  const cssA = anchoredThr(th, 'cssSec').v; // Auftrag 57: Anker statt automatisch nachgeführtem Wert
+  if (cssA > 0) prior = { z: -Math.log(cssA), sd: cssEst ? 0.1 : 0.04 };
   else if (th.crawl25Sec) prior = { z: -Math.log(th.crawl25Sec * 4 * 1.12), sd: 0.08 };
   else { const br = th.breast100Sec || 170 + (p.sex === 'f' ? 5 : 0); prior = { z: -Math.log(br + (canCrawl ? 0 : 5)), sd: 0.12 }; }
   if (!css.length && th.cssSec) css.push({ v: th.cssSec, w: cssEst ? 0.3 : 0.8, date: end });
@@ -1069,6 +1081,15 @@ function whyTexts(sport: ScoreSport, now: ReturnType<typeof scoreAt>, then: Retu
   const have = now.parts.filter(p => p.sub != null); const wsum = have.reduce((a, p) => a + p.weight, 0) || 1;
   now.parts.forEach(p => {
     const q = then.parts.find(x => x.key === p.key);
+    // Auftrag 57 (Simulation): ein Teilwert kommt neu dazu (z. B. „Kraul am Stück 25 m“ von der Uhr, vorher „Noch kein Test“) – der Score
+    // springt dann; der Grund steht da, statt „±0“ für die übrigen Teile
+    if (p.sub != null && (!q || q.sub == null)) {
+      const others = have.filter(x => x !== p); const ow = others.reduce((a, x) => a + x.weight, 0);
+      const oavg = ow ? others.reduce((a, x) => a + (x.sub as number) * x.weight, 0) / ow : p.sub;
+      const contrib = Math.round((p.sub - oavg) * p.weight / wsum);
+      out.push({ w: Math.abs(contrib) || 0.5, t: `${contrib ? sign(contrib) + ' ' : ''}${label}: ${p.label} ${p.value} (neu gemessen)` });
+      return;
+    }
     if (p.sub == null || !q || q.sub == null) return;
     const contrib = Math.round((p.sub - q.sub) * p.weight / wsum);
     let t = '';
@@ -1081,10 +1102,20 @@ function whyTexts(sport: ScoreSport, now: ReturnType<typeof scoreAt>, then: Retu
       t = d > 0 ? `${d} Schläge weniger Puls bei gleicher Pace wie vor 3 Wochen` : `${-d} Schläge mehr Puls bei gleicher Pace als vor 3 Wochen`;
     } else {
       if (!contrib) return;
+      // Auftrag 57: gleicher angezeigter Wert (die eine Schwelle aus dem Profil; die Punkte kommen aus den Einheiten) – kein Vergleich mit sich selbst
+      if (p.value === q.value) return;
       t = `${p.label} ${p.value} (vor 3 Wochen ${q.value})`;
     }
     out.push({ w: Math.abs(contrib) || 0.5, t: contrib ? `${sign(contrib)} ${label}: ${t}` : `${label}: ${t}` });
   });
+  // Auftrag 57 (Simulation v02): Kraft blendet Umfang, Abdeckung, Steigerung und Dauer erst mit etwa 4 Einheiten mit Übungen voll ein –
+  // kommen solche Einheiten dazu oder fallen heraus, verschieben sich die Gewichte und der Score springt (10 → 32), ohne dass ein Teil
+  // allein das erklärt. Dann steht der Grund als eigener Satz vorn.
+  if (sport === 'strength') {
+    const wv = (s: ReturnType<typeof scoreAt>) => (s.parts.find(x => x.key === 'vol') || { weight: 0 }).weight;
+    const dw = wv(now) - wv(then);
+    if (Math.abs(dw) >= 0.05 && Math.abs(delta) >= 5) out.push({ w: 99, t: dw > 0 ? `${label}: mehr Einheiten mit eingetragenen Übungen, Umfang und Abdeckung zählen jetzt mehr` : `${label}: weniger Einheiten mit eingetragenen Übungen, Umfang und Abdeckung zählen jetzt weniger` });
+  }
   out.sort((a, b) => b.w - a.w);
   const list = out.slice(0, 3).map(x => x.t);
   if (!list.length) list.push(delta === 0 ? 'Zu wenig neue Messungen für eine Veränderung. Der Score bewegt sich, sobald Einheiten mit Puls und Tempo dazukommen.' : 'Neue Messungen haben den Wert etwas verschoben.');

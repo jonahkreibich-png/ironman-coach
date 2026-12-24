@@ -52,7 +52,7 @@ export function simulateProgress(u: ProgUser): ProgResult {
     const date = C.addDays(PROG_START, k); const week = Math.floor(k / 7);
     if (k % 7 === 0) { const ex = extendPlan(plan, profile, goals, date); if (ex) plan = ex; }
     try { const up = planUpkeep(plan.weeks, state, profile, goals, date, Date.parse(date + 'T05:00:00Z'), plan.meta || {}); for (const a of up.adjustments) state.adjustments[a.id] = a; } catch (e) { fail.push(`${date} Plan-Pflege: ${(e as Error).message}`); }
-    for (const a of C.dailyAdjustments(state, plan.weeks, date, {})) if (!state.adjustments[a.id]) state.adjustments[a.id] = { ...a, createdAt: Date.parse(date + 'T06:00:00Z') };
+    for (const a of C.dailyAdjustments(state, plan.weeks, date, { now: Date.parse(date + 'T06:00:00Z') })) if (!state.adjustments[a.id]) state.adjustments[a.id] = { ...a, createdAt: Date.parse(date + 'T06:00:00Z') };
     state.trend.push({ date, hrv: 62 + Math.round(R() * 8), restingHR: 52 + Math.round(R() * 4), sleepHours: 7 + Math.round(R() * 15) / 10, sleepQuality: 7 });
     const day = C.planDays(C.applyAdjustments(plan.weeks, state.adjustments)).find((d: any) => d.date === date);
     const paused = week >= u.pause[0] && week < u.pause[1];

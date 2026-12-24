@@ -52,7 +52,7 @@ export async function simulate30(user: LtUser, seed = 3001): Promise<Lt30> {
     const date = C.addDays(LT30_START, k); out.days++;
     state.trend.push({ date, hrv: 58 + Math.round(random() * 10), restingHR: 50 + Math.round(random() * 4), sleepHours: 7 + Math.round(random() * 2) / 2 });
     // tägliche Anpassung der App (Ampel, verpasste Schlüsseleinheiten, Nachholen, härter als geplant)
-    try { for (const a of C.dailyAdjustments(state, plan.weeks, date, {})) if (!state.adjustments[a.id]) { state.adjustments[a.id] = { ...a, createdAt: Date.parse(date + 'T06:00:00Z') + out.adjustments }; out.adjustments++; } }
+    try { for (const a of C.dailyAdjustments(state, plan.weeks, date, { now: Date.parse(date + 'T06:00:00Z') })) if (!state.adjustments[a.id]) { state.adjustments[a.id] = { ...a, createdAt: Date.parse(date + 'T06:00:00Z') + out.adjustments }; out.adjustments++; } }
     catch (e) { fail(false, `${date}: dailyAdjustments ${(e as Error).message}`); }
     const eff = C.applyAdjustments(plan.weeks, state.adjustments);
     const day = C.planDays(eff).find((d: any) => d.date === date);

@@ -1,0 +1,62 @@
+[
+ {
+  "name": "lagen",
+  "dev": "15pro",
+  "theme": "light",
+  "missing": [],
+  "inputs": 25,
+  "overlap": 0,
+  "heights": [
+   44,
+   52
+  ]
+ },
+ {
+  "name": "felder",
+  "dev": "15pro",
+  "theme": "light",
+  "missing": [],
+  "inputs": 25,
+  "overlap": 0,
+  "heights": [
+   44,
+   52
+  ]
+ },
+ {
+  "name": "heute",
+  "dev": "15pro",
+  "theme": "light",
+  "missing": [],
+  "inputs": 0,
+  "overlap": 0,
+  "heights": []
+ },
+ {
+  "name": "plan",
+  "dev": "15pro",
+  "theme": "light",
+  "missing": [],
+  "inputs": 0,
+  "overlap": 0,
+  "heights": []
+ },
+ {
+  "name": "trend",
+  "dev": "15pro",
+  "theme": "light",
+  "missing": [],
+  "inputs": 0,
+  "overlap": 0,
+  "heights": []
+ },
+ {
+  "name": "score",
+  "dev": "15pro",
+  "theme": "light",
+  "missing": [],
+  "inputs": 0,
+  "overlap": 0,
+  "heights": []
+ }
+]

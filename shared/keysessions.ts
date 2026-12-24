@@ -8,7 +8,7 @@
 import * as W from './workouts';
 import { DIST_RANK } from './periodize';
 import type { GoalType } from './goals';
-import { pickQuality, type PickOpts, type LLevel } from './workoutlib';
+import { pickQuality, ladderIndex, type PickOpts, type LLevel } from './workoutlib';
 import { runMain, bikeQualitySpec, runEasyForm } from './workoutbuild';
 
 /* Auftrag 19: Umgebung der Person für die Auswahl aus der Einheiten-Bibliothek (Gelände, Ausrüstung, Beschwerden). Der Generator setzt sie
@@ -78,7 +78,7 @@ function bikeKeyOld(ctx: W.PaceCtx, phase: Ph, goal: GoalType, n: number, total?
 
 /* Lauf: Qualität je Phase. n: Anzahl Qualitätsläufe in dieser Phase. minor: unter 18 (nie Zone 5). */
 const RUN_LADDER: Record<string, [number, number][]> = { thr: [[3, 8], [3, 10], [2, 12], [2, 15], [3, 12], [4, 10], [2, 20]], rp10: [[5, 4], [4, 6], [5, 5], [3, 8], [4, 8]], rpHalf: [[2, 15], [2, 20], [3, 15], [2, 25]], rpLong: [[2, 20], [3, 20], [2, 30], [3, 25]],
-  vo2: [[5, 3], [6, 3], [5, 4], [6, 4], [4, 5]], tempo: [[2, 8], [3, 8], [2, 12], [3, 10], [2, 15], [1, 25]] };
+  vo2: [[5, 3], [6, 3], [5, 4], [6, 4], [4, 5]] }; // Auftrag 57: „Tempo“ steht jetzt in der Bibliothek (run.cruise)
 export interface RunQ { reps: number; min: number; zone: number; rest: number; label: string; why: string; kind?: 'threshold' | 'racepace' | 'vo2' | 'tempo' | 'intervals' | 'fartlek';
   /** Auftrag 19: Form der Bibliothek (Stufe), Hinweis zum Hauptteil, besondere Schritte (z. B. Pyramide), Strecke je Stück */ lib?: { key: string; stage: number; label?: string }; note?: string; steps?: W.Step[]; distM?: number }
 /* Lauf-Qualität je Phase, Ziel und Niveau (Auftrag 14):
@@ -112,8 +112,9 @@ export function runQualityStep(phase: Ph, goal: GoalType, n: number, minor: bool
     const bw = o.baseWeek ?? 0;
     // Erfahrene jede Woche, Fortgeschrittene jede zweite Woche
     if (!o.level || o.level === 'beginner' || minor || bw < 4 || (o.level === 'advanced' && bw % 2 === 1)) return null;
-    const [reps, min] = ladderStep(RUN_LADDER.tempo, n);
-    return { reps, min, zone: 3, rest: 2, label: 'Tempo', kind: 'tempo', why: 'Tempoläufe in der späten Grundlage bereiten auf die Schwelle vor: zügig, aber kontrolliert.' };
+    // Auftrag 57: aus der Bibliothek (run.cruise), damit die Stufe nach Leistung steigt (shared/familystand)
+    const st = ladderIndex(6, n); const m = runMain('run.cruise', st, { runThrSec: 300 }, goal, {})!;
+    return { reps: m.reps, min: m.min, zone: 3, rest: m.rest || 2, label: 'Tempo', kind: 'tempo', why: m.why, lib: { key: 'run.cruise', stage: st, label: m.label } };
   }
   if (phase === 'taper') { const sh = fast || short(goal); return { reps: 4, min: sh ? 2 : 3, zone: sh ? 4 : 3, rest: 2, label: 'Wettkampftempo, kurz', kind: 'racepace', why: 'Kurze Stücke im Wettkampftempo halten die Beine wach, ohne müde zu machen.' }; }
   const vo2 = (k: number): RunQ => { const [reps, min] = ladderStep(RUN_LADDER.vo2, k); return { reps, min, zone: 5, rest: min, label: 'VO2max', kind: 'vo2', why: 'Kurz und hart: hebt die maximale Sauerstoffaufnahme, wichtig für 5 und 10 km.' }; };

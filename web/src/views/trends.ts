@@ -84,7 +84,9 @@ function detailOf(id: string, p: SheetPeriod): DetailSrc | null {
   const d = D(); const first = firstDate(d);
   return { id, title: c.title, tone: c.tone, value: c.value, unit: c.unit, text: c.text, helps: helpsFor(id), origin: c.origin, originMore: c.originMore,
     pts: ch ? ch.pts : [], series: ch ? ch.series : [], fmt: ch && ch.fmt, invert: ch && ch.invert, min: ch && ch.min, max: ch && ch.max, band: ch && ch.band, lines: ch && ch.lines, rows: c.rows,
-    marks: chartMarks({ weeks: BASE_WEEKS.length ? PLAN.weeks : [], state: STATE, activities: d.activities, illness: STATE.illnessPeriods || [], goals: d.goals }, '0000-01-01', d.today), today: d.today, first };
+    marks: chartMarks({ weeks: BASE_WEEKS.length ? PLAN.weeks : [], state: STATE, activities: d.activities, illness: STATE.illnessPeriods || [], goals: d.goals }, '0000-01-01', d.today), today: d.today, first,
+    // Auftrag 57 (7): Prognose, Tests und Bestwerte kommen aus Tests und harten Einheiten
+    few: /^(prog-|tests|bests)/.test(id) ? t('trend.sheetFewTest') : undefined };
 }
 /* Auftrag 56 (2): das frühere kleine Blatt (Zahl, Satz, Diagramm) ist im Detail-Blatt aufgegangen (views/trendsheet.ts) */
 on('trend-period', el => { PERIOD = el.dataset.p as Period; try { localStorage.setItem(KEY, PERIOD); } catch (e) { /* privat */ } nav.rerender(); });

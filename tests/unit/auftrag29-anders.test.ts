@@ -94,7 +94,7 @@ describe('Ausgefallene Schlüsseleinheit: nachholen nur nach Regeln', () => {
     if (!key) return;
     const W2 = world('jugend-langdistanz', C.addDays(key.d.date, 1));
     W2.state.sessions[key.s.id] = done(40, { asPlanned: false, changed: { kind: 'easy', reason: 'tired' } });
-    const adj = C.dailyAdjustments(W2.state, W2.plan.weeks, W2.today, {});
+    const adj = C.dailyAdjustments(W2.state, W2.plan.weeks, W2.today, { now: Date.parse(W2.today + 'T06:00:00Z') });
     const redo = adj.filter((a: any) => /^redo-/.test(a.id));
     expect(redo.length).toBeLessThanOrEqual(1);
     if (redo.length) {
@@ -104,13 +104,13 @@ describe('Ausgefallene Schlüsseleinheit: nachholen nur nach Regeln', () => {
       for (const dt of [C.addDays(to, -1), C.addDays(to, 1)]) expect(at(dt).some((s: any) => C.isHard(s) && s.id !== key.s.id + '-nach')).toBe(false);
       expect(at(to).filter((s: any) => C.isHard(s)).length).toBe(1);
       // zweiter Lauf am selben Tag: nichts Neues (nicht stapeln)
-      const again = C.dailyAdjustments({ ...W2.state, adjustments: Object.fromEntries(adj.map((a: any, i: number) => [a.id, { ...a, createdAt: i }])) }, W2.plan.weeks, W2.today, {});
+      const again = C.dailyAdjustments({ ...W2.state, adjustments: Object.fromEntries(adj.map((a: any, i: number) => [a.id, { ...a, createdAt: i }])) }, W2.plan.weeks, W2.today, { now: Date.parse(W2.today + 'T06:00:00Z') });
       expect(again.filter((a: any) => /^redo-/.test(a.id)).length).toBe(0);
     }
     // so wie geplant gemacht: kein Nachholen
     const W3 = world('jugend-langdistanz', C.addDays(key.d.date, 1));
     W3.state.sessions[key.s.id] = done(60, { asPlanned: true });
-    expect(C.dailyAdjustments(W3.state, W3.plan.weeks, W3.today, {}).filter((a: any) => /^redo-/.test(a.id))).toEqual([]);
+    expect(C.dailyAdjustments(W3.state, W3.plan.weeks, W3.today, { now: Date.parse(W3.today + 'T06:00:00Z') }).filter((a: any) => /^redo-/.test(a.id))).toEqual([]);
   });
 });
 

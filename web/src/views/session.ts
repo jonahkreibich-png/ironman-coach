@@ -83,7 +83,9 @@ export function sessionTitle(s: any, st: any = sessState(s.id), o: { noDur?: boo
   return o.noDur ? withoutDur(tt, s.plannedMinutes) : tt;
 }
 /** kleine Zeile „geplant: …“ unter dem Titel (nur wenn anders gemacht) */
-export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${shortTitle(s.title)}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
+/** Auftrag 57 (Punkt 2): Schlüsseleinheit erledigt, aber ohne den harten Hauptteil (Runden zeigen nur lockeres Tempo) */
+export function easyInstead(s: any, st: any = sessState(s.id)): boolean { try { const k = st?.completed ? C.keyCheckOf({ ...STATE, profile: profile() }, s, '') : null; return !!(k && k.easy && k.measured); } catch (_) { return false; } }
+export function plannedHtml(s: any, st: any = sessState(s.id)): string { const d = doneOf(s, st); const p = st?.completed ? (easyInstead(s, st) ? 'erledigt, aber locker (ohne Intervalle)' : '') || plannedLine(s, st) || (d && d.changed && d.title !== s.title ? `geplant: ${shortTitle(s.title)}` : '') : ''; return p ? `<span class="planned-was xs muted" data-planned-was>${esc(p)}</span>` : ''; }
 export function doneLine(s: any): string { return doneLineOf(sessState(s.id), s.sport); }
 /** Auftrag 55: dieselben Teile wie doneLineOf, mit Beschriftung (für große Kennzahlen und „Geplant / Gemacht“ nebeneinander) – eine Quelle */
 export function doneParts(st: any, sport: string, o: { noMin?: boolean } = {}): { txt: string; l: string; v?: string; u?: string }[] {
@@ -103,6 +105,10 @@ export function doneParts(st: any, sport: string, o: { noMin?: boolean } = {}): 
   return parts;
 }
 /** Auftrag 48: „Gemacht: …“ aus dem Datensatz – gleich für Plan-Einheiten (Zustand) und Extra-Einheiten (der Eintrag selbst) */
+/** Auftrag 57 (7): Gemachtes als große Kennzahlen (höchstens 3, nur mit Zahl) – dieselben Teile wie die Zeile (eine Quelle) */
+export function doneFigures(s: any, st: any = sessState(s.id)): Metric[] {
+  return doneParts(st, s.sport).filter(p => p.l && /\d/.test(p.txt)).slice(0, 3).map(p => { if (p.v) return { v: p.v, u: p.u, l: p.l }; const d = splitUnit(p.txt); return { v: d.v, u: d.u, l: p.l }; });
+}
 export function doneLineOf(st: any, sport: string, o: { noMin?: boolean } = {}): string { return doneParts(st, sport, o).map(p => p.txt).join(' · '); }
 /* ---------- Auftrag 41: Änderungs-Box ohne Wiederholungen ----------
    Netto-Unterschied Original → jetzt (nur Felder, die sich wirklich unterscheiden), darunter die Schritte ohne Doppelte, mit Datum.

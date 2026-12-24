@@ -19,6 +19,7 @@ function racePaceOf(goal: LGoal): { lad: [number, number, number][]; zone: numbe
 const WHY: Record<string, string> = {
   'run.threshold': 'Schwellenläufe heben das Tempo, das du lange halten kannst.',
   'run.tempo': 'Tempodauerlauf: die Schwelle am Stück halten macht dich auf langen Strecken schneller.',
+  'run.cruise': 'Tempoläufe in der späten Grundlage bereiten auf die Schwelle vor: zügig, aber kontrolliert.',
   'run.vo2': 'Kurz und sehr hart: hebt die maximale Sauerstoffaufnahme.',
   'run.hillreps': 'Bergauf hart laufen hebt die Sauerstoffaufnahme mit wenig Stoß auf Sehnen und Gelenke.',
   'run.longhills': 'Lange Anstiege knapp unter der Schwelle bauen Kraftausdauer für lange Rennen auf.',
@@ -45,6 +46,7 @@ export function runMain(key: string, stage: number, ctx: W.PaceCtx, goal: string
     ({ kind, steps: [S('main', { reps, min, zone, restMin: reps > 1 ? rest : undefined, note })], label, why, warm, cool, reps, min, zone, rest });
   switch (key) {
     case 'run.threshold': { const [reps, min, rest] = pick<[number, number, number]>([[3, 8, 2], [3, 10, 2], [2, 15, 3], [1, 20, 0], [1, 25, 0]], stage); return mk('threshold', reps, min, 4, rest, 'an der Schwelle, gleichmäßig, nicht zu schnell anfangen', 'Schwelle'); }
+    case 'run.cruise': { const [reps, min, rest] = pick<[number, number, number]>([[2, 8, 2], [3, 8, 2], [2, 12, 2], [3, 10, 2], [2, 15, 2], [1, 25, 0]], stage); return mk('tempo', reps, min, 3, rest, 'Tempo', 'Tempo'); }
     case 'run.tempo': { const min = pick([15, 20, 25, 30, 35, 40], stage); return mk('threshold', 1, min, 4, 0, 'gleichmäßig an der Schwelle', 'Schwelle'); }
     case 'run.vo2': {
       const st = pick<[number, number, number | null]>([[5, 3, null], [6, 3, null], [8, 0, 400], [5, 4, null], [6, 0, 1000], [12, 0, 400]], stage);
@@ -269,6 +271,17 @@ function specAt(s: any, stage: number): W.Spec | null {
 }
 export function chainLine(s: any): string | null {
   const lib = s && s.spec && s.spec.lib; const d = lib && LIB[lib.key];
+  // Auftrag 57: Stand der Familie (aus allen gemachten Einheiten): was zuletzt ging, was heute dran ist, was danach kommt
+  if (lib && lib.fam && s.spec && Array.isArray(s.spec.steps)) {
+    const main = s.spec.steps.find((x: W.Step) => x.part === 'main' && (x.zone || 2) >= 3);
+    const now = mainText(s.spec).replace(/ × /g, '×');
+    const tg = main ? (W.intensityParts(s.spec, main.zone || 3, s.sport === 'swim' ? 'crawl' : undefined, { noHr: true, step: main })[0] || '') : '';
+    const target = /\/km|\/100 m|\bW\b/.test(tg) ? tg : '';
+    const today = now ? `Heute: ${now}${target ? ' in ' + target : ''}.` : '';
+    const nextTxt = lib.compare ? 'Vergleichs-Einheit: gleiche Form wie vor ein paar Wochen, so siehst du den Fortschritt an Puls und Tempo.'
+      : 'Klappt es (alle Stücke im Ziel, nicht am Anschlag), wird es nächstes Mal etwas mehr; sonst wiederholst du es.';
+    return [lib.last || '', today, nextTxt].filter(Boolean).join(' ');
+  }
   if (!d || !d.quality || !Array.isArray(d.stages) || d.stages.length < 2) return null;
   const n = d.stages.length, i = Math.max(0, Math.min(n - 1, lib.stage || 0));
   const now = mainText(s.spec); const next = i < n - 1 ? mainText(specAt(s, i + 1)) : '';

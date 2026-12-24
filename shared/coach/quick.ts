@@ -40,7 +40,7 @@ export function answerQuick(ctx: EngineCtx, id: QuickId, extra?: { scores?: any[
     const S = C.weekSummary(ctx.state, ctx.baseWeeks, today);
     const sleepNeedLow = sleepNeed(ctx.profile, today)[0];
     return [
-      `Diese Woche: ${S.nDone} von ${S.nCount} Einheiten erledigt${S.nSkipped ? `, ${S.nSkipped} ausgelassen` : ''}${S.ratio != null ? ` (${Math.round(S.ratio * 100)} % der geplanten Belastung)` : ''}.`,
+      `Diese Woche ${C.weekCountText(S, { verb: 'erledigt' }).replace(/\.$/, '').replace(/^./, (c: string) => c.toLowerCase())}${S.ratio != null ? ` (${Math.round(S.ratio * 100)} % der geplanten Belastung)` : ''}.`,
       S.withValues ? `Ampel: ${S.green}× grün, ${S.yellow}× gelb, ${S.red}× rot.` : '',
       S.sleepAvg != null ? `Schlaf im Schnitt ${de(S.sleepAvg)} h${S.sleepAvg < sleepNeedLow ? `, etwas wenig (Bedarf ab ${de(sleepNeedLow)} h)` : ', gut'}.` : '',
       S.missedKey.length ? `Verpasst: ${joinDe(S.missedKey)}.` : 'Keine wichtige Einheit verpasst.',

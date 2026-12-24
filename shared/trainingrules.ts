@@ -8,6 +8,7 @@ import type { Goal, GoalType } from './goals';
 import { GOALS } from './goals';
 import * as W from './workouts';
 import * as K from './keysessions';
+import { famOf, workOfSpec, FAM_STEPS, stepForWork } from './familystand';
 import { isHardSession, isGameOrRace, levelOf, ownHardBudget, easyOf, hardMinutes, qualityFor } from './intensity';
 import { capsFor, easyAfterDays } from './periodize';
 import { rulesOf, evaluate, dayLimit, allowedHard } from './constraints';
@@ -17,7 +18,7 @@ import { markExcuse } from './planrules';
 import { teamsOf, teamWeek as teamWeekOf, isTeamGame } from './teamseason';
 
 export type TRuleId = 'restDay' | 'teenHours' | 'bigDayNext' | 'maxSports' | 'hardCount' | 'hardAdjacent' | 'hardBeforeEvent' | 'goalQuality' | 'afterRace' | 'raceWeek'
-  | 'longCap' | 'longStep' | 'legsStrength' | 'strengthGameDay' | 'recoveryIntervals' | 'testLoad' | 'warmup' | 'raceSim' | 'minFreq' | 'longRunTempo' | 'recoveryDepth' | 'testAfterRace' | 'longShare' | 'yearVolume';
+  | 'longCap' | 'longStep' | 'legsStrength' | 'strengthGameDay' | 'recoveryIntervals' | 'testLoad' | 'warmup' | 'raceSim' | 'minFreq' | 'longRunTempo' | 'recoveryDepth' | 'testAfterRace' | 'longShare' | 'yearVolume' | 'famStep' | 'thrShare';
 export const TRULE_LABEL: Record<TRuleId, string> = {
   restDay: 'Ruhetage (mind. 1, unter 18/Einsteiger 2)', teenHours: 'Jugendliche: Wochenstunden ≤ Alter', bigDayNext: 'Nach langem Tag kein langer/harter Lauf',
   maxSports: 'Höchstens 2 Sportarten pro Tag', hardCount: 'Harte Einheiten pro Woche', hardAdjacent: 'Keine harten Tage hintereinander', hardBeforeEvent: 'Nichts Hartes vor Spiel/Wettkampf',
@@ -27,6 +28,7 @@ export const TRULE_LABEL: Record<TRuleId, string> = {
   minFreq: 'Mindest-Häufigkeit je Sportart (Laufziel ab 10 km 3×, wenig Zeit 2×; Triathlon je 2×)', longRunTempo: 'Tempo im langen Lauf nur jede 2. Woche, nie mit hartem Lauf', recoveryDepth: 'Erholungswoche etwa 60–70 % der Aufbauwoche',
   testAfterRace: 'Kein Test in den 2 Wochen nach einem Wettkampf; ein A/B-Wettkampf zählt als Test seiner Sportarten',
   longShare: 'Langer Lauf höchstens 40 % des Wochen-Laufumfangs (ab 3 Läufen)',
+  famStep: 'Schlüsseleinheit je Form höchstens eine Stufe pro Einheit (etwa +10–25 % Zeit im Zielbereich)', thrShare: 'Schwelle Laufen höchstens etwa 10 % des Wochen-Laufumfangs (mind. 20, höchstens 30 min)',
   yearVolume: 'Jahresumfang höchstens etwa +10 % (Stunden pro Woche gegen das Vorjahr)'
 };
 /* Auftrag 52 (Nachtrag 1): Anteil des langen Laufs am Wochen-Laufumfang (Pfitzinger/Daniels: 25-30 %, bei wenigen Läufen bis 35-40 %) */
@@ -101,7 +103,7 @@ const minOf = (s: any) => (s && s.plannedMinutes) || 0;
    gekürzte Wert als Bezug, und die noch nicht angepasste Woche danach sah wie ein zu großer Sprung aus (Daten-Check nachts: longStep). */
 /* Ebenso eine Umwandlung „von dir“ (Feld converted, z. B. „kürzer“): eine Entscheidung für diesen Tag, kein neuer Bezug für die Steigerung. */
 export const CUT_ADJ = /-vol-|-long-|^daily-|^ana-week-|^pause-/;
-const cutAdj = (s: any) => !!s && (!!s.converted || (s._adj || []).some((id: string) => CUT_ADJ.test(String(id))));
+export const cutAdj = (s: any) => !!s && (!!s.converted || (s._adj || []).some((id: string) => CUT_ADJ.test(String(id))));
 const abRaceWeek = (w: any) => (w.days || []).some((d: any) => live(d).some((s: any) => s.race && (s.priority || 'A') !== 'C'));
 const origMinOf = (s: any) => cutAdj(s) ? Math.max(minOf(s), (s && s._orig && Number(s._orig.plannedMinutes)) || 0) : minOf(s);
 /* Bezug für Steigerung und Erholungswoche ist immer der Plan-Wert (vor Kürzungen durch Coach, Ampel oder Tagesanpassung), die geprüfte
@@ -117,6 +119,12 @@ const hardDay = (d: any) => !!d && live(d).some(hardS);
 const eventDay = (d: any) => !!d && live(d).some((s: any) => s.race || isGame(s));
 const raceSimDay = (d: any) => { const l = live(d).filter((s: any) => !s.race); return l.length > 0 && l.every((s: any) => s.raceSim); };
 const testIn = (w0: any, sp: string) => (w0.days || []).some((d: any) => live(d).some((s: any) => s.sport === sp && isTestS(s)));
+/* Auftrag 57 (Simulation v02): Bezug für „lange Einheit höchstens +10 min“ (Prüfer). Woche mit langer Einheit: ihr Wert bzw.
+   die längste Einheit der Woche (wie bisher). Woche ohne lange Einheit: der Bezug bleibt, steigt aber auf die längste Einheit der Woche, wenn
+   sie länger war. Vorher galt nach „Lockerer Lauf 25 min“ weiter ein kurzer langer Lauf von 15 min davor, und 35 min sah wie ein Sprung um 20
+   aus; die Fortsetzung des Plans nimmt ebenfalls die längste Einheit der letzten Woche. Die Reparatur bleibt bewusst strenger (ohne Anheben):
+   sie plant nie schnellere Steigerungen als bisher, und strenger planen als prüfen erzeugt keinen Befund. */
+const longRefNext = (w0: any, sp: string, longMin: number, last: number | null, raise = true): number | null => testIn(w0, sp) ? last : longMin ? Math.max(longMin, refOfW(w0, sp)) : raise && last != null ? Math.max(last, refOfW(w0, sp)) : last;
 /* Bezug für „+10 min“: die längste Einheit der Sportart in der Woche (ohne Tests, Koppel, Wettkampf) */
 const refOf = (w0: any, sp: string) => Math.max(0, ...(w0.days || []).flatMap((d: any) => live(d)).filter((s: any) => s.sport === sp && !s.race && !isTestS(s) && !isBrick(s)).map(minOf));
 const RUN_Q = new Set(['threshold', 'tempo', 'racepace', 'intervals', 'longq', 'vo2', 'test']);
@@ -348,14 +356,14 @@ export function checkTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): TIs
       }
       if (lb && lastLB != null && lb > lastLB + 16 && !w.partial) add('longStep', w, undefined, `Woche ${w.weekNumber}: lange Ausfahrt ${lb} min nach ${lastLB} min (höchstens +15 min).`);
       if (!w.isRecoveryWeek && ph !== 'taper' && ph !== 'race' && !w.entry && !plannedReduced(w)) { const lrR = Math.max(0, ...own.filter((s: any) => s.sport === 'run' && longRef(s)).map(origMinOf)), lbR = Math.max(0, ...own.filter((s: any) => s.sport === 'bike' && longRef(s)).map(origMinOf));
-        if (lrR && !testIn(w, 'run')) lastLR = Math.max(lrR, refOfW(w, 'run')); if (lbR && !testIn(w, 'bike')) lastLB = Math.max(lbR, refOfW(w, 'bike')); }
+        lastLR = longRefNext(w, 'run', lrR, lastLR); lastLB = longRefNext(w, 'bike', lbR, lastLB); }
       // Wettkampf-Simulationen: höchstens 3 pro Saison (Kalenderjahr)
       for (const d of days) if (raceSimDay(d) && sportsOf(d).size > 2) { const y = d.date.slice(0, 4); simCount[y] = (simCount[y] || 0) + 1; if (simCount[y] > 3) add('raceSim', w, d.date, `${fmt(d.date)}: mehr als 3 Wettkampf-Simulationen in ${y}.`); }
     } else {
       const lr = Math.max(0, ...own.filter((s: any) => s.sport === 'run' && isLongS(s)).map(minOf)); const lb = Math.max(0, ...own.filter((s: any) => s.sport === 'bike' && isLongS(s)).map(minOf));
       // Auftrag 36: vergangene Wochen genauso (gekürzt → ursprünglich geplanter Wert)
       if (!w.isRecoveryWeek && w.phase !== 'taper' && w.phase !== 'race' && !plannedReduced(w)) { const lrR = Math.max(0, ...own.filter((s: any) => s.sport === 'run' && longRef(s)).map(origMinOf)), lbR = Math.max(0, ...own.filter((s: any) => s.sport === 'bike' && longRef(s)).map(origMinOf));
-        if (lrR && !testIn(w, 'run')) lastLR = Math.max(lrR, refOfW(w, 'run')); if (lbR && !testIn(w, 'bike')) lastLB = Math.max(lbR, refOfW(w, 'bike')); }
+        lastLR = longRefNext(w, 'run', lrR, lastLR); lastLB = longRefNext(w, 'bike', lbR, lastLB); }
     }
   }
   // Auftrag 19: Tempo im langen Lauf nur jede 2. Woche und nie in derselben Woche wie ein harter Qualitätslauf
@@ -417,6 +425,24 @@ export function checkTrainingRules(weeks: any[], p: Profile, o: TOpts = {}): TIs
     if (!fullWeek(w, o.from) || w.phase === 'race' || w.phase === 'taper') continue;
     const ls = longShareOf(w);
     if (ls && ls.share > LONG_SHARE + 0.05 && !fixedS(ls.long) && !pinnedS(ls.long) && longShareEasy(w, ls.long, s => !fixedS(s), o.dayCap || (date => dayCapOn(p, date))).length) add('longShare', w, ls.day.date, `${fmt(ls.day.date)}: langer Lauf ${minOf(ls.long)} min von ${ls.total} min Laufen in der Woche (${Math.round(ls.share * 100)} %, höchstens 40 %).`);
+  }
+  // Auftrag 57: Schlüsseleinheiten einer Form steigen höchstens eine Stufe von Einheit zu Einheit (eine Größe auf einmal, Sylta/Seiler);
+  // geprüft an Einheiten mit Stand (lib.fam), Erholungswochen dazwischen setzen den Vergleich zurück
+  { const lastBy: Record<string, number> = {};
+    for (const w of weeks) { if (w.isRecoveryWeek || w.phase === 'taper' || w.phase === 'race') { for (const k of Object.keys(lastBy)) delete lastBy[k]; continue; }
+      for (const d of (w.days || [])) for (const s of live(d)) { const f = s.spec && s.spec.lib && s.spec.lib.fam; if (!f || !FAM_STEPS[f as keyof typeof FAM_STEPS] || (o.from && d.date < o.from)) continue;
+        // A57 (Simulation v12): eine Kürzung bzw. Umwandlung „von dir“ oder vom Coach gilt nur für diesen Tag, kein neuer Bezug (wie bei den langen Einheiten)
+        if (cutAdj(s)) continue;
+        const st = stepForWork(f as any, workOfSpec(s.spec, f as any)); const prev = lastBy[f];
+        if (prev != null && st > prev + 1 && !s.spec.lib.compare) add('famStep', w, d.date, `${fmt(d.date)}: ${s.title} springt zwei Stufen (Stufe ${prev + 1} → ${st + 1}).`);
+        lastBy[f] = st; } } }
+  // Auftrag 57: Zeit an der Schwelle (Laufen) höchstens etwa 10 % des Wochen-Laufumfangs (Daniels), mindestens 20, höchstens 30 min
+  for (const w of weeks) {
+    if (!fullWeek(w, o.from)) continue;
+    const runs = (w.days || []).flatMap((d: any) => live(d).filter((s: any) => s.sport === 'run' && !s.race && !isTestS(s)).map((s: any) => ({ s, d })));
+    const total = runs.reduce((a: number, x: any) => a + (x.s.plannedMinutes || 0), 0);
+    for (const x of runs) { if (famOf(x.s.spec && x.s.spec.lib && x.s.spec.lib.key) !== 'run.thr') continue; const wk = workOfSpec(x.s.spec, 'run.thr');
+      const cap = Math.max(20, Math.min(30, total * 0.1)); if (wk > cap * 1.15 + 2) add('thrShare', w, x.d.date, `${fmt(x.d.date)}: ${Math.round(wk)} min an der Schwelle bei ${total} min Laufen in der Woche (höchstens etwa ${Math.round(cap)} min).`); }
   }
   // Auftrag 53 (Vorschlag AM): Jahresumfang höchstens etwa +10 % gegen das Vorjahr (Friel). Der Plan reicht etwa ein halbes Jahr voraus,
   // deshalb der Vergleich je Woche: eigene Stunden im Plan (ab heute, bis 52 Wochen, ohne Teamsport und Wettkämpfe) gegen den Wochenschnitt
@@ -1217,7 +1243,7 @@ export function capLongSessions(weeks: any[], p: Profile, o: TOpts = {}): string
       const own = (w.days || []).flatMap((d: any) => live(d));
       const lr = Math.max(0, ...own.filter((s: any) => s.sport === 'run' && isLongS(s)).map(minOf)), lb = Math.max(0, ...own.filter((s: any) => s.sport === 'bike' && isLongS(s)).map(minOf));
       if (!w.isRecoveryWeek && w.phase !== 'taper' && w.phase !== 'race' && !w.entry && !plannedReduced(w)) { const lrR = Math.max(0, ...own.filter((s: any) => s.sport === 'run' && longRef(s)).map(origMinOf)), lbR = Math.max(0, ...own.filter((s: any) => s.sport === 'bike' && longRef(s)).map(origMinOf));
-        if (lrR && !testIn(w, 'run')) lastLR = Math.max(lrR, refOfW(w, 'run')); if (lbR && !testIn(w, 'bike')) lastLB = Math.max(lbR, refOfW(w, 'bike')); }
+        lastLR = longRefNext(w, 'run', lrR, lastLR, false); lastLB = longRefNext(w, 'bike', lbR, lastLB, false); }
     }
   }
   return fixes;

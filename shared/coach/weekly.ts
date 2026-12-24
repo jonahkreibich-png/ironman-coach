@@ -58,14 +58,14 @@ export function weekReport(ctx: EngineCtx, date: string, adjustments: any[], sum
   const own = C.ownLoadSeries(ctx.state, weeks, date) as any[]; const at = (d: string) => own.find(x => x.date === d);
   const now = own.length ? own[own.length - 1].ctl : null, before = at(C.addDays(date, -7))?.ctl ?? null;
   const entry = C.planDays(weeks).length ? (weeks.find((w: any) => (w.days || []).some((d: any) => d.date === date)) || {}) : {};
-  const downWhy = S.sick ? 'weil du krank warst' : entry.isRecoveryWeek ? 'das gehört zur Erholungswoche' : w0 < w1 ? `weil du weniger trainiert hast (${hTxt(w0)} statt ${hTxt(w1)} h)` : w0 < avg4 * 0.9 ? 'weil du weniger trainiert hast als in den Wochen davor' : !w0 ? 'weil du nicht trainiert hast' : 'weil die Einheiten leichter waren als in den Wochen davor';
+  const downWhy = S.sick ? 'weil du krank warst' : entry.isRecoveryWeek ? 'das gehört zur Erholungswoche' : w0 < w1 ? (hTxt(w0) !== hTxt(w1) ? `weil du weniger trainiert hast (${hTxt(w0)} statt ${hTxt(w1)} h)` : 'weil du etwas weniger trainiert hast') : w0 < avg4 * 0.9 ? 'weil du weniger trainiert hast als in den Wochen davor' : !w0 ? 'weil du nicht trainiert hast' : 'weil die Einheiten leichter waren als in den Wochen davor';
   const fit = now != null && now >= 1 ? fitnessLine(before, now, downWhy) : '';
   // „Seit Oktober +15 % Fitness“: nur mit genug Verlauf davor; Rückgang nur nach 10 % und ohne Wertung
   const since = sinceMonth(date); const old = at(since.date)?.ctl ?? null; const enough = old != null && old >= 8 && own.length && own[0].date <= C.addDays(since.date, -21);
   const longFit = enough && now != null ? (now >= old! * 1.05 ? `Seit ${since.name} ${pctTxt(old!, now)} Fitness` : now <= old! * 0.9 ? `Seit ${since.name} ${pctTxt(old!, now)} Fitness (${(ctx.state.illnessPeriods || []).some((p: any) => p && p.start >= since.date) ? 'Krankheit eingerechnet' : 'weniger trainiert als davor'})` : '') : '';
   const P = progressLines(ctx, date);
   // Kernaussage: erledigt, dann die beste Nachricht
-  const done = `${S.nDone} von ${S.nCount} Einheiten geschafft${S.nExtra ? ` und ${S.nExtra} extra` : ''}${S.nSkipped ? `, ${S.nSkipped} ausgelassen` : ''}.`; // Auftrag 53: gleicher Zähler wie Heute und Mitteilung
+  const done = C.weekCountText(S); // Auftrag 53: gleicher Zähler wie Heute und Mitteilung
   const top = P.week[0] ? `Neuer Bestwert – ${P.week[0]}` : longFit && /\+/.test(longFit) ? longFit : P.long[0] || null;
   const dot = (t: string) => t ? t.trim().replace(/[.\s]*$/, '.') : '';
   const lead = [done, dot(fit), top ? dot(top) : ''].filter(Boolean).join(' ');

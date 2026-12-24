@@ -7,7 +7,7 @@ import { esc, fmtDate } from '../util';
 import { on, openSheet, refreshSheet, more } from '../kit';
 import { lineChart, illnessShades } from '../charts';
 import { VALUE_FMT, DELTA_FMT } from '../../../shared/meaning';
-import { SHEET_PERIODS, periodFrom, inWindow, sheetStats, isDaily, withAvg7, fmtValue, type SheetPeriod, type Mark } from '../../../shared/trendsheet';
+import { SHEET_PERIODS, periodFrom, inWindow, sheetStats, statCells, headOnlyUnit, changeConflicts, FEW_VALUES, isDaily, withAvg7, fmtValue, type SheetPeriod, type Mark } from '../../../shared/trendsheet';
 import type { TrendSeries } from '../../../shared/trends';
 import { t } from '../../../shared/i18n';
 
@@ -23,6 +23,8 @@ export interface DetailSrc {
   extra?: string;
   /** rechts neben der großen Zahl (Score: Stufe und Bereich) und Merkmal des Blatts (Tests) */
   side?: string; attr?: string;
+  /** Auftrag 57: Satz bei zu wenig Werten (z. B. „nach dem nächsten Test mehr“) */
+  few?: string;
 }
 /** Breite des Diagramms = Innenbreite des Blatts (sonst wird das SVG hochskaliert und höher als gewollt) */
 function sheetW(): number {
@@ -52,15 +54,19 @@ export function renderDetail(): string {
   const daily = !!main && isDaily(pts, main.key) && !c.series.some(s => /7-Tage|avg7/.test(s.key + s.name));
   if (daily && CUR.avg) pts = withAvg7(pts, main.key);
   const series: TrendSeries[] = [...c.series.filter(s => !CUR!.hidden.has(s.key)), ...(daily && CUR.avg ? [{ key: main.key + '_avg7', name: 'Ø 7 Tage', color: 'var(--ink-2)', dashed: true }] : [])];
-  const st = main ? sheetStats(c.pts || [], main.key, c.today, CUR.period, { fmt: c.fmt, unit: c.unit, first: c.first }) : null;
+  const st = main ? sheetStats(c.pts || [], main.key, c.today, CUR.period, { fmt: c.fmt, unit: headOnlyUnit(c.unit) ? undefined : c.unit, first: c.first }) : null;
+  const few = !!st && st.n < FEW_VALUES; const cells = st ? statCells(st) : [];
+  const allN = main ? (c.pts || []).filter((p: any) => typeof p[main.key] === 'number').length : 0;
   const stat = (k: string, v: string) => `<div class="ts-stat"><b class="num">${esc(v)}</b><span class="xs muted">${esc(k)}</span></div>`;
   /* Auftrag 56: lange Werte („26 von 100“, „52 Schläge/min“) passen nicht in 4 Spalten → 2 Spalten statt Umbruch im Wert (A23) */
-  const wide = st ? [st.curT, st.avgT, st.minT, st.maxT].some(t => t.length > 7) : false;
-  const stats = st && st.n ? `<div class="ts-stats${wide ? ' two' : ''}" data-ts-stats>${stat('Aktuell', st.curT)}${stat('Ø', st.avgT)}${stat('Min', st.minT)}${stat('Max', st.maxT)}</div>${st.changeT ? `<div class="small" data-ts-change>${esc(st.changeT)}</div>` : ''}` : '';
+  const wide = cells.some(x => x[1].length > 7);
+  // Auftrag 57 (7): nur Kennzahlen, die sich unterscheiden; Änderung nur, wenn kein eigener Satz dasselbe sagt (sonst „gleich wie davor“ neben „1 min langsamer“)
+  const stats = st && st.n && !few ? `<div class="ts-stats${wide ? ' two' : ''}${cells.length < 4 ? ' n' + cells.length : ''}" data-ts-stats>${cells.map(([k, v]) => stat(k, v)).join('')}</div>${st.changeT && !changeConflicts(st.changeT, c.text) ? `<div class="small" data-ts-change>${esc(st.changeT)}</div>` : ''}` : '';
   const fmtF = c.fmt && VALUE_FMT[c.fmt] ? VALUE_FMT[c.fmt] : (v: number) => fmtValue(v, undefined, pts.map(p => p[main ? main.key : 'v']).filter((x: any) => typeof x === 'number'));
-  const chart = series.length && pts.length > 1 ? lineChart(pts, series, { h: 280, w: sheetW(), smooth: true, fine: true, scrub: true, meaning: false, legend: false, invert: c.invert, min: c.min, max: c.max, minSpan: c.minSpan, floor: c.floor, fmt: fmtF, fmtDelta: c.fmt && DELTA_FMT[c.fmt] ? DELTA_FMT[c.fmt] : undefined, label: c.title, maxGapDays: 21,
+  const fewTxt = allN >= FEW_VALUES ? t('trend.sheetFew') : c.few || t('trend.sheetFew3');
+  const chart = series.length && pts.length > 1 && !few ? lineChart(pts, series, { h: 280, w: sheetW(), smooth: true, fine: true, scrub: true, meaning: false, legend: false, invert: c.invert, min: c.min, max: c.max, minSpan: c.minSpan, floor: c.floor, fmt: fmtF, fmtDelta: c.fmt && DELTA_FMT[c.fmt] ? DELTA_FMT[c.fmt] : undefined, label: c.title, maxGapDays: 21,
     lines: c.lines, marks: (c.marks || []).filter(m => m.date >= from), shade: illnessShades(),
-    bands: c.band ? [{ from: c.band.lo ?? -1e9, to: c.band.hi ?? 1e9, color: 'var(--good)', label: c.band.label }] : undefined }) : `<div class="empty">${esc(t('trend.sheetFew'))}</div>`;
+    bands: c.band ? [{ from: c.band.lo ?? -1e9, to: c.band.hi ?? 1e9, color: 'var(--good)', label: c.band.label }] : undefined }) : `<div class="empty" data-ts-few>${esc(fewTxt)}</div>`;
   // Linien ein/aus (mehrere Linien) und 7-Tage-Schnitt
   const chips = [...(c.series.length > 1 ? c.series.map(s => `<button class="chip ${CUR!.hidden.has(s.key) ? '' : 'on'}" aria-pressed="${!CUR!.hidden.has(s.key)}" data-act="ts-ser" data-key="${esc(s.key)}"><i class="dot" style="background:${s.color}"></i>${esc(s.name)}</button>`) : []),
     ...(daily ? [`<button class="chip ${CUR.avg ? 'on' : ''}" aria-pressed="${CUR.avg}" data-act="ts-avg">Ø 7 Tage</button>`] : [])];

@@ -65,6 +65,9 @@ function planRow(s: any): string {
   // Auftrag 54 (W6): dieselbe Quelle wie Tageskopf, Einheit und Belastung (actualMetrics: Ablauf, Uhr, eingetragen)
   const doneMin = st.completed ? parseFloat(String(actualMetrics(st, st.activityId ? (STATE.activities || {})[st.activityId] : null).min ?? '').replace(',', '.')) : NaN;
   const dur = Number.isFinite(doneMin) && doneMin > 0 ? duration(doneMin) : s.plannedMinutes && !new RegExp('\\b' + s.plannedMinutes + ' min').test(s.title || '') ? duration(s.plannedMinutes) : '';
+  // Auftrag 57 (Punkt 5): erledigt mit anderer Dauer – gemacht groß, geplant klein und grau („37 min von 43“)
+  const planTxt = Number.isFinite(doneMin) && doneMin > 0 && s.plannedMinutes && duration(s.plannedMinutes) !== dur ? duration(s.plannedMinutes) : '';
+  const of = planTxt ? ` <small class="pr-of" data-planned-min="${s.plannedMinutes}">von ${esc(/ min$/.test(dur) && / min$/.test(planTxt) ? planTxt.replace(/ min$/, '') : planTxt)}</small>` : '';
   const check = status === 'done' || status === 'open' || status === 'missed' || status === 'unknown'
     ? `<button class="check sm ${st.completed ? 'on' : ''}" data-act="sess-toggle" data-sid="${esc(s.id)}" aria-pressed="${!!st.completed}" aria-label="${esc(st.completed ? t('sess.undone') : t('sess.done'))}">${ic('check')}</button>` : statusIcon(status);
   const test = marks.includes('test') && !st.completed && status !== 'cancelled';
@@ -72,7 +75,7 @@ function planRow(s: any): string {
   const unknown = status === 'unknown';
   // Auftrag 54 (1d): ausgefallene bzw. ausgelassene Einheit einzeilig und grau – nur Titel und Dauer, Antippen öffnet die Einheit
   if (isOff(s)) return `<div class="pr wo cancelled pr-off" style="--c:${SPORT_COLOR[s.sport] || 'var(--rest)'}" data-off><button class="pr-b" data-act="sess-open" data-sid="${esc(s.id)}">${sportIc(s.sport)}<span class="pr-t"><span class="t">${esc(sessionTitle(s, st))}</span></span></button><span class="wo-status">${check}</span></div>`;
-  return `<div class="pr wo ${unknown ? 'pr-unknown' : ''} ${status === 'cancelled' ? 'cancelled' : ''} ${band ? 'int-' + band : ''} ${test ? 'pr-test' : ''}" style="--c:${SPORT_COLOR[actualSport(s, st)] || 'var(--rest)'}" data-band="${band || ''}"><button class="pr-b" data-act="sess-open" data-sid="${esc(s.id)}">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<span class="pr-t"><span class="t">${keepWords(sessionTitle(s, st))}</span>${plannedHtml(s, st)}${gearChips(s)}${marks.length ? ` <span class="pr-marks">${marksHtml(marks, s)}</span>` : ''}</span>${unknown ? `<span class="pr-q" role="img" aria-label="${esc(t('st.unknown'))}" title="${esc(t('st.unknown'))}" data-unknown>?</span>` : ''}${dur ? `<span class="pr-m">${esc(dur)}</span>` : ''}</button><span class="wo-status">${check}</span></div>`;
+  return `<div class="pr wo ${unknown ? 'pr-unknown' : ''} ${status === 'cancelled' ? 'cancelled' : ''} ${band ? 'int-' + band : ''} ${test ? 'pr-test' : ''}" style="--c:${SPORT_COLOR[actualSport(s, st)] || 'var(--rest)'}" data-band="${band || ''}"><button class="pr-b" data-act="sess-open" data-sid="${esc(s.id)}">${sportIc(st.completed ? actualSport(s, st) : s.sport)}<span class="pr-t"><span class="t">${keepWords(sessionTitle(s, st))}</span>${plannedHtml(s, st)}${gearChips(s)}${marks.length ? ` <span class="pr-marks">${marksHtml(marks, s)}</span>` : ''}</span>${unknown ? `<span class="pr-q" role="img" aria-label="${esc(t('st.unknown'))}" title="${esc(t('st.unknown'))}" data-unknown>?</span>` : ''}${dur ? `<span class="pr-m">${esc(dur)}${of}</span>` : ''}</button><span class="wo-status">${check}</span></div>`;
 }
 /* Auftrag 30: Tests deutlich hervorgehoben – eigene Karte mit Ablauf und „frisch sein“ */
 function testCard(s: any): string {

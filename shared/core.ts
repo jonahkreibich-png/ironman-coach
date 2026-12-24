@@ -1,7 +1,7 @@
 import {effectiveCustomBuckets} from './custom-state26';
 /* Gemeinsame Coach-Logik für App und Server (keine Abhängigkeiten, keine DOM-Zugriffe). */
 // Bewusst locker typisiert: Datensätze kommen aus Sync und Backups und sind nicht immer vollständig.
-import { GENERIC_LTHR, sleepNeed, swimBase } from './profile';
+import { GENERIC_LTHR, sleepNeed, swimBase, dayCapOn } from './profile';
 import { loadSeriesFromDaily, validDate } from './load';
 import * as W from './workouts';
 import * as K from './keysessions';
@@ -9,14 +9,18 @@ import { rulesOf, evaluate, dayLimit } from './constraints';
 import { parseFor } from './ruleparse';
 import { actualMetrics, effectiveActivity, changedOf, actualSport, plannedLoadDropped, effectiveSession, changeKeepsStage, changeZone } from './results';
 import { evaluateIntervals } from './intervals';
-import { hardBlocked } from './trainingrules';
+import { hardBlocked, repairLongShare, freqByVolume, countSport, isBrick, cutAdj } from './trainingrules';
 import { zoneSeconds } from './activity/analyze';
 import { LIB } from './workoutlib';
+import { familyStands, famOf, FAM_STEPS, FAM_NAME, stageForWork, stepForWork, lastLine, keyCheck, workOfSpec } from './familystand';
 import { runQualitySpec, bikeQualitySpec, runEasyForm, bikeEasyForm, swimQuality } from './workoutbuild';
 import { localDate } from './tz';
+import { normalWeek, sig as repeatSig, isHardSession } from './intensity';
 /* ---------- Datum ---------- */
 /* Auftrag 30: gemerkt (reine Funktion, wird beim Neuzeichnen tausendfach mit denselben Werten gerufen – Ampel-Verlauf, Belastung) */
 const ADD_DAYS = new Map<string, string>();
+/* Woche der letzten 60 Tage bis heute (Wochenbeginn notfalls aus dem ersten Tag – Pläne aus Tests und alten Ständen haben ihn nicht) */
+function recentWeek(w, date) { const st = w.startDate || ((w.days || [])[0] || {}).date; return !!st && (w.endDate || addDays(st, 6)) > addDays(date, -60) && st <= date; }
 function addDays(s, n) {
   const k = s + '|' + n; const hit = ADD_DAYS.get(k); if (hit !== undefined) return hit;
   const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); const r = d.toISOString().slice(0, 10);
@@ -854,7 +858,7 @@ function libStatus(state, weeks, date) {
   const sportLast = (sp) => {
     if (!lastSport) {
       lastSport = {};
-      for (const e of dailyLoadEntries(state, weeks.filter(w => (w.endDate || addDays(w.startDate, 6)) > addDays(date, -60) && w.startDate <= date))) if (e.date <= date && (!lastSport[e.sport] || e.date > lastSport[e.sport])) lastSport[e.sport] = e.date;
+      for (const e of dailyLoadEntries(state, weeks.filter(w => recentWeek(w, date)))) if (e.date <= date && (!lastSport[e.sport] || e.date > lastSport[e.sport])) lastSport[e.sport] = e.date;
       for (const x of all) if (x.st.completed && (!lastSport[x.s.sport] || x.date > lastSport[x.s.sport])) lastSport[x.s.sport] = x.date;
     }
     return lastSport[sp] || null;
@@ -886,6 +890,252 @@ function libStatus(state, weeks, date) {
   }
   return out;
 }
+/* Auftrag 57: Stand je Familie (shared/familystand) aus ALLEN erledigten Einheiten der letzten 6 Wochen – geplant oder extra, mit Runden,
+   Abschnitten oder eigenen Einträgen. Eine Stelle für Plan (Neuberechnung), Wochenanpassung, Daten-Check, Einheit und Coach. */
+function famThrOf(state) { const th = thrOf(state); return { runThrSec: th.thresholdPaceRunSec || null, lthrRun: th.lthrRun || LTHR_DEFAULT.run, lthrBike: th.lthrBike || LTHR_DEFAULT.bike, ftp: th.ftp || null, css: th.cssSec || null }; }
+/** Schlüssel der Form einer Plan-Einheit; ältere Pläne: zügige Läufe der Grundlage ohne Bibliotheks-Eintrag gehören zu run.cruise */
+function famKeyOf(s) { return s && s.spec ? (s.spec.lib && s.spec.lib.key) || (s.sport === 'run' && s.spec.kind === 'tempo' && !s.stage ? 'run.cruise' : null) : null; }
+/** Auftrag 57 (Punkt 2): Hauptteil einer erledigten Schlüsseleinheit gemacht? (null = keine Schlüsseleinheit oder nicht erledigt) */
+function keyCheckOf(state, s, date) {
+  const st = (state.sessions || {})[s && s.id]; if (!s || !st || !st.completed || !changeKeepsStage(st)) return null;
+  const aid = canonicalActivityId(state, st.activityId); const act = aid ? (state.activities || {})[aid] : null;
+  return keyCheck({ date, sport: actualSport(s, st), spec: s.spec, st, act, title: s.title }, famThrOf(state), { key: famKeyOf(s) });
+}
+function familyStandsOf(state, weeks, date, o: { goal?: string | null; red?: boolean } = {}) {
+  const thr = famThrOf(state);
+  const from = addDays(date, -42);
+  const linked = new Set(), sids = new Set(), done = [];
+  for (const d of planDays(weeks)) {
+    if (d.date > date || d.date < from) continue;
+    for (const s of d.sessions || []) {
+      const st = (state.sessions || {})[s.id];
+      if (!s || s.cancelled || !st || !st.completed || !['run', 'bike', 'swim'].includes(actualSport(s, st))) continue;
+      const aid = canonicalActivityId(state, st.activityId); const act = aid ? (state.activities || {})[aid] : null;
+      if (aid) linked.add(aid); sids.add(s.id);
+      done.push({ date: d.date, sport: actualSport(s, st), spec: changeKeepsStage(st) ? s.spec : null, st, act, title: s.title });
+    }
+  }
+  for (const a of Object.values(state.activities || {}) as any[]) {
+    if (!a || a.mergedInto || linked.has(a.id) || (a.sessionId && sids.has(a.sessionId)) || !a.date || a.date > date || a.date < from) continue;
+    done.push({ date: a.date, sport: a.sport, act: a, title: a.name || '' });
+  }
+  const illness = (state.illnessPeriods || []).some(p => p && p.start && p.start <= date && (!p.end || p.end >= addDays(date, -14)));
+  // Pause je Sportart: Tage seit der letzten Einheit (nur wenn es vorher Einheiten gab)
+  const lastOf = {}; done.forEach(x => { if (!lastOf[x.sport] || x.date > lastOf[x.sport]) lastOf[x.sport] = x.date; });
+  for (const e of dailyLoadEntries(state, weeks.filter(w => recentWeek(w, date)))) if (e.date <= date && ['run', 'bike', 'swim'].includes(e.sport) && (!lastOf[e.sport] || e.date > lastOf[e.sport])) lastOf[e.sport] = e.date;
+  const gapDays = {}; for (const sp of ['run', 'bike', 'swim']) gapDays[sp] = lastOf[sp] ? Math.round((Date.parse(date + 'T12:00:00Z') - Date.parse(lastOf[sp] + 'T12:00:00Z')) / 86400000) : null;
+  const runMin = done.filter(x => x.sport === 'run' && x.date > addDays(date, -28)).reduce((a, x) => a + (toNum(x.st && x.st.actualMinutes) ?? (x.act && x.act.min) ?? 0), 0) / 4;
+  return familyStands({ done, thr, today: date, ill: illness, red: !!o.red, gapDays, goal: o.goal ?? null, weekRunMin: runMin || null });
+}
+/* Auftrag 57: eine Plan-Einheit einer Form auf eine Stufe bringen – eine Stelle für Wochenanpassung (libStatus, Stand) und Neuberechnung.
+   Ein Stufenwechsel macht die Einheit höchstens o.longer min länger (Standard 2 min Rundung, Auftrag 54 P9): erst kürzere Ein- und
+   Auslaufen (mindestens 10 bzw. 5 min), dann anteilig kürzer; geht das nicht: null (Einheit bleibt). mark: Stufe aus dem Stand (Grund, Vergleich). */
+const RP_GOAL = { 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' };
+function libSpecAt(x, key, stage) {
+  // Auftrag 22: auch lockere Formen (z. B. Steigerungen) zurücksetzen können
+  // Auftrag 43: Schwimmen aus denselben Bausteinen (Technik-Teil bleibt, nur der harte Teil wechselt die Stufe)
+  const sp0 = x.sport === 'swim' ? swimQuality(key, stage, x.spec, { repMax: Math.max(25, ...(x.spec.steps || []).filter(q => q.mode === 'crawl').map(q => q.m || 0)), learner: !!x.stage, minutes: x.plannedMinutes, noLonger: true })
+    : x.sport === 'run' ? runQualitySpec(key, stage, x.spec.ctx, RP_GOAL[x.spec.lib && x.spec.lib.label || ''] || null, {}) : bikeQualitySpec(key, stage, x.spec.ctx, null, { total: x.plannedMinutes });
+  return sp0 || (x.sport === 'run' ? runEasyForm(key, stage, x.spec.ctx, x.plannedMinutes || 40) : x.sport === 'bike' ? bikeEasyForm(key, stage, x.spec.ctx, x.plannedMinutes || 60) : null);
+}
+/* Auftrag 57 (Fehlerart S1): ist schon die kleinste Form länger als die Stufe des Stands (z. B. Stufe 16 min, kleinste Form 3×8 min),
+   wird der harte Hauptteil passend gekürzt – erst weniger Wiederholungen (mindestens 2), dann kürzere – statt die volle Form zu planen
+   (das war ein Sprung über mehrere Stufen; Prüfer famStep). Nur Laufen und Rad (Schwimmen hat eigene Meter-Stufen). */
+function fitWork(sp, fam, target) {
+  if (!sp || !fam || !(target > 0) || !FAM_STEPS[fam]) return sp;
+  // Grenze: 10 % Spielraum, aber nie bis zur nächsten Stufe – die Stufen liegen teils enger (Rad VO2max 15 → 16 min, Laufen 18 → 20 min);
+  // vorher galt 4×4 min bei Stand 15 min als passend und war schon die nächste Stufe (Simulation A57, Prüfer famStep)
+  const k0 = stepForWork(fam, target);
+  const fits = (w: number) => w <= target * 1.1 && stepForWork(fam, w) <= k0;
+  if (/^swim/.test(fam) ? workOfSpec(sp, fam) <= target * 1.1 : fits(workOfSpec(sp, fam))) return sp;
+  if (/^swim/.test(fam)) {
+    // Schwimmen: Stücklänge bleibt (25/50/100 m), weniger Wiederholungen der zählenden Serien (größte zuerst), mindestens 1
+    for (let g = 0; g < 40 && workOfSpec(sp, fam) > target * 1.1; g++) {
+      const before = workOfSpec(sp, fam);
+      const q = (sp.steps || []).filter(x => x.part === 'main' && (x.reps || 1) > 1 && x.m > 0 && workOfSpec({ steps: [x] } as any, fam) > 0).sort((a, b) => b.reps * b.m - a.reps * a.m)[0];
+      if (!q) break; q.reps--; if (workOfSpec(sp, fam) >= before) break;
+    }
+    return sp;
+  }
+  // zählende Teile (ab der Zone der Form), größter zuerst. Mehrere Teile (Progressionslauf: 10 min zügig + 11 min an der Schwelle) werden
+  // zusammen auf die Stufe gebracht – vorher wurde nur der größte Teil auf die ganze Stufe gesetzt, aus 21 min wurden 22 statt 12
+  // (Simulation A57, Prüfer famStep „Stufe 1 → 4“)
+  const counting = () => (sp.steps || []).filter(q => q.part === 'main' && q.min > 0 && workOfSpec({ steps: [q] } as any, fam) > 0).sort((a, b) => (b.reps || 1) * b.min - (a.reps || 1) * a.min);
+  const ok = () => fits(workOfSpec(sp, fam));
+  const ms = counting(); const m = ms[0];
+  if (!m) return sp;
+  // nie mehr Wiederholungen oder längere Stücke als vorher (30/15 s: aus 0,5 min wurden sonst 3 min, aus 10 Wiederholungen 24)
+  if ((m.reps || 1) > 2) m.reps = Math.min(m.reps, Math.max(2, Math.round(target / m.min)));
+  for (const q of ms) { if (ok()) break; const over = workOfSpec(sp, fam) - target; q.min = Math.min(q.min, Math.max(Math.min(3, q.min), Math.round(q.min - over / (q.reps || 1)))); }
+  // Feinschritt (Rundung, enge Stufen): erst eine Wiederholung weniger (mindestens 2), dann 1 min kürzer (mindestens 3), zuletzt bis 1 Wiederholung
+  for (let g = 0; g < 80 && !ok(); g++) {
+    const q = counting()[0]; if (!q) break; const before = workOfSpec(sp, fam);
+    if ((q.reps || 1) > 2) q.reps--; else if (q.min > 3) q.min = Math.max(3, q.min - 1); else if ((q.reps || 1) > 1) q.reps--; else break;
+    if (workOfSpec(sp, fam) >= before) break;
+  }
+  return sp;
+}
+function libRebuild(x, key, stage, o: { longer?: number; mark?: any; work?: number | null } = {}) {
+  let sp = libSpecAt(x, key, stage);
+  if (!sp) return null; sp.why = x.spec.why;
+  if (o.work && famOf(key)) sp = fitWork(sp, famOf(key), o.work);
+  if (o.mark) { sp.lib = { ...(sp.lib || { key, stage }), fam: o.mark.fam, step: o.mark.step, standWhy: o.mark.why, ...(o.mark.last ? { last: o.mark.last } : {}), ...(o.mark.compare ? { compare: true } : {}) }; }
+  let b = W.build(sp);
+  // auf den Stand gekürzt (fitWork): die Einheit bleibt etwa gleich lang, die frei gewordene Zeit wird lockeres Ein- und Auslaufen
+  // (sonst sinkt der Wochenumfang und der lange Lauf wird anteilig zu groß, Prüfer longShare)
+  if (o.work && x.sport !== 'swim' && x.plannedMinutes && b.plannedMinutes <= x.plannedMinutes - 5) {
+    const s2 = JSON.parse(JSON.stringify(b.spec)); let gap = x.plannedMinutes - b.plannedMinutes;
+    for (const [part, mx] of [['warm', 20], ['cool', 15]] as [string, number][]) { const st = s2.steps.find(q => q.part === part && !q.reps); if (st && gap > 0) { const d = Math.min(gap, mx); st.min = (st.min || 0) + d; gap -= d; } }
+    b = W.build(s2);
+  }
+  const lim = (x.plannedMinutes || 0) + (o.longer ?? 2);
+  if (x.plannedMinutes && b.plannedMinutes > lim && x.sport !== 'swim') {
+    const s2 = JSON.parse(JSON.stringify(b.spec)); let over = b.plannedMinutes - lim;
+    for (const [part, lo] of [['warm', 10], ['cool', 5]] as [string, number][]) { const st = s2.steps.find(q => q.part === part && !q.reps); if (st && over > 0 && (st.min || 0) > lo) { const d = Math.min(over, st.min - lo); st.min -= d; over -= d; } }
+    b = W.build(s2);
+  }
+  // Auftrag 54 (P9): ein Stufenwechsel macht die geplante Einheit nicht länger (z. B. Schwellen-Intervalle 30 → 59 min; dann verlangte
+  // die Mindest-Häufigkeit einen zweiten Lauf). Passt die Stufe nicht in die Zeit, wird sie gekürzt; geht das nicht, bleibt die Einheit.
+  if (x.plannedMinutes && b.plannedMinutes > lim) {
+    let rb = null;
+    for (let f = lim / b.plannedMinutes; f > 0.3; f -= 0.05) { rb = W.rebuildScaled({ sport: x.sport, spec: b.spec, plannedMinutes: b.plannedMinutes }, f); if (!rb || rb.plannedMinutes <= lim) break; }
+    if (!rb || rb.plannedMinutes > lim) return null;
+    b = { ...b, ...rb };
+  }
+  return b;
+}
+/* Auftrag 57: Stufen der kommenden Schlüsseleinheiten aus dem Stand je Familie (shared/familystand).
+   Erste Einheit einer Familie: die nächste Stufe des Stands. Jede weitere eine Stufe weiter (angenommen, die vorige gelingt – die
+   Wochenanpassung korrigiert jede Woche nach dem echten Ergebnis), höchstens bis zur Obergrenze. Erholungswoche: eine Stufe leichter, ohne
+   Fortschritt. Tapering, Wettkampfwoche, feste und schon erledigte Einheiten bleiben. Jede 5. Einheit einer Familie (etwa alle 4–6 Wochen)
+   ist die Vergleichs-Einheit (immer gleich, z. B. 3×10 min Schwelle), wenn die Form passt. Bei gleicher Zeit wechselt die Form (3×10 → 2×15). */
+const COMPARE = { 'run.thr': ['run.threshold', 1], 'run.tempo': ['run.cruise', 3], 'run.vo2': ['run.vo2', 0], 'bike.thr': ['bike.threshold', 1], 'bike.ss': ['bike.sweetspot', 1], 'bike.vo2': ['bike.vo2', 0], 'swim.css': ['swim.css', 1] };
+function standPlan(weeks, stands, from, o: { until?: string } = {}) {
+  const out = []; const pos = {}; const lastStage = {};
+  for (const d of planDays(weeks)) {
+    if (d.date < from || (o.until && d.date > o.until)) continue;
+    const w = weeks[d.weekIdx] || {};
+    if (w.phase === 'taper' || w.phase === 'race') continue;
+    for (const s of d.sessions || []) {
+      // ältere Pläne: zügige Läufe der Grundlage ohne Bibliotheks-Eintrag (feste Leiter bis Auftrag 56) gehören zu run.cruise
+      const key = s && s.spec ? (s.spec.lib && s.spec.lib.key) || (s.sport === 'run' && s.spec.kind === 'tempo' && !s.stage ? 'run.cruise' : null) : null; const f = famOf(key);
+      // „pinned“ (fester Wochentag im Raster) darf die Stufe wechseln, nur der Tag bleibt
+      // Schwimmen: die Stufen-Regel nach Messwerten (libStatus, Auftrag 43) bleibt zuständig – die Schwimm-Bausteine lassen sich nicht auf eine
+      // Meter-Stufe umbauen (sonst zwei Regeln, die sich widersprechen); der Stand liefert dort die Texte („Letztes Mal … Heute …“)
+      if (!f || !stands[f] || /^swim/.test(f) || s.cancelled || s.locked || s.fixed || s.race || s.spec.kind === 'longq' || !LIB[key]) continue;
+      const S = stands[f]; const p = pos[f] || (pos[f] = { step: S.next, n: 0 });
+      const rec = !!w.isRecoveryWeek;
+      const step = rec ? Math.max(0, p.step - 1) : p.step;
+      const cmp = COMPARE[f]; const compare = !rec && p.n % 5 === 4 && cmp && cmp[0] === key;
+      const at = (k, st) => libSpecAt(s, k, st);
+      const stage = compare ? cmp[1] : stageForWork(key, FAM_STEPS[f][step], at, { avoid: lastStage[key] ?? null });
+      if (stage == null) continue;
+      const why = compare ? 'Vergleichs-Einheit (alle 4–6 Wochen gleich)' : rec ? 'Erholungswoche: eine Stufe leichter' : p.n === 0 ? S.nextWhy : 'eine Stufe weiter, wenn die vorige gelingt';
+      out.push({ s, date: d.date, key, fam: f, stage, step, work: compare ? null : FAM_STEPS[f][step], compare: !!compare, why, last: p.n === 0 ? lastLine(S.action === 'stay' && S.bestEffort ? S.bestEffort : S.last) : null });
+      lastStage[key] = stage;
+      // nächste Einheit eine Stufe über dem, was diese wirklich hat (passt die Stufe nicht in die Zeit, wird sie kürzer – dann nicht zwei Stufen auf einmal, Prüfer famStep)
+      if (!rec && !compare) { const pb = libRebuild(s, key, stage, { longer: 10, work: FAM_STEPS[f][step] }); const got = pb && pb.spec ? stepForWork(f, workOfSpec(pb.spec, f)) : step; p.step = Math.min(S.cap ?? FAM_STEPS[f].length - 1, Math.max(0, Math.min(step, got) + 1)); }
+      p.n++;
+    }
+  }
+  return out;
+}
+/* Auftrag 57: Stand in einen (neu berechneten) Plan übernehmen – Neuberechnung setzt nichts zurück. Ändert die Einheiten an Ort und Stelle. */
+function applyStands(weeks, stands, from) {
+  const changed = [];
+  for (const t of standPlan(weeks, stands || {}, from)) {
+      const x = t.s; const L0 = x.spec.lib || {}; if (L0.key === t.key && L0.stage === t.stage && !!L0.compare === t.compare && L0.step === t.step) continue;
+    let b = libRebuild(x, t.key, t.stage, { longer: 10, mark: t, work: t.work }); if (!b) continue;
+    // länger nur, wenn die Woche danach noch genug Einheiten dieser Sportart hat: mehr Minuten verlangen ab etwa 25 min je Einheit eine
+    // weitere (Regel minFreq) – sonst 25 → 34 min Halbmarathon-Tempo und „1,5× Laufen, mindestens 2×“ (Simulation A57, v41)
+    const w = b.plannedMinutes > (x.plannedMinutes || 0) + 2 ? (weeks || []).find(q => (q.days || []).some(d => d.date === t.date)) : null;
+    if (w) {
+      const sp = isBrick(x) ? 'run' : x.sport, old = x.plannedMinutes, need0 = freqByVolume(w, sp, 9);
+      x.plannedMinutes = b.plannedMinutes; const need1 = freqByVolume(w, sp, 9); x.plannedMinutes = old;
+      if (need1 > need0 && countSport(w, sp) + 0.01 < need1) { b = libRebuild(x, t.key, t.stage, { longer: 2, mark: t, work: t.work }); if (!b) continue; }
+    }
+    Object.assign(x, { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec });
+    changed.push({ id: x.id, date: t.date, key: t.key, stage: t.stage, step: t.step });
+  }
+  return changed;
+}
+/* Auftrag 57: Zeit an der Schwelle (Laufen) je Einheit höchstens etwa 10 % des Wochen-Laufumfangs (mind. 20, höchstens 30 min; Daniels) –
+   auch für Einheiten ohne Stand (frischer Plan: Stufe aus der Bibliothek). Prüfer: Trainingsregel thrShare. Ändert an Ort und Stelle. */
+const THR_SHARE = (runMin) => Math.max(20, Math.min(30, runMin * 0.1));
+function capThrShare(weeks, from) {
+  const changed = []; let prevSt = {}; let prevSig = new Set();
+  for (const w of weeks || []) {
+    const days = w.days || []; if (!days.length || days[days.length - 1].date < from) { prevSt = {}; continue; }
+    // Form der Vorwoche meiden (sonst „gleiche Schlüsseleinheit wie in der Woche davor“, Prüfer repeat); Erholungswoche setzt zurück
+    const curSt = {}; if (w.isRecoveryWeek) prevSt = {};
+    const runs = days.flatMap(d => (d.sessions || []).filter(s => s && !s.cancelled && s.sport === 'run' && !s.race && !isTestOrRace(s)).map(s => ({ s, d })));
+    const total = runs.reduce((a, x) => a + (x.s.plannedMinutes || 0), 0); const cap = THR_SHARE(total);
+    for (const { s, d } of runs) {
+      const key = s.spec && s.spec.lib && s.spec.lib.key; if (d.date < from || famOf(key) !== 'run.thr' || !LIB[key] || s.locked || s.fixed) continue;
+      // zu lang für die Woche, oder durch das Kürzen der Vorwoche jetzt gleich wie die Einheit davor (Prüfer repeat, gleiche Kennung)
+      const w0 = workOfSpec(s.spec, 'run.thr'); const over = w0 > cap * 1.1; const repeats = x => prevSig.has(repeatSig(x));
+      if (!over && !repeats(s)) continue;
+      const mark = s.spec.lib.fam ? { fam: s.spec.lib.fam, step: s.spec.lib.step, why: s.spec.lib.standWhy, last: s.spec.lib.last, compare: s.spec.lib.compare } : null;
+      const curStage = s.spec.lib.stage;
+      // Zeit im Zielbereich nie über die Stufe des Stands (fitWork) und, wenn zu lang, nicht über die Wochengrenze
+      const standW = s.spec.lib.fam && !s.spec.lib.compare && FAM_STEPS[s.spec.lib.fam] ? FAM_STEPS[s.spec.lib.fam][s.spec.lib.step] : null;
+      const wFit = over ? Math.min(cap, standW || cap) : standW;
+      // nie eine höhere Stufe als geplant (die geplante passt schon zum Stand; „20 min am Stück“ wäre bei 21 min Grenze sonst ein Sprung, Prüfer famStep)
+      let stage = over ? stageForWork(key, cap, (k, st) => st > curStage ? null : libSpecAt(s, k, st), { avoid: prevSt[key] ?? null }) : curStage; if (stage == null) continue;
+      let b = stage === curStage ? null : libRebuild(s, key, stage, { mark, work: wFit });
+      if (b ? repeats(b) : repeats(s)) { // eine andere passende Form: bis zur Toleranz der Regel thrShare (trainingrules), Zeit im Zielbereich höchstens Grenze bzw. Stand
+        const hi = Math.min(cap * 1.15 + 2, over ? Infinity : w0 * 1.25);
+        const want = stepForWork('run.thr', Math.min(wFit || cap, over ? cap : w0)); const stepGap = (w: number) => Math.abs(stepForWork('run.thr', w) - want);
+        // jede Form erst auf die Grenze gebracht (fitWork), dann geprüft – vorher fiel 3×10 min (30) weg, obwohl 2×10 min gepasst hätte
+        // auch eine höhere Stufe als Form (3×10 statt 3×8), die Zeit im Zielbereich bleibt durch fitWork an der Grenze bzw. am Stand
+        const alt = LIB[key].stages.map((_, st) => st).filter(st => st !== stage && st !== curStage).map(st => { const b2 = libRebuild(s, key, st, { mark, work: wFit || cap }); return { st, b2, w: b2 && b2.spec ? workOfSpec(b2.spec, 'run.thr') : 0 }; })
+          // nur die Form wechselt, die Stufe bleibt (eine Größe auf einmal): zuerst gleiche Stufe wie gewollt, dann die nächste Form. Vorher kam
+          // 2×7 statt 2×10 min (nächste Form, aber zwei Stufen weniger), und die Einheit danach sprang zwei Stufen (Simulation A57, v20)
+          .filter(x => x.w && x.w <= hi && x.w >= cap * 0.6 && !repeats(x.b2)).sort((x, y) => stepGap(x.w) - stepGap(y.w) || Math.abs(x.st - curStage) - Math.abs(y.st - curStage) || Math.abs(x.w - cap) - Math.abs(y.w - cap));
+        if (alt.length) { b = alt[0].b2; stage = alt[0].st; }
+      }
+      if (!b || (over && workOfSpec(b.spec, 'run.thr') >= w0)) continue;
+      // gleich lang wie vorher: die frei gewordene Zeit wird lockeres Einlaufen (sonst sinkt der Wochen-Laufumfang und der lange Lauf wird anteilig zu groß)
+      const diff = (s.plannedMinutes || 0) - (b.plannedMinutes || 0);
+      const warm0 = (b.spec.steps || []).find(q => q.part === 'warm' && !q.reps);
+      if (diff >= 5 || (diff <= -5 && warm0 && (warm0.min || 0) + diff >= 10)) { const s2 = JSON.parse(JSON.stringify(b.spec)); const st = s2.steps.find(q => q.part === 'warm' && !q.reps); if (st) { st.min = (st.min || 0) + diff; const b2 = W.build(s2); Object.assign(b, { title: b2.title, plannedMinutes: b2.plannedMinutes, plannedKm: b2.plannedKm, description: b2.description, spec: b2.spec }); } }
+      Object.assign(s, { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec });
+      changed.push({ id: s.id, date: d.date, key, stage });
+    }
+    for (const { s } of runs) { const k = s.spec && s.spec.lib && s.spec.lib.key; if (famOf(k) === 'run.thr') curSt[k] = s.spec.lib.stage; }
+    prevSt = curSt;
+    // wie der Prüfer: nur normale Wochen zählen, eine Erholungswoche setzt zurück
+    if (normalWeek(w)) prevSig = new Set(days.flatMap(d => (d.sessions || []).filter(x => x && isHardSession(x)).map(repeatSig))); else if (w.isRecoveryWeek) prevSig = new Set();
+  }
+  return changed;
+}
+/* Auftrag 57 (Fehlerart S6): keine Einheit einer Form mehr als eine Stufe über der vorigen – wie der Prüfer famStep (ab „from“, Erholungs-,
+   Tapering- und Wettkampfwochen setzen zurück, Vergleichs-Einheiten ausgenommen). Nötig, weil spätere Kürzungen (Schwelle höchstens 10 %
+   der Laufwoche, Umfang) eine Einheit kleiner machen, die schon geplante danach aber auf der alten Stufe aufbaut (20 → 27 min). */
+/** Gründe der Wochenanpassung nach den Plan-Regeln (Text-Prüfer: tests/unit/auftrag46-texte.test.ts) */
+const WEEK_RULE_WHY = { thr: 'Schwelle höchstens etwa 10 % deiner Laufwoche', step: 'Höchstens eine Stufe mehr als beim letzten Mal', share: 'Langer Lauf höchstens etwa 40 % deiner Laufwoche, die übrigen Läufe dafür etwas länger' };
+function smoothSteps(weeks, from) {
+  const changed = []; const last = {};
+  for (const w of weeks || []) {
+    if (w.isRecoveryWeek || w.phase === 'taper' || w.phase === 'race') { for (const k of Object.keys(last)) delete last[k]; continue; }
+    for (const d of w.days || []) for (const s of d.sessions || []) {
+      if (!s || s.cancelled || s.sport === 'rest' || d.date < from) continue;
+      const L = s.spec && s.spec.lib; const f = L && L.fam; if (!f || !FAM_STEPS[f]) continue;
+      // gekürzt bzw. umgewandelt (von dir, Coach, Ampel): Entscheidung für diesen Tag, kein Bezug für die nächste Stufe (wie der Prüfer famStep)
+      if (cutAdj(s)) continue;
+      const st = stepForWork(f, workOfSpec(s.spec, f)); const prev = last[f];
+      if (prev != null && st > prev + 1 && !L.compare && !s.locked && !s.fixed && LIB[L.key]) {
+        const to = Math.max(0, prev + 1);
+        const b = libRebuild(s, L.key, L.stage, { mark: { fam: f, step: to, why: L.standWhy, last: L.last }, work: FAM_STEPS[f][to] });
+        const st2 = b && b.spec ? stepForWork(f, workOfSpec(b.spec, f)) : st;
+        if (b && st2 <= prev + 1) { Object.assign(s, { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec }); changed.push({ id: s.id, date: d.date, fam: f }); last[f] = st2; continue; }
+      }
+      last[f] = st;
+    }
+  }
+  return changed;
+}
+function mainGoalType(state, date) { const gs = (state && (state.goals || (state.profile && state.profile.goals))) || []; const g = (gs || []).filter(x => x && !x.result && (!x.date || x.date >= date)).sort((a, b) => (a.priority || 'C').localeCompare(b.priority || 'C'))[0]; return g ? g.type : null; }
 function isSweetSpot(s) { return !!s && s.sport === 'bike' && !s.pattern && !(s.spec && s.spec.lib) && !/^(Zone 2|Locker) statt/.test(s.title || '') && /sweet/i.test((s.title || '') + ' ' + (s.zone || '')); }
 const round5 = x => Math.max(5, Math.round(x / 5) * 5);
 const r1 = x => Math.round(x * 10) / 10;
@@ -1307,6 +1557,16 @@ function recentLongest(state, weeks, date, sport, days = 28) {
 
 /* ---------- Wöchentlich (Sonntag 18 Uhr) für die nächste Woche ---------- */
 function weekRange(date) { const dow = new Date(date + 'T12:00:00Z').getUTCDay(); const mon = addDays(date, -((dow + 6) % 7)); return [mon, addDays(mon, 6)]; }
+/** Auftrag 57: Zähl-Satz der Woche – geplant = geschafft + ausgelassen + offen (eine Stelle für Wochenrückblick und Kurzantwort) */
+/* Auftrag 57 (6): Wochen-Zähler aus einer Stelle. Zählweise wie Auftrag 53 (Mitteilung „x von y geschafft“: ohne Ausgelassenes), dazu offen und
+   ausgelassen mit der Gesamtzahl – geplant = geschafft + offen + ausgelassen steht damit im Satz (Prüfer: auftrag57.test.ts, Simulation). */
+function weekCountText(S, o: { verb?: string } = {}) {
+  const n = S.nPlanned - S.nSkipped; const open = Math.max(0, n - S.nDone); const verb = o.verb || 'geschafft';
+  const extra = S.nExtra ? ` und ${S.nExtra} extra` : '';
+  if (!S.nPlanned) return S.nExtra ? `Keine Einheit geplant, ${S.nExtra} extra.` : 'Keine Einheit geplant.';
+  if (!n) return `Alle ${S.nSkipped} geplanten Einheiten ausgelassen${S.nExtra ? `, ${S.nExtra} extra` : ''}.`;
+  return `${S.nDone} von ${n} Einheiten ${verb}${extra}${open ? `, ${open} offen` : ''}${S.nSkipped ? `, ${S.nSkipped} ausgelassen (${S.nPlanned} geplant)` : ''}.`;
+}
 function weekSummary(state, baseWeeks, date) {
   const weeks = applyAdjustments(baseWeeks, state.adjustments);
   const [mon, sun] = weekRange(date);
@@ -1457,30 +1717,33 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
   // Auftrag 19: Leitern der Einheiten-Bibliothek: die nächste Stufe einer Form nur, wenn die letzte erledigt war und laut Messdaten bzw.
   // Anstrengung (RPE) passte. Nicht erledigt oder nicht ganz geschafft: Stufe wiederholen; zweimal nicht geschafft: eine Stufe leichter.
   // Auftrag 43: dieselbe Bewertung wie der Daten-Check (libStatus), dazu Rückstufung nach Pausen; gilt auch für Schwimmen.
+  // Auftrag 57: Stand je Familie aus allen erledigten Einheiten (auch Extra), eine Regel für Wochenanpassung und Neuberechnung
+  const stands = capOnly ? {} : familyStandsOf(state, weeks, date, { goal: mainGoalType(state, date), red: S.red >= 2 });
   {
     const ls = capOnly ? {} : libStatus(state, weeks, date);
     for (const [key, L] of Object.entries(ls) as [string, any][]) {
       const target = L.target, why = L.whyFull;
       nextSessions.filter(x => x.spec && x.spec.lib && x.spec.lib.key === key && x.spec.lib.stage > target && !x.cancelled && !x.locked).forEach(x => {
-        // Auftrag 22: auch lockere Formen (z. B. Steigerungen) zurücksetzen können
-        // Auftrag 43: Schwimmen aus denselben Bausteinen (Technik-Teil bleibt, nur der harte Teil wechselt die Stufe)
-        const sp0 = x.sport === 'swim' ? swimQuality(key, target, x.spec, { repMax: Math.max(25, ...(x.spec.steps || []).filter(q => q.mode === 'crawl').map(q => q.m || 0)), learner: !!x.stage, minutes: x.plannedMinutes, noLonger: true }) : x.sport === 'run' ? runQualitySpec(key, target, x.spec.ctx, ({ 'Halbmarathon-Tempo': 'run_half', 'Marathon-Tempo': 'run_marathon', '10-km-Tempo': 'run_10k', '5-km-Tempo': 'run_5k' } as Record<string, string>)[x.spec.lib.label || ''] || null, {}) : bikeQualitySpec(key, target, x.spec.ctx, null, { total: x.plannedMinutes });
-        const sp = sp0 || (x.sport === 'run' ? runEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 40) : x.sport === 'bike' ? bikeEasyForm(key, target, x.spec.ctx, x.plannedMinutes || 60) : null);
-        // Auftrag 22: gleicher Titel heißt nicht gleiche Stufe – entscheidend ist die Stufe im Bauplan
-        if (!sp) return; sp.why = x.spec.why; let b = W.build(sp);
-        // Auftrag 54 (P9): ein Stufenwechsel macht die geplante Einheit nicht länger (z. B. Schwellen-Intervalle 30 → 59 min; dann verlangte
-        // die Mindest-Häufigkeit einen zweiten Lauf). Passt die Stufe nicht in die Zeit, wird sie gekürzt; geht das nicht, bleibt die Einheit.
-        // bis 2 min Rundung bleiben erlaubt (Stufe 58 → 59 min ließ sich nicht anteilig kürzen; sonst blieb die zu schwere Stufe stehen)
-        if (x.plannedMinutes && b.plannedMinutes > x.plannedMinutes + 2) {
-          let rb = null;
-          for (let f = x.plannedMinutes / b.plannedMinutes; f > 0.3; f -= 0.05) { rb = W.rebuildScaled({ sport: x.sport, spec: b.spec, plannedMinutes: b.plannedMinutes }, f); if (!rb || rb.plannedMinutes <= x.plannedMinutes + 2) break; }
-          if (!rb || rb.plannedMinutes > x.plannedMinutes + 2) return;
-          b = { ...b, ...rb };
-        }
+        // Auftrag 57: Familien mit Stand (alle erledigten Einheiten, auch Extra) stuft die Stand-Regel unten – eine Regel je Familie
+        if (famOf(key) && stands[famOf(key)] && !/^swim/.test(famOf(key))) return;
+        const b = libRebuild(x, key, target);
+        if (!b) return;
         if (b.title === x.title && b.spec && b.spec.lib && b.spec.lib.stage === x.spec.lib.stage) return;
         push({ id: `${group}-lib-${x.id}`, type: 'modify', sessionId: x.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec },
           what: `${x.title} → ${b.title}`, reason: `${LIB[key].name}: ${why}` });
       });
+    }
+  }
+  // Auftrag 57: Schlüsseleinheiten der nächsten Woche nach dem Stand ihrer Familie – steigern, wiederholen oder zurück (beide Richtungen)
+  if (!capOnly) {
+    const ids = new Set(nextSessions.map(x => x.id));
+    for (const t of standPlan(weeks, stands, next.startDate, { until: next.endDate || addDays(next.startDate, 6) })) {
+      const x = nextSessions.find(y => y.id === t.s.id); if (!x || !ids.has(x.id) || x.locked || sessDone(state, x)) continue;
+      const L0 = x.spec.lib || {}; if (L0.key === t.key && L0.stage === t.stage && !!L0.compare === t.compare) continue;
+      const b = libRebuild(x, t.key, t.stage, { longer: 10, mark: t, work: t.work });
+      if (!b || b.title === x.title) continue;
+      push({ id: `${group}-fam-${x.id}`, type: 'modify', sessionId: x.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec },
+        what: `${x.title} → ${b.title}`, reason: `${FAM_NAME[t.fam]}: ${t.why}` });
     }
   }
 
@@ -1497,6 +1760,7 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
       const f = 1 + pct / 100;
       if (pct > 0 && !ruleOk(wRules, { ...s, plannedMinutes: round5(s.plannedMinutes * f) }, s.date, nextSessions.filter(x => x.date === s.date && x.id !== s.id && !x.cancelled))) return;
       // Titel-Änderung ohne Bauplan (Sweet-Spot-Leiter alter Pläne) bleibt: dann nur die Minuten
+      // Auftrag 57 (Fehlerart S6): Schlüsseleinheiten mit Stand behalten ihren Hauptteil (W.rebuildScaled) – vorher machte „Etwas länger“ aus 1×20 min Sweet Spot 1×29 min
       const rb = res.some(a => a.sessionId === s0.id && a.type === 'modify' && a.set && !a.set.spec) ? null : W.rebuildScaled(s, f);
       push({ id: `${group}-vol-${s.id}`, type: 'modify', sessionId: s.id,
         set: rb || { plannedMinutes: round5(s.plannedMinutes * f), plannedKm: s.plannedKm ? r1(s.plannedKm * f) : s.plannedKm == null ? null : s.plannedKm },
@@ -1566,6 +1830,34 @@ function weeklyAdjustments(state, baseWeeks, date, opts) {
     push({ id: `${group}-css-${s.id}`, type: 'modify', sessionId: s.id, set: { title: b.title, plannedMinutes: b.plannedMinutes, plannedKm: b.plannedKm ?? null, description: b.description, spec: b.spec, hard: true },
       what: `${s.title} → ${b.title}`, reason: `Du schaffst ${crawlBest} m Kraul am Stück: jetzt der Test für deine Schwimm-Schwelle (CSS)` });
   });
+
+  // Auftrag 57: Regeln für die Laufwoche auch nach Stand und Umfang dieser Woche – dieselben Reparaturen wie im Plan, auf die schon
+  // geänderte Woche: Schwelle höchstens etwa 10 % (capThrShare; vorher blieben 30 min Schwelle, wenn die Woche auf 208 min sank, Prüfer
+  // thrShare) und langer Lauf höchstens 40 % (repairLongShare; vorher wurde nach „Kürzer“ wieder Zeit frei, der Anteil blieb, Prüfer longShare)
+  if (!capOnly) {
+    const cur = applyAdjustments(baseWeeks, { ...existing, ...Object.fromEntries(res.map(a => [a.id, a])) });
+    const i = cur.findIndex(w => w.weekNumber === next.weekNumber);
+    if (i >= 0) {
+      // Vorwoche (für „wie in der Woche davor“), nächste Woche und die danach (Stufen ohne Sprung, smoothSteps)
+      const two = JSON.parse(JSON.stringify(cur.slice(Math.max(0, i - 1), i + 2))); const nw = two.find(w => w.weekNumber === next.weekNumber);
+      const thrIds = new Set(capThrShare(two, next.startDate).map(c => c.id));
+      const prof = state.profile || {};
+      const fixed = new Set(planDays(cur.slice(i, i + 2)).flatMap(d => d.sessions).filter(x => x.locked || sessDone(state, x)).map(x => x.id));
+      repairLongShare([nw], prof, { from: next.startDate, dayCap: d => dayCapOn(prof, d), keep: x => fixed.has(x.id) || !!x.pinned } as any);
+      const stepIds = new Set(smoothSteps(two, next.startDate).map(c => c.id));
+      const now2 = planDays(two.filter(w => w.weekNumber >= next.weekNumber)).flatMap(d => d.sessions);
+      for (const x of planDays(cur.slice(i, i + 2)).flatMap(d => d.sessions)) {
+        const s = now2.find(y => y.id === x.id);
+        if (!s || fixed.has(x.id) || (s.title === x.title && s.plannedMinutes === x.plannedMinutes)) continue;
+        const set = { title: s.title, plannedMinutes: s.plannedMinutes, plannedKm: s.plannedKm ?? null, description: s.description, spec: s.spec };
+        // in die schon vorhandenen Änderungen dieser Einheit (Stand, Umfang) einrechnen: bei gleichem Zeitpunkt zählt sonst die Reihenfolge der Kennung
+        const mine = res.filter(a => a.sessionId === x.id && a.type === 'modify');
+        if (mine.length) mine.forEach(a => { a.set = { ...(a.set || {}), ...set }; a.what = /-vol-|-long-/.test(a.id) ? String(a.what || '').replace(/→ \d+ min$/, `→ ${s.plannedMinutes} min`) : String(a.what || '').replace(/→ .*$/, '→ ' + s.title); });
+        else push({ id: `${group}-${thrIds.has(x.id) ? 'thr' : stepIds.has(x.id) ? 'step' : 'share'}-${x.id}`, type: 'modify', sessionId: x.id, set, what: s.title === x.title ? `${x.title}: ${x.plannedMinutes} → ${s.plannedMinutes} min` : `${x.title} → ${s.title}`,
+          reason: WEEK_RULE_WHY[thrIds.has(x.id) ? 'thr' : stepIds.has(x.id) ? 'step' : 'share'] });
+      }
+    }
+  }
 
   // Schutzregeln für die nächste Woche
   nextSessions.forEach(s => {
@@ -1703,5 +1995,5 @@ export {
   addDays, illnessAt, hasRecovery, readinessInputs, readinessSnapshot, readinessFor, readinessHistory, readinessLine, levelOfScore, READY_WORDS, READY_GREEN, READY_YELLOW, baselineOf, BASE_DAYS, MIN_DAYS,
   isGame, isIntervals, isLong, isKey, isHard, isTestOrRace, sessionLoad, plannedLoad, applyAdjustments, activeAdjustments, noopAdjustmentIds, realAdjustments, lateAdjustmentIds, isOwnAdjustment, lateAdjustment, netChange, flatStatt, adjustmentCleanup, planDays, titleIssue as sessionTitleIssue, titleWithoutNumbers,
   recordedActivities, dailyLoadEntries, dailyLoads, ownLoadSeries, loadBaseline, groinFlag, groinComplaint, painFlag, painInfo, thrOf, ladderIndex, LADDER, dailyAdjustments, weeklyAdjustments, weekSummary, weekRange, returnStageActive, trainingGap, pauseFactor, returnAfterPause,
-  isLocked, stageVerdict, stageSession, ladderVerdict as ladderVerdictOf, libStatus, canonicalActivityId, swimProofs, confirmedOf, swimStageVerdict, swimRate, swimPace100, swimStrokePaces, ownDoneMinutes, recentOwnMinutes, recentLongest, actualTraining
+  isLocked, stageVerdict, stageSession, ladderVerdict as ladderVerdictOf, libStatus, weekCountText, familyStandsOf, keyCheckOf, famKeyOf, standPlan, applyStands, capThrShare, smoothSteps, WEEK_RULE_WHY, libRebuild, canonicalActivityId, swimProofs, confirmedOf, swimStageVerdict, swimRate, swimPace100, swimStrokePaces, ownDoneMinutes, recentOwnMinutes, recentLongest, actualTraining
 };

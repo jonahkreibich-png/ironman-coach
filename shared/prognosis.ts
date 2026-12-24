@@ -103,7 +103,8 @@ const KIND_WORD: Record<string, string> = { effort: 'Tempolauf', laps: 'Interval
 const dmShort = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`;
 export function runSourceCheck(prof: Partial<Profile>, est: Partial<Pick<Estimates, 'runThrSpeed' | 'runBasis' | 'nRun'>>, today: string): SourceCheck | null {
   const th: any = prof.thresholds || {};
-  const speed = est.runThrSpeed || (th.thresholdPaceRunSec > 0 ? 1000 / th.thresholdPaceRunSec : null);
+  // Auftrag 57: eine Schwelle – der Profil-Wert (Plan, Zonen, Coach); die Schätzung nur, wenn das Profil keinen hat
+  const speed = th.thresholdPaceRunSec > 0 ? 1000 / th.thresholdPaceRunSec : est.runThrSpeed || null;
   if (!speed) return null;
   const thrSec = Math.round(1000 / speed);
   const rb = est.runBasis || null;
@@ -122,6 +123,13 @@ export function runSourceCheck(prof: Partial<Profile>, est: Partial<Pick<Estimat
   // „hochgerechnet“ nur, wenn die Grundlage bekannt ist (Schätzung aus den Einheiten) oder die Schwelle aus einem Trend stammt
   else if ((est.runBasis !== undefined && (est.nRun || 0) > 0 && est.runThrSpeed) || /^Trend/i.test(String(th.source || ''))) { basis = 'easy'; text = `Schwelle ${mmss(thrSec)}/km, aus lockeren Läufen hochgerechnet (nicht gemessen).`; }
   else { basis = 'profile'; text = `Schwelle ${mmss(thrSec)}/km, aus deinen Angaben geschätzt.`; }
+  // Auftrag 57 (Punkt 3): eine Schwelle – gilt der Profil-Wert und zeigen die Einheiten etwas anderes, steht die Herkunft des Profil-Werts da
+  // (nicht „geschätzt aus dem Lauf vom …“, das wäre ein anderer Wert); die Anpassung kommt Woche für Woche (refresh.trendThresholds)
+  const estSec = est.runThrSpeed ? 1000 / est.runThrSpeed : null;
+  if (basis !== 'test' && th.thresholdPaceRunSec > 0 && estSec && Math.abs(estSec - th.thresholdPaceRunSec) / th.thresholdPaceRunSec > 0.01) {
+    const src = String((og && og.src) || th.source || 'aus deinem Profil').replace(/\s*\(\d{1,2}\.\d{1,2}\.?\)$/, ''); const at = og && og.at ? String(og.at) : null;
+    text = `Schwelle ${mmss(thrSec)}/km (${src}${at ? ', Stand ' + dmShort(at) : ''}). Deine harten Läufe zeigen eine ${estSec < th.thresholdPaceRunSec ? 'schnellere' : 'langsamere'} Schwelle, sie wird Woche für Woche angepasst.`;
+  }
   text = text.replace(/\.\.$/, '.'); // Datum „15.12.“ am Satzende: kein zweiter Punkt
   const testOld = t && testAge != null && testAge > RUN_TEST_MAX_DAYS;
   const reason = basis === 'easy' ? 'Laufen: kein Test und keine harten Läufe, nur hochgerechnet' : basis === 'hard' && hardN < 2 ? 'Laufen: kein Test, nur ein harter Lauf' : testOld ? `Laufen: letzter Test vor ${Math.round(testAge! / 30)} Monaten` : null;
@@ -195,7 +203,7 @@ function runExponent(km: number, longestMin: number | null, dec: number | null):
   if (dec != null && dec > 5) k += Math.min(0.02, (dec - 5) * 0.004);
   return Math.round(k * 1000) / 1000;
 }
-function runTimeSec(km: number, thrSpeed: number, longestMin: number | null, dec: number | null): { sec: number; k: number } {
+export function runTimeSec(km: number, thrSpeed: number, longestMin: number | null, dec: number | null): { sec: number; k: number } {
   const V = vdotFromThreshold(thrSpeed);
   if (km <= 10) return { sec: timeForVdot(km * 1000, V) * 60, k: 1.06 };
   const k = runExponent(km, longestMin, dec);
@@ -445,14 +453,16 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
   const need = new Set(legs.map(l => l.sport));
   const sk: any = prof.skills || {};
   // Werte heute (fehlt etwas, Schätzung aus dem Profil oder vorsichtiger Standard)
-  const thrSpeed = est.runThrSpeed || (th.thresholdPaceRunSec ? 1000 / th.thresholdPaceRunSec : 1000 / 400);
+  // Auftrag 57: eine Schwelle je Sportart – der Profil-Wert wie im Plan (shared/refresh trendThresholds führt ihn wöchentlich nach);
+  // die Schätzungen aus den Einheiten nur, wo das Profil nichts hat
+  const thrSpeed = th.thresholdPaceRunSec > 0 ? 1000 / th.thresholdPaceRunSec : est.runThrSpeed || 1000 / 400;
   const bikeKind: 'road' | 'gravel' = est.bikeMainKind || 'road';
-  const bikeKmh = est.bikeThrKmh || (th.thresholdSpeedBikeKmh ? (bikeKind === 'gravel' ? th.thresholdSpeedBikeKmh / GRAVEL_F : th.thresholdSpeedBikeKmh) : 27);
+  const bikeKmh = th.thresholdSpeedBikeKmh > 0 ? (bikeKind === 'gravel' ? th.thresholdSpeedBikeKmh / GRAVEL_F : th.thresholdSpeedBikeKmh) : est.bikeThrKmh || 27;
   const canCrawl = est.swimCanCrawl ?? (sk.swimCrawl === 'yes' || sk.swimCrawl === 'some' || !!est.swimCss);
   const breast = th.breast100Sec || 170;
-  const css = est.swimCss && canCrawl ? est.swimCss : th.crawl25Sec ? th.crawl25Sec * 4 * 1.12 : canCrawl ? (th.cssSec || 150) : null;
+  const css = !canCrawl ? null : th.cssSec > 0 ? th.cssSec : est.swimCss ? est.swimCss : th.crawl25Sec ? th.crawl25Sec * 4 * 1.12 : 150;
   const plan = opts.plan || {};
-  const sideNow: Side = { thrSpeed, ftp: est.ftp, bikeKmh, bikeKind, css, breast, canCrawl, contM: est.swimContM ?? sk.swimCrawlM ?? 0, longRun: est.runLongMin ?? sk.runContinuousMin ?? null, runDec: est.runDec ?? null, longRide: est.bikeLongMin ?? sk.bikeLongestMin ?? null, bricks: plan.bricksDone || 0 };
+  const sideNow: Side = { thrSpeed, ftp: est.ftp != null && th.ftp > 0 ? th.ftp : est.ftp, bikeKmh, bikeKind, css, breast, canCrawl, contM: est.swimContM ?? sk.swimCrawlM ?? 0, longRun: est.runLongMin ?? sk.runContinuousMin ?? null, runDec: est.runDec ?? null, longRide: est.bikeLongMin ?? sk.bikeLongestMin ?? null, bricks: plan.bricksDone || 0 };
 
   // Sicherheit je Disziplin: Datenmenge, Schätzung statt Messung, Aktualität, Uhr oder Hand, Streuung
   const reasons: string[] = []; const missing: string[] = []; const guessedAny: string[] = [];
@@ -469,7 +479,8 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
     if (sport === 'swim' && !canCrawl) s += 0.03;
     if (latest && daysBetween(latest, today) > 28) s += 0.02;
     s += 0.015 * (man ?? 1);
-    if (cv) s += Math.min(0.04, cv);
+    // Auftrag 57 (Punkt 3): Streuung der einzelnen Einheiten zählt als Unsicherheit des Mittelwerts – mit mehr Einheiten kleiner (Standardfehler, ab 3)
+    if (cv) s += Math.min(0.04, cv * Math.sqrt(3 / Math.max(3, n)));
     const name = { run: 'Laufen', bike: 'Rad', swim: 'Schwimmen' }[sport];
     if (guessed) missing.push(sport === 'run' ? 'Ein 30-min-Lauftest macht die Lauf-Prognose genauer.' : sport === 'bike' ? 'Ein 20-min-Radtest (mit Tempo auf flacher Strecke oder Watt) macht die Rad-Prognose genauer.' : canCrawl ? ((sk.swimCrawlM || 0) >= 400 ? 'Ein Schwimmtest (400 m und 200 m Kraul) macht die Schwimm-Prognose genauer.' : 'Der Kraul-Check (25 m auf Zeit, Strecke am Stück) macht die Schwimm-Prognose genauer.') : 'Ein Brust-Test (200 m auf Zeit) macht die Schwimm-Prognose genauer.');
     if (n < 3) reasons.push(`${name}: erst ${n} Einheit${n === 1 ? '' : 'en'} in 6 Wochen`);
@@ -602,10 +613,10 @@ export function prognosis(goal: Goal | null, est: Estimates, opts: ProgOpts = {}
     return n ? `aus ${n === 1 ? 'einer Einheit' : `${n} ${word}`} der letzten 6 Wochen` : 'von dir eingetragen';
   };
   const basis: string[] = [];
-  if (need.has('swim')) basis.push(canCrawl && css ? `Schwimmen: Kraul ${mmss(css)}/100 m, ${est.swimCss ? from('cssSec', est.nSwim, 'Schwimmeinheiten', /test|check/i) : from(th.crawl25Sec ? 'crawl25Sec' : 'cssSec', 0, 'Schwimmeinheiten', /test|check/i)}.`
+  if (need.has('swim')) basis.push(canCrawl && css ? `Schwimmen: Kraul ${mmss(css)}/100 m, ${est.swimCss && !(th.cssSec > 0) ? from('cssSec', est.nSwim, 'Schwimmeinheiten', /test|check/i) : th.cssSec > 0 ? from('cssSec', 0, 'Schwimmeinheiten', /test|check/i) : from(th.crawl25Sec ? 'crawl25Sec' : 'cssSec', 0, 'Schwimmeinheiten', /test|check/i)}.`
     : `Schwimmen: Brust ${mmss(breast)}/100 m, ${from('breast100Sec', 0, 'Schwimmeinheiten', /test|check/i)}.`);
-  if (need.has('bike')) basis.push(est.ftp ? `Rad: FTP ${Math.round(est.ftp)} W, ${from('ftp', est.nBike, 'Ausfahrten', /test/i)}.`
-    : `Rad: Schwellen-Tempo ${de(sideNow.bikeKind === 'gravel' ? bikeKmh * GRAVEL_F : bikeKmh)} km/h${sideNow.bikeKind === 'gravel' ? ' auf dem Gravelbike' : ''}, ${est.bikeThrKmh ? from('thresholdSpeedBikeKmh', est.nBike, 'Ausfahrten', /test/i) : from('thresholdSpeedBikeKmh', 0, 'Ausfahrten', /test/i)}.`);
+  if (need.has('bike')) basis.push(sideNow.ftp ? `Rad: FTP ${Math.round(sideNow.ftp)} W, ${from('ftp', th.ftp > 0 ? 0 : est.nBike, 'Ausfahrten', /test/i)}.`
+    : `Rad: Schwellen-Tempo ${de(sideNow.bikeKind === 'gravel' ? bikeKmh * GRAVEL_F : bikeKmh)} km/h${sideNow.bikeKind === 'gravel' ? ' auf dem Gravelbike' : ''}, ${est.bikeThrKmh && !(th.thresholdSpeedBikeKmh > 0) ? from('thresholdSpeedBikeKmh', est.nBike, 'Ausfahrten', /test/i) : from('thresholdSpeedBikeKmh', 0, 'Ausfahrten', /test/i)}.`);
   if (need.has('run')) basis.push(`Laufen: ${srcCheck ? srcCheck.text : `Schwelle ${mmss(1000 / thrSpeed)}/km, ${from('thresholdPaceRunSec', est.nRun, 'Läufen', /test|lauf/i)}.`}`);
 
   // Laufziele: andere Distanzen mit demselben Ausdauer-Modell

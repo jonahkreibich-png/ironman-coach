@@ -116,6 +116,24 @@ export function teamWeek(p: any, monday: string, o: { teamGamesOnly?: boolean } 
   }
   return { count, minutes, names };
 }
+/* Auftrag 57 (Punkt 4): Termine einer Woche, die wegen einer Pause (Winterpause, Sommerpause …) ausfallen: Wochentage und Minuten.
+   Daraus ersetzt der Plan einen Teil der fehlenden Belastung (BREAK_SHARE) und gibt die Tage frei (kein „Tag vor dem Spiel“).
+   Saisonende und Ende des Teamsports zählen nicht: dann ist der Plan ohnehin ohne Teamsport gebaut. */
+export const BREAK_SHARE = 1 / 3;
+export function teamBreakWeek(p: any, monday: string): { minutes: number; dows: number[]; label: string | null; to: string | null } {
+  let minutes = 0; const dows: number[] = []; let label: string | null = null, to: string | null = null;
+  for (const ts0 of teamsOf(p)) {
+    const ts = normTeam(ts0);
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); const date = d.toISOString().slice(0, 10); const dow = d.getUTCDay();
+      const game = ts.gameDays.includes(dow), tr = ts.trainingDays.includes(dow); if (!game && !tr) continue;
+      if (teamOffReason(ts, date, null) !== 'break') continue;
+      minutes += game ? (ts.gameMinutes || 90) : (ts.trainingMinutes || 90); if (!dows.includes(dow)) dows.push(dow);
+      const br = (ts.breaks || []).find(r => inRange(md(date), r)); if (br) { label = br.label || 'Pause'; to = br.to; }
+    }
+  }
+  return { minutes, dows, label, to };
+}
 /* kurzer Text zur Saison: „Saison Aug–Mai, Pause 15.12.–31.1., endet am …“ */
 export function seasonText(ts0: TeamSport): string {
   const ts = normTeam(ts0); const parts: string[] = [];

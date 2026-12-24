@@ -179,7 +179,7 @@
      "label": "Schwellen-Pace",
      "raw": 359.7444,
      "weight": 0.65,
-     "value": "6:00/km",
+     "value": "6:10/km",
      "marks": [
       [
        "next",
@@ -352,7 +352,7 @@
    "Eine 5 % höhere Radschwelle (1× pro Woche zügig knapp unter der Schwelle, z. B. 3×12 min): etwa 5 min schneller."
   ],
   "basis": [
-   "Rad: Schwellen-Tempo 25,0 km/h auf dem Gravelbike, aus 17 Ausfahrten der letzten 6 Wochen."
+   "Rad: Schwellen-Tempo 25,0 km/h auf dem Gravelbike, aus deinen Angaben geschätzt."
   ],
   "assumptions": [
    "Rad ohne Watt: Schwellen-Tempo 25,0 km/h (Gravel, flach), im Rennen 64 % der Schwellen-Leistung auf dem Gravelbike, flach gerechnet."

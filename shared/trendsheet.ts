@@ -42,6 +42,21 @@ export function prevLabel(today: string, p: SheetPeriod): string | null {
 }
 export interface SheetStats { n: number; cur: number | null; avg: number | null; min: number | null; max: number | null; change: number | null;
   /** fertig formatiert */ curT: string; avgT: string; minT: string; maxT: string; changeT: string | null }
+/** Auftrag 57 (7): unter so vielen Werten im Zeitraum kein Diagramm und keine Kennzahlen außer „Aktuell“ (sonst Linie aus 2 Punkten, 4 gleiche Zahlen) */
+export const FEW_VALUES = 3;
+/** Kennzahlen, die angezeigt werden: „Aktuell“ immer, Ø/Min/Max nur ab FEW_VALUES Werten und nur, wenn sie sich von den schon gezeigten unterscheiden */
+export function statCells(s: SheetStats): [string, string][] {
+  if (!s.n) return [];
+  const out: [string, string][] = [['Aktuell', s.curT]];
+  if (s.n >= FEW_VALUES) for (const [k, v] of [['Ø', s.avgT], ['Min', s.minT], ['Max', s.maxT]] as [string, string][]) if (!out.some(x => x[1] === v)) out.push([k, v]);
+  return out;
+}
+/** Auftrag 57 (7): „gleich wie davor“ widerspricht einem Satz, der eine Richtung nennt („um 1 min langsamer geworden“) – dann nur der Satz */
+export function changeConflicts(changeT: string | null, text: string | null | undefined): boolean {
+  return !!changeT && !!text && /^gleich wie davor/.test(changeT) && /(langsamer|schneller|gestiegen|gesunken|höher|niedriger|besser|schlechter|mehr|weniger)\b/.test(text);
+}
+/** Einheit, die nur zur großen Zahl gehört („von 100“): in Kennzahlen und Änderung nicht noch einmal */
+export const headOnlyUnit = (unit?: string): boolean => !!unit && /^von /.test(unit);
 /** Kennzahlen eines Verlaufs im Zeitraum; Änderung = Ø im Zeitraum minus Ø im gleich langen Zeitraum davor (mindestens 2 Werte je Seite) */
 export function sheetStats(pts: any[], key: string, today: string, p: SheetPeriod, o: { fmt?: string; unit?: string; first?: string | null } = {}): SheetStats {
   const from = periodFrom(today, p, o.first);
